@@ -142,6 +142,7 @@ def losses(out):
     return {r["step"]: r["loss"] for r in records if "loss" in r}
 
 
+@pytest.mark.slow
 def test_a_longer_resumed_run_is_the_same_as_an_unbroken_one(data, tmp_path):
     """Run to 3 steps and stop; resume with --steps 6; compare with an unbroken 6-step run."""
     plan = ["--log-every", "1", "--eval-every", "0", "--sample-every", "0"]
