@@ -14,6 +14,7 @@ import torch
 from torch.nn.utils.rnn import pad_sequence
 
 from .config import Config
+from .data.build import from_pcm
 from .text import VOWEL_IDS
 
 ARRAYS = ("audio", "ids", "durations", "prosody")
@@ -50,10 +51,10 @@ def continuous_pitch(pitch, voiced, default=0.0, window=5, tolerance=0.45):
 
 
 def to_float(audio):
-    """Audio as float32: the shards hold float32 or int16 PCM."""
+    """Audio as float32: the shards hold 16-bit PCM (format 2) or float32 (format 1)."""
     audio = np.asarray(audio)
     if audio.dtype == np.int16:
-        return audio.astype(np.float32) / 32768.0
+        return from_pcm(audio)
     return audio.astype(np.float32, copy=False)
 
 

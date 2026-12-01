@@ -1,0 +1,137 @@
+"""The training loop on the CPU, on a tiny fake dataset: one step, and a resume that continues
+exactly as an unbroken run."""
+
+import json
+
+import numpy as np
+import pytest
+import torch
+
+from aula_voice.data.build import AUDIO, to_pcm
+from aula_voice.dataset import Clips
+from aula_voice.train import Trainer, parser
+
+HOP = AUDIO["hop"]
+
+
+def fake_data(root, clips=6, seed=0):
+    """A data folder in the layout of aula_voice.data: one shard, int16 audio."""
+    rng = np.random.default_rng(seed)
+    shard = root / "shards" / "00000"
+    shard.mkdir(parents=True)
+    parts = {"audio": [], "ids": [], "durations": [], "prosody": []}
+    rows, at = [], {"audio": 0, "tokens": 0, "frames": 0}
+    for n in range(clips):
+        tokens = int(rng.integers(6, 12))
+        ids = np.concatenate(([0], rng.integers(1, 170, tokens - 2), [0])).astype(np.int16)
+        durations = rng.integers(1, 7, tokens).astype(np.int16) * 2
+        frames = int(durations.sum())
+        t = np.arange(frames * HOP) / AUDIO["sample_rate"]
+        audio = 0.3 * np.sin(2 * np.pi * rng.uniform(100, 250) * t) + 0.01 * rng.standard_normal(len(t))
+        voiced = (rng.uniform(size=frames) > 0.3).astype(np.float32)
+        prosody = np.stack((voiced * rng.normal(0, 0.1, frames), voiced, rng.normal(-4, 1, frames)), -1)
+        row = {"id": f"fake-{n}", "text": f"Fake clip {n}.", "kept": True, "split": "validation" if n == 0 else "train",
+               "seconds": len(t) / AUDIO["sample_rate"], "speed": 1.0}
+        for name, size in (("audio", len(audio)), ("tokens", tokens), ("frames", frames)):
+            row[name] = [at[name], at[name] + size]
+            at[name] += size
+        rows.append(row)
+        parts["audio"].append(to_pcm(audio.astype(np.float32)))
+        parts["ids"].append(ids)
+        parts["durations"].append(durations)
+        parts["prosody"].append(prosody.astype(np.float32))
+    for name, values in parts.items():
+        np.save(shard / f"{name}.npy", np.concatenate(values))
+    (shard / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    manifest = {"settings": {"audio": AUDIO}, "shard_dirs": ["shards/00000"], "excluded_ids": [],
+                "shard_sha256": {"0": "fake"}}
+    (root / "manifest.json").write_text(json.dumps(manifest))
+    return root
+
+
+def arguments(data, out, *extra):
+    return parser().parse_args([
+        "--data", str(data), "--out", str(out), "--device", "cpu", "--steps", "10", "--batch-frames", "300",
+        "--max-batch", "2", "--gan-start", "1", "--crop-samples", "2048", "--teacher-hold", "1", "--teacher-ramp", "2",
+        "--samples", "1", "--validation-size", "2", "--no-export-check", *extra])
+
+
+@pytest.fixture
+def data(tmp_path):
+    return fake_data(tmp_path / "data")
+
+
+def test_clips_read_the_shards(data):
+    clips = Clips(data, "train")
+    assert len(clips) == 5 and len(Clips(data, "validation")) == 1
+    item = clips[0]
+    assert item["wave"].dtype == torch.float32 and item["wave"].abs().max() <= 1
+    assert len(item["wave"]) == int(item["durations"].sum()) * HOP == len(item["prosody"]) * HOP
+    # Vowel frames are voiced (tiny-voca's voiced vowels).
+    assert set(item["prosody"][:, 1].unique().tolist()) <= {0.0, 1.0}
+
+
+def test_one_step(data, tmp_path):
+    trainer = Trainer(arguments(data, tmp_path / "run"), log=lambda _: None)
+    before = [p.detach().clone() for p in trainer.system.parameters()]
+    metrics = trainer.train_step()
+    assert trainer.step == 1 and np.isfinite(metrics["loss"])
+    metrics = trainer.train_step()  # the adversarial phase
+    assert "discriminator" in metrics and np.isfinite(metrics["loss"])
+    assert any(not torch.equal(a, b) for a, b in zip(before, trainer.system.parameters()))
+
+
+def test_head_only_mel(data, tmp_path):
+    trainer = Trainer(arguments(data, tmp_path / "run", "--head-only-mel"), log=lambda _: None)
+    body = trainer.system.model.encoder.blocks[0].expand.weight.detach().clone()
+    for _ in range(2):
+        assert np.isfinite(trainer.train_step()["loss"])
+    assert torch.equal(body, trainer.system.model.encoder.blocks[0].expand.weight)
+    # The full run starts from the head trained here.
+    trainer.save()
+    saved = sorted((tmp_path / "run").glob("checkpoint-*.pt"))[-1]
+    joint = Trainer(arguments(data, tmp_path / "joint", "--init-from", str(saved)), log=lambda _: None)
+    assert torch.equal(joint.system.model.head.out.weight, trainer.system.model.head.out.weight)
+
+
+def test_resume_continues_exactly(data, tmp_path):
+    out = tmp_path / "run"
+    unbroken = Trainer(arguments(data, out), log=lambda _: None)
+    for _ in range(3):
+        unbroken.train_step()
+    unbroken.save()
+    # Validation and samples do not move the random state.
+    unbroken.validate()
+    unbroken.samples()
+    expected = [unbroken.train_step() for _ in range(2)]
+    resumed = Trainer(arguments(data, out), log=lambda _: None)
+    assert resumed.step == 3 and resumed.resumed_from == "checkpoint-00000003.pt"
+    got = [resumed.train_step() for _ in range(2)]
+    assert got == expected
+    for a, b in zip(unbroken.system.state_dict().values(), resumed.system.state_dict().values()):
+        assert torch.equal(a, b)
+    for a, b in zip(unbroken.critics.state_dict().values(), resumed.critics.state_dict().values()):
+        assert torch.equal(a, b)
+
+
+def test_keeps_the_last_two_and_refuses_a_changed_recipe(data, tmp_path):
+    out = tmp_path / "run"
+    trainer = Trainer(arguments(data, out), log=lambda _: None)
+    for _ in range(3):
+        trainer.train_step()
+        trainer.save()
+    assert [p.name for p in sorted(out.glob("checkpoint-*.pt"))] == ["checkpoint-00000002.pt", "checkpoint-00000003.pt"]
+    assert not list(out.glob("*.tmp"))
+    with pytest.raises(ValueError, match="recipe changed"):
+        Trainer(arguments(data, out, "--learning-rate", "1e-3"), log=lambda _: None)
+
+
+def test_run_stops_at_the_steps_and_checks_the_export(data, tmp_path):
+    out = tmp_path / "run"
+    args = arguments(data, out, "--sample-every", "2", "--eval-every", "2", "--log-every", "1")
+    args.steps, args.export_check = 2, True
+    assert Trainer(args, log=lambda _: None).run() == 0
+    records = [json.loads(line) for line in (out / "metrics.jsonl").read_text().splitlines()]
+    check = next(r for r in records if "export_max_abs_diff" in r)
+    assert check["export_durations_equal"] and check["export_max_abs_diff"] < 1e-4
+    assert (out / "checkpoint-00000002.pt").exists() and list((out / "samples" / "step-00000002").glob("*.wav"))

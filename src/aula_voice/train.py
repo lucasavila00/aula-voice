@@ -35,6 +35,7 @@ import signal
 import sys
 import tempfile
 import time
+import warnings
 from collections import defaultdict
 from pathlib import Path
 
@@ -384,8 +385,11 @@ class Trainer:
             if self.nonfinite > 20:
                 raise FloatingPointError("more than 20 steps in a row with inf or NaN gradients")
         self.scaler.update()
-        self.scheduler.step()
-        self.critic_scheduler.step()
+        with warnings.catch_warnings():
+            # The critics' schedule moves on every step, also before the adversarial phase.
+            warnings.filterwarnings("ignore", message="Detected call of `lr_scheduler.step()`")
+            self.scheduler.step()
+            self.critic_scheduler.step()
         self.step += 1
         values = {k: float(v.detach()) for k, v in metrics.items()}
         return {**values, "loss": float(loss.detach()), "grad_norm": float(grad),
@@ -458,7 +462,8 @@ class Trainer:
         model = copy.deepcopy(self.system.model).float().cpu().eval()
         clips = self.validation_set
         worst, same = 0.0, True
-        with self.rng_fork(), tempfile.TemporaryDirectory() as folder:
+        with self.rng_fork(), tempfile.TemporaryDirectory() as folder, warnings.catch_warnings():
+            warnings.simplefilter("ignore")
             path = Path(folder) / "student.onnx"
             export(model, path)
             session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
