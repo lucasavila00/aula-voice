@@ -91,7 +91,8 @@ class Clips:
                     raise ValueError(f"{row['id']}: the audio is not {frames} frames of {config.hop} samples")
                 if not 0 < tokens <= config.max_tokens or not 0 < frames <= config.max_frames:
                     raise ValueError(f"{row['id']}: outside the model's limits")
-                self.rows.append({"shard": number, **{k: row[k] for k in ("id", "text", "audio", "tokens", "frames")}})
+                self.rows.append({"shard": number, "speed": float(row.get("speed", 1.0)),
+                                  **{k: row[k] for k in ("id", "text", "audio", "tokens", "frames")}})
         self.lengths = [r["frames"][1] - r["frames"][0] for r in self.rows]
         # What the data is: a resumed run must read the same clips.
         self.fingerprint = hashlib.sha256(
@@ -123,6 +124,8 @@ class Clips:
             "tokens": torch.from_numpy(ids),
             "durations": torch.from_numpy(durations),
             "speaker": 0,
+            # Kokoro's speed for this clip: its durations are about the speed-1 durations / speed.
+            "speed": row["speed"],
             "wave": wave,
             # Continuous log pitch, voiced flag, normalized log energy.
             "prosody": torch.stack((pitch, voiced, (labels[:, 2] - c.energy_mean) / c.energy_scale), dim=-1),
@@ -136,6 +139,7 @@ def collate(items, device="cpu"):
     batch["token_lengths"] = torch.tensor([x["tokens"].numel() for x in items], device=device)
     batch["frame_lengths"] = torch.tensor([x["prosody"].shape[0] for x in items], device=device)
     batch["speakers"] = torch.tensor([x["speaker"] for x in items], device=device)
+    batch["speeds"] = torch.tensor([float(x.get("speed", 1.0)) for x in items], device=device)
     return batch
 
 

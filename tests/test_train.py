@@ -8,7 +8,7 @@ import pytest
 import torch
 
 from aula_voice.data.build import AUDIO, to_pcm
-from aula_voice.dataset import Clips
+from aula_voice.dataset import Clips, collate
 from aula_voice.train import Trainer, parser
 
 HOP = AUDIO["hop"]
@@ -31,7 +31,7 @@ def fake_data(root, clips=6, seed=0):
         voiced = (rng.uniform(size=frames) > 0.3).astype(np.float32)
         prosody = np.stack((voiced * rng.normal(0, 0.1, frames), voiced, rng.normal(-4, 1, frames)), -1)
         row = {"id": f"fake-{n}", "text": f"Fake clip {n}.", "kept": True, "split": "validation" if n == 0 else "train",
-               "seconds": len(t) / AUDIO["sample_rate"], "speed": 1.0}
+               "seconds": len(t) / AUDIO["sample_rate"], "speed": 0.9 if n == 2 else 1.0}
         for name, size in (("audio", len(audio)), ("tokens", tokens), ("frames", frames)):
             row[name] = [at[name], at[name] + size]
             at[name] += size
@@ -171,3 +171,24 @@ def test_milestones_are_kept(data, tmp_path):
     assert sorted(p.name for p in out.glob("milestone-*.pt")) == [
         "milestone-00000001.pt", "milestone-00000002.pt", "milestone-00000004.pt"]
     assert [p.name for p in out.glob("checkpoint-*.pt")] == ["checkpoint-00000004.pt"]
+
+
+def test_duration_loss_targets_speed_one(data, tmp_path):
+    from aula_voice.train import masked_mean
+
+    trainer = Trainer(arguments(data, tmp_path / "run"), log=lambda _: None)
+    clips = trainer.train_set
+    assert [r["speed"] for r in clips.rows] == [1.0, 0.9, 1.0, 1.0, 1.0]  # clip 0 is validation
+    batch = collate([clips[0], clips[1]])
+    assert batch["speeds"].tolist() == pytest.approx([1.0, 0.9])
+    system = trainer.system
+    system.eval()
+    with torch.no_grad():
+        _, terms, _ = system.objective(batch, 1.0)
+        m = system.model
+        hidden, mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+        output = m.duration(hidden, mask)[..., 0].float()
+    target = torch.log1p(batch["durations"].float() * torch.tensor([[1.0], [0.9]]))
+    assert terms["duration"].item() == pytest.approx(masked_mean((output - target).square(), mask).item(), rel=1e-5)
+    wrong = torch.log1p(batch["durations"].float())
+    assert terms["duration"].item() != pytest.approx(masked_mean((output - wrong).square(), mask).item(), rel=1e-5)

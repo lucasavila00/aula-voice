@@ -59,9 +59,8 @@ def test_test_set_filter():
 
 def test_speed_and_split_rules_are_fixed():
     rows = [{"id": f"t{i}", "text": f"Sentence number {i}."} for i in range(4000)]
-    slow = [r["id"] for r in rows if speed_of(r) == 0.9]
-    assert 0.08 < len(slow) / len(rows) < 0.12
-    assert slow[:5] == [r["id"] for r in rows if speed_of(r) == 0.9][:5]
+    # The speed comes only from the text list: no random slow clips.
+    assert {speed_of(r) for r in rows} == {1.0}
     assert speed_of({"id": "t0", "speed": 0.9}) == 0.9
     validation = sum(split_of(r["text"]) == "validation" for r in rows)
     assert 0.02 < validation / len(rows) < 0.04
@@ -112,7 +111,9 @@ class FakeTools(Tools):
         return (0.3 * np.sin(2 * np.pi * 200 * t)).astype(np.float32), frames
 
     def screen(self, waves, texts):
-        return [(t, 0.5 if "garble" in t else 0.0) for t in texts]
+        return [
+            (t, {"words": 10, "errors": 5 if "garble" in t else 0, "raw_words": 10, "raw_errors": 0}) for t in texts
+        ]
 
     def prosody(self, audio, frames):
         future = concurrent.futures.Future()
@@ -136,7 +137,7 @@ TEXTS = [
 
 def write_texts(path):
     path.write_text(
-        "".join(json.dumps({"id": f"t{i}", "text": t, "source": "test"}) + "\n" for i, t in enumerate(TEXTS))
+        "".join(json.dumps({"id": f"t{i}", "text": t, "source": "ab"[i % 2]}) + "\n" for i, t in enumerate(TEXTS))
     )
     return path
 
@@ -161,6 +162,9 @@ def test_ensure_makes_only_missing_shards(tmp_path):
     first = make(tmp_path, tools, 0.0035)  # about 12.6 s: two shards
     assert first["shards"] == 2 and first["made_now"] == 2 and first["complete"]
     assert first["refused"] == {"repeat": 1, "test set": 1, "wer": 1}
+    # Source a: 4 texts, one Whisper refusal (the repeat does not count): above 10%.
+    assert first["by_source"]["a"] == {"texts": 4, "refused": {"repeat": 1, "wer": 1}, "share": 0.25, "alarm": True}
+    assert first["by_source"]["b"]["share"] == 0 and not first["by_source"]["b"]["alarm"]
     spoken = len(tools.spoken)
     again = make(tmp_path, tools, 0.0035)
     assert again["made_now"] == 0 and len(tools.spoken) == spoken
@@ -195,3 +199,29 @@ def test_pcm_clips_and_rounds():
     pcm = to_pcm(np.array([-1.5, -1.0, 0.0, 0.5, 1.0, 2.0], np.float32))
     assert pcm.dtype == np.int16 and pcm.tolist() == [-32767, -32767, 0, 16384, 32767, 32767]
     assert np.array_equal(to_pcm(from_pcm(pcm)), pcm)
+
+
+def test_comparison_fixes():
+    from transformers.models.whisper.english_normalizer import EnglishTextNormalizer
+
+    from aula_voice.data.screen import Normalizer, join_letters, refused
+
+    n = Normalizer(EnglishTextNormalizer({}))
+    # Brackets: Whisper's normalizer deletes the words between them; the fixed comparison keeps them.
+    text = "The file (a small one) loads now."
+    heard = "The file, a small one, loads now."
+    assert n.raw(text) == ["the", "file", "loads", "now"]
+    assert n.compare(text, heard)["errors"] == 0
+    # Spelled letters, on both sides.
+    assert join_letters(["dot", "s", "v", "g", "a", "file"]) == ["dot", "svga", "file"]
+    assert n.compare("It writes a dot s v g file.", "It writes a .SVG file.")["errors"] == 0
+    assert n.compare("Sound up to 12 kHz.", "Sound up to 12 k h z.")["errors"] == 0
+    assert n.compare("Open index.ts now.", "Open index dot t s now.")["errors"] == 0
+    # A known name, only when the text holds it.
+    assert n.compare("Run aula check first.", "Run Aller check first.")["errors"] == 0
+    assert n.compare("Run the check first.", "Run Aller check first.")["errors"] == 1
+    raw = n.compare("Run aula check first.", "Run Aller check first.")
+    assert raw["raw_errors"] == 1 and raw["raw_words"] == 4
+    # The rule: 15%, and one error is allowed in fewer than 7 words.
+    assert not refused(1, 6) and refused(2, 6) and refused(1, 2) is False
+    assert not refused(3, 20) and refused(4, 20) and refused(2, 7)

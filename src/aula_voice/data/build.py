@@ -6,16 +6,17 @@ missing or incomplete, and returns the manifest. It is safe to stop at any momen
 again: a shard counts only when its `done.json` is there, and `done.json` is written last.
 
 The text list is JSONL, one object per line: `id` (unique), `text`, `source`, and an optional
-`speed`. Without `speed`, a seeded rule puts 10% of the clips at 0.9 (the speed of headings). The
-list is cut into shards of `shard_size` texts, in order. Shard k always holds the same texts, so a
+`speed`. Without `speed`, the speed is 1 (aula uses 0.9 only for headings, and the text list marks
+them). The list is cut into shards of `shard_size` texts, in order. Shard k always holds the same texts, so a
 smaller `hours` gives a prefix of a larger one, and a later call with more hours adds shards.
 
 For each text of a shard, in order:
 1. refuse it if it is a repeat of a text before it in the list, or too close to the test set
    (the cues of aula's `projects/`);
 2. phonemize it as aula does, and tokenize it with Kokoro's table (at most 510 tokens);
-3. run Kokoro: the audio and each token's duration; refuse clips outside 2-15 s;
-4. screen it with Whisper: refuse it above 15% word error rate;
+3. run Kokoro: the audio and each token's duration; refuse clips outside 1-15 s;
+4. screen it with Whisper: refuse it above 15% word error rate, after the fixed comparison of
+   screen.py (one error is allowed in a text of fewer than 7 words);
 5. label it: pitch, voicing and energy at hop 300.
 
 A shard is a folder `shards/<k>` with:
@@ -63,13 +64,13 @@ import numpy as np
 from ..config import Config
 from ..text import phonemize, tokenize
 from . import pins
+from .screen import MAX_WER, NORMALIZATION, SHORT_WORDS, refused
 from .testset import TestSet, normalize
 
 SEED = 20261201
 SLOW_SPEED = 0.9
-SLOW_SHARE = 0.10
+SLOW_SHARE = 0.0  # the speed comes only from the text list
 VALIDATION_SHARE = 0.03
-MAX_WER = 0.15
 SHARD_SIZE = 256
 FORMAT = 2  # 2: audio as 16-bit PCM (1 was float32)
 _c = Config()
@@ -154,6 +155,8 @@ def settings(min_seconds: float, max_seconds: float, shard_size: int) -> dict:
         "slow_share": SLOW_SHARE,
         "validation_share": VALIDATION_SHARE,
         "max_wer": MAX_WER,
+        "short_words": SHORT_WORDS,
+        "normalization": NORMALIZATION,
         "min_seconds": min_seconds,
         "max_seconds": max_seconds,
         "shard_size": shard_size,
@@ -188,7 +191,7 @@ class Tools:
             self._kokoro = Kokoro(self.kokoro_dir, self.device)
         return self._kokoro(ids, speed)
 
-    def screen(self, waves: list[np.ndarray], texts: list[str]) -> list[tuple[str, float]]:
+    def screen(self, waves: list[np.ndarray], texts: list[str]) -> list[tuple[str, dict]]:
         if self._whisper is None:
             from .screen import Whisper
 
@@ -254,9 +257,12 @@ def make_shard(
         heard = tools.screen([w[1] for w in waiting], [w[0]["text"] for w in waiting])
         stats["whisper_s"] += time.time() - t
         stats["whisper_audio_s"] += sum(w[0]["seconds"] for w in waiting)
-        for item, (transcript, wer) in zip(waiting, heard):
-            item[0].update(heard=transcript, wer=round(wer, 4))
-            if wer > MAX_WER:
+        for item, (transcript, compared) in zip(waiting, heard):
+            errors, words = compared["errors"], compared["words"]
+            wer = errors / max(words, 1)
+            raw = compared["raw_errors"] / max(compared["raw_words"], 1)
+            item[0].update(heard=transcript, wer=round(wer, 4), errors=errors, words=words, raw_wer=round(raw, 4))
+            if refused(errors, words):
                 item[0]["reason"] = f"wer: {wer:.3f}"
                 item[4].cancel()
         waiting.clear()
@@ -353,7 +359,8 @@ def make_shard(
         "texts": len(records),
         "kept": len(kept),
         "seconds": round(sum(r["seconds"] for r in kept), 3),
-        "refused": dict(Counter(r["reason"].split(":")[0] for r in records if not r["kept"])),
+        "refused": dict(Counter(reason_of(r) for r in records if not r["kept"])),
+        "by_source": by_source(records),
         "testset_sha256": testset.origin["sha256"],
         "device": tools.device,
         "gpu": tools.gpu,
@@ -384,7 +391,7 @@ def ensure(
     kokoro_dir: Path = Path("data/kokoro"),
     device: str = "cuda",
     shard_size: int = SHARD_SIZE,
-    min_seconds: float = 2.0,
+    min_seconds: float = 1.0,
     max_seconds: float = 15.0,
     workers: int | None = None,
     batch: int = 32,
@@ -414,13 +421,64 @@ def ensure(
                 done = make_shard(directory, number, part, earlier, testset, tools, made, texts_sha, log)
                 made_now += 1
             shards.append((number, directory, done))
+            if made_now:
+                log(source_report([d for _, _, d in shards]))
             total += kept_seconds(directory, testset)
     finally:
         if own_tools:
             tools.close()
     manifest = write_manifest(out, shards, goal, made, testset, made_now)
     log(json.dumps({k: manifest[k] for k in ("hours", "complete", "shards", "made_now", "clips", "refused")}))
+    log(source_report([d for _, _, d in shards]))
     return manifest
+
+
+def reason_of(record: dict) -> str:
+    return record["reason"].split(":")[0]
+
+
+def by_source(records: list[dict]) -> dict:
+    """For each source: its texts, and its refusals by reason."""
+    out = {}
+    for record in records:
+        source = out.setdefault(str(record.get("source")), {"texts": 0, "refused": {}})
+        source["texts"] += 1
+        if not record["kept"]:
+            reason = reason_of(record)
+            source["refused"][reason] = source["refused"].get(reason, 0) + 1
+    return out
+
+
+# Above this share of refusals (Whisper or length) for a source, look at the source before going on.
+SOURCE_ALARM = 0.10
+
+
+def sources(dones: list[dict]) -> dict:
+    """The refusals per source over these shards. `refused` counts Whisper and length refusals (the
+    ones that say Kokoro or the screen failed); repeats and the test set are left out."""
+    total = {}
+    for done in dones:
+        for name, part in done.get("by_source", {}).items():
+            row = total.setdefault(name, {"texts": 0, "refused": {}})
+            row["texts"] += part["texts"]
+            for reason, count in part["refused"].items():
+                row["refused"][reason] = row["refused"].get(reason, 0) + count
+    for row in total.values():
+        bad = sum(row["refused"].get(reason, 0) for reason in ("wer", "length", "tokens"))
+        row["share"] = round(bad / max(row["texts"], 1), 4)
+        row["alarm"] = row["share"] > SOURCE_ALARM
+    return total
+
+
+def source_report(dones: list[dict]) -> str:
+    """One line for the log: the refusals per source so far, and the sources above 10%."""
+    table = sources(dones)
+    return json.dumps(
+        {
+            "refused_by_source": {k: [v["share"], v["texts"]] for k, v in sorted(table.items())},
+            "above_10_percent": sorted(k for k, v in table.items() if v["alarm"]),
+        }
+    )
 
 
 def read_rows(directory: Path) -> list[dict]:
@@ -465,6 +523,7 @@ def write_manifest(out: Path, shards: list, goal: float, made: dict, testset: Te
         "hours_by_split": {k: round(v, 4) for k, v in hours.items()},
         "slow_clips": slow,
         "refused": dict(refused),
+        "by_source": sources([d for _, _, d in shards]),
         "excluded_ids": excluded,
         "throughput": {
             "note": "seconds of audio per second of work, over the shards of the slice",

@@ -28,18 +28,22 @@ import subprocess
 from pathlib import Path
 
 from ..data.pins import WHISPER_REPO, WHISPER_REVISION
+from ..data.screen import NORMALIZATION
 from .cues import aula_commit, load_cues, read_cues, spread, write_atomic, write_cues
 from .systems import KokoroLabels, TinyVocaFrontend, parse_system, synthesize
 
 # The word error rate gate (the owner's rule): run 1's rate is at most Kokoro's plus 0.5 points,
-# measured the same way on the same cues. The rate is the screen's, unless --gate-rate joined.
+# measured the same way on the same cues. The rate is the fixed one (the data screen's comparison,
+# aula_voice.data.screen), unless --gate-rate says another. The raw rate is always in the report.
 GATE_MARGIN = 0.005
-RATES = {"screen": "wer", "joined": "wer_joined"}
+RATES = {"fixed": "wer", "raw": "wer_raw", "joined": "wer_joined"}
+LABELS = {"fixed": "the fixed rate", "raw": "the raw rate",
+          "joined": "the fixed rate with compounds joined"}
 
 
-def wer_gate(systems: dict, system: str, reference: str | None, rate: str = "screen") -> dict:
+def wer_gate(systems: dict, system: str, reference: str | None, rate: str = "fixed") -> dict:
     """The WER gate of `system` against `reference` (Kokoro), on the rate `rate`, with the other
-    rate for information."""
+    rates for information."""
     out = {"reference": reference, "rate": rate, "margin": GATE_MARGIN}
     for name, key in RATES.items():
         own = systems[system]["wer"][key]
@@ -68,7 +72,8 @@ def report(r: dict) -> str:
         f"- Date: {r['date']}. aula-voice commit: `{r['commit']}`.",
         f"- Test set: {r['testset']['cues']} of {r['testset']['all_cues']} cues of aula's `projects/` "
         f"(aula commit `{r['testset']['aula_commit']}`).",
-        f"- Whisper: `{r['whisper']}`, greedy, Whisper's English normalizer (the data screen's).",
+        f"- Whisper: `{r['whisper']}`, greedy. Comparison: the data screen's, version "
+        f"`{r.get('normalization', '-')}` (fixed), and Whisper's English normalizer alone (raw).",
         "",
         "## Systems",
         "",
@@ -82,14 +87,17 @@ def report(r: dict) -> str:
             fp16 = f"failed: {size['fp16_error'][:80]}"
         lines.append(f"| {name} | `{s['spec']}` | `{s['sha256'][:12]}` | {size.get('fp32_mb', 0):.1f} MB | {fp16} |")
     lines += ["", "## Word error rate", "",
-              "Errors over all the words of the cues. \"Screen\" is the data screen's rate. \"Compounds joined\" "
-              "first joins two words that make one word of the other text (\"type script\" and \"typescript\"). "
-              "The gate: run 1's rate is at most Kokoro's plus 0.5 points (see Gate).", "",
-              "| System | WER (screen) | WER (compounds joined) | Errors | Words | Cues with errors | Audio |",
-              "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+              "Errors over all the words of the cues. \"Fixed\" is the data screen's comparison (brackets, "
+              "spelled letters, file dots and names fixed). \"Raw\" is Whisper's English normalizer alone. "
+              "\"Compounds joined\" also joins two words that make one word of the other text "
+              "(\"type script\" and \"typescript\"). The gate: run 1's fixed rate is at most Kokoro's plus "
+              "0.5 points (see Gate).", "",
+              "| System | WER (fixed) | WER (raw) | WER (compounds joined) | Errors | Words | Cues with errors | Audio |",
+              "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for name, s in r["systems"].items():
         w = s["wer"]
-        lines.append(f"| {name} | {percent(w['wer'], 2)} | {percent(w['wer_joined'], 2)} | {w['errors']} | {w['words']} | "
+        lines.append(f"| {name} | {percent(w['wer'], 2)} | {percent(w.get('wer_raw'), 2)} | "
+                     f"{percent(w['wer_joined'], 2)} | {w['errors']} | {w['words']} | "
                      f"{w['cues_with_errors']} of {len(w['cues'])} | {s['audio_seconds'] / 60:.1f} min |")
     for name, s in r["systems"].items():
         worst = sorted(s["wer"]["cues"].items(), key=lambda kv: -kv[1]["errors"] / max(kv[1]["words"], 1))[:5]
@@ -122,8 +130,8 @@ def report(r: dict) -> str:
     gate = r.get("gate")
     if gate:
         w = gate["wer"]
-        used, other = w["rate"], "joined" if w["rate"] == "screen" else "screen"
-        label = {"screen": "the screen's rate", "joined": "the rate with compounds joined"}
+        used = w["rate"]
+        label = LABELS
 
         def line(name):
             row = w[name]
@@ -136,7 +144,7 @@ def report(r: dict) -> str:
         lines += ["", "## Gate", "", f"For `{gate['system']}`. The word error rate rule uses {label[used]}.", "",
                   f"- [{'x' if w['pass'] else ' '}] Word error rate at most Kokoro's plus "
                   f"{100 * w['margin']:.1f} points: {line(used)}.",
-                  f"  - For information, {label[other]}: {line(other)}.",
+                  *[f"  - For information, {label[other]}: {line(other)}." for other in RATES if other != used],
                   f"- [ ] Clearly better than `{gate['against']}` in the blind test (the owner scores the answers).",
                   f"- [ ] Speed acceptable to the owner: {gate['speed']}.",
                   "- [ ] The owner listens and confirms."]
@@ -166,8 +174,8 @@ def main():
     parser.add_argument("--gate", help="the system that must pass the gate (default: run1, if there is one)")
     parser.add_argument("--gate-against", default=None, help="the system it must beat (default: the speed baseline)")
     parser.add_argument("--gate-reference", help="the WER reference (default: the kokoro system)")
-    parser.add_argument("--gate-rate", choices=tuple(RATES), default="screen",
-                        help="the WER the gate uses: the screen's (default) or with compounds joined")
+    parser.add_argument("--gate-rate", choices=tuple(RATES), default="fixed",
+                        help="the WER the gate uses: fixed (the default, the screen's comparison), raw or joined")
     args = parser.parse_args()
 
     systems = [parse_system(s) for s in args.systems]
@@ -193,7 +201,7 @@ def main():
         tiny.prepare(cues)
 
     result = {"date": datetime.datetime.now().isoformat(timespec="seconds"), "commit": git_commit(),
-              "whisper": f"{WHISPER_REPO}@{WHISPER_REVISION}",
+              "whisper": f"{WHISPER_REPO}@{WHISPER_REVISION}", "normalization": NORMALIZATION,
               "testset": {"cues": len(cues), "all_cues": len(all_cues), "aula_commit": commit,
                           "ids": [c["id"] for c in cues]},
               "systems": {}}
