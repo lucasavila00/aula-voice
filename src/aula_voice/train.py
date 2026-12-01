@@ -387,7 +387,7 @@ class Trainer:
         self.scaler.update()
         with warnings.catch_warnings():
             # The critics' schedule moves on every step, also before the adversarial phase.
-            warnings.filterwarnings("ignore", message="Detected call of `lr_scheduler.step()`")
+            warnings.filterwarnings("ignore", message="Detected call of")
             self.scheduler.step()
             self.critic_scheduler.step()
         self.step += 1
