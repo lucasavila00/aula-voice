@@ -108,7 +108,7 @@ def main():
     train = Counter()
     for row in rows:
         phonemes = phonemize(row["text"])
-        seconds[row["source"]].append(estimate_seconds(len(tokenize(phonemes))))
+        seconds[row["source"]].append(estimate_seconds(len(tokenize(phonemes))) / row.get("speed", 1.0))
         train.update(diphones(phonemes))
     total = sum(sum(v) for v in seconds.values())
     result["clips"] = len(rows)
@@ -123,7 +123,7 @@ def main():
         }
         for s, v in sorted(seconds.items())
     }
-    edges = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    edges = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     every = [x for v in seconds.values() for x in v]
     result["length_edges_s"] = edges
     result["length_histogram"] = histogram(every, edges).tolist()

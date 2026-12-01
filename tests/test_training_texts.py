@@ -7,7 +7,23 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from text_templates import templates  # noqa: E402
-from training_texts import MAX_SECONDS, MIN_SECONDS, PROSE, markdown_paragraphs, pack, seconds  # noqa: E402
+from training_texts import (  # noqa: E402
+    HEADING_COUNT,
+    MAX_SECONDS,
+    MIN_SECONDS,
+    PROSE,
+    headings,
+    markdown_paragraphs,
+    pack,
+    seconds,
+)
+
+
+def test_headings_are_short_and_different():
+    rows = headings(random.Random(0))
+    assert len(rows) >= HEADING_COUNT
+    assert len({r.lower() for r in rows}) == len(rows)
+    assert all(2 <= len(r.split()) <= 6 and r[-1] in ".?!" for r in rows)
 
 
 def test_templates_are_the_same_for_a_seed_and_all_different():

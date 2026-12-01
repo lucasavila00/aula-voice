@@ -6,25 +6,27 @@ The list is the same on each run: it comes only from pinned inputs and fixed see
 
 | Source | Share of the speech | Input | License |
 | --- | --- | --- | --- |
-| aula-style prose | 40% | `texts/aula_style.txt` (written for this repository by an LLM, Claude) and the text of aula's `docs/` and `examples/`, at the pinned aula commit | Apache-2.0 (this repository); aula is MIT |
+| aula-style prose | 40% | `texts/aula_style.txt` and `texts/headings.txt` (written for this repository by an LLM, Claude) and the text of aula's `docs/` and `examples/`, at the pinned aula commit | Apache-2.0 (this repository); aula is MIT |
 | LibriTTS-R transcripts | 30% | `mythicinfinity/libritts_r` at a pinned revision, some shards, only the text columns | CC BY 4.0 |
 | Common Voice sentences | 20% | the English `sentence-collector.txt` at a pinned commit, sentences joined into clips | CC0 |
 | Templates | 10% | `scripts/text_templates.py`, with a seed | Apache-2.0 (this repository) |
 
 The shares are of the estimated speech time, not of the clip count. A clip's length is estimated from
 its Kokoro token count (`estimate_seconds`, fitted on Kokoro `bf_emma` on the CPU). Each clip is
-estimated at 2.5-14 s, inside the pipeline's 2-15 s. The list holds `HOURS` of estimated speech: more
-than the 25 h goal, because the pipeline refuses some clips (Whisper, length) and stops at 25 h.
+estimated at 2.5-14 s, inside the pipeline's limits; a heading clip is 1 s or more. The list holds
+`HOURS` of estimated speech: more than the 25 h goal, because the pipeline refuses some clips
+(Whisper, length) and stops at 25 h.
 
-No row has `speed`: the pipeline's seeded rule puts 10% of the clips at 0.9.
+Only the heading rows have `speed` (0.9, the speed at which aula speaks headings). The other rows
+are at speed 1.
 
 The rows are shuffled with a seed, so each prefix of the list (each set of shards) has the same mix.
 Texts too close to the cues of aula's `projects/` (the test set) are left out here too, with the
 pipeline's own rule.
 
-The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The first list
-(aula at the pinned commit) has 15,271 texts, about 27.5 h, and SHA-256
-d34965c2b21f1be6bc320c193780208d8b196ed80ee8694a0d12e60e16e3191d. The length estimate uses eSpeak NG
+The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The list
+(aula at the pinned commit) has 14,848 texts, about 27.5 h, and SHA-256
+ee6cc9462341d7f0c0adeb87a2ed5611ffda8419a27d11e8faccd556b204d382. The length estimate uses eSpeak NG
 through the locked `espeakng-loader`, so another eSpeak NG version can change the clips.
 """
 
@@ -50,9 +52,16 @@ SHARES = {"aula-style": 0.40, "libritts-r": 0.30, "common-voice": 0.20, "templat
 MIN_SECONDS = 2.5
 MAX_SECONDS = 14.0
 SPLIT_SHARE = 0.5
+LONG_SHARE = 0.25
+LONG_TARGET = (9.0, 13.5)
+# Headings: one per clip, at the speed aula speaks them. The pipeline keeps clips of 1 s or more.
+HEADING_SPEED = 0.9
+HEADING_MIN_SECONDS = 1.0
+HEADING_COUNT = 700
 
 ROOT = Path(__file__).resolve().parent.parent
 PROSE = ROOT / "texts" / "aula_style.txt"
+HEADINGS = ROOT / "texts" / "headings.txt"
 
 # aula: its docs and examples are the owner's own text (MIT). Its `projects/` are the test set.
 AULA_COMMIT = "290347a86692ac69e0370aba99235c175128953a"
@@ -131,13 +140,42 @@ def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SEC
 def llm_prose(rng: random.Random) -> list[str]:
     """`texts/aula_style.txt`: one paragraph per line; `#` lines are batch names. A paragraph is one
     clip if its length fits, else it is cut at sentences. Short paragraphs join the next one.
-    `SPLIT_SHARE` of the paragraphs with more than one sentence are cut into shorter clips, so the
-    clips are of many lengths and the mean length is near the goal (25 h in about 20,000 clips)."""
-    clips, short = [], []
+
+    aula's paragraph cues are mostly 10-16 s, so at `LONG_SHARE` of the lines a long clip starts: that
+    line and the next lines of the same batch (the same topic), joined up to a length drawn in
+    `LONG_TARGET`. Of the other paragraphs with more than one sentence, `SPLIT_SHARE` are cut into
+    short clips, so the clips are of many lengths."""
+    batches: list[list[str]] = [[]]
     for line in PROSE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
-        if not line or line.startswith("#"):
-            continue
+        if line.startswith("#"):
+            batches.append([])
+        elif line:
+            batches[-1].append(line)
+    clips = []
+    for lines in batches:
+        clips.extend(prose_clips(lines, rng))
+    return clips
+
+
+def prose_clips(lines: list[str], rng: random.Random) -> list[str]:
+    clips, short = [], []
+    at = 0
+    while at < len(lines):
+        if rng.random() < LONG_SHARE:
+            goal = rng.uniform(*LONG_TARGET)
+            end = at + 1
+            while end < len(lines) and seconds(" ".join(lines[at:end])) < goal:
+                if seconds(" ".join(lines[at : end + 1])) > MAX_SECONDS:
+                    break
+                end += 1
+            joined = " ".join(lines[at:end])
+            if end > at + 1 and LONG_TARGET[0] <= seconds(joined) <= MAX_SECONDS:
+                clips.append(joined)
+                at = end
+                continue
+        line = lines[at]
+        at += 1
         sentences = split_sentences(line)
         length = seconds(line)
         if length < MIN_SECONDS:
@@ -282,8 +320,18 @@ def common_voice(cache: Path, rng: random.Random) -> list[str]:
 # --- The list ---------------------------------------------------------------------------------------
 
 
-def take(clips: list[str], budget: float, seen: set[str], testset: TestSet, refused: Counter, source: str):
-    """Clips in order until `budget` seconds; repeats and test-set matches are skipped."""
+def take(
+    clips: list[str],
+    budget: float,
+    seen: set[str],
+    testset: TestSet,
+    refused: Counter,
+    source: str,
+    speed: float = 1.0,
+    low: float = MIN_SECONDS,
+):
+    """Clips in order until `budget` seconds; repeats, test-set matches and clips outside
+    `low`-`MAX_SECONDS` at `speed` are skipped."""
     out, total = [], 0.0
     for text in clips:
         if total >= budget:
@@ -295,14 +343,26 @@ def take(clips: list[str], budget: float, seen: set[str], testset: TestSet, refu
         if testset.match(text):
             refused[source + ": test set"] += 1
             continue
-        length = seconds(text)
-        if not MIN_SECONDS <= length <= MAX_SECONDS:
+        length = seconds(text) / speed
+        if not low <= length <= MAX_SECONDS:
             refused[source + ": length"] += 1
             continue
         seen.add(key)
         out.append(text)
         total += length
     return out, total
+
+
+def headings(rng: random.Random) -> list[str]:
+    """`texts/headings.txt`, one heading per line. A heading without a final mark gets a period, as
+    aula reads it. In a seeded order: the list takes the first `HEADING_COUNT`."""
+    out = []
+    for line in HEADINGS.read_text(encoding="utf-8").splitlines():
+        line = " ".join(line.split())
+        if line and not line.startswith("#"):
+            out.append(line if line[-1] in ".?!" else line + ".")
+    rng.shuffle(out)
+    return out
 
 
 def main():
@@ -318,16 +378,22 @@ def main():
     refused: Counter = Counter()
     rows, totals = [], {}
 
-    # The owner's text first, then the LLM prose: both are the "aula-style" share.
+    # The "aula-style" share: the headings (at the heading speed), the owner's text, then the LLM prose.
     docs, examples = aula_text(args.aula, random.Random(SEED))
     prose = llm_prose(random.Random(SEED + 1))
     random.Random(SEED + 2).shuffle(prose)
     budget = SHARES["aula-style"] * goal
-    for source, clips in (("aula-docs", docs), ("aula-examples", examples), ("aula-style", prose)):
-        kept, total = take(clips, budget, seen, testset, refused, source)
+    parts = (
+        ("aula-heading", headings(random.Random(SEED + 8))[:HEADING_COUNT], HEADING_SPEED, HEADING_MIN_SECONDS),
+        ("aula-docs", docs, 1.0, MIN_SECONDS),
+        ("aula-examples", examples, 1.0, MIN_SECONDS),
+        ("aula-style", prose, 1.0, MIN_SECONDS),
+    )
+    for source, clips, speed, low in parts:
+        kept, total = take(clips, budget, seen, testset, refused, source, speed, low)
         budget -= total
         totals[source] = total
-        rows += [(source, t) for t in kept]
+        rows += [(source, t, speed) for t in kept]
 
     sources = (
         ("libritts-r", lambda: libritts(cache, random.Random(SEED + 3))),
@@ -340,14 +406,17 @@ def main():
             random.Random(SEED + 6).shuffle(clips)
         kept, total = take(clips, SHARES[source] * goal, seen, testset, refused, source)
         totals[source] = total
-        rows += [(source, t) for t in kept]
+        rows += [(source, t, 1.0) for t in kept]
 
     random.Random(SEED + 7).shuffle(rows)
     numbers = Counter()
     lines = []
-    for source, text in rows:
+    for source, text, speed in rows:
         numbers[source] += 1
-        lines.append(json.dumps({"id": f"{source}-{numbers[source]:05d}", "source": source, "text": text}))
+        row = {"id": f"{source}-{numbers[source]:05d}", "source": source, "text": text}
+        if speed != 1.0:
+            row["speed"] = speed
+        lines.append(json.dumps(row))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     summary = {
