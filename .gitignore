@@ -6,10 +6,10 @@ __pycache__/
 .ruff_cache/
 
 # Data, runs and models: never in git (see AGENTS.md)
-data/
-runs/
-checkpoints/
-exports/
+/data/
+/runs/
+/checkpoints/
+/exports/
 *.wav
 *.flac
 *.mp3
