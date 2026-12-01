@@ -1,10 +1,11 @@
 """The data pipeline. See build.py.
 
-    uv run python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out data/set --hours 1
-    uv run python -m aula_voice.data verify --out data/set --count 50 --device cpu
+    uv run python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
+        --hours 25 --kokoro /content/kokoro
+    uv run python -m aula_voice.data verify --out <set> --count 50 --device cpu
 
-`verify` makes the first clips of a set again and compares their hashes: the labels (token ids
-and durations) and the audio.
+`build` calls `ensure`: it makes only the shards that are missing or incomplete. `verify` makes the
+first clips again and compares their hashes: the labels (token ids and durations) and the audio.
 """
 
 import argparse
@@ -12,47 +13,31 @@ import json
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 
 def verify(args):
     from ..text import tokenize
-    from .build import labels_sha256, sha256
-    from .kokoro import Kokoro
+    from .build import iter_clips, labels_sha256, sha256
 
-    rows = [
-        json.loads(line)
-        for split in ("train", "validation")
-        for line in (args.out / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()
-        if line
-    ]
-    rows = rows[: args.count]
     if args.device == "cuda":
         import torch  # noqa: F401
+    from .kokoro import Kokoro
+
     kokoro = Kokoro(args.kokoro, args.device)
-    same_labels = same_audio = 0
+    clips = same_labels = same_audio = 0
     worst = 0.0
-    for row in rows:
-        audio, frames = kokoro(tokenize(row["phonemes"]), row["speed"])
-        ids = [0, *tokenize(row["phonemes"]), 0]
-        same_labels += labels_sha256(ids, 2 * frames) == row["labels_sha256"]
+    for row, arrays in iter_clips(args.out):
+        if clips == args.count:
+            break
+        clips += 1
+        ids = tokenize(row["phonemes"])
+        audio, frames = kokoro(ids, row["speed"])
+        same_labels += labels_sha256([0, *ids, 0], 2 * frames) == row["labels_sha256"]
         same_audio += sha256(audio.tobytes()) == row["audio_sha256"]
-        stored, _ = sf.read(args.out / row["audio"], dtype="float32")
-        if len(stored) == len(audio):
-            worst = max(worst, float(np.abs(stored - audio).max()))
-        else:
-            worst = float("inf")
-    print(
-        json.dumps(
-            {
-                "device": args.device,
-                "clips": len(rows),
-                "same_labels": same_labels,
-                "same_audio": same_audio,
-                "max_abs_difference": worst,
-            }
-        )
-    )
+        stored = np.asarray(arrays["audio"])
+        worst = max(worst, float(np.abs(stored - audio).max()) if len(stored) == len(audio) else float("inf"))
+    result = {"device": args.device, "clips": clips, "same_labels": same_labels, "same_audio": same_audio}
+    print(json.dumps({**result, "max_abs_difference": worst}))
 
 
 def main():
@@ -60,15 +45,14 @@ def main():
         prog="python -m aula_voice.data", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    build = commands.add_parser("build", help="make (or continue) a data set")
+    build = commands.add_parser("build", help="make the missing shards of a data set (idempotent)")
     build.add_argument("--texts", type=Path, required=True, help="JSONL text list: id, text, source, optional speed")
     build.add_argument("--aula", type=Path, required=True, help="a clone of aula: its projects/ are the test set")
     build.add_argument("--out", type=Path, required=True)
-    build.add_argument("--hours", type=float, required=True, help="stop when the kept clips reach this many hours")
-    build.add_argument(
-        "--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files (downloaded if missing)"
-    )
+    build.add_argument("--hours", type=float, required=True, help="make shards until the kept clips reach this")
+    build.add_argument("--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files (downloaded)")
     build.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    build.add_argument("--shard-size", type=int, default=256, help="texts per shard")
     build.add_argument("--min-seconds", type=float, default=2.0)
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
@@ -80,9 +64,21 @@ def main():
     check.add_argument("--count", type=int, default=50)
     args = parser.parse_args()
     if args.command == "build":
-        from .build import build as run
+        from .build import ensure
 
-        run(args)
+        ensure(
+            args.out,
+            args.texts,
+            args.hours,
+            args.aula,
+            args.kokoro,
+            args.device,
+            args.shard_size,
+            args.min_seconds,
+            args.max_seconds,
+            args.workers,
+            args.batch,
+        )
     else:
         verify(args)
 

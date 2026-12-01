@@ -1,29 +1,44 @@
-"""Make the dataset: Kokoro `bf_emma` speech and its labels for each text of a text list.
+"""Make the data on demand: Kokoro `bf_emma` speech and its labels for each text of a text list.
 
-The input is a JSONL text list, one object per line: `id` (unique), `text`, `source`, and an
-optional `speed`. Without `speed`, a seeded rule puts 10% of the clips at 0.9 (the speed of
-headings). The list is read in order, and the build stops when the kept clips reach `--hours`. So
-a smaller `--hours` gives a prefix of a larger one, and a second run with a larger `--hours`
-continues the first one.
+`ensure(out, texts, hours, ...)` makes sure that `out` holds the first `hours` of kept clips. The
+training job calls it first. It reads what is already in `out`, makes only the shards that are
+missing or incomplete, and returns the manifest. It is safe to stop at any moment and to call
+again: a shard counts only when its `done.json` is there, and `done.json` is written last.
 
-For each text, in order:
-1. refuse it if it is too close to the test set (aula's `projects/` cues) or a repeat of a text before it;
+The text list is JSONL, one object per line: `id` (unique), `text`, `source`, and an optional
+`speed`. Without `speed`, a seeded rule puts 10% of the clips at 0.9 (the speed of headings). The
+list is cut into shards of `shard_size` texts, in order. Shard k always holds the same texts, so a
+smaller `hours` gives a prefix of a larger one, and a later call with more hours adds shards.
+
+For each text of a shard, in order:
+1. refuse it if it is a repeat of a text before it in the list, or too close to the test set
+   (the cues of aula's `projects/`);
 2. phonemize it as aula does, and tokenize it with Kokoro's table (at most 510 tokens);
 3. run Kokoro: the audio and each token's duration; refuse clips outside 2-15 s;
 4. screen it with Whisper: refuse it above 15% word error rate;
 5. label it: pitch, voicing and energy at hop 300.
 
-Output (in `--out`):
-    clips/<id>.wav      the audio, 24 kHz, 32-bit float
-    labels/<id>.npz     ids (with the pads), durations (student frames, 300 samples), prosody (frames, 3)
-    journal.jsonl       one record per text, kept or refused, with the reason (the resume point)
-    train.jsonl, validation.jsonl   the kept clips of the slice
-    manifest.json       the settings, the pins, the counts, the throughput
+A shard is a folder `shards/<k>` with:
+    rows.jsonl      one row per text: kept or refused (with the reason); a kept row has its split,
+                    phonemes, speed, Whisper transcript and word error rate, its spans in the
+                    arrays below, and its hashes
+    audio.npy       float32, 24 kHz: the kept clips one after the other (row: `audio` [start, end))
+    ids.npy         int16: Kokoro token ids, with the pad 0 at both ends (row: `tokens`)
+    durations.npy   int16: each token's duration in student frames of 300 samples (row: `tokens`)
+    prosody.npy     float32 (frames, 3): log(F0 / 200 Hz), voicing, log energy (row: `frames`)
+    done.json       written last: the settings, the counts, the timings, the SHA-256 of each file
 
-Each clip's row has the SHA-256 of its text, of its ids and durations (`labels_sha256`), of its
-prosody and of its audio. Only the text and the labels hashes are expected to be the same on every
-machine: the audio and so the prosody are the same bytes on one machine and one device, but not
+The `.npy` files open with `numpy.load(..., mmap_mode="r")`. `manifest.json` in `out` lists the
+shards of the slice, with the counts and the throughput.
+
+Each kept row has the SHA-256 of its text, of its ids and durations (`labels_sha256`), of its
+prosody and of its audio. Only the text and labels hashes are expected to be the same on every
+machine. The audio, and so the prosody, are the same bytes on one machine and device, but not
 between the CPU and CUDA or between GPU models (see kokoro.py).
+
+The test set is applied again when the manifest is made: a kept clip whose text is now too close to
+a cue of aula's `projects/` is left out of the manifest. So new chapters in aula do not make the
+shards stale.
 """
 
 import concurrent.futures
@@ -33,19 +48,16 @@ import json
 import multiprocessing
 import os
 import platform
+import shutil
 import time
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
-import soundfile as sf
 
 from ..config import Config
 from ..text import phonemize, tokenize
 from . import pins
-from .kokoro import Kokoro
-from .prosody import timed_prosody
-from .screen import Whisper
 from .testset import TestSet, normalize
 
 SEED = 20261201
@@ -53,10 +65,13 @@ SLOW_SPEED = 0.9
 SLOW_SHARE = 0.10
 VALIDATION_SHARE = 0.03
 MAX_WER = 0.15
+SHARD_SIZE = 256
 FORMAT = 1
 _c = Config()
 # The settings of the audio and of the labels (not of the model).
 AUDIO = {k: getattr(_c, k) for k in ("sample_rate", "hop", "n_fft", "f0_min", "f0_max", "pitch_reference_hz")}
+SAMPLE_RATE = _c.sample_rate
+ARRAYS = ("audio", "ids", "durations", "prosody")
 
 
 def seeded_fraction(*parts) -> float:
@@ -90,8 +105,8 @@ def read_texts(path: Path) -> list[dict]:
         if not line.strip():
             continue
         row = json.loads(line)
-        if not isinstance(row.get("id"), str) or not row["id"] or "/" in row["id"]:
-            raise ValueError(f"line {number}: `id` must be a nonempty string without '/'")
+        if not isinstance(row.get("id"), str) or not row["id"]:
+            raise ValueError(f"line {number}: `id` must be a nonempty string")
         if not isinstance(row.get("text"), str) or not row["text"].strip():
             raise ValueError(f"line {number}: `text` must be a nonempty string")
         if row["id"] in seen:
@@ -101,36 +116,23 @@ def read_texts(path: Path) -> list[dict]:
     return rows
 
 
-def read_journal(path: Path) -> list[dict]:
-    if not path.exists():
-        return []
-    records = []
-    data = path.read_text(encoding="utf-8")
-    lines = data.split("\n")
-    for line in lines[:-1] if not data.endswith("\n") else lines:  # a cut last line is dropped
-        if line.strip():
-            records.append(json.loads(line))
-    if not data.endswith("\n") and data:
-        path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
-    return records
-
-
 def atomic_write(path: Path, data: bytes):
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_bytes(data)
+    with temporary.open("wb") as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
     os.replace(temporary, path)
 
 
-class Stats:
-    def __init__(self, previous: dict | None = None):
-        self.seconds = Counter(previous or {})
-
-    def add(self, key, value):
-        self.seconds[key] += value
+def npy_bytes(array: np.ndarray) -> bytes:
+    buffer = io.BytesIO()
+    np.save(buffer, array)
+    return buffer.getvalue()
 
 
-def identity(args, testset: TestSet, kokoro: Kokoro) -> dict:
-    """What makes the data: if it changes, the output folder is stale."""
+def settings(min_seconds: float, max_seconds: float, shard_size: int) -> dict:
+    """What makes a shard: a shard made with other settings is made again."""
     return {
         "format": FORMAT,
         "seed": SEED,
@@ -138,8 +140,9 @@ def identity(args, testset: TestSet, kokoro: Kokoro) -> dict:
         "slow_share": SLOW_SHARE,
         "validation_share": VALIDATION_SHARE,
         "max_wer": MAX_WER,
-        "min_seconds": args.min_seconds,
-        "max_seconds": args.max_seconds,
+        "min_seconds": min_seconds,
+        "max_seconds": max_seconds,
+        "shard_size": shard_size,
         "kokoro": {
             "repo": pins.KOKORO_REPO,
             "revision": pins.KOKORO_REVISION,
@@ -147,247 +150,335 @@ def identity(args, testset: TestSet, kokoro: Kokoro) -> dict:
         },
         "whisper": {"repo": pins.WHISPER_REPO, "revision": pins.WHISPER_REVISION},
         "audio": AUDIO,
-        "testset": testset.origin,
-        "device": kokoro.device,
     }
 
 
-def build(args):
-    started = time.time()
-    out: Path = args.out
-    (out / "clips").mkdir(parents=True, exist_ok=True)
-    (out / "labels").mkdir(exist_ok=True)
-    rows = read_texts(args.texts)
-    testset = TestSet.from_aula(args.aula)
-    if args.device == "cuda":
-        import torch  # loads CUDA before ONNX Runtime does
+class Tools:
+    """Kokoro, Whisper and the pitch tracker, loaded on first use: a call to `ensure` that finds
+    every shard done loads none of them and needs no GPU."""
 
-        gpu = torch.cuda.get_device_name(0)
-    else:
-        gpu = None
-    kokoro = Kokoro(args.kokoro, args.device)
-    made = identity(args, testset, kokoro)
-    state_path = out / "state.json"
-    state = json.loads(state_path.read_text()) if state_path.exists() else {}
-    if state and state["identity"] != made:
-        changed = sorted(k for k in made if made[k] != state["identity"].get(k))
-        raise ValueError(f"{out} was made with other settings ({', '.join(changed)}); use a new folder")
-    atomic_write(state_path, json.dumps({"identity": made, "stats": state.get("stats", {})}, indent=1).encode())
-    stats = Stats(state.get("stats"))
+    def __init__(self, kokoro_dir: Path, device: str = "cuda", workers: int | None = None, batch: int = 32):
+        self.kokoro_dir, self.device, self.batch = kokoro_dir, device, batch
+        self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
+        self._kokoro = self._whisper = self._pool = None
+        self.gpu = None
 
-    journal_path = out / "journal.jsonl"
-    journal = read_journal(journal_path)
-    for record, row in zip(journal, rows):
-        if record["id"] != row["id"] or record["text_sha256"] != sha256(row["text"]):
-            raise ValueError(f"the text list changed at {row['id']!r}: the journal does not match it; use a new folder")
-    goal = args.hours * 3600
-    kept = sum(r["seconds"] for r in journal if r["kept"])
-    seen = {normalize(row["text"]) for row in rows[: len(journal)]}
-    todo = rows[len(journal) :]
-    print(
-        json.dumps(
-            {
-                "texts": len(rows),
-                "done": len(journal),
-                "kept_hours": round(kept / 3600, 3),
-                "goal_hours": args.hours,
-                "gpu": gpu,
-            }
-        ),
-        flush=True,
-    )
+    def speak(self, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray]:
+        if self._kokoro is None:
+            if self.device == "cuda":
+                import torch  # loads CUDA before ONNX Runtime does
 
-    whisper = Whisper(args.device)
-    workers = args.workers or max(1, (os.cpu_count() or 2) - 2)
-    with (
-        journal_path.open("a", encoding="utf-8") as stream,
-        concurrent.futures.ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn")) as pool,
-    ):
-        at = 0
-        while kept < goal and at < len(todo):
-            chunk = todo[at : at + args.batch]
-            at += len(chunk)
-            records, pending = [], []
-            began = time.time()
-            for row in chunk:
-                record = {
-                    "id": row["id"],
-                    "source": row.get("source"),
-                    "text_sha256": sha256(row["text"]),
-                    "text": row["text"],
-                    "kept": False,
-                    "seconds": 0.0,
-                }
-                records.append(record)
-                key = normalize(row["text"])
-                if key in seen:
-                    record["reason"] = "repeat"
-                    continue
-                seen.add(key)
-                why = testset.match(row["text"])
-                if why:
-                    record["reason"] = "test set: " + why
-                    continue
-                phonemes = phonemize(row["text"])
-                ids = tokenize(phonemes)
-                if not ids or len(ids) > 510:
-                    record["reason"] = f"tokens: {len(ids)}"
-                    continue
-                speed = speed_of(row)
-                t = time.time()
-                audio, kokoro_frames = kokoro(ids, speed)
-                stats.add("kokoro", time.time() - t)
-                seconds = len(audio) / kokoro_sample_rate()
-                record.update(seconds=round(seconds, 4), speed=speed, tokens=len(ids))
-                if not args.min_seconds <= seconds <= args.max_seconds:
-                    record["reason"] = f"length: {seconds:.2f} s"
-                    continue
-                stats.add("kokoro_audio", seconds)
-                frames = int(kokoro_frames.sum()) * 2
-                pending.append(
-                    (
-                        record,
-                        row,
-                        phonemes,
-                        [0, *ids, 0],
-                        audio,
-                        2 * kokoro_frames,
-                        frames,
-                        pool.submit(timed_prosody, audio, frames),
-                    )
-                )
-            if pending:
-                t = time.time()
-                heard = whisper.screen([p[4] for p in pending], [p[1]["text"] for p in pending], kokoro_sample_rate())
-                stats.add("whisper", time.time() - t)
-                stats.add("whisper_audio", sum(p[0]["seconds"] for p in pending))
-            t = time.time()
-            for (record, row, phonemes, ids, audio, durations, frames, future), (transcript, wer) in zip(
-                pending, heard if pending else []
-            ):
-                record.update(wer=round(wer, 4), heard=transcript)
-                if wer > MAX_WER:
-                    future.cancel()
-                    record["reason"] = f"wer: {wer:.3f}"
-                    continue
-                labels, cpu = future.result()
-                stats.add("prosody_cpu", cpu)
-                stats.add("prosody_audio", record["seconds"])
-                buffer = io.BytesIO()
-                sf.write(buffer, audio, kokoro_sample_rate(), subtype="FLOAT", format="WAV")
-                atomic_write(out / "clips" / f"{row['id']}.wav", buffer.getvalue())
-                buffer = io.BytesIO()
-                np.savez(buffer, ids=np.array(ids, np.int16), durations=durations.astype(np.int16), prosody=labels)
-                atomic_write(out / "labels" / f"{row['id']}.npz", buffer.getvalue())
-                record.update(
-                    kept=True,
-                    split=split_of(row["text"]),
-                    phonemes=phonemes,
-                    frames=frames,
-                    labels_sha256=labels_sha256(ids, durations),
-                    prosody_sha256=sha256(labels.tobytes()),
-                    audio_sha256=sha256(audio.tobytes()),
-                )
-            stats.add("prosody_wait", time.time() - t)
-            for record in records:
-                stream.write(json.dumps(record, ensure_ascii=False) + "\n")
-                if record["kept"]:
-                    kept += record["seconds"]
-            stream.flush()
-            os.fsync(stream.fileno())
-            journal.extend(records)
-            stats.add("wall", time.time() - began)
-            atomic_write(state_path, json.dumps({"identity": made, "stats": dict(stats.seconds)}, indent=1).encode())
-            print(
-                json.dumps(
-                    {
-                        "done": len(journal),
-                        "kept_hours": round(kept / 3600, 3),
-                        "elapsed_s": round(time.time() - started),
-                    }
-                ),
-                flush=True,
-            )
-    write_manifest(out, journal, goal, made, stats, gpu, workers)
+                self.gpu = torch.cuda.get_device_name(0)
+            from .kokoro import Kokoro
+
+            self._kokoro = Kokoro(self.kokoro_dir, self.device)
+        return self._kokoro(ids, speed)
+
+    def screen(self, waves: list[np.ndarray], texts: list[str]) -> list[tuple[str, float]]:
+        if self._whisper is None:
+            from .screen import Whisper
+
+            self._whisper = Whisper(self.device)
+        return self._whisper.screen(waves, texts, SAMPLE_RATE)
+
+    def prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
+        if self._pool is None:
+            # spawn: a forked child of a process with CUDA and ONNX Runtime threads can crash.
+            context = multiprocessing.get_context("spawn")
+            self._pool = concurrent.futures.ProcessPoolExecutor(self.workers, mp_context=context)
+        from .prosody import timed_prosody
+
+        return self._pool.submit(timed_prosody, audio, frames)
+
+    def close(self):
+        if self._pool is not None:
+            self._pool.shutdown(cancel_futures=True)
+            self._pool = None
 
 
-def kokoro_sample_rate() -> int:
-    return Config().sample_rate
+def shard_dir(out: Path, number: int) -> Path:
+    return out / "shards" / f"{number:05d}"
 
 
-def write_manifest(out: Path, journal: list[dict], goal: float, made: dict, stats: Stats, gpu, workers):
-    """The splits and the manifest of the slice: the journal's prefix up to `goal` seconds kept."""
-    rows = {"train": [], "validation": []}
-    refused = Counter()
-    total = 0.0
-    used = 0
-    for record in journal:
-        if total >= goal:
-            break
-        used += 1
-        if not record["kept"]:
-            refused[record["reason"].split(":")[0]] += 1
+def read_done(directory: Path, made: dict, texts_sha: str) -> dict | None:
+    """The `done.json` of a complete shard made with these settings and texts, or None."""
+    try:
+        done = json.loads((directory / "done.json").read_text())
+    except (OSError, ValueError):
+        return None
+    if done.get("settings") != made or done.get("texts_sha256") != texts_sha:
+        return None
+    if not all((directory / f"{name}.npy").is_file() for name in ARRAYS) or not (directory / "rows.jsonl").is_file():
+        return None
+    return done
+
+
+def make_shard(
+    directory: Path,
+    number: int,
+    rows: list[dict],
+    earlier: set[str],
+    testset: TestSet,
+    tools: Tools,
+    made: dict,
+    texts_sha: str,
+    log=print,
+) -> dict:
+    """Make shard `number` from its `rows`. `earlier` holds the normalized texts before it in the list."""
+    if directory.exists():
+        shutil.rmtree(directory)  # an incomplete or stale shard
+    directory.mkdir(parents=True)
+    began = time.time()
+    stats = Counter()
+    seen = set(earlier)
+    records, waiting = [], []  # waiting: kept so far, before the Whisper screen
+
+    def screen():
+        if not waiting:
+            return
+        t = time.time()
+        heard = tools.screen([w[1] for w in waiting], [w[0]["text"] for w in waiting])
+        stats["whisper_s"] += time.time() - t
+        stats["whisper_audio_s"] += sum(w[0]["seconds"] for w in waiting)
+        for item, (transcript, wer) in zip(waiting, heard):
+            item[0].update(heard=transcript, wer=round(wer, 4))
+            if wer > MAX_WER:
+                item[0]["reason"] = f"wer: {wer:.3f}"
+                item[4].cancel()
+        waiting.clear()
+
+    pending = []
+    for row in rows:
+        record = {"id": row["id"], "source": row.get("source"), "text": row["text"], "kept": False, "seconds": 0.0}
+        records.append(record)
+        key = normalize(row["text"])
+        if key in seen:
+            record["reason"] = "repeat"
             continue
-        total += record["seconds"]
-        rows[record["split"]].append(
-            {
-                "id": record["id"],
-                "source": record["source"],
-                "split": record["split"],
-                "text": record["text"],
-                "phonemes": record["phonemes"],
-                "speed": record["speed"],
-                "seconds": record["seconds"],
-                "frames": record["frames"],
-                "tokens": record["tokens"] + 2,
-                "wer": record["wer"],
-                "audio": f"clips/{record['id']}.wav",
-                "labels": f"labels/{record['id']}.npz",
-                "text_sha256": record["text_sha256"],
-                "labels_sha256": record["labels_sha256"],
-                "prosody_sha256": record["prosody_sha256"],
-                "audio_sha256": record["audio_sha256"],
-            }
+        seen.add(key)
+        why = testset.match(row["text"])
+        if why:
+            record["reason"] = "test set: " + why
+            continue
+        phonemes = phonemize(row["text"])
+        ids = tokenize(phonemes)
+        if not ids or len(ids) > 510:
+            record["reason"] = f"tokens: {len(ids)}"
+            continue
+        speed = speed_of(row)
+        t = time.time()
+        audio, kokoro_frames = tools.speak(ids, speed)
+        stats["kokoro_s"] += time.time() - t
+        seconds = len(audio) / SAMPLE_RATE
+        stats["kokoro_audio_s"] += seconds
+        record.update(seconds=round(seconds, 4), speed=speed, phonemes=phonemes)
+        if not made["min_seconds"] <= seconds <= made["max_seconds"]:
+            record["reason"] = f"length: {seconds:.2f} s"
+            continue
+        frames = int(kokoro_frames.sum()) * 2
+        item = (record, audio, np.array([0, *ids, 0]), 2 * kokoro_frames, tools.prosody(audio, frames))
+        waiting.append(item)
+        pending.append(item)
+        if len(waiting) >= tools.batch:
+            screen()
+    screen()
+
+    t = time.time()
+    parts = {name: [] for name in ARRAYS}
+    at = Counter()
+    for record, audio, ids, durations, future in pending:
+        if "reason" in record:
+            continue
+        labels, cpu = future.result()
+        stats["prosody_cpu_s"] += cpu
+        stats["prosody_audio_s"] += record["seconds"]
+        spans = {}
+        for name, value in (("audio", audio), ("tokens", ids), ("frames", labels)):
+            spans[name] = [at[name], at[name] + len(value)]
+            at[name] += len(value)
+        parts["audio"].append(audio)
+        parts["ids"].append(ids.astype(np.int16))
+        parts["durations"].append(durations.astype(np.int16))
+        parts["prosody"].append(labels)
+        record.update(
+            kept=True,
+            split=split_of(record["text"]),
+            **spans,
+            text_sha256=sha256(record["text"]),
+            labels_sha256=labels_sha256(ids, durations),
+            prosody_sha256=sha256(labels.tobytes()),
+            audio_sha256=sha256(audio.tobytes()),
         )
-    for split, payload in rows.items():
-        atomic_write(
-            out / f"{split}.jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in payload).encode()
+    stats["prosody_wait_s"] += time.time() - t
+    for record in records:
+        if not record["kept"]:
+            record.setdefault("reason", "?")
+    empty = {
+        "audio": np.zeros(0, np.float32),
+        "ids": np.zeros(0, np.int16),
+        "durations": np.zeros(0, np.int16),
+        "prosody": np.zeros((0, 3), np.float32),
+    }
+    hashes = {}
+    for name in ARRAYS:
+        data = npy_bytes(np.concatenate(parts[name]) if parts[name] else empty[name])
+        hashes[f"{name}.npy"] = sha256(data)
+        atomic_write(directory / f"{name}.npy", data)
+    data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records).encode()
+    hashes["rows.jsonl"] = sha256(data)
+    atomic_write(directory / "rows.jsonl", data)
+    stats["wall_s"] = time.time() - began
+    kept = [r for r in records if r["kept"]]
+    done = {
+        "shard": number,
+        "settings": made,
+        "texts_sha256": texts_sha,
+        "texts": len(records),
+        "kept": len(kept),
+        "seconds": round(sum(r["seconds"] for r in kept), 3),
+        "refused": dict(Counter(r["reason"].split(":")[0] for r in records if not r["kept"])),
+        "testset_sha256": testset.origin["sha256"],
+        "device": tools.device,
+        "gpu": tools.gpu,
+        "cpus": os.cpu_count(),
+        "prosody_workers": tools.workers,
+        "python": platform.python_version(),
+        "stats": {k: round(v, 3) for k, v in stats.items()},
+        "files": hashes,
+    }
+    atomic_write(directory / "done.json", json.dumps(done, indent=1, ensure_ascii=False).encode())
+    log(
+        json.dumps(
+            {"shard": number, "kept": done["kept"], "seconds": done["seconds"], "wall_s": round(stats["wall_s"], 1)}
         )
-    kept = rows["train"] + rows["validation"]
-    s = stats.seconds
-    rate = lambda audio, work: round(s[audio] / s[work], 2) if s[work] else None  # noqa: E731
+    )
+    return done
+
+
+def shard_texts_sha(rows: list[dict]) -> str:
+    return sha256(json.dumps([[r["id"], r["text"], r.get("speed")] for r in rows], ensure_ascii=False))
+
+
+def ensure(
+    out: Path,
+    texts: Path,
+    hours: float,
+    aula: Path,
+    kokoro_dir: Path = Path("data/kokoro"),
+    device: str = "cuda",
+    shard_size: int = SHARD_SIZE,
+    min_seconds: float = 2.0,
+    max_seconds: float = 15.0,
+    workers: int | None = None,
+    batch: int = 32,
+    tools: Tools | None = None,
+    testset: TestSet | None = None,
+    log=print,
+) -> dict:
+    """Make sure `out` holds the first `hours` of kept clips of `texts`; return the manifest."""
+    out = Path(out)
+    rows = read_texts(Path(texts))
+    testset = testset or TestSet.from_aula(Path(aula))
+    made = settings(min_seconds, max_seconds, shard_size)
+    own_tools = tools is None
+    tools = tools or Tools(Path(kokoro_dir), device, workers, batch)
+    goal = hours * 3600
+    shards, total, made_now = [], 0.0, 0
+    try:
+        for number, start in enumerate(range(0, len(rows), shard_size)):
+            if total >= goal:
+                break
+            part = rows[start : start + shard_size]
+            texts_sha = shard_texts_sha(part)
+            directory = shard_dir(out, number)
+            done = read_done(directory, made, texts_sha)
+            if done is None:
+                earlier = {normalize(r["text"]) for r in rows[:start]}
+                done = make_shard(directory, number, part, earlier, testset, tools, made, texts_sha, log)
+                made_now += 1
+            shards.append((number, directory, done))
+            total += kept_seconds(directory, testset)
+    finally:
+        if own_tools:
+            tools.close()
+    manifest = write_manifest(out, shards, goal, made, testset, made_now)
+    log(json.dumps({k: manifest[k] for k in ("hours", "complete", "shards", "made_now", "clips", "refused")}))
+    return manifest
+
+
+def read_rows(directory: Path) -> list[dict]:
+    return [json.loads(line) for line in (directory / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line]
+
+
+def kept_seconds(directory: Path, testset: TestSet) -> float:
+    return sum(r["seconds"] for r in read_rows(directory) if r["kept"] and not testset.match(r["text"]))
+
+
+def write_manifest(out: Path, shards: list, goal: float, made: dict, testset: TestSet, made_now: int) -> dict:
+    clips = Counter()
+    hours = Counter()
+    refused = Counter()
+    stats = Counter()
+    slow = 0
+    excluded = []
+    for _, directory, done in shards:
+        refused.update(done["refused"])
+        stats.update(done["stats"])
+        for row in read_rows(directory):
+            if not row["kept"]:
+                continue
+            if testset.match(row["text"]):
+                refused["test set (now)"] += 1
+                excluded.append(row["id"])
+                continue
+            clips[row["split"]] += 1
+            hours[row["split"]] += row["seconds"] / 3600
+            slow += row["speed"] != 1.0
+    rate = lambda audio, work: round(stats[audio] / stats[work], 2) if stats[work] else None  # noqa: E731
     manifest = {
-        "identity": made,
-        "complete": total >= goal,
-        "hours": round(total / 3600, 4),
+        "settings": made,
+        "testset": testset.origin,
         "goal_hours": goal / 3600,
-        "texts_read": used,
-        "clips": {k: len(v) for k, v in rows.items()},
-        "hours_by_split": {k: round(sum(r["seconds"] for r in v) / 3600, 4) for k, v in rows.items()},
-        "slow_clips": sum(r["speed"] != 1.0 for r in kept),
+        "hours": round(sum(hours.values()), 4),
+        "complete": sum(hours.values()) * 3600 >= goal,
+        "shards": len(shards),
+        "shard_dirs": [str(d.relative_to(out)) for _, d, _ in shards],
+        "made_now": made_now,
+        "clips": dict(clips),
+        "hours_by_split": {k: round(v, 4) for k, v in hours.items()},
+        "slow_clips": slow,
         "refused": dict(refused),
-        "seconds": {
-            "min": min((r["seconds"] for r in kept), default=None),
-            "mean": round(total / max(len(kept), 1), 3),
-            "max": max((r["seconds"] for r in kept), default=None),
-        },
-        "sha256": {
-            split: sha256("".join(r["id"] + r["labels_sha256"] for r in payload)) for split, payload in rows.items()
-        },
+        "excluded_ids": excluded,
         "throughput": {
-            "note": "seconds of audio per second of work, summed over every run into this folder",
-            "kokoro": rate("kokoro_audio", "kokoro"),
-            "whisper": rate("whisper_audio", "whisper"),
-            "prosody_per_cpu": rate("prosody_audio", "prosody_cpu"),
-            "pipeline": rate("prosody_audio", "wall"),
-            "wall_hours": round(s["wall"] / 3600, 3),
+            "note": "seconds of audio per second of work, over the shards of the slice",
+            "kokoro": rate("kokoro_audio_s", "kokoro_s"),
+            "whisper": rate("whisper_audio_s", "whisper_s"),
+            "prosody_per_cpu": rate("prosody_audio_s", "prosody_cpu_s"),
+            "pipeline": rate("prosody_audio_s", "wall_s"),
         },
-        "machine": {
-            "gpu": gpu,
-            "cpus": os.cpu_count(),
-            "prosody_workers": workers,
-            "python": platform.python_version(),
-        },
+        "shard_sha256": {str(n): sha256(json.dumps(d["files"], sort_keys=True)) for n, _, d in shards},
     }
     atomic_write(out / "manifest.json", json.dumps(manifest, indent=1, ensure_ascii=False).encode())
-    print(json.dumps({k: manifest[k] for k in ("hours", "clips", "refused", "throughput")}), flush=True)
+    return manifest
+
+
+def iter_clips(out: Path, split: str | None = None):
+    """Each kept clip of the slice in `out/manifest.json`: its row and its arrays (memory-mapped)."""
+    out = Path(out)
+    manifest = json.loads((out / "manifest.json").read_text())
+    excluded = set(manifest["excluded_ids"])
+    for name in manifest["shard_dirs"]:
+        directory = out / name
+        arrays = {k: np.load(directory / f"{k}.npy", mmap_mode="r") for k in ARRAYS}
+        for row in read_rows(directory):
+            if not row["kept"] or row["id"] in excluded or (split and row["split"] != split):
+                continue
+            yield (
+                row,
+                {
+                    "audio": arrays["audio"][slice(*row["audio"])],
+                    "ids": arrays["ids"][slice(*row["tokens"])],
+                    "durations": arrays["durations"][slice(*row["tokens"])],
+                    "prosody": arrays["prosody"][slice(*row["frames"])],
+                },
+            )
