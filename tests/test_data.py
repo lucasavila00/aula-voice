@@ -1,13 +1,23 @@
 """The deterministic parts of the data pipeline."""
 
+import concurrent.futures
 import json
 
 import numpy as np
 import pytest
 
-import concurrent.futures
-
-from aula_voice.data.build import Tools, ensure, iter_clips, labels_sha256, read_texts, shard_dir, speed_of, split_of
+from aula_voice.data.build import (
+    Tools,
+    ensure,
+    from_pcm,
+    iter_clips,
+    labels_sha256,
+    read_texts,
+    shard_dir,
+    speed_of,
+    split_of,
+    to_pcm,
+)
 from aula_voice.data.prosody import prosody
 from aula_voice.data.screen import word_error_rate
 from aula_voice.data.testset import TestSet, chapter_cues
@@ -178,3 +188,10 @@ def test_clip_arrays_line_up(tmp_path):
         assert len(arrays["audio"]) == frames * 300 == int(arrays["durations"].sum()) * 300
         assert len(arrays["ids"]) == len(arrays["durations"]) and arrays["ids"][0] == arrays["ids"][-1] == 0
         assert labels_sha256(arrays["ids"], arrays["durations"]) == row["labels_sha256"]
+        assert arrays["audio"].dtype == np.int16 and np.abs(arrays["audio"]).max() == round(0.3 * 32767)
+
+
+def test_pcm_clips_and_rounds():
+    pcm = to_pcm(np.array([-1.5, -1.0, 0.0, 0.5, 1.0, 2.0], np.float32))
+    assert pcm.dtype == np.int16 and pcm.tolist() == [-32767, -32767, 0, 16384, 32767, 32767]
+    assert np.array_equal(to_pcm(from_pcm(pcm)), pcm)

@@ -17,7 +17,7 @@ import numpy as np
 
 def verify(args):
     from ..text import tokenize
-    from .build import iter_clips, labels_sha256, sha256
+    from .build import from_pcm, iter_clips, labels_sha256, sha256, to_pcm
 
     if args.device == "cuda":
         import torch  # noqa: F401
@@ -33,9 +33,10 @@ def verify(args):
         ids = tokenize(row["phonemes"])
         audio, frames = kokoro(ids, row["speed"])
         same_labels += labels_sha256([0, *ids, 0], 2 * frames) == row["labels_sha256"]
-        same_audio += sha256(audio.tobytes()) == row["audio_sha256"]
-        stored = np.asarray(arrays["audio"])
-        worst = max(worst, float(np.abs(stored - audio).max()) if len(stored) == len(audio) else float("inf"))
+        same_audio += sha256(to_pcm(audio).tobytes()) == row["audio_sha256"]
+        stored = from_pcm(arrays["audio"])
+        fresh = from_pcm(to_pcm(audio))  # the fresh audio after the same 16-bit rounding and clipping
+        worst = max(worst, float(np.abs(stored - fresh).max()) if len(stored) == len(fresh) else float("inf"))
     result = {"device": args.device, "clips": clips, "same_labels": same_labels, "same_audio": same_audio}
     print(json.dumps({**result, "max_abs_difference": worst}))
 

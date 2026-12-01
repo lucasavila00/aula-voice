@@ -22,7 +22,9 @@ A shard is a folder `shards/<k>` with:
     rows.jsonl      one row per text: kept or refused (with the reason); a kept row has its split,
                     phonemes, speed, Whisper transcript and word error rate, its spans in the
                     arrays below, and its hashes
-    audio.npy       float32, 24 kHz: the kept clips one after the other (row: `audio` [start, end))
+    audio.npy       int16, 24 kHz: the kept clips one after the other (row: `audio` [start, end)),
+                    16-bit PCM: Kokoro's float audio clipped to [-1, 1], times 32767, rounded.
+                    Training divides by 32767 (`from_pcm`)
     ids.npy         int16: Kokoro token ids, with the pad 0 at both ends (row: `tokens`)
     durations.npy   int16: each token's duration in student frames of 300 samples (row: `tokens`)
     prosody.npy     float32 (frames, 3): log(F0 / 200 Hz), voicing, log energy (row: `frames`)
@@ -39,6 +41,9 @@ between the CPU and CUDA or between GPU models (see kokoro.py).
 The test set is applied again when the manifest is made: a kept clip whose text is now too close to
 a cue of aula's `projects/` is left out of the manifest. So new chapters in aula do not make the
 shards stale.
+
+Two jobs must not run `ensure` on the same folder at the same time: they would make the same
+shard at once and break it. There is no lock, because a Google Drive mount has no file locks.
 """
 
 import concurrent.futures
@@ -66,12 +71,21 @@ SLOW_SHARE = 0.10
 VALIDATION_SHARE = 0.03
 MAX_WER = 0.15
 SHARD_SIZE = 256
-FORMAT = 1
+FORMAT = 2  # 2: audio as 16-bit PCM (1 was float32)
 _c = Config()
 # The settings of the audio and of the labels (not of the model).
 AUDIO = {k: getattr(_c, k) for k in ("sample_rate", "hop", "n_fft", "f0_min", "f0_max", "pitch_reference_hz")}
 SAMPLE_RATE = _c.sample_rate
 ARRAYS = ("audio", "ids", "durations", "prosody")
+
+
+def to_pcm(audio: np.ndarray) -> np.ndarray:
+    """Float audio as 16-bit PCM: clipped to [-1, 1], times 32767, rounded."""
+    return np.rint(np.clip(audio, -1.0, 1.0) * 32767).astype(np.int16)
+
+
+def from_pcm(pcm: np.ndarray) -> np.ndarray:
+    return (np.asarray(pcm, dtype=np.float32) / 32767).astype(np.float32)
 
 
 def seeded_fraction(*parts) -> float:
@@ -276,7 +290,10 @@ def make_shard(
             record["reason"] = f"length: {seconds:.2f} s"
             continue
         frames = int(kokoro_frames.sum()) * 2
-        item = (record, audio, np.array([0, *ids, 0]), 2 * kokoro_frames, tools.prosody(audio, frames))
+        pcm = to_pcm(audio)
+        record["clipped"] = int((np.abs(audio) > 1.0).sum())  # samples beyond full scale (rare, a few)
+        audio = from_pcm(pcm)  # Whisper and the pitch tracker hear what training will read
+        item = (record, audio, np.array([0, *ids, 0]), 2 * kokoro_frames, tools.prosody(audio, frames), pcm)
         waiting.append(item)
         pending.append(item)
         if len(waiting) >= tools.batch:
@@ -286,7 +303,7 @@ def make_shard(
     t = time.time()
     parts = {name: [] for name in ARRAYS}
     at = Counter()
-    for record, audio, ids, durations, future in pending:
+    for record, audio, ids, durations, future, pcm in pending:
         if "reason" in record:
             continue
         labels, cpu = future.result()
@@ -296,7 +313,7 @@ def make_shard(
         for name, value in (("audio", audio), ("tokens", ids), ("frames", labels)):
             spans[name] = [at[name], at[name] + len(value)]
             at[name] += len(value)
-        parts["audio"].append(audio)
+        parts["audio"].append(pcm)
         parts["ids"].append(ids.astype(np.int16))
         parts["durations"].append(durations.astype(np.int16))
         parts["prosody"].append(labels)
@@ -307,14 +324,14 @@ def make_shard(
             text_sha256=sha256(record["text"]),
             labels_sha256=labels_sha256(ids, durations),
             prosody_sha256=sha256(labels.tobytes()),
-            audio_sha256=sha256(audio.tobytes()),
+            audio_sha256=sha256(pcm.tobytes()),
         )
     stats["prosody_wait_s"] += time.time() - t
     for record in records:
         if not record["kept"]:
             record.setdefault("reason", "?")
     empty = {
-        "audio": np.zeros(0, np.float32),
+        "audio": np.zeros(0, np.int16),
         "ids": np.zeros(0, np.int16),
         "durations": np.zeros(0, np.int16),
         "prosody": np.zeros((0, 3), np.float32),
