@@ -432,6 +432,8 @@ say() {{ echo "== $TASK: $* $(date -u +%FT%TZ)" >>"$LOG"; }}
 rc() {{
   # rclone, with a clear line in the log when Google Drive refuses the login.
   if ! out=$(flock {VM_JOBS}/rclone.lock rclone "$@" 2>&1); then
+    # A folder that is not on Drive yet (a new run) is an empty folder.
+    if echo "$out" | grep -q "directory not found"; then return 0; fi
     echo "$out" | tail -n 5 >>"$LOG"
     if echo "$out" | grep -qiE {q(AUTH_ERRORS.pattern)}; then
       echo "RCLONE AUTH FAILED: Google Drive refuses rclone's login (see AGENTS.md)" | tee "$STATE/alert" >>"$LOG"

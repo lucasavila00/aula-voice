@@ -252,7 +252,7 @@ FAKE_RCLONE = """#!/bin/bash
 echo "rclone $*" >>"$DRIVE.log"
 cmd=$1; src=${2/drive:/$DRIVE/}; dst=${3/drive:/$DRIVE/}; shift 3
 [ "$cmd" = copy ] || exit 0
-[ -d "$src" ] || exit 0
+if [ ! -d "$src" ]; then echo "ERROR : error reading source root directory: directory not found" >&2; exit 3; fi
 mkdir -p "$dst"
 if [ "$1" = --files-from ]; then
   list=$(find . -maxdepth 0 >/dev/null; cat "$2")
