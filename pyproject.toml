@@ -10,13 +10,29 @@ dependencies = [
     "numpy>=1.26,<3",
     "soundfile>=0.12",
     "onnx>=1.17",
-    "onnxruntime>=1.20",
     "onnxscript>=0.2",
-    "kokoro-onnx>=0.4",
+    # Kokoro's English front end (the rules of kokoro-onnx's `Tokenizer.phonemize`, in text.py).
+    "phonemizer>=3.4",
+    "espeakng-loader>=0.2.4",
+    # The data pipeline (aula_voice.data).
+    "librosa>=0.10",
+    # numba 0.68.1 crashes (segmentation fault) in librosa's pYIN on this machine; 0.67 works.
+    "numba>=0.60,<0.68",
+    "pyarrow>=17",
+    "transformers>=4.46",
 ]
 
+# ONNX Runtime comes in two packages that install the same `onnxruntime` module, so only one
+# of them can be in an environment. `cpu` is the default. For Kokoro on a GPU:
+#     uv sync --no-default-groups --group gpu --group dev
 [dependency-groups]
-dev = ["ruff>=0.14,<0.15"]
+dev = ["ruff>=0.14,<0.15", "pytest>=8"]
+cpu = ["onnxruntime>=1.20"]
+gpu = ["onnxruntime-gpu[cuda,cudnn]>=1.22"]
+
+[tool.uv]
+default-groups = ["dev", "cpu"]
+conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
 
 [build-system]
 requires = ["setuptools>=68"]

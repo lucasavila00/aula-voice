@@ -14,9 +14,8 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 import soundfile as sf
-from kokoro_onnx.tokenizer import Tokenizer
 
-from aula_voice.text import tokenize
+from aula_voice.text import phonemize, tokenize
 
 KOKORO = Path("data/kokoro")
 
@@ -30,10 +29,9 @@ def main():
     cues = json.loads(args.cues.read_text(encoding="utf-8"))
     styles = np.fromfile(KOKORO / "bf_emma.bin", dtype="<f4").reshape(-1, 256)
     session = ort.InferenceSession(str(KOKORO / "model.onnx"), providers=["CPUExecutionProvider"])
-    tokenizer = Tokenizer()
     out = []
     for i, text in enumerate(cues):
-        phonemes = tokenizer.phonemize(text, "en-gb")
+        phonemes = phonemize(text)
         ids = tokenize(phonemes)
         if len(ids) > 510:
             raise ValueError(f"cue {i} has {len(ids)} phonemes; split it")
