@@ -1,16 +1,45 @@
 """The Whisper screen: transcribe each clip and measure its word error rate against its text.
 
-Both texts go through Whisper's English normalizer first (lower case, no punctuation, numbers as
-digits, British and American spellings made the same), so "$250,000" and "250,000 dollars" match.
+The comparison (the data screen and the gate's word error rate use the same one):
+
+- **Raw:** both texts go through Whisper's English normalizer (lower case, no punctuation, numbers
+  as digits, British and American spellings made the same), so "$250,000" and "250,000 dollars"
+  match. Curly quotes are made plain first.
+- **Fixed** (the screen and the gate use it): the raw rules, and also
+  1. brackets become commas first, because Whisper's normalizer deletes the words between brackets;
+  2. a run of two or more single letters becomes one word, on both sides ("s v g" and "svg");
+  3. a full stop right before a letter (".svg", "index.ts") becomes the word "dot", on both sides:
+     Whisper writes ".SVG" for the spoken "dot s v g";
+  4. a few names that Whisper does not know: when the text holds the name, the words that Whisper
+     writes for it become the name ("aller" for "aula").
+
+`NORMALIZATION` names this version. It is in each shard's settings and in each report, so a change
+to the rules makes the shards again.
+
+A clip is refused above 15% word error rate. A text of fewer than 7 words may have one error
+(one error in 6 words is 17%).
 """
+
+import re
+from collections.abc import Callable
 
 import numpy as np
 
 from .pins import WHISPER_REPO, WHISPER_REVISION
 
+NORMALIZATION = "fixed-1"  # change it with any change to the rules: the shards are made again
 SAMPLE_RATE = 16000
+MAX_WER = 0.15
+SHORT_WORDS = 7  # a reference shorter than this may have one word error
 # Whisper's normalizer keeps "ma'am" whole but splits "ma’am": make the quotes plain first.
 QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+BRACKETS = str.maketrans({b: ", " for b in "()[]{}"})
+# A name, and the words that Whisper writes for it (after the normalizer). Keep this small.
+NAMES = {
+    "aula": ("aller", "auler", "aulla", "ola"),
+}
+LETTER = re.compile(r"^[a-z]$")
+DOT = re.compile(r"\.(?=[A-Za-z])")
 
 
 def edit_distance(a: list[str], b: list[str]) -> int:
@@ -28,6 +57,62 @@ def word_error_rate(reference: list[str], hypothesis: list[str]) -> float:
     return edit_distance(reference, hypothesis) / len(reference)
 
 
+def refused(errors: int, words: int) -> bool:
+    """The screen's rule: more than 15% of the words wrong, but one error in a short text is allowed."""
+    if words < SHORT_WORDS and errors <= 1:
+        return False
+    return errors > MAX_WER * max(words, 1)
+
+
+def join_letters(words: list[str]) -> list[str]:
+    """A run of two or more single letters as one word: ["dot", "s", "v", "g"] is ["dot", "svg"]."""
+    out, run = [], []
+    for word in [*words, ""]:
+        if LETTER.match(word):
+            run.append(word)
+            continue
+        out.extend(["".join(run)] if len(run) > 1 else run)
+        run = []
+        if word:
+            out.append(word)
+    return out
+
+
+class Normalizer:
+    """The comparison of a text and a transcript. `english` is Whisper's English normalizer."""
+
+    version = NORMALIZATION
+
+    def __init__(self, english: Callable[[str], str]):
+        self.english = english
+
+    def raw(self, text: str) -> list[str]:
+        return self.english(text.translate(QUOTES)).split()
+
+    def fixed(self, text: str) -> list[str]:
+        text = DOT.sub(" dot ", text.translate(QUOTES).translate(BRACKETS))
+        return join_letters(self.english(text).split())
+
+    def pair(self, reference: str, heard: str) -> tuple[list[str], list[str]]:
+        """The fixed words of the reference and of the transcript, with the known names mapped."""
+        ref, hyp = self.fixed(reference), self.fixed(heard)
+        for name, heard_as in NAMES.items():
+            if name in ref:
+                hyp = [name if word in heard_as else word for word in hyp]
+        return ref, hyp
+
+    def compare(self, reference: str, heard: str) -> dict:
+        """Errors and words, raw and fixed."""
+        raw = self.raw(reference), self.raw(heard)
+        fixed = self.pair(reference, heard)
+        return {
+            "words": len(fixed[0]),
+            "errors": edit_distance(*fixed),
+            "raw_words": len(raw[0]),
+            "raw_errors": edit_distance(*raw),
+        }
+
+
 class Whisper:
     def __init__(self, device: str = "cuda"):
         import torch
@@ -41,6 +126,7 @@ class Whisper:
         self.device = device
         self.dtype = torch.float16 if device == "cuda" else torch.float32
         self.processor = WhisperProcessor.from_pretrained(WHISPER_REPO, revision=WHISPER_REVISION)
+        self.normalizer = Normalizer(self.processor.tokenizer.normalize)
         self.model = (
             WhisperForConditionalGeneration.from_pretrained(WHISPER_REPO, revision=WHISPER_REVISION, dtype=self.dtype)
             .to(device)
@@ -48,7 +134,8 @@ class Whisper:
         )
 
     def normalize(self, text: str) -> list[str]:
-        return self.processor.tokenizer.normalize(text.translate(QUOTES)).split()
+        """The raw words (Whisper's normalizer only)."""
+        return self.normalizer.raw(text)
 
     def transcribe(self, waves: list[np.ndarray], sample_rate: int) -> list[str]:
         import librosa
@@ -68,7 +155,7 @@ class Whisper:
         decoded = self.processor.batch_decode(tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False)
         return [t.strip() for t in decoded]
 
-    def screen(self, waves: list[np.ndarray], texts: list[str], sample_rate: int) -> list[tuple[str, float]]:
-        """The transcript of each clip, and its word error rate against its text."""
+    def screen(self, waves: list[np.ndarray], texts: list[str], sample_rate: int) -> list[tuple[str, dict]]:
+        """The transcript of each clip, and its comparison with its text (see `Normalizer.compare`)."""
         heard = self.transcribe(waves, sample_rate)
-        return [(h, word_error_rate(self.normalize(t), self.normalize(h))) for h, t in zip(heard, texts)]
+        return [(h, self.normalizer.compare(t, h)) for h, t in zip(heard, texts)]
