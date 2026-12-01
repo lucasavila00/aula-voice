@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data, runs and models: never in git (see AGENTS.md)
+data/
+runs/
+checkpoints/
+exports/
+*.wav
+*.flac
+*.mp3
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.npy
+*.npz
+
+# Editors and the OS
+.DS_Store
+.idea/
+.vscode/
