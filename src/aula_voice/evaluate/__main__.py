@@ -26,7 +26,7 @@ from pathlib import Path
 
 from ..data.pins import WHISPER_REPO, WHISPER_REVISION
 from .cues import aula_commit, load_cues, read_cues, spread, write_cues
-from .systems import KokoroLabels, TinyVocaFrontend, file_sha256, parse_system, synthesize
+from .systems import KokoroLabels, TinyVocaFrontend, parse_system, synthesize
 
 GATE_WER = 0.02
 
@@ -60,16 +60,21 @@ def report(r: dict) -> str:
     for name, s in r["systems"].items():
         size = s.get("size", {})
         fp16 = "-" if size.get("fp16_mb") is None else f"{size['fp16_mb']:.1f} MB"
+        if size.get("fp16_error"):
+            fp16 = f"failed: {size['fp16_error'][:80]}"
         lines.append(f"| {name} | `{s['spec']}` | `{s['sha256'][:12]}` | {size.get('fp32_mb', 0):.1f} MB | {fp16} |")
     lines += ["", "## Word error rate", "",
-              f"Errors over all the words of the cues. The gate: at most {percent(GATE_WER, 0)} for run 1.", "",
-              "| System | WER | Errors | Words | Cues with errors | Audio |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
+              "Errors over all the words of the cues. \"Screen\" is the data screen's rate. \"Compounds joined\" "
+              "first joins two words that make one word of the other text (\"type script\" and \"typescript\"). "
+              f"The gate: at most {percent(GATE_WER, 0)} for run 1, compounds joined.", "",
+              "| System | WER (screen) | WER (compounds joined) | Errors | Words | Cues with errors | Audio |",
+              "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for name, s in r["systems"].items():
         w = s["wer"]
-        lines.append(f"| {name} | {percent(w['wer'], 2)} | {w['errors']} | {w['words']} | "
+        lines.append(f"| {name} | {percent(w['wer'], 2)} | {percent(w['wer_joined'], 2)} | {w['errors']} | {w['words']} | "
                      f"{w['cues_with_errors']} of {len(w['cues'])} | {s['audio_seconds'] / 60:.1f} min |")
     for name, s in r["systems"].items():
-        worst = sorted(s["wer"]["cues"].items(), key=lambda kv: -kv[1]["errors"] / max(kv[1]["words"], 1))[:3]
+        worst = sorted(s["wer"]["cues"].items(), key=lambda kv: -kv[1]["errors"] / max(kv[1]["words"], 1))[:5]
         worst = [(cue, row) for cue, row in worst if row["errors"]]
         if worst:
             lines += ["", f"<details><summary>{name}: the worst cues</summary>", ""]
@@ -92,14 +97,15 @@ def report(r: dict) -> str:
         lines += ["", "## Blind listening test", "",
                   f"{li['trials']} A/B trials: {li['cues']} cues, each pair of {', '.join(li['systems'])}.", "",
                   f"- The page: `{li['page']}`. Open it from the folder (it works offline and on a phone), "
-                  "answer, and save the answers.",
+                  "answer, and save the answers. On a phone, copy the folder to it, or serve the folder on the "
+                  f"local network: `python3 -m http.server 8000 -d {Path(li['page']).parent}`.",
                   f"- The key: `{li['key']}`. Keep it away from the listener.",
                   f"- Score: `uv run python -m aula_voice.evaluate.listen score --key {li['key']} answers-*.json`"]
     gate = r.get("gate")
     if gate:
         lines += ["", "## Gate", "", f"For `{gate['system']}`:", "",
                   f"- [{'x' if gate['wer_pass'] else ' '}] Word error rate at most {percent(GATE_WER, 0)}: "
-                  f"{percent(gate['wer'], 2)}.",
+                  f"{percent(gate['wer'], 2)} compounds joined ({percent(gate['wer_screen'], 2)} as the screen counts).",
                   f"- [ ] Clearly better than `{gate['against']}` in the blind test (the owner scores the answers).",
                   f"- [ ] Speed acceptable to the owner: {gate['speed']}.",
                   "- [ ] The owner listens and confirms."]
@@ -207,8 +213,9 @@ def main():
     if gate:
         against = args.gate_against or baseline or "tiny-voca"
         speed = result.get("speed", {}).get("systems", {}).get(gate)
-        result["gate"] = {"system": gate, "against": against, "wer": result["systems"][gate]["wer"]["wer"],
-                          "wer_pass": result["systems"][gate]["wer"]["wer"] <= GATE_WER,
+        wer = result["systems"][gate]["wer"]
+        result["gate"] = {"system": gate, "against": against, "wer": wer["wer_joined"], "wer_screen": wer["wer"],
+                          "wer_pass": wer["wer_joined"] <= GATE_WER,
                           "speed": f"{speed['vs_baseline']:.2f}× the time of {baseline}" if speed else "not measured"}
 
     (out / "results.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))

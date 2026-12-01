@@ -6,6 +6,10 @@ both texts. A cue longer than 30 s is transcribed in Whisper's long-form mode (w
 
 The rate of a system is over all its words: the sum of the word errors over the sum of the words of
 the texts. The gate is at most 2% for run 1.
+
+aula's text has many compound names (TypeScript, WebAssembly), and Whisper often writes them as two
+words ("type script"). So a second rate, "compounds joined", first joins two neighbouring words of
+one text when together they make one word of the other text. Both rates are in the report.
 """
 
 import json
@@ -18,6 +22,27 @@ from ..data.pins import WHISPER_REPO, WHISPER_REVISION
 from ..data.screen import SAMPLE_RATE, Whisper, edit_distance
 
 WINDOW_SECONDS = 30.0
+
+
+def join_compounds(reference: list[str], hypothesis: list[str]) -> tuple[list[str], list[str]]:
+    """Both word lists, with two neighbouring words of one list joined where the joined word is a
+    word of the other list and the two parts are not ("type script" and "typescript")."""
+
+    def join(words: list[str], other: set[str]) -> list[str]:
+        out, i = [], 0
+        while i < len(words):
+            if i + 1 < len(words) and words[i] + words[i + 1] in other and not (
+                words[i] in other and words[i + 1] in other
+            ):
+                out.append(words[i] + words[i + 1])
+                i += 2
+            else:
+                out.append(words[i])
+                i += 1
+        return out
+
+    hypothesis = join(hypothesis, set(reference))
+    return join(reference, set(hypothesis)), hypothesis
 
 
 class LongWhisper(Whisper):
@@ -58,12 +83,17 @@ def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) 
     for cue, wave, rate in long:
         heard[cue["id"]] = whisper.transcribe_one(wave, rate)
     for cue in todo:
-        reference, hypothesis = whisper.normalize(cue["text"]), whisper.normalize(heard[cue["id"]])
-        cache["cues"][cue["id"]] = {"heard": heard[cue["id"]], "words": len(reference),
-                                    "errors": edit_distance(reference, hypothesis)}
+        cache["cues"][cue["id"]] = {"heard": heard[cue["id"]]}
     cache_path.write_text(json.dumps(cache, indent=1, ensure_ascii=False))
-    rows = {c["id"]: cache["cues"][c["id"]] for c in cues}
-    words = sum(r["words"] for r in rows.values())
-    errors = sum(r["errors"] for r in rows.values())
-    return {"wer": errors / words if words else 0.0, "words": words, "errors": errors, "cues": rows,
+    rows = {}
+    for cue in cues:
+        reference, hypothesis = whisper.normalize(cue["text"]), whisper.normalize(cache["cues"][cue["id"]]["heard"])
+        joined = join_compounds(reference, hypothesis)
+        rows[cue["id"]] = {"heard": cache["cues"][cue["id"]]["heard"], "words": len(reference),
+                           "errors": edit_distance(reference, hypothesis), "joined_words": len(joined[0]),
+                           "joined_errors": edit_distance(*joined)}
+    total = lambda key: sum(r[key] for r in rows.values())  # noqa: E731
+    return {"wer": total("errors") / max(total("words"), 1), "words": total("words"), "errors": total("errors"),
+            "wer_joined": total("joined_errors") / max(total("joined_words"), 1),
+            "errors_joined": total("joined_errors"), "cues": rows,
             "cues_with_errors": sum(1 for r in rows.values() if r["errors"])}

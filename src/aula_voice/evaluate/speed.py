@@ -77,6 +77,7 @@ def sizes(system: System, path: Path, folder: Path) -> dict:
     if system.kind == "kokoro":
         return out
     half = folder / f"{system.name}.fp16.onnx"
+    folder.mkdir(parents=True, exist_ok=True)
     try:
         from ..export import to_fp16
 
