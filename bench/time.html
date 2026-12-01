@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>speed check (gate)</title>
+<script type="module">
+// The timing of page.html (step 1), for any graph: see time.mjs.
+import * as ort from "/bench/node_modules/onnxruntime-web/dist/ort.wasm.min.mjs";
+ort.env.wasm.numThreads = 1;
+ort.env.wasm.wasmPaths = "/bench/node_modules/onnxruntime-web/dist/";
+
+const RUNS = 3;
+const median = (xs) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
+const i64 = (xs) => new ort.Tensor("int64", BigInt64Array.from(xs, BigInt), [1, xs.length]);
+const one = (type, x) => new ort.Tensor(type, type === "int64" ? BigInt64Array.of(BigInt(x)) : Float32Array.of(x), [1]);
+
+async function time(session, feeds) {
+  const times = [];
+  let samples = 0;
+  for (let r = 0; r < RUNS; r++) {
+    let total = 0;
+    samples = 0;
+    for (const feed of feeds) {
+      const t0 = performance.now();
+      const out = await session.run(feed);
+      total += performance.now() - t0;
+      samples += out.audio.dims.at(-1);
+    }
+    times.push(total);
+  }
+  return { ms: median(times), seconds: samples / 24000 };
+}
+
+function feeds(graph, session, cue) {
+  if (graph.kind === "tiny-voca") {
+    return cue.tiny.map((c) => ({ tokens: i64(c.ids), stress: i64(c.stress), voice: one("int64", graph.voice),
+      speed: one("float32", 1), pitch_shift: one("float32", 0), pitch_range: one("float32", 1) }));
+  }
+  const given = session.inputNames.includes("given_durations");
+  return cue.student.map((c) => ({ input_ids: i64(c.input_ids), voice: one("int64", graph.voice),
+    speed: one("float32", 1), ...(given ? { given_durations: i64(c.given_durations) } : {}) }));
+}
+
+window.timeAll = async () => {
+  const job = await (await fetch("/job.json")).json();
+  const results = {};
+  for (const [index, graph] of job.graphs.entries()) {
+    const session = await ort.InferenceSession.create(`/graph/${index}.onnx`, { executionProviders: ["wasm"],
+      graphOptimizationLevel: "all" });
+    await time(session, feeds(graph, session, job.cues[0]));   // warm-up
+    results[graph.name] = [];
+    for (const cue of job.cues) results[graph.name].push({ id: cue.id, ...(await time(session, feeds(graph, session, cue))) });
+    await session.release();
+    console.log(`done ${graph.name}`);
+  }
+  return results;
+};
+window.ready = true;
+</script>
