@@ -21,6 +21,11 @@ No row has `speed`: the pipeline's seeded rule puts 10% of the clips at 0.9.
 The rows are shuffled with a seed, so each prefix of the list (each set of shards) has the same mix.
 Texts too close to the cues of aula's `projects/` (the test set) are left out here too, with the
 pipeline's own rule.
+
+The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The first list
+(aula at the pinned commit) has 15,271 texts, about 27.5 h, and SHA-256
+d34965c2b21f1be6bc320c193780208d8b196ed80ee8694a0d12e60e16e3191d. The length estimate uses eSpeak NG
+through the locked `espeakng-loader`, so another eSpeak NG version can change the clips.
 """
 
 import argparse
