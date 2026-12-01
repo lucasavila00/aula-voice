@@ -278,3 +278,24 @@ def test_drive_size_limit(tmp_path):
     assert h.registry.get("b").stopped_at  # its session was stopped at once
     with pytest.raises(SystemExit, match="no session is made"):
         h.new("c", "L4", "main")  # the last known size is above the limit
+
+
+def test_mount_waits_for_the_click_then_retries(tmp_path):
+    h, fake, lines = harness(tmp_path, mounted=False)
+    h.new("m", None, "main")
+    real = fake.__call__
+
+    tries = []
+
+    def granted_after_first(argv, stdin, timeout, stream):
+        if argv[3] == "drivemount":
+            tries.append(1)
+            if len(tries) == 1:  # the consent URL; the person clicks Allow while we wait
+                return cj.Result(0, "Please visit:\n\nhttps://example.test/consent\n")
+            fake.mounted = True
+        return real(argv, stdin, timeout, stream)
+
+    fake.mounted = False
+    h.colab.runner = granted_after_first
+    assert h.mount("m", consent_wait=10)
+    assert any("one click" in line for line in lines) and len(tries) == 2

@@ -533,20 +533,36 @@ class Harness:
         self.registry.record("lost", job, **stop_row(job, after, stopped))
         self.out(f"the session {job.session} is gone. `start {job.name} ...` makes a new session that resumes the job")
 
-    def mount(self, name: str) -> bool:
+    def mount(self, name: str, consent_wait: float = 180) -> bool:
+        """Mount Drive. Colab's Drive grant is per VM: on a new session the CLI opens a consent tab in
+        the default browser. The CLI does not wait for the click here (it has no terminal), so the
+        first try fails. We wait for the click (`consent_wait` seconds, or until the file
+        runs/colab/drive-granted is touched), then try once more: that try needs no click."""
         job = self.registry.get(name)
-        result = self.colab("drivemount", "-s", job.session, DRIVE, timeout=300)
-        check = self.colab.ssh(job.session, f"test -d {DRIVE}/MyDrive && echo mounted\n", timeout=120)
-        if "mounted" in check.out:
-            self.out("Google Drive is mounted")
-            return True
-        url = drive_auth_url(result.out)
-        self.out(result.out + result.err)
-        if url:
+        for attempt in (1, 2):
+            started = time.time()
+            result = self.colab("drivemount", "-s", job.session, DRIVE, timeout=300)
+            check = self.colab.ssh(job.session, f"test -d {DRIVE}/MyDrive && echo mounted\n", timeout=120)
+            if "mounted" in check.out:
+                self.out("Google Drive is mounted")
+                return True
+            url = drive_auth_url(result.out)
+            if not url or attempt == 2:
+                self.out(result.out[-2000:] + result.err[-2000:])
+                break
+            signal = self.registry.dir / "drive-granted"
             self.out(
-                f"Drive access is not granted yet. A person must open this URL, allow access, "
-                f"then run: scripts/colab_job.py mount {name}\n{url}"
+                f"Drive needs one click for this session: a consent tab opened in the default browser "
+                f"(or open the URL below). Click Allow. Waiting {consent_wait:.0f} s, or until "
+                f"`touch {signal}`.\n{url}"
             )
+            waited = 0.0
+            while waited < consent_wait:
+                if signal.exists() and signal.stat().st_mtime > started:
+                    break
+                self.sleep(5)
+                waited += 5
+        self.out(f"Google Drive is not mounted. After the click, run: scripts/colab_job.py mount {name}")
         return False
 
     def detached(self, job: Job, step: str, script: str, limit: float = 3600) -> str:
@@ -789,7 +805,9 @@ def main(argv=None):
     p = sub.add_parser("new", help="make the session only")
     p.add_argument("job")
     session_options(p)
-    sub.add_parser("mount", help="mount Google Drive").add_argument("job")
+    p = sub.add_parser("mount", help="mount Google Drive (one click in the browser per new session)")
+    p.add_argument("job")
+    p.add_argument("--consent-wait", type=float, default=180, help="seconds to wait for the click")
     p = sub.add_parser("setup", help="clone and install (again)")
     p.add_argument("job")
     p.add_argument("--aula-ref", default="main")
@@ -831,7 +849,7 @@ def main(argv=None):
     elif a == "new":
         h.new(args.job, args.gpu, args.ref, args.high_mem, args.cuda, args.root, args.floor, args.owner_go)
     elif a == "mount":
-        sys.exit(0 if h.mount(args.job) else 1)
+        sys.exit(0 if h.mount(args.job, args.consent_wait) else 1)
     elif a == "setup":
         h.setup(args.job, args.aula_ref or None)
     elif a == "launch":
