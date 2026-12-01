@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.26"
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # The lock pins the PyPI torch wheel. On Linux it pulls the CUDA libraries (several GB).
+      # CI has no GPU. So install the locked environment without torch and the CUDA packages,
+      # then install the CPU wheel of the same torch version. The lock does not change.
+      - name: Install dependencies (CPU)
+        run: |
+          skip=$(grep -oP '^name = "\K(torch|triton|cuda-[^"]+|nvidia-[^"]+)(?=")' uv.lock | sed 's/^/--no-install-package /' | tr '\n' ' ')
+          uv sync --locked $skip
+          version=$(grep -A1 '^name = "torch"$' uv.lock | grep -oP 'version = "\K[^"]+')
+          uv pip install --no-deps "torch==${version}+cpu" --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Lint
+        run: uv run --no-sync ruff check
+
+      - name: Test
+        run: uv run --no-sync pytest -q -m "not network and not slow and not gpu"
