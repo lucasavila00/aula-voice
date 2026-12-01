@@ -258,7 +258,7 @@ def templates(rng: random.Random, count: int = 12000) -> list[str]:
     out, seen = [], set()
     while len(out) < count:
         text = sentence(rng)
-        if rng.random() < 0.45:
+        if rng.random() < 0.3:
             text += " " + sentence(rng)
         if text not in seen:
             seen.add(text)

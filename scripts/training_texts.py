@@ -44,6 +44,7 @@ HOURS = 27.5
 SHARES = {"aula-style": 0.40, "libritts-r": 0.30, "common-voice": 0.20, "template": 0.10}
 MIN_SECONDS = 2.5
 MAX_SECONDS = 14.0
+SPLIT_SHARE = 0.5
 
 ROOT = Path(__file__).resolve().parent.parent
 PROSE = ROOT / "texts" / "aula_style.txt"
@@ -72,8 +73,8 @@ LIBRITTS_SHARDS = [
 
 # Kokoro `bf_emma` at speed 1, on the CPU: seconds = A + tokens / B (tokens: Kokoro's ids of the
 # text, with stress marks, spaces and punctuation; no pads). Fitted by scripts/text_report.py --fit.
-A_SECONDS = 0.62
-B_TOKENS_PER_SECOND = 18.6
+A_SECONDS = 0.96
+B_TOKENS_PER_SECOND = 19.3
 
 
 def estimate_seconds(tokens: int) -> float:
@@ -124,7 +125,9 @@ def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SEC
 
 def llm_prose(rng: random.Random) -> list[str]:
     """`texts/aula_style.txt`: one paragraph per line; `#` lines are batch names. A paragraph is one
-    clip if its length fits, else it is cut at sentences. Short paragraphs join the next one."""
+    clip if its length fits, else it is cut at sentences. Short paragraphs join the next one.
+    `SPLIT_SHARE` of the paragraphs with more than one sentence are cut into shorter clips, so the
+    clips are of many lengths and the mean length is near the goal (25 h in about 20,000 clips)."""
     clips, short = [], []
     for line in PROSE.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -137,6 +140,8 @@ def llm_prose(rng: random.Random) -> list[str]:
             if seconds(" ".join(short)) >= MIN_SECONDS:
                 clips.extend(pack(short, rng))
                 short = []
+        elif len(sentences) > 1 and rng.random() < SPLIT_SHARE:
+            clips.extend(pack(sentences, rng, target=(2.5, 5.0)))
         elif length <= MAX_SECONDS:
             clips.append(line)
         else:
@@ -249,10 +254,10 @@ def libritts(cache: Path, rng: random.Random) -> list[str]:
         if not re.search(r"[A-Za-z]", text):
             continue
         if row["chapter_id"] != chapter:
-            clips.extend(pack(sentences, rng, target=(2.5, 9.0)))
+            clips.extend(pack(sentences, rng, target=(2.5, 7.0)))
             chapter, sentences = row["chapter_id"], []
         sentences.append(text)
-    clips.extend(pack(sentences, rng, target=(2.5, 9.0)))
+    clips.extend(pack(sentences, rng, target=(2.5, 7.0)))
     return clips
 
 
@@ -266,7 +271,7 @@ def common_voice(cache: Path, rng: random.Random) -> list[str]:
     sentences = sorted({" ".join(s.split()) for s in lines if CV_GOOD.match(s.strip()) and len(s.split()) >= 4})
     sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
     rng.shuffle(sentences)
-    return pack(sentences, rng, target=(3.0, 9.0))
+    return pack(sentences, rng, target=(2.5, 7.0))
 
 
 # --- The list ---------------------------------------------------------------------------------------
