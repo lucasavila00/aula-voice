@@ -45,8 +45,8 @@ window.runBench = async (graphs) => {
       stress: i64(s.stress, [1, s.stress.length]), voice: i64([1], [1]), speed: f32([1], [1]),
       pitch_shift: f32([0], [1]), pitch_range: f32([1], [1]) })),
     // The heads get the frames of Kokoro's audio length: 300-sample frames for the student, 256 for tiny-voca.
-    "student-head": (cue) => { const n = cue.k.samples / 300 | 0; const width = cue.width ?? 192;
-      return [{ hidden: new ort.Tensor("float32", noise(n * width, 1), [1, n, width]),
+    "student-head": (cue) => { const n = cue.k.samples / 300 | 0;
+      return [{ hidden: new ort.Tensor("float32", noise(n * 192, 1), [1, n, 192]),
         condition: new ort.Tensor("float32", noise(n * 3, 2), [1, n, 3]) }]; },
     "tiny-voca-head": (cue) => { const n = cue.k.samples / 256 | 0;
       return [{ hidden: new ort.Tensor("float32", noise(n * 192, 1), [1, n, 192]),
@@ -61,6 +61,7 @@ window.runBench = async (graphs) => {
     results[name] = [];
     for (const cue of cues) results[name].push(await time(session, feedsOf[kind](cue)));
     await session.release();
+    console.log(`done ${name}`);
   }
   return results;
 };
