@@ -59,16 +59,18 @@ DIZIONE = "git+https://github.com/n4ze3m/dizione@8cd889e4de7be6bd1dd2e6891344a07
 # The settings of tiny-voca's README ("Training").
 TRAIN = {"steps": 104000, "gan-start": 8000, "gan-ratio": 0.7, "teacher-final": 0}
 
-SCHEMA = pa.schema([
-    ("id", pa.string()),
-    ("text", pa.string()),
-    ("voice_id", pa.string()),
-    ("audio", pa.struct([("bytes", pa.binary()), ("path", pa.string())])),
-    ("split", pa.string()),
-    ("text_id", pa.string()),
-    ("origin", pa.string()),
-    ("teacher_model", pa.string()),
-])
+SCHEMA = pa.schema(
+    [
+        ("id", pa.string()),
+        ("text", pa.string()),
+        ("voice_id", pa.string()),
+        ("audio", pa.struct([("bytes", pa.binary()), ("path", pa.string())])),
+        ("split", pa.string()),
+        ("text_id", pa.string()),
+        ("origin", pa.string()),
+        ("teacher_model", pa.string()),
+    ]
+)
 
 
 def wav_bytes(pcm: np.ndarray) -> bytes:
@@ -128,12 +130,22 @@ def write_split(out: Path, split: str, rows: list[dict], audio: dict, per_file: 
     for start in range(0, len(rows), per_file):
         part = rows[start : start + per_file]
         name = f"{split}-{start // per_file:05d}.parquet"
-        table = pa.Table.from_pylist([
-            {"id": r["id"], "text": r["text"], "voice_id": SPEAKER,
-             "audio": {"bytes": wav_bytes(audio[r["id"]]), "path": None}, "split": split,
-             "text_id": r["id"], "origin": r.get("source"), "teacher_model": TEACHER}
-            for r in part
-        ], schema=SCHEMA)
+        table = pa.Table.from_pylist(
+            [
+                {
+                    "id": r["id"],
+                    "text": r["text"],
+                    "voice_id": SPEAKER,
+                    "audio": {"bytes": wav_bytes(audio[r["id"]]), "path": None},
+                    "split": split,
+                    "text_id": r["id"],
+                    "origin": r.get("source"),
+                    "teacher_model": TEACHER,
+                }
+                for r in part
+            ],
+            schema=SCHEMA,
+        )
         tmp = out / (name + ".tmp")
         pq.write_table(table, tmp, row_group_size=64)
         tmp.replace(out / name)
@@ -151,7 +163,7 @@ def run0_script(revision: str) -> str:
 #   INPUTS  the folder of this script (the parquet files and config.json)
 #   WORK    $INPUTS/..          features/, annotations/, runs/, tiny-voca-weights/
 #   TINY_VOCA_DIR /content/tiny-voca   PY python3 (Colab's own Python: its torch fits the driver)
-#   DEVICE cuda   STEPS {TRAIN['steps']}   RUN run0   MAX_SECONDS 360000
+#   DEVICE cuda   STEPS {TRAIN["steps"]}   RUN run0   MAX_SECONDS 360000
 # `prepare` uses one CPU core (pYIN): run it on a CPU session. `annotate` and `train` need a GPU.
 # `annotate` and `train` keep the absolute path of features/: do not move it after `prepare`.
 set -euo pipefail
@@ -160,7 +172,7 @@ WORK=${{WORK:-$(dirname "$INPUTS")}}
 TINY_VOCA_DIR=${{TINY_VOCA_DIR:-/content/tiny-voca}}
 PY=${{PY:-python3}}
 DEVICE=${{DEVICE:-cuda}}
-STEPS=${{STEPS:-{TRAIN['steps']}}}
+STEPS=${{STEPS:-{TRAIN["steps"]}}}
 RUN=${{RUN:-run0}}
 MAX_SECONDS=${{MAX_SECONDS:-360000}}
 STAGES=${{STAGES:-install prepare annotate train}}
@@ -234,10 +246,15 @@ def main(argv=None):
     script.write_text(run0_script(revision))
     script.chmod(0o755)
     info = {
-        "set": str(args.set.resolve()), "test_set": str(args.test_set.resolve()) if args.test_set else None,
-        "dataset_revision": revision, "borrow": args.borrow, "speaker": SPEAKER, "sample_rate": SAMPLE_RATE,
+        "set": str(args.set.resolve()),
+        "test_set": str(args.test_set.resolve()) if args.test_set else None,
+        "dataset_revision": revision,
+        "borrow": args.borrow,
+        "speaker": SPEAKER,
+        "sample_rate": SAMPLE_RATE,
         "tiny_voca": {"commit": TINY_VOCA_COMMIT, "hf_revision": TINY_VOCA_HF_REVISION, "dizione": DIZIONE},
-        "train": TRAIN, "files": files,
+        "train": TRAIN,
+        "files": files,
         "clips": {s: len(splits[s]) for s in SPLITS},
         "hours": {s: round(sum(len(audio[r["id"]]) for r in splits[s]) / SAMPLE_RATE / 3600, 4) for s in SPLITS},
     }

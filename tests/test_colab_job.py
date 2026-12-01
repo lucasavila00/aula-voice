@@ -1,0 +1,193 @@
+"""The Colab job script, with a fake `colab` (no session is made)."""
+
+import importlib.util
+import json
+import subprocess
+from pathlib import Path
+
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("colab_job", ROOT / "scripts" / "colab_job.py")
+cj = importlib.util.module_from_spec(spec)
+sys.modules["colab_job"] = cj
+spec.loader.exec_module(cj)
+
+USAGE = "Current balance: {:.2f} compute units\nUsage rate: {:.2f}/hr\nActive assignments: {}"
+SHA = "a" * 40
+
+
+class FakeColab:
+    """Answers like the CLI. The balance and rate change when a session is made."""
+
+    def __init__(self, mounted=True):
+        self.balance, self.rate, self.count = 240.0, 0.08, 1
+        self.mounted = mounted
+        self.calls = []
+
+    def __call__(self, argv, stdin, timeout, stream):
+        assert argv[0] == "colab" and argv[1] == "--config"
+        args = argv[3:]
+        self.calls.append((args, stdin))
+        command = args[0]
+        if command == "usage":
+            return cj.Result(0, USAGE.format(self.balance, self.rate, self.count))
+        if command == "new":
+            self.rate += 5.0 if "--gpu" in args else 0.08
+            self.count += 1
+            return cj.Result(0, "created")
+        if command == "stop":
+            self.balance -= 2.5
+            self.rate, self.count = 0.08, 1
+            return cj.Result(0, "stopped")
+        if command == "drivemount":
+            return cj.Result(0, "" if self.mounted else "Please visit:\n\nhttps://example.test/consent\n")
+        if command == "ssh":
+            if stdin.startswith("test -d"):
+                return cj.Result(0 if self.mounted else 1, "mounted\n" if self.mounted else "")
+            if "git clone" in stdin:
+                return cj.Result(0, f"commit {SHA}\ndriver 580.1\nbuild 13\n")
+            return cj.Result(0, "started pid 42\n")
+        if command == "exec":
+            return cj.Result(1, "holding the kernel", "Timeout waiting for output")
+        if command == "download":
+            Path(args[-1]).write_text("x")
+            return cj.Result(0, "")
+        raise AssertionError(args)
+
+
+def harness(tmp_path, **kwargs):
+    fake = FakeColab(**kwargs)
+    lines = []
+    h = cj.Harness(cj.Colab(tmp_path, runner=fake), cj.Registry(tmp_path), out=lines.append)
+    return h, fake, lines
+
+
+def test_parse_usage():
+    usage = cj.parse_usage(USAGE.format(239.98, 0.08, 1))
+    assert (usage.balance, usage.rate, usage.assignments) == (239.98, 0.08, 1)
+    with pytest.raises(ValueError):
+        cj.parse_usage("error")
+
+
+def test_drive_auth_url():
+    assert cj.drive_auth_url("[colab] REQUIRED\nPlease visit:\n\nhttps://x.test/a?b=1\n") == "https://x.test/a?b=1"
+    assert cj.drive_auth_url("Mounted at /content/drive") is None
+
+
+def test_start_and_stop(tmp_path):
+    h, fake, _ = harness(tmp_path)
+    h.start("data-1", "A100", "step-2-data", "echo hi")
+    commands = [args[0] for args, _ in fake.calls]
+    assert commands == ["usage", "new", "usage", "drivemount", "ssh", "ssh", "ssh", "exec"]
+    new = fake.calls[1][0]
+    assert new == ["new", "-s", "av-data-1", "--gpu", "A100"]
+    job = h.registry.get("data-1")
+    assert job.session_rate == 5.0 and job.commit == SHA and job.commands[0]["command"] == "echo hi"
+    # The isolated state file of the CLI.
+    assert h.colab.calls[0][2] == str(tmp_path / "cli-sessions.json")
+    row = h.stop("data-1")
+    assert row["balance_delta"] == 2.5 and row["session_rate"] == 5.0 and row["commit"] == SHA
+    events = [json.loads(line)["event"] for line in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert events == ["new", "setup", "launch", "stop"]
+    with pytest.raises(SystemExit):
+        h.stop("data-1")
+
+
+def test_never_touches_other_sessions(tmp_path):
+    h, fake, _ = harness(tmp_path)
+    for action in (h.stop, h.status, h.mount):
+        with pytest.raises(SystemExit):
+            action("m-s-use4a7-2tk1r8yr93pbd")
+    assert fake.calls == []
+
+
+def test_job_names(tmp_path):
+    h, _, _ = harness(tmp_path)
+    for bad in ("Data", "a b", "x;rm", "-x"):
+        with pytest.raises(SystemExit):
+            h.new(bad, None, "main")
+    h.new("cpu-test", None, "main")
+    with pytest.raises(SystemExit):
+        h.new("cpu-test", None, "main")
+
+
+def test_drive_not_granted_stops_before_setup(tmp_path):
+    h, fake, lines = harness(tmp_path, mounted=False)
+    with pytest.raises(SystemExit):
+        h.start("t", None, "main", "echo hi")
+    assert not any("git clone" in (stdin or "") for _, stdin in fake.calls)
+    assert any("https://example.test/consent" in line for line in lines)
+    assert h.registry.get("t").stopped_at is None  # still registered, so `stop t` works
+
+
+def test_scripts_are_valid_bash(tmp_path):
+    job = cj.Job("j", "av-j", "A100", "main", commands=[])
+    for script in (
+        cj.setup_script(job, "main"),
+        cj.setup_script(job, None),
+        cj.launch_script(job, "echo 'quoted' \"$AULA_ROOT\" && false", 1),
+        cj.job_script(job, "echo hi", 1),
+        cj.status_script(job, 20),
+    ):
+        path = tmp_path / "s.sh"
+        path.write_text(script)
+        assert subprocess.run(["bash", "-n", str(path)]).returncode == 0
+    compile(cj.hold_code(job), "hold", "exec")
+
+
+def test_job_script_runs_detached_and_records_exit(tmp_path, monkeypatch):
+    """The job script on this machine, with the VM paths moved into tmp_path."""
+    monkeypatch.setattr(cj, "VM_JOBS", str(tmp_path / "jobs"))
+    monkeypatch.setattr(cj, "VM_REPO", str(tmp_path))
+    job = cj.Job("j", "av-j", None, "main", root=str(tmp_path / "drive"))
+    (tmp_path / "jobs" / "j").mkdir(parents=True)
+    script = tmp_path / "job.sh"
+    script.write_text(cj.job_script(job, 'echo "root=$AULA_ROOT job=$JOB nosync=$UV_NO_SYNC"; exit 7', 1))
+    subprocess.run(["bash", str(script)], check=True, timeout=30)
+    log = (tmp_path / "jobs" / "j" / "log.txt").read_text()
+    assert f"root={tmp_path / 'drive'} job=j nosync=1" in log
+    assert (tmp_path / "jobs" / "j" / "exit_code").read_text().strip() == "7"
+    assert (tmp_path / "drive" / "jobs" / "j" / "log.txt").read_text() == log
+
+
+def test_cuda_switch(tmp_path, monkeypatch):
+    """The setup script picks the CPU group, CUDA 13 or CUDA 12 from the driver."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = tmp_path / "calls"
+    for name in ("uv", "git"):
+        (bin_dir / name).write_text(f'#!/bin/bash\necho "{name} $*" >>{log}\n')
+        (bin_dir / name).chmod(0o755)
+    monkeypatch.setattr(cj, "DRIVE", str(tmp_path / "drive"))
+    monkeypatch.setattr(cj, "VM_REPO", str(tmp_path / "repo"))
+    monkeypatch.setattr(cj, "VM_JOBS", str(tmp_path / "jobs"))
+    (tmp_path / "drive" / "MyDrive").mkdir(parents=True)
+    (tmp_path / "repo" / ".git").mkdir(parents=True)
+
+    def build(driver, mode):
+        smi = bin_dir / "nvidia-smi"
+        # No driver: an nvidia-smi that prints nothing (this machine has a real one on the PATH).
+        smi.write_text(f"#!/bin/bash\necho {driver or ''}\n")
+        smi.chmod(0o755)
+        log.write_text("")
+        job = cj.Job("j", "av-j", "A100", "main", cuda=mode, root=str(tmp_path / "drive" / "MyDrive" / "av"))
+        out = subprocess.run(
+            ["bash", "-c", cj.setup_script(job, None)],
+            capture_output=True,
+            text=True,
+            env={"PATH": f"{bin_dir}:/usr/bin:/bin"},
+        )
+        assert out.returncode == 0, out.stderr
+        return out.stdout, log.read_text()
+
+    out, calls = build(None, "auto")
+    assert "build cpu" in out and "--group cpu" in calls
+    out, calls = build("580.65.06", "auto")
+    assert "build 13" in out and "--group gpu" in calls and "cu128" not in calls
+    out, calls = build("550.54.15", "auto")
+    assert "build 12" in out and cj.CUDA12_TORCH_INDEX in calls and "onnxruntime-gpu" in calls
+    out, calls = build("590.1", "12")
+    assert "build 12" in out

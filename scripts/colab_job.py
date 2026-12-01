@@ -40,12 +40,10 @@ import argparse
 import base64
 import datetime as dt
 import json
-import os
 import re
 import shlex
 import subprocess
 import sys
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -205,7 +203,14 @@ class Registry:
 
     def record(self, event: str, job: Job, **values):
         self.dir.mkdir(parents=True, exist_ok=True)
-        row = {"time": now(), "event": event, "job": job.name, "session": job.session, "gpu": job.gpu or "CPU", **values}
+        row = {
+            "time": now(),
+            "event": event,
+            "job": job.name,
+            "session": job.session,
+            "gpu": job.gpu or "CPU",
+            **values,
+        }
         with self.ledger.open("a") as stream:
             stream.write(json.dumps(row) + "\n")
         return row
@@ -214,8 +219,13 @@ class Registry:
 def stop_row(job: Job, after: Usage | None, stopped_at: str) -> dict:
     """The ledger values of a stopped job."""
     hours = hours_between(job.created_at, stopped_at) if job.created_at else None
-    row = {"ref": job.ref, "commit": job.commit, "hours": round(hours, 4) if hours is not None else None,
-           "balance_before": job.balance_before, "session_rate": job.session_rate}
+    row = {
+        "ref": job.ref,
+        "commit": job.commit,
+        "hours": round(hours, 4) if hours is not None else None,
+        "balance_before": job.balance_before,
+        "session_rate": job.session_rate,
+    }
     if after is not None:
         row["balance_after"] = after.balance
         if job.balance_before is not None:
@@ -244,7 +254,7 @@ def setup_script(job: Job, aula_ref: str | None) -> str:
     ]
     if aula_ref:
         lines += [
-            f'[ -d {VM_AULA}/.git ] || git clone -q --filter=blob:none {AULA_URL} {VM_AULA}',
+            f"[ -d {VM_AULA}/.git ] || git clone -q --filter=blob:none {AULA_URL} {VM_AULA}",
             f"git -C {VM_AULA} fetch -q origin {q(aula_ref)} && git -C {VM_AULA} checkout -q --detach FETCH_HEAD",
             f'echo "aula $(git -C {VM_AULA} rev-parse HEAD)"',
         ]
@@ -371,8 +381,18 @@ class Harness:
         if gpu is not None and gpu not in GPUS:
             raise SystemExit(f"--gpu must be one of {GPUS} (or leave it out for a CPU session)")
         before = self.colab.usage()
-        job = Job(name, SESSION_PREFIX + name, gpu, ref, high_mem, cuda, root, created_at=now(),
-                  balance_before=before.balance, rate_before=before.rate)
+        job = Job(
+            name,
+            SESSION_PREFIX + name,
+            gpu,
+            ref,
+            high_mem,
+            cuda,
+            root,
+            created_at=now(),
+            balance_before=before.balance,
+            rate_before=before.rate,
+        )
         args = ["new", "-s", job.session] + (["--gpu", gpu] if gpu else []) + (["--high-mem"] if high_mem else [])
         # Write the job first: if `new` half-works, `stop` can still release the session.
         self.registry.put(job)
@@ -384,8 +404,15 @@ class Harness:
         job.session_rate = round(after.rate - before.rate, 4)
         job.created_at = now()
         self.registry.put(job)
-        self.registry.record("new", job, ref=ref, balance=before.balance, rate_before=before.rate,
-                             rate_after=after.rate, session_rate=job.session_rate)
+        self.registry.record(
+            "new",
+            job,
+            ref=ref,
+            balance=before.balance,
+            rate_before=before.rate,
+            rate_after=after.rate,
+            session_rate=job.session_rate,
+        )
         self.out(f"session {job.session}: {gpu or 'CPU'}, {job.session_rate} units/h")
         return job
 
@@ -399,8 +426,10 @@ class Harness:
         url = drive_auth_url(result.out)
         self.out(result.out + result.err)
         if url:
-            self.out(f"Drive access is not granted yet. A person must open this URL, allow access, "
-                     f"then run: scripts/colab_job.py mount {name}\n{url}")
+            self.out(
+                f"Drive access is not granted yet. A person must open this URL, allow access, "
+                f"then run: scripts/colab_job.py mount {name}\n{url}"
+            )
         return False
 
     def setup(self, name: str, aula_ref: str | None = "main") -> str | None:
@@ -435,11 +464,15 @@ class Harness:
         self.out((result.out + result.err).strip()[-500:])
         self.out("the kernel holds the session while the job runs (status and fetch use ssh and the files API)")
 
-    def start(self, name, gpu, ref, command, high_mem=False, cuda="auto", root=DEFAULT_ROOT, aula_ref="main", hold=True):
+    def start(
+        self, name, gpu, ref, command, high_mem=False, cuda="auto", root=DEFAULT_ROOT, aula_ref="main", hold=True
+    ):
         self.new(name, gpu, ref, high_mem, cuda, root)
         if not self.mount(name):
-            raise SystemExit(f"stopped before setup: Drive is not mounted. The session {SESSION_PREFIX + name} "
-                             f"runs (and costs units) until `stop {name}`")
+            raise SystemExit(
+                f"stopped before setup: Drive is not mounted. The session {SESSION_PREFIX + name} "
+                f"runs (and costs units) until `stop {name}`"
+            )
         self.setup(name, aula_ref)
         if command:
             self.launch(name, command, hold)
@@ -455,8 +488,10 @@ class Harness:
         usage = self.colab.usage()
         hours = hours_between(job.created_at, now())
         estimate = round(hours * (job.session_rate or 0), 3)
-        self.out(f"units: balance {usage.balance}, account rate {usage.rate}/h, this session {job.session_rate}/h "
-                 f"for {hours:.2f} h = about {estimate}")
+        self.out(
+            f"units: balance {usage.balance}, account rate {usage.rate}/h, this session {job.session_rate}/h "
+            f"for {hours:.2f} h = about {estimate}"
+        )
 
     def fetch(self, name: str, paths: list[str], dest: Path | None = None) -> Path:
         """Download the job's log and exit code, and the files or folders in `paths` (as .tar.gz)."""
@@ -471,8 +506,11 @@ class Harness:
         for number, remote in enumerate(paths):
             target = f"{local}/fetch-{number}.tar.gz"
             q = shlex.quote
-            packed = self.colab.ssh(job.session, f"tar -czf {q(target)} -C {q(str(Path(remote).parent))} "
-                                    f"{q(Path(remote).name)}\n", timeout=1800)
+            packed = self.colab.ssh(
+                job.session,
+                f"tar -czf {q(target)} -C {q(str(Path(remote).parent))} {q(Path(remote).name)}\n",
+                timeout=1800,
+            )
             if packed.code:
                 self.out(f"cannot pack {remote}: {packed.err or packed.out}")
                 continue
@@ -510,8 +548,18 @@ class Harness:
             usage = self.colab.usage()
             self.registry.dir.mkdir(parents=True, exist_ok=True)
             with self.registry.ledger.open("a") as stream:
-                stream.write(json.dumps({"time": now(), "event": "balance", "balance": usage.balance,
-                                         "rate": usage.rate, "assignments": usage.assignments}) + "\n")
+                stream.write(
+                    json.dumps(
+                        {
+                            "time": now(),
+                            "event": "balance",
+                            "balance": usage.balance,
+                            "rate": usage.rate,
+                            "assignments": usage.assignments,
+                        }
+                    )
+                    + "\n"
+                )
         if not self.registry.ledger.exists():
             self.out("no ledger yet")
             return
@@ -565,8 +613,17 @@ def main(argv=None):
     h = Harness()
     a = args.action
     if a == "start":
-        h.start(args.job, args.gpu, args.ref, args.command, args.high_mem, args.cuda, args.root,
-                args.aula_ref or None, not args.no_hold)
+        h.start(
+            args.job,
+            args.gpu,
+            args.ref,
+            args.command,
+            args.high_mem,
+            args.cuda,
+            args.root,
+            args.aula_ref or None,
+            not args.no_hold,
+        )
     elif a == "new":
         h.new(args.job, args.gpu, args.ref, args.high_mem, args.cuda, args.root)
     elif a == "mount":
@@ -585,8 +642,10 @@ def main(argv=None):
         h.stop(args.job)
     elif a == "list":
         for job in h.registry.load().values():
-            print(f"{job.name}\t{job.session}\t{job.gpu or 'CPU'}\t{job.ref}\t{job.created_at}\t"
-                  f"{'stopped ' + job.stopped_at if job.stopped_at else 'live'}")
+            print(
+                f"{job.name}\t{job.session}\t{job.gpu or 'CPU'}\t{job.ref}\t{job.created_at}\t"
+                f"{'stopped ' + job.stopped_at if job.stopped_at else 'live'}"
+            )
     elif a == "ledger":
         h.ledger(args.refresh)
 
