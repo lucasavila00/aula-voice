@@ -5,7 +5,7 @@ The model and the text normalization are the data pipeline's screen (aula_voice.
 both texts. A cue longer than 30 s is transcribed in Whisper's long-form mode (with timestamps).
 
 The rate of a system is over all its words: the sum of the word errors over the sum of the words of
-the texts. The gate is at most 2% for run 1.
+the texts. The gate (in __main__.py): run 1's rate is at most Kokoro's plus 0.5 points.
 
 aula's text has many compound names (TypeScript, WebAssembly), and Whisper often writes them as two
 words ("type script"). So a second rate, "compounds joined", first joins two neighbouring words of

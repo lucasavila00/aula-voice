@@ -31,7 +31,22 @@ from ..data.pins import WHISPER_REPO, WHISPER_REVISION
 from .cues import aula_commit, load_cues, read_cues, spread, write_atomic, write_cues
 from .systems import KokoroLabels, TinyVocaFrontend, parse_system, synthesize
 
-GATE_WER = 0.02
+# The word error rate gate (the owner's rule): run 1's rate is at most Kokoro's plus 0.5 points,
+# measured the same way on the same cues. The rate is the screen's, unless --gate-rate joined.
+GATE_MARGIN = 0.005
+RATES = {"screen": "wer", "joined": "wer_joined"}
+
+
+def wer_gate(systems: dict, system: str, reference: str | None, rate: str = "screen") -> dict:
+    """The WER gate of `system` against `reference` (Kokoro), on the rate `rate`, with the other
+    rate for information."""
+    out = {"reference": reference, "rate": rate, "margin": GATE_MARGIN}
+    for name, key in RATES.items():
+        own = systems[system]["wer"][key]
+        limit = systems[reference]["wer"][key] + GATE_MARGIN if reference in systems else None
+        out[name] = {"wer": own, "limit": limit, "pass": None if limit is None else own <= limit + 1e-12}
+    out["pass"] = out[rate]["pass"]
+    return out
 
 
 def git_commit() -> str | None:
@@ -69,7 +84,7 @@ def report(r: dict) -> str:
     lines += ["", "## Word error rate", "",
               "Errors over all the words of the cues. \"Screen\" is the data screen's rate. \"Compounds joined\" "
               "first joins two words that make one word of the other text (\"type script\" and \"typescript\"). "
-              f"The gate: at most {percent(GATE_WER, 0)} for run 1, compounds joined.", "",
+              "The gate: run 1's rate is at most Kokoro's plus 0.5 points (see Gate).", "",
               "| System | WER (screen) | WER (compounds joined) | Errors | Words | Cues with errors | Audio |",
               "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for name, s in r["systems"].items():
@@ -106,9 +121,22 @@ def report(r: dict) -> str:
                   f"- Score: `uv run python -m aula_voice.evaluate.listen score --key {li['key']} answers-*.json`"]
     gate = r.get("gate")
     if gate:
-        lines += ["", "## Gate", "", f"For `{gate['system']}`:", "",
-                  f"- [{'x' if gate['wer_pass'] else ' '}] Word error rate at most {percent(GATE_WER, 0)}: "
-                  f"{percent(gate['wer'], 2)} compounds joined ({percent(gate['wer_screen'], 2)} as the screen counts).",
+        w = gate["wer"]
+        used, other = w["rate"], "joined" if w["rate"] == "screen" else "screen"
+        label = {"screen": "the screen's rate", "joined": "the rate with compounds joined"}
+
+        def line(name):
+            row = w[name]
+            if row["limit"] is None:
+                return f"{percent(row['wer'], 2)} ({label[name]}); no `{w['reference']}` system to compare with"
+            verdict = "pass" if row["pass"] else "fail"
+            return (f"{percent(row['wer'], 2)} against a limit of {percent(row['limit'], 2)} "
+                    f"(`{w['reference']}` plus {100 * w['margin']:.1f} points, {label[name]}): {verdict}")
+
+        lines += ["", "## Gate", "", f"For `{gate['system']}`. The word error rate rule uses {label[used]}.", "",
+                  f"- [{'x' if w['pass'] else ' '}] Word error rate at most Kokoro's plus "
+                  f"{100 * w['margin']:.1f} points: {line(used)}.",
+                  f"  - For information, {label[other]}: {line(other)}.",
                   f"- [ ] Clearly better than `{gate['against']}` in the blind test (the owner scores the answers).",
                   f"- [ ] Speed acceptable to the owner: {gate['speed']}.",
                   "- [ ] The owner listens and confirms."]
@@ -137,6 +165,9 @@ def main():
     parser.add_argument("--chrome", help="the Chrome executable (default /usr/bin/google-chrome)")
     parser.add_argument("--gate", help="the system that must pass the gate (default: run1, if there is one)")
     parser.add_argument("--gate-against", default=None, help="the system it must beat (default: the speed baseline)")
+    parser.add_argument("--gate-reference", help="the WER reference (default: the kokoro system)")
+    parser.add_argument("--gate-rate", choices=tuple(RATES), default="screen",
+                        help="the WER the gate uses: the screen's (default) or with compounds joined")
     args = parser.parse_args()
 
     systems = [parse_system(s) for s in args.systems]
@@ -224,9 +255,9 @@ def main():
     if gate:
         against = args.gate_against or baseline or "tiny-voca"
         speed = result.get("speed", {}).get("systems", {}).get(gate)
-        wer = result["systems"][gate]["wer"]
-        result["gate"] = {"system": gate, "against": against, "wer": wer["wer_joined"], "wer_screen": wer["wer"],
-                          "wer_pass": wer["wer_joined"] <= GATE_WER,
+        reference = args.gate_reference or next((s.name for s in systems if s.kind == "kokoro"), None)
+        result["gate"] = {"system": gate, "against": against,
+                          "wer": wer_gate(result["systems"], gate, reference, args.gate_rate),
                           "speed": f"{speed['vs_baseline']:.2f}× the time of {baseline}" if speed else "not measured"}
 
     write_atomic(out / "results.json", json.dumps(result, indent=1, ensure_ascii=False))
