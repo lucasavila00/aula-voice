@@ -95,7 +95,11 @@ class TrainingSystem(nn.Module):
         m, c = self.model, self.model.config
         hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
         output = m.duration(hidden, token_mask)[..., 0].float()
-        duration = masked_mean((output - torch.log1p(batch["durations"].float())).square(), token_mask)
+        # The predictor learns the durations at speed 1: at inference the speed only divides them
+        # (model.predict_durations). A clip made at speed 0.9 has durations of about d / 0.9, so its
+        # target is d x 0.9. The frames below still use the real durations of the clip.
+        speeds = batch["speeds"][:, None].float()
+        duration = masked_mean((output - torch.log1p(batch["durations"].float() * speeds)).square(), token_mask)
         frames, frame_mask, lengths, owner = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
         if not torch.equal(lengths, batch["frame_lengths"]):
             raise ValueError("durations do not sum to the frame count")
@@ -129,7 +133,7 @@ class TrainingSystem(nn.Module):
                      mel_head=mel_head, stft=stft, mel=mel)
         loss = sum(weights[name] * value for name, value in terms.items())
         with torch.no_grad():
-            predicted_frames = m.predict_durations(hidden, token_mask).sum(1)
+            predicted_frames = m.predict_durations(hidden, token_mask, speeds).sum(1)
             terms.update(
                 base_loss=loss.detach(), teacher_fraction=teacher.float().mean(),
                 pitch_error_semitones=SEMITONES * masked_mean((prediction[..., 0] - target[..., 0]).abs(), sung),
@@ -443,7 +447,7 @@ class Trainer:
                 item, row = clips[i], clips.rows[i]
                 tokens = item["tokens"][None].to(self.device)
                 wave, _, durations = model.synthesize(tokens, torch.tensor([tokens.shape[1]], device=self.device),
-                                                      torch.tensor([0], device=self.device))
+                                                      torch.tensor([0], device=self.device), speed=item["speed"])
                 write_wav(folder / f"{row['id']}.wav", wave[0].float().cpu().numpy(), c.sample_rate)
                 reference = self.out / "samples" / f"{row['id']}.kokoro.wav"
                 if not reference.exists():
