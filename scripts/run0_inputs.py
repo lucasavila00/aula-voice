@@ -14,6 +14,7 @@ writes in `--out`:
     config.json            tiny-voca's Config with one speaker: {"speakers": ["bf_emma"]}
     inputs.json            the counts, the hours, the source set and the dataset revision
     run0.sh                the commands: install tiny-voca, prepare, annotate, train
+    merge_features.py      joins the outputs of the parallel `prepare` processes (see run0.sh)
 
 The splits: train and validation are our splits (by a seeded hash of the text). tiny-voca's
 `annotate` needs a test split too, and training needs a complete annotation run. Without
@@ -55,6 +56,10 @@ TINY_VOCA_URL = "https://github.com/n4ze3m/tiny-voca.git"
 TINY_VOCA_COMMIT = "789f433e70ec782006f86a43f4b91a4a986dde3b"
 TINY_VOCA_HF = "n4ze3m/tiny-voca"
 TINY_VOCA_HF_REVISION = "5fe06641d0afecb3c04bc9faca2cf64d9b2b1600"
+# The aligner of tiny-voca's `annotate` (its annotations v3 name this revision). `annotate` loads it
+# from the Hugging Face cache only, so `install` downloads it and points the cache's `main` at it.
+ALIGNER = "facebook/wav2vec2-lv-60-espeak-cv-ft"
+ALIGNER_REVISION = "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
 DIZIONE = "git+https://github.com/n4ze3m/dizione@8cd889e4de7be6bd1dd2e6891344a0729fa14dd4"
 # The settings of tiny-voca's README ("Training").
 TRAIN = {"steps": 104000, "gan-start": 8000, "gan-ratio": 0.7, "teacher-final": 0}
@@ -163,8 +168,8 @@ def run0_script(revision: str) -> str:
 #   INPUTS  the folder of this script (the parquet files and config.json)
 #   WORK    $INPUTS/..          features/, annotations/, runs/, tiny-voca-weights/
 #   TINY_VOCA_DIR /content/tiny-voca   PY python3 (Colab's own Python: its torch fits the driver)
-#   DEVICE cuda   STEPS {TRAIN["steps"]}   RUN run0   MAX_SECONDS 360000
-# `prepare` uses one CPU core (pYIN): run it on a CPU session. `annotate` and `train` need a GPU.
+#   DEVICE cuda   STEPS {TRAIN["steps"]}   RUN run0   MAX_SECONDS 360000   JOBS $(nproc)
+# `prepare` runs one process per parquet file, JOBS at a time, and needs no GPU. `annotate` and `train` need a GPU.
 # `annotate` and `train` keep the absolute path of features/: do not move it after `prepare`.
 set -euo pipefail
 INPUTS=${{INPUTS:-$(cd "$(dirname "$0")" && pwd)}}
@@ -175,6 +180,8 @@ DEVICE=${{DEVICE:-cuda}}
 STEPS=${{STEPS:-{TRAIN["steps"]}}}
 RUN=${{RUN:-run0}}
 MAX_SECONDS=${{MAX_SECONDS:-360000}}
+JOBS=${{JOBS:-$(nproc)}}
+export PY
 STAGES=${{STAGES:-install prepare annotate train}}
 export TINY_VOCA_FRONTEND=own DIZIONE_DATA="$WORK/tiny-voca-weights/phonemizer" PYTHONUNBUFFERED=1
 CONFIG="$INPUTS/config.json"
@@ -190,12 +197,19 @@ for STAGE in $STAGES; do
     "$PY" -m pip install -q -e "$TINY_VOCA_DIR[own,prepare,annotate]"
     "$PY" -c 'import sys; from huggingface_hub import snapshot_download as d; d(sys.argv[1], revision=sys.argv[2], allow_patterns=["phonemizer/*"], local_dir=sys.argv[3])' \\
       {TINY_VOCA_HF} {TINY_VOCA_HF_REVISION} "$WORK/tiny-voca-weights"
+    "$PY" -c 'import sys, pathlib; from huggingface_hub import snapshot_download as d
+path = pathlib.Path(d(sys.argv[1], revision=sys.argv[2], allow_patterns=["*.json", "pytorch_model.bin"]))
+ref = path.parent.parent / "refs" / "main"; ref.parent.mkdir(exist_ok=True); ref.write_text(sys.argv[2])
+print("aligner", path)' {ALIGNER} {ALIGNER_REVISION}
     ;;
   prepare)
+    # One `prepare` per parquet file, JOBS at a time (pYIN uses one core), then one features folder.
     for SPLIT in train validation test; do
       if complete "$WORK/features/$SPLIT.preparation.json"; then echo "$SPLIT: prepared"; continue; fi
-      "$PY" -m tiny_voca.prepare --inputs "$INPUTS"/$SPLIT-*.parquet --split $SPLIT --output "$WORK/features" \\
-        --config "$CONFIG" --resume
+      ls "$INPUTS"/$SPLIT-*.parquet | xargs -P "$JOBS" -I{{}} sh -c \
+        'part=$(basename "$1" .parquet); "$PY" -m tiny_voca.prepare --inputs "$1" --split "$2" --output "$3/features-parts/$part" --config "$4" --resume' \
+        _ {{}} $SPLIT "$WORK" "$CONFIG"
+      "$PY" "$INPUTS/merge_features.py" "$WORK/features-parts" "$WORK/features" $SPLIT
     done
     ;;
   annotate)
@@ -217,13 +231,70 @@ done
 """
 
 
+# Written next to run0.sh. It runs in tiny-voca's Python, so it uses the standard library only.
+MERGE = """\"\"\"Merge the feature folders of tiny-voca's `prepare` (one per parquet file) into one folder.
+
+    python merge_features.py <parts folder> <features folder> <split>
+
+Each part is a complete `prepare` output of one file. The feature files move to <features>/<split>/
+(their names are the SHA-256 of the clip id), and <split>.jsonl, <split>.rejected.jsonl and
+<split>.preparation.json are written last. Safe to run again after a stop.
+\"\"\"
+
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+parts, out, split = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+(out / split).mkdir(parents=True, exist_ok=True)
+accepted, rejected, identities, seen = [], [], [], set()
+for part in sorted(p for p in parts.iterdir() if (p / (split + ".preparation.json")).exists()):
+    meta = json.loads((part / (split + ".preparation.json")).read_text())
+    if not meta.get("complete"):
+        raise SystemExit(f"{part}: prepare did not finish")
+    features = json.loads((part / "features.json").read_text())
+    if (out / "features.json").exists():
+        if json.loads((out / "features.json").read_text())["fingerprint"] != features["fingerprint"]:
+            raise SystemExit("the parts have different feature settings")
+    else:
+        shutil.copy(part / "features.json", out / "features.json")
+    identities.append(meta["identity"])
+    for line in (part / (split + ".jsonl")).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if row["id"] in seen:
+            raise SystemExit(f"duplicate id {row['id']}")
+        seen.add(row["id"])
+        source, target = part / row["path"], out / row["path"]
+        if source.exists():
+            shutil.move(source, target)
+        elif not target.exists():
+            raise SystemExit(f"missing feature file {row['path']}")
+        row["record_key"] = f"{part.name}:{row['record_key']}"
+        accepted.append(row)
+    rejected += [line for line in (part / (split + ".rejected.jsonl")).read_text(encoding="utf-8").splitlines() if line]
+if not accepted:
+    raise SystemExit(f"no accepted clips for {split}")
+for name, text in ((split + ".jsonl", "".join(json.dumps(r, ensure_ascii=False) + "\\n" for r in accepted)),
+                   (split + ".rejected.jsonl", "".join(line + "\\n" for line in rejected))):
+    (out / (name + ".tmp")).write_text(text, encoding="utf-8")
+    os.replace(out / (name + ".tmp"), out / name)
+meta = {"identity": {"parts": identities}, "complete": True, "accepted": len(accepted), "rejected": len(rejected)}
+(out / (split + ".preparation.json")).write_text(json.dumps(meta) + "\\n")
+print(json.dumps({"split": split, "parts": len(identities), "accepted": len(accepted), "rejected": len(rejected)}))
+"""
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--set", type=Path, required=True, help="our data set (with manifest.json)")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--test-set", type=Path, help="another data set: all its kept clips are the test split")
     parser.add_argument("--borrow", type=int, default=0, help="tiny sets only: fill an empty split with N train clips")
-    parser.add_argument("--per-file", type=int, default=2000, help="clips per parquet file")
+    parser.add_argument("--per-file", type=int, default=500, help="clips per parquet file (one prepare process each)")
     args = parser.parse_args(argv)
 
     manifest, rows, audio = load(args.set)
@@ -245,6 +316,7 @@ def main(argv=None):
     script = args.out / "run0.sh"
     script.write_text(run0_script(revision))
     script.chmod(0o755)
+    (args.out / "merge_features.py").write_text(MERGE)
     info = {
         "set": str(args.set.resolve()),
         "test_set": str(args.test_set.resolve()) if args.test_set else None,

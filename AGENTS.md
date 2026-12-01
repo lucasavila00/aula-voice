@@ -15,7 +15,7 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 
 ## Compute
 
-- **Google Colab (the owner's credits):** all GPU work: the data, the smoke runs, run 0 and run 1. Drive it from the terminal with the [Colab CLI](https://github.com/googlecolab/google-colab-cli), through `scripts/colab_job.py` (it makes the session, mounts Google Drive, installs the repository, runs the job detached, and writes the compute units of each job to `runs/colab/ledger.jsonl`). Use an A100 or an H100 (bf16), not a T4 or an L4. The data and the checkpoints live on Google Drive, and training resumes from its checkpoints. Write each job's cost in compute units in its report.
+- **Google Colab (the owner's credits):** all GPU work: the data, the smoke runs, run 0 and run 1. Drive it from the terminal with the [Colab CLI](https://github.com/googlecolab/google-colab-cli), through `scripts/colab_job.py` (it makes the session, mounts Google Drive, installs the repository, runs the job detached, and writes the compute units of each job to `runs/colab/ledger.jsonl`). The default GPU is the L4 (the owner's pick: bf16, about 2.3 units an hour); `--gpu` picks another. The data and the checkpoints live on Google Drive, and training resumes from its checkpoints. Write each job's cost in compute units in its report.
 - **The owner's go for each run:** start no paid Colab session (data, smoke run, run 0, run 1) without it. Never stop or change a Colab session that you did not make.
 - **The owner's RTX 2070 (8 GB):** development, tests and short local checks only. Use fp16 mixed precision there (no bf16 on this card).
 - **A rented RTX 4090 (RunPod) is the fallback** if Colab does not work. The budget is $50 (issue #1). Stop and report before it runs out.

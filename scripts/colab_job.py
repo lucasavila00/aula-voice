@@ -1,7 +1,7 @@
 """Run a GPU job on Google Colab from this computer, with the Colab CLI (`colab`).
 
 A job is one Colab session that this script makes. The script:
-1. makes the session (`colab new`) with the GPU that you give, and writes its name in a registry;
+1. makes the session (`colab new`) with an L4 GPU (`--gpu` for another, `--cpu` for none), and writes its name in a registry;
 2. mounts Google Drive at /content/drive (`colab drivemount`);
 3. clones this repository at a branch or commit (and aula, for the test set), and installs it with uv;
 4. starts your command detached (setsid + nohup on the VM), so it continues when the CLI disconnects;
@@ -11,7 +11,7 @@ The data and the checkpoints live on Drive under one root (`AULA_ROOT`, default
 /content/drive/MyDrive/aula-voice). The job's log is on the VM disk and is copied to
 `$AULA_ROOT/jobs/<job>/` each minute and at the end.
 
-    uv run python scripts/colab_job.py start data-1 --gpu A100 --ref step-2-data -- \\
+    uv run python scripts/colab_job.py start data-1 --ref step-2-data -- \\
         'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/full ...'
     uv run python scripts/colab_job.py status data-1
     uv run python scripts/colab_job.py fetch data-1 --path /content/drive/MyDrive/aula-voice/data/full/manifest.json
@@ -28,9 +28,10 @@ Safety:
   upper bound.
 
 CUDA: the lock has torch and onnxruntime-gpu for CUDA 13, which need an NVIDIA driver of 580 or
-newer. With `--cuda auto` (the default) setup reads the driver version. If it is older than 580,
-it installs CUDA 12 builds of torch and onnxruntime-gpu over the lock (`--cuda 12` forces this;
-see CUDA12_TORCH_INDEX and CUDA12_ORT below). A session without a GPU gets the `cpu` group.
+newer. Colab's L4 VM has one, so the CUDA 12 path is only a fallback. With `--cuda auto` (the
+default) setup reads the driver version. If it is older than 580, it installs CUDA 12 builds of
+torch and onnxruntime-gpu over the lock (`--cuda 12` forces this; see CUDA12_TORCH_INDEX and
+CUDA12_ORT below). A session without a GPU gets the `cpu` group.
 Jobs then run with UV_NO_SYNC=1, so `uv run` keeps these packages.
 """
 
@@ -57,7 +58,9 @@ VM_REPO = "/content/aula-voice"
 VM_AULA = "/content/aula"
 VM_JOBS = "/content/jobs"
 SESSION_PREFIX = "av-"
-GPUS = ("A100", "H100", "L4", "T4", "G4")
+GPUS = ("L4", "A100", "H100", "T4", "G4")
+# The owner's pick: about 2.3 units an hour, bf16, and a driver for CUDA 13 (torch 2.14+cu130 on the VM).
+DEFAULT_GPU = "L4"
 JOB_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 # The CUDA 12 builds, for a driver older than 580. Change them here if the lock moves.
 CUDA13_MIN_DRIVER = 580
@@ -379,7 +382,7 @@ class Harness:
         if name in self.registry.load():
             raise SystemExit(f"job {name!r} exists; pick a new name (or `stop` it first and use another name)")
         if gpu is not None and gpu not in GPUS:
-            raise SystemExit(f"--gpu must be one of {GPUS} (or leave it out for a CPU session)")
+            raise SystemExit(f"--gpu must be one of {GPUS} (or None for a CPU session)")
         before = self.colab.usage()
         job = Job(
             name,
@@ -574,7 +577,9 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
 
     def session_options(p):
-        p.add_argument("--gpu", choices=GPUS, help="leave out for a CPU session")
+        kind = p.add_mutually_exclusive_group()
+        kind.add_argument("--gpu", choices=GPUS, default=DEFAULT_GPU, help=f"default {DEFAULT_GPU}")
+        kind.add_argument("--cpu", action="store_true", help="a CPU session (no GPU)")
         p.add_argument("--ref", required=True, help="the branch or commit of this repository to clone")
         p.add_argument("--high-mem", action="store_true")
         p.add_argument("--cuda", choices=("auto", "12", "13"), default="auto")
@@ -610,6 +615,8 @@ def main(argv=None):
     p.add_argument("--refresh", action="store_true", help="add a balance reading now")
     args = parser.parse_args(argv)
 
+    if getattr(args, "cpu", False):
+        args.gpu = None
     h = Harness()
     a = args.action
     if a == "start":
