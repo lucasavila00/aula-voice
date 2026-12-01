@@ -26,3 +26,11 @@ exports/
 .DS_Store
 .idea/
 .vscode/
+
+# Node (the browser speed check)
+node_modules/
+
+# Logs and local outputs
+*.log
+/results/
+*.egg-info/

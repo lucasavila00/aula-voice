@@ -4,7 +4,7 @@ A small text-to-speech model for [aula](https://github.com/lucasavila00/aula): K
 
 aula narrates its videos in the browser. Kokoro (82M parameters, about 330 MB) sounds good but takes long to download. tiny-voca (4.5M parameters) is small, but its voices are poor. This repository trains a student model with tiny-voca's body and a better sound head, on speech that Kokoro makes.
 
-- [The plan](./docs/plan.md): the goal, the architecture, the data, and the steps with their gates.
+- [The plan](https://github.com/lucasavila00/aula-voice/issues/1) (issue #1): the goal, the data, the compute, and the steps with their gates.
 - [Agents](./AGENTS.md): the rules for the agents that work here.
 - The research and the decision: [aula#405](https://github.com/lucasavila00/aula/issues/405) and [aula#413](https://github.com/lucasavila00/aula/issues/413).
 

@@ -1,0 +1,300 @@
+"""The student: tiny-voca's acoustic model with a ConvNeXt + inverse STFT head.
+
+The body (text encoder, duration predictor, frame transformers A and B, pitch, voicing and energy)
+is tiny-voca's (https://github.com/n4ze3m/tiny-voca, Apache-2.0, see NOTICE), changed only where the
+front end changes: the tokens are Kokoro's (stress marks are tokens, so there is no stress input),
+and every token has at least one frame, as in Kokoro, so the duration predictor has one output.
+
+The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over frame transformer
+B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
+inverse STFT (window 1,200, hop 300). It has no noise input: the same tokens give the same audio.
+
+Tensors: hidden [B,T,C], frame features [B,T], waveform [B,S]. Frame t covers samples
+[t*hop, (t+1)*hop) of the output.
+"""
+
+import math
+
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from .config import Config
+from .text import VOWEL_IDS
+
+
+class UtteranceTooLong(ValueError):
+    """The utterance needs more frames than ``max_frames``: split the input."""
+
+
+def length_mask(lengths, size=None):
+    size = int(lengths.max()) if size is None else size
+    return torch.arange(size, device=lengths.device)[None, :] < lengths[:, None]
+
+
+# --- tiny-voca's body ------------------------------------------------------------------------------
+
+
+def rotary_table(size, width, device):
+    inverse = 1.0 / (10000 ** (torch.arange(0, width, 2, device=device, dtype=torch.float32) / width))
+    angle = torch.arange(size, device=device, dtype=torch.float32)[:, None] * inverse[None]
+    return angle.cos(), angle.sin()
+
+
+def rotate(x, table):
+    cos, sin = table[0].to(x.dtype), table[1].to(x.dtype)
+    a, b = x[..., 0::2], x[..., 1::2]
+    return torch.stack((a * cos - b * sin, a * sin + b * cos), dim=-1).flatten(-2)
+
+
+class Attention(nn.Module):
+    def __init__(self, channels, heads, dropout):
+        super().__init__()
+        self.heads, self.dropout = heads, dropout
+        self.qkv = nn.Linear(channels, 3 * channels)
+        self.out = nn.Linear(channels, channels)
+
+    def forward(self, x, mask, table):
+        b, t, c = x.shape
+        q, k, v = self.qkv(x).view(b, t, 3, self.heads, c // self.heads).permute(2, 0, 3, 1, 4)
+        y = F.scaled_dot_product_attention(
+            rotate(q, table), rotate(k, table), v,
+            attn_mask=None if mask is None else mask[:, None, None, :],
+            dropout_p=self.dropout if self.training else 0.0,
+        )
+        return self.out(y.transpose(1, 2).reshape(b, t, c))
+
+
+class Block(nn.Module):
+    def __init__(self, c):
+        super().__init__()
+        self.norm1 = nn.LayerNorm(c.channels)
+        self.attention = Attention(c.channels, c.heads, c.dropout)
+        self.norm2 = nn.LayerNorm(c.channels)
+        self.depthwise = nn.Conv1d(c.channels, c.channels, c.kernel, padding=c.kernel // 2, groups=c.channels)
+        self.expand = nn.Linear(c.channels, c.feedforward)
+        self.project = nn.Linear(c.feedforward, c.channels)
+        self.dropout = nn.Dropout(c.dropout)
+
+    def forward(self, x, mask, table):
+        if mask is None:
+            x = x + self.dropout(self.attention(self.norm1(x), None, table))
+            y = self.depthwise(self.norm2(x).transpose(1, 2)).transpose(1, 2)
+            return x + self.dropout(self.project(self.dropout(F.gelu(self.expand(y)))))
+        keep = mask[..., None]
+        x = (x + self.dropout(self.attention(self.norm1(x), mask, table))) * keep
+        y = self.depthwise((self.norm2(x) * keep).transpose(1, 2)).transpose(1, 2)
+        y = self.project(self.dropout(F.gelu(self.expand(y))))
+        return (x + self.dropout(y)) * keep
+
+
+class Stack(nn.Module):
+    def __init__(self, c, layers):
+        super().__init__()
+        self.blocks = nn.ModuleList(Block(c) for _ in range(layers))
+        self.norm = nn.LayerNorm(c.channels)
+        self.width = c.channels // c.heads
+
+    def forward(self, x, mask):
+        table = rotary_table(x.shape[1], self.width, x.device)
+        for block in self.blocks:
+            x = block(x, mask, table)
+        out = self.norm(x)
+        return out if mask is None else out * mask[..., None]
+
+
+class Predictor(nn.Module):
+    def __init__(self, c, outputs):
+        super().__init__()
+        p = c.predictor_channels
+        self.conv1 = nn.Conv1d(c.channels, p, 3, padding=1)
+        self.conv2 = nn.Conv1d(p, p, 3, padding=1)
+        self.norm1, self.norm2 = nn.LayerNorm(p), nn.LayerNorm(p)
+        self.drop = nn.Dropout(c.dropout)
+        self.out = nn.Linear(p, outputs)
+
+    def forward(self, x, mask):
+        if mask is None:
+            x = self.conv1(x.transpose(1, 2)).transpose(1, 2)
+            x = self.drop(self.norm1(F.gelu(x)))
+            x = self.conv2(x.transpose(1, 2)).transpose(1, 2)
+            return self.out(self.drop(self.norm2(F.gelu(x))))
+        x = self.conv1((x * mask[..., None]).transpose(1, 2)).transpose(1, 2)
+        x = self.drop(self.norm1(F.gelu(x))) * mask[..., None]
+        x = self.conv2(x.transpose(1, 2)).transpose(1, 2)
+        x = self.drop(self.norm2(F.gelu(x)))
+        return self.out(x) * mask[..., None]
+
+
+# --- The head --------------------------------------------------------------------------------------
+
+
+class ConvNeXtBlock(nn.Module):
+    def __init__(self, channels, inner, kernel, scale):
+        super().__init__()
+        self.depthwise = nn.Conv1d(channels, channels, kernel, padding=kernel // 2, groups=channels)
+        self.norm = nn.LayerNorm(channels)
+        self.expand = nn.Linear(channels, inner)
+        self.project = nn.Linear(inner, channels)
+        self.gamma = nn.Parameter(torch.full((channels,), scale))
+
+    def forward(self, x, mask):
+        y = x if mask is None else x * mask[..., None]
+        y = self.depthwise(y.transpose(1, 2)).transpose(1, 2)
+        return x + self.gamma * self.project(F.gelu(self.expand(self.norm(y))))
+
+
+def overlap_add(frames, hop):
+    """Overlap-add of frames [B, T, 4*hop] with a hop of a quarter frame: [B, (T+3)*hop]."""
+    b, t, _ = frames.shape
+    chunks = frames.reshape(b, t, 4, hop)
+    out = sum(F.pad(chunks[:, :, k], (0, 0, k, 3 - k)) for k in range(4))
+    return out.reshape(b, (t + 3) * hop)
+
+
+def hann(size, device=None):
+    """The periodic Hann window, built from its formula (no stored constant in the ONNX graph)."""
+    n = torch.arange(size, device=device, dtype=torch.float32)
+    return 0.5 - 0.5 * torch.cos(2 * math.pi * n / size)
+
+
+def istft_crop(frames, window, hop, total):
+    """Windowed frames [B,T,4*hop] to audio [B, T*hop]: overlap-add, divide by the window sum,
+    and drop (window - hop) / 2 samples at each end, so frame t is centred in [t*hop, (t+1)*hop)."""
+    wave = overlap_add(frames * window, hop)
+    ones = torch.ones_like(frames[:1, :, :1]) * window.square()
+    envelope = overlap_add(ones, hop)
+    pad = (window.shape[-1] - hop) // 2
+    return (wave / envelope.clamp_min(1e-8))[:, pad:pad + total * hop]
+
+
+class Head(nn.Module):
+    """Frame features to audio: ConvNeXt blocks, log magnitude and phase, inverse STFT."""
+
+    def __init__(self, c):
+        super().__init__()
+        self.config = c
+        self.bins = c.n_fft // 2 + 1
+        self.embed = nn.Conv1d(c.channels + 3, c.head_channels, c.head_kernel, padding=c.head_kernel // 2)
+        self.norm_in = nn.LayerNorm(c.head_channels)
+        self.blocks = nn.ModuleList(
+            ConvNeXtBlock(c.head_channels, c.head_inner, c.head_kernel, 1.0 / c.head_blocks) for _ in range(c.head_blocks)
+        )
+        self.norm_out = nn.LayerNorm(c.head_channels)
+        self.out = nn.Linear(c.head_channels, 2 * self.bins)
+
+    def spectrum(self, hidden, condition, mask):
+        x = torch.cat((hidden, condition), dim=-1)
+        if mask is not None:
+            x = x * mask[..., None]
+        x = self.norm_in(self.embed(x.transpose(1, 2)).transpose(1, 2))
+        for block in self.blocks:
+            x = block(x, mask)
+        log_magnitude, phase = self.out(self.norm_out(x)).float().split(self.bins, dim=-1)
+        magnitude = torch.exp(log_magnitude.clamp(max=6.0))
+        return magnitude * torch.cos(phase), magnitude * torch.sin(phase)
+
+    def forward(self, hidden, condition, mask=None):
+        c = self.config
+        with torch.autocast(device_type=hidden.device.type, enabled=False):
+            real, imaginary = self.spectrum(hidden.float(), condition.float(), mask)
+            frames = torch.fft.irfft(torch.complex(real, imaginary), n=c.n_fft, dim=-1)
+            wave = istft_crop(frames, hann(c.n_fft, hidden.device), c.hop, hidden.shape[1])
+        if mask is not None:
+            wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
+        return wave
+
+
+# --- The whole model -------------------------------------------------------------------------------
+
+
+class Student(nn.Module):
+    def __init__(self, config=Config()):
+        super().__init__()
+        self.config = c = config
+        self.tokens = nn.Embedding(c.vocab_size, c.channels, padding_idx=None)
+        self.voices = nn.Embedding(len(c.speakers), c.channels)
+        self.encoder = Stack(c, c.encoder_layers)
+        # One output per token: log(1 + frames). Kokoro gives every token at least one frame.
+        self.duration = Predictor(c, 1)
+        self.frame_voices = nn.Embedding(len(c.speakers), c.channels)
+        self.frame_position = nn.Linear(3, c.channels)
+        self.prosody_stack = Stack(c, c.prosody_layers)
+        # Outputs: log(F0 / reference), voiced logit, normalized log RMS energy.
+        self.prosody_head = nn.Linear(c.channels, 3)
+        self.prosody_projection = nn.Linear(3, c.channels)
+        self.acoustic_stack = Stack(c, c.acoustic_layers)
+        self.head = Head(c)
+        vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
+        vowels[VOWEL_IDS] = True
+        self.register_buffer("vowel_tokens", vowels, persistent=False)
+
+    def encode(self, tokens, lengths, speakers):
+        mask = length_mask(lengths, tokens.shape[1])
+        x = (self.tokens(tokens) + self.voices(speakers)[:, None]) * mask[..., None]
+        return self.encoder(x, mask), mask
+
+    def expand(self, hidden, durations, token_mask, speakers):
+        """Repeat token states by integer durations and add each frame's place inside its token."""
+        lengths = durations.sum(1)
+        if bool((lengths > self.config.max_frames).any()):
+            raise UtteranceTooLong("utterance exceeds max_frames; split the input")
+        size = int(lengths.max())
+        ends = durations.cumsum(1)
+        frame = torch.arange(size, device=hidden.device)[None].expand(hidden.shape[0], size).contiguous()
+        index = torch.searchsorted(ends, frame, right=True).clamp(max=durations.shape[1] - 1)
+        owned = durations.gather(1, index).clamp_min(1)
+        offset = frame - (ends.gather(1, index) - durations.gather(1, index))
+        relative = (offset.to(hidden.dtype) + 0.5) / owned
+        features = torch.stack((relative, 1 - relative, torch.log1p(owned.to(hidden.dtype)) / 4), dim=-1)
+        mask = frame < lengths[:, None]
+        expanded = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1]))
+        expanded = expanded + self.frame_position(features) + self.frame_voices(speakers)[:, None]
+        return expanded * mask[..., None], mask, lengths, index
+
+    def predict_prosody(self, frames, frame_mask):
+        hidden = self.prosody_stack(frames, frame_mask)
+        return hidden, self.prosody_head(hidden) * frame_mask[..., None]
+
+    @staticmethod
+    def hard_prosody(prediction):
+        return torch.stack((prediction[..., 0].clamp(-2.0, 1.5), (prediction[..., 1] > 0).to(prediction.dtype),
+                            prediction[..., 2].clamp(-4.5, 3.0)), dim=-1)
+
+    def decode(self, prosody_hidden, condition, frame_mask):
+        hidden = self.acoustic_stack((prosody_hidden + self.prosody_projection(condition)) * frame_mask[..., None],
+                                     frame_mask)
+        return self.head(hidden, condition, frame_mask)
+
+    def predict_durations(self, hidden, mask, speed=1.0):
+        output = self.duration(hidden, mask)[..., 0].float()
+        frames = torch.round(torch.expm1(output.clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
+        return frames * mask
+
+    @torch.inference_mode()
+    def synthesize(self, tokens, lengths, speakers, speed=1.0):
+        """Free-running synthesis: predicted durations, pitch, voicing and energy."""
+        hidden, mask = self.encode(tokens, lengths, speakers)
+        durations = self.predict_durations(hidden, mask, speed)
+        frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
+        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask)
+        # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
+        vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
+        prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
+                             prosody[..., 2:]), dim=-1)
+        wave = self.decode(prosody_hidden, self.hard_prosody(prosody), frame_mask)
+        return wave, frame_lengths * self.config.hop, durations
+
+
+def parameter_counts(model):
+    groups = {
+        "embeddings": [model.tokens, model.voices, model.frame_voices, model.frame_position],
+        "text encoder": [model.encoder],
+        "duration predictor": [model.duration],
+        "frame transformer A + prosody": [model.prosody_stack, model.prosody_head, model.prosody_projection],
+        "frame transformer B": [model.acoustic_stack],
+        "head": [model.head],
+    }
+    counts = {name: sum(p.numel() for m in mods for p in m.parameters()) for name, mods in groups.items()}
+    counts["total"] = sum(p.numel() for p in model.parameters())
+    return counts

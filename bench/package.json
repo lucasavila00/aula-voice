@@ -1,0 +1,10 @@
+{
+  "name": "aula-voice-bench",
+  "private": true,
+  "description": "The speed check: the student and tiny-voca on one WebAssembly thread in headless Chrome.",
+  "type": "module",
+  "dependencies": {
+    "onnxruntime-web": "1.31.1",
+    "puppeteer-core": "^24.0.0"
+  }
+}

@@ -1,0 +1,30 @@
+[project]
+name = "aula-voice"
+version = "0.1.0"
+description = "Kokoro v1.0 bf_emma distilled into a small text-to-speech model for aula"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.6,<3",
+    "numpy>=1.26,<3",
+    "soundfile>=0.12",
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "onnxscript>=0.2",
+    "kokoro-onnx>=0.4",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.14,<0.15"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120

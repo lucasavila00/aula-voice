@@ -1,12 +1,12 @@
 # Repository instructions
 
-[README.md](./README.md) says what this repository is. [docs/plan.md](./docs/plan.md) is the plan: read it before any work. [docs/model.md](./docs/model.md) is the model.
+[README.md](./README.md) says what this repository is. [Issue #1](https://github.com/lucasavila00/aula-voice/issues/1) is the plan: read it before any work. [docs/model.md](./docs/model.md) is the model.
 
 This repository trains a narrator for [aula](https://github.com/lucasavila00/aula). aula's own rules are in its `AGENTS.md`; the ones that matter here are repeated below.
 
 ## Work
 
-- Follow the plan's steps in order. Each step ends with a short report as a comment on its issue: what was done, the numbers, the cost, and what is next.
+- Follow the plan's steps in order. Each step ends with a short report as a comment on issue #1: what was done, the numbers, the cost, and what is next.
 - A gate in the plan is a stop: report, and wait for the owner's decision before the next step.
 - Write issues, PRs, commits and docs in STE100: short sentences, plain words, for a reader who does not know the conversation.
 - Push over SSH: `git push git@github.com:lucasavila00/aula-voice.git HEAD:<branch>`.
@@ -16,7 +16,7 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 ## Compute
 
 - **The owner's RTX 2070 (8 GB):** development, data generation, run 0 and short smoke runs. Use fp16 mixed precision (no bf16 on this card).
-- **A rented RTX 4090 (RunPod):** only the long training runs. The budget is in the plan. Write each run's cost in its report. Stop and report before the budget runs out.
+- **A rented RTX 4090 (RunPod):** only the long training runs. The budget is in issue #1. Write each run's cost in its report. Stop and report before the budget runs out.
 - Never rent hardware or spend money without the owner's go for that step.
 
 ## Files

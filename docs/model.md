@@ -19,4 +19,4 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.
 - A bit below Kokoro: a little less detail in consonants, and flatter prosody in questions and long sentences.
-- The largest risk is a metallic sound from adversarial training of a small head. The plan has a fallback.
+- The largest risk is a metallic sound from adversarial training of a small head. The plan ([issue #1](https://github.com/lucasavila00/aula-voice/issues/1)) has a fallback.
