@@ -247,13 +247,22 @@ def stop_row(job: Job, after: Usage | None, stopped_at: str) -> dict:
 # ---------------------------------------------------------------- the scripts that run on the VM
 
 
+def uses_drive(job: Job) -> bool:
+    """A root outside /content/drive (for a test) needs no Drive: no mount, no check."""
+    return job.root.startswith(DRIVE + "/")
+
+
 def setup_script(job: Job, aula_ref: str | None) -> str:
     """Clone the repository (and aula) and install the environment. Safe to run again."""
     q = shlex.quote
     lines = [
         "set -euo pipefail",
         f"REPO={VM_REPO} REF={q(job.ref)} CUDA_MODE={q(job.cuda)}",
-        f"test -d {DRIVE}/MyDrive || {{ echo 'Google Drive is not mounted' >&2; exit 3; }}",
+        *(
+            [f"test -d {DRIVE}/MyDrive || {{ echo 'Google Drive is not mounted' >&2; exit 3; }}"]
+            if uses_drive(job)
+            else []
+        ),
         f"mkdir -p {q(job.root)}/jobs {VM_JOBS}",
         "command -v uv >/dev/null || python3 -m pip install -q uv",
         # The VM's Python can be newer than pyproject allows (3.11-3.12): uv installs its own.
@@ -545,7 +554,7 @@ class Harness:
         owner_go=False,
     ):
         self.new(name, gpu, ref, high_mem, cuda, root, floor, owner_go)
-        if not self.mount(name):
+        if uses_drive(self.registry.get(name)) and not self.mount(name):
             raise SystemExit(
                 f"stopped before setup: Drive is not mounted. The session {SESSION_PREFIX + name} "
                 f"runs (and costs units) until `stop {name}`"
@@ -657,7 +666,11 @@ def main(argv=None):
         p.add_argument("--ref", required=True, help="the branch or commit of this repository to clone")
         p.add_argument("--high-mem", action="store_true")
         p.add_argument("--cuda", choices=("auto", "12", "13"), default="auto")
-        p.add_argument("--root", default=DEFAULT_ROOT, help="the folder on Drive for data, checkpoints and logs")
+        p.add_argument(
+            "--root",
+            default=DEFAULT_ROOT,
+            help="the folder on Drive for data, checkpoints and logs (a folder outside /content/drive: no Drive, for tests)",
+        )
         p.add_argument("--floor", type=float, default=BALANCE_FLOOR, help="refuse to start below this balance")
         p.add_argument("--owner-go", action="store_true", help="the owner gave the go for a GPU other than L4")
 
