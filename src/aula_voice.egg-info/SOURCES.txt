@@ -1,0 +1,8 @@
+LICENSE
+README.md
+pyproject.toml
+src/aula_voice.egg-info/PKG-INFO
+src/aula_voice.egg-info/SOURCES.txt
+src/aula_voice.egg-info/dependency_links.txt
+src/aula_voice.egg-info/requires.txt
+src/aula_voice.egg-info/top_level.txt

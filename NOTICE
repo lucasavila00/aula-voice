@@ -1,0 +1,6 @@
+aula-voice
+Copyright 2026 Lucas Ávila
+
+This product includes code from tiny-voca (https://github.com/n4ze3m/tiny-voca),
+Copyright Muhammed Nazeem, licensed under the Apache License, Version 2.0.
+The changed files are src/aula_voice/model.py and src/aula_voice/export.py.
