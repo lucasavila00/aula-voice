@@ -67,16 +67,23 @@ def inverse_dft_basis(n_fft, zero):
 
 
 class Exportable(nn.Module):
-    def __init__(self, model):
+    """The whole model. With `given_durations`, the graph takes the durations as a fourth input
+    (it still runs the duration predictor): the speed check uses Kokoro's durations, so a model with
+    random weights speaks for a real length of time."""
+
+    def __init__(self, model, given_durations=False):
         super().__init__()
         self.model = model
+        self.given_durations = given_durations
 
-    def forward(self, input_ids, voice, speed):
+    def forward(self, input_ids, voice, speed, given=None):
         m = self.model
         c = m.config
         hidden = m.encoder(m.tokens(input_ids) + m.voices(voice)[:, None], None)
         output = m.duration(hidden, None)[..., 0]
         durations = torch.round((torch.exp(output.clamp(0, math.log1p(400))) - 1) / speed).long().clamp_min(1)
+        if self.given_durations:
+            durations = given + 0 * durations
         ends = durations.cumsum(1)
         total = ends[0, -1]
         frame = torch.arange(total)[None]
@@ -101,17 +108,49 @@ class Exportable(nn.Module):
         return audio, durations
 
 
+class HeadOnly(nn.Module):
+    """The head alone: frame transformer B's output and the condition in, audio out."""
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, hidden, condition):
+        c = self.model.config
+        real, imaginary = self.model.head.spectrum(hidden, condition, None)
+        zero = torch.zeros_like(condition[0, :1, :1]).long()
+        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.n_fft, zero)
+        window = hann(c.n_fft) + zero[0].to(torch.float32)
+        return istft_crop(frames, window, c.hop, hidden.shape[1])
+
+
+def export_head(model, path, opset=17):
+    c = model.config
+    inputs = (torch.randn(1, 50, c.channels), torch.randn(1, 50, 3))
+    with torch.no_grad():
+        torch.onnx.export(HeadOnly(model.eval()).eval(), inputs, str(path), input_names=["hidden", "condition"],
+                          output_names=["audio"], dynamic_axes={"hidden": {1: "frames"}, "condition": {1: "frames"},
+                                                                "audio": {1: "samples"}},
+                          opset_version=opset, do_constant_folding=True, dynamo=False)
+    return path
+
+
 def example_inputs(length=40):
     ids = torch.randint(16, 170, (1, length))
     ids[0, 0] = ids[0, -1] = 0
     return ids, torch.tensor([0]), torch.tensor([1.0])
 
 
-def export(model, path, opset=17):
-    wrapper = Exportable(model.eval()).eval()
+def export(model, path, opset=17, given_durations=False):
+    wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
+    inputs, names = example_inputs(), list(INPUTS)
+    if given_durations:
+        inputs = (*inputs, torch.randint(1, 20, inputs[0].shape))
+        names.append("given_durations")
+        axes["given_durations"] = {1: "tokens"}
     with torch.no_grad():
-        torch.onnx.export(wrapper, example_inputs(), str(path), input_names=list(INPUTS), output_names=list(OUTPUTS),
+        torch.onnx.export(wrapper, inputs, str(path), input_names=names, output_names=list(OUTPUTS),
                           dynamic_axes=axes, opset_version=opset, do_constant_folding=True, dynamo=False)
     return path
 

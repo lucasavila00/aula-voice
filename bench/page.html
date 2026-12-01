@@ -1,0 +1,68 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>speed check</title>
+<script type="module">
+import * as ort from "/bench/node_modules/onnxruntime-web/dist/ort.wasm.min.mjs";
+ort.env.wasm.numThreads = 1;
+ort.env.wasm.wasmPaths = "/bench/node_modules/onnxruntime-web/dist/";
+
+const RUNS = 3;
+const median = (xs) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
+const i64 = (xs, dims) => new ort.Tensor("int64", BigInt64Array.from(xs, BigInt), dims);
+const f32 = (xs, dims) => new ort.Tensor("float32", Float32Array.from(xs), dims);
+// A fixed pseudo-random fill, so every graph gets the same inputs on every run.
+function noise(n, seed) {
+  const out = new Float32Array(n);
+  let s = seed >>> 0;
+  for (let i = 0; i < n; i++) { s = (s * 1664525 + 1013904223) >>> 0; out[i] = s / 2 ** 32 - 0.5; }
+  return out;
+}
+
+async function time(session, feeds) {
+  const times = [];
+  let samples = 0;
+  for (let r = 0; r < RUNS; r++) {
+    let total = 0;
+    samples = 0;
+    for (const feed of feeds) {
+      const t0 = performance.now();
+      const out = await session.run(feed);
+      total += performance.now() - t0;
+      samples += out.audio.dims[1];
+    }
+    times.push(total);
+  }
+  return { ms: median(times), seconds: samples / 24000 };
+}
+
+window.runBench = async (graphs) => {
+  const kokoro = await (await fetch("/results/kokoro.json")).json();
+  const tiny = await (await fetch("/results/tiny-voca.json")).json();
+  const feedsOf = {
+    student: (cue) => [{ input_ids: i64(cue.k.input_ids, [1, cue.k.input_ids.length]), voice: i64([0], [1]),
+      speed: f32([1], [1]), given_durations: i64(cue.k.student_durations, [1, cue.k.student_durations.length]) }],
+    "tiny-voca": (cue) => cue.t.sentences.map((s) => ({ tokens: i64(s.ids, [1, s.ids.length]),
+      stress: i64(s.stress, [1, s.stress.length]), voice: i64([1], [1]), speed: f32([1], [1]),
+      pitch_shift: f32([0], [1]), pitch_range: f32([1], [1]) })),
+    // The heads get the frames of Kokoro's audio length: 300-sample frames for the student, 256 for tiny-voca.
+    "student-head": (cue) => { const n = cue.k.samples / 300 | 0; const width = cue.width ?? 192;
+      return [{ hidden: new ort.Tensor("float32", noise(n * width, 1), [1, n, width]),
+        condition: new ort.Tensor("float32", noise(n * 3, 2), [1, n, 3]) }]; },
+    "tiny-voca-head": (cue) => { const n = cue.k.samples / 256 | 0;
+      return [{ hidden: new ort.Tensor("float32", noise(n * 192, 1), [1, n, 192]),
+        f0: f32(Array.from({ length: n }, (_, i) => 150 + 30 * Math.sin(i / 20)), [1, n]) }]; },
+  };
+  const results = {};
+  for (const [name, kind] of graphs) {
+    const session = await ort.InferenceSession.create(`/exports/speed/${name}.onnx`, { executionProviders: ["wasm"],
+      graphOptimizationLevel: "all" });
+    const cues = kokoro.map((k, i) => ({ k, t: tiny[i] }));
+    await time(session, feedsOf[kind](cues[1]));   // warm-up
+    results[name] = [];
+    for (const cue of cues) results[name].push(await time(session, feedsOf[kind](cue)));
+    await session.release();
+  }
+  return results;
+};
+window.ready = true;
+</script>
