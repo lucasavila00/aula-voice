@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import sys
+import time
 
 import pytest
 
@@ -22,8 +23,9 @@ SHA = "a" * 40
 class FakeColab:
     """Answers like the CLI. The balance and rate change when a session is made."""
 
-    def __init__(self, mounted=True):
-        self.balance, self.rate, self.count = 240.0, 0.08, 1
+    def __init__(self, mounted=True, balance=240.0):
+        self.balance, self.rate, self.count = balance, 0.08, 1
+        self.polls = 0
         self.mounted = mounted
         self.calls = []
 
@@ -47,7 +49,10 @@ class FakeColab:
         if command == "ssh":
             if stdin.startswith("test -d"):
                 return cj.Result(0 if self.mounted else 1, "mounted\n" if self.mounted else "")
-            if "git clone" in stdin:
+            if stdin.startswith("cat ") and "setup.code" in stdin:  # a poll of the detached setup
+                self.polls += 1
+                return cj.Result(0, "0\n---\nbuild 13\n" if self.polls > 1 else "---\nResolved\n")
+            if stdin.startswith("cat ") and "setup.log" in stdin:
                 return cj.Result(0, f"commit {SHA}\ndriver 580.1\nbuild 13\n")
             return cj.Result(0, "started pid 42\n")
         if command == "exec":
@@ -61,7 +66,7 @@ class FakeColab:
 def harness(tmp_path, **kwargs):
     fake = FakeColab(**kwargs)
     lines = []
-    h = cj.Harness(cj.Colab(tmp_path, runner=fake), cj.Registry(tmp_path), out=lines.append)
+    h = cj.Harness(cj.Colab(tmp_path, runner=fake), cj.Registry(tmp_path), out=lines.append, sleep=lambda s: None)
     return h, fake, lines
 
 
@@ -79,11 +84,12 @@ def test_drive_auth_url():
 
 def test_start_and_stop(tmp_path):
     h, fake, _ = harness(tmp_path)
-    h.start("data-1", "A100", "step-2-data", "echo hi")
+    h.start("data-1", "L4", "step-2-data", "echo hi")
     commands = [args[0] for args, _ in fake.calls]
-    assert commands == ["usage", "new", "usage", "drivemount", "ssh", "ssh", "ssh", "exec"]
+    # mount check, setup start, two polls, setup log, launch
+    assert commands == ["usage", "new", "usage", "drivemount"] + ["ssh"] * 6 + ["exec"]
     new = fake.calls[1][0]
-    assert new == ["new", "-s", "av-data-1", "--gpu", "A100"]
+    assert new == ["new", "-s", "av-data-1", "--gpu", "L4"]
     job = h.registry.get("data-1")
     assert job.session_rate == 5.0 and job.commit == SHA and job.commands[0]["command"] == "echo hi"
     # The isolated state file of the CLI.
@@ -118,7 +124,7 @@ def test_drive_not_granted_stops_before_setup(tmp_path):
     h, fake, lines = harness(tmp_path, mounted=False)
     with pytest.raises(SystemExit):
         h.start("t", None, "main", "echo hi")
-    assert not any("git clone" in (stdin or "") for _, stdin in fake.calls)
+    assert not any("setup" in (stdin or "") for _, stdin in fake.calls)
     assert any("https://example.test/consent" in line for line in lines)
     assert h.registry.get("t").stopped_at is None  # still registered, so `stop t` works
 
@@ -191,3 +197,45 @@ def test_cuda_switch(tmp_path, monkeypatch):
     assert "build 12" in out and cj.CUDA12_TORCH_INDEX in calls and "onnxruntime-gpu" in calls
     out, calls = build("590.1", "12")
     assert "build 12" in out
+
+
+def test_balance_floor_and_gpu_rule(tmp_path):
+    h, fake, lines = harness(tmp_path, balance=99.5)
+    with pytest.raises(SystemExit, match="below the floor"):
+        h.new("low", "L4", "main")
+    assert [args[0] for args, _ in fake.calls] == ["usage"] and "low" not in h.registry.load()
+    assert any("balance before: 99.5" in line for line in lines)
+    h, fake, _ = harness(tmp_path / "b")
+    with pytest.raises(SystemExit, match="owner's go"):
+        h.new("big", "A100", "main")
+    assert fake.calls == []
+    h.new("big", "A100", "main", owner_go=True)
+    h.new("cpu", None, "main")
+
+
+def test_setup_failure_stops(tmp_path):
+    h, fake, _ = harness(tmp_path)
+    h.new("j", "L4", "main")
+    real = fake.__call__
+
+    def failing(argv, stdin, timeout, stream):
+        if stdin and stdin.startswith("cat ") and "setup.code" in stdin:
+            return cj.Result(0, "3\n---\nGoogle Drive is not mounted\n")
+        return real(argv, stdin, timeout, stream)
+
+    h.colab.runner = failing
+    with pytest.raises(SystemExit, match="exit 3"):
+        h.setup("j")
+
+
+def test_detached_script_runs(tmp_path):
+    directory = tmp_path / "jobs" / "j"
+    start = cj.detached_script(str(directory), "setup", "echo one\nexit 5\n")
+    out = subprocess.run(["bash", "-c", start], capture_output=True, text=True, timeout=30)
+    assert out.stdout.strip() == "started"
+    for _ in range(100):
+        if (directory / "setup.code").exists():
+            break
+        time.sleep(0.05)
+    assert (directory / "setup.code").read_text().strip() == "5"
+    assert (directory / "setup.log").read_text() == "one\n"

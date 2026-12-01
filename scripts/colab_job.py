@@ -11,13 +11,16 @@ The data and the checkpoints live on Drive under one root (`AULA_ROOT`, default
 /content/drive/MyDrive/aula-voice). The job's log is on the VM disk and is copied to
 `$AULA_ROOT/jobs/<job>/` each minute and at the end.
 
-    uv run python scripts/colab_job.py start data-1 --ref step-2-data -- \\
+    uv run python scripts/colab_job.py start data-1 --ref main --cmd \\
         'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/full ...'
     uv run python scripts/colab_job.py status data-1
     uv run python scripts/colab_job.py fetch data-1 --path /content/drive/MyDrive/aula-voice/data/full/manifest.json
     uv run python scripts/colab_job.py stop data-1
 
 Safety:
+- The default GPU is the L4. Another GPU needs the owner's go (`--owner-go`). The script makes no
+  session when the balance is below the floor (`--floor`, default 100 units), and prints the
+  balance before and after each job.
 - The script uses its own Colab CLI state file (`runs/colab/cli-sessions.json`), so `colab` never
   sees the names of sessions that other people or programs made. Each command also refuses a job
   that is not in the registry (`runs/colab/jobs.json`). It never stops a session it did not make.
@@ -45,6 +48,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -61,6 +65,8 @@ SESSION_PREFIX = "av-"
 GPUS = ("L4", "A100", "H100", "T4", "G4")
 # The owner's pick: about 2.3 units an hour, bf16, and a driver for CUDA 13 (torch 2.14+cu130 on the VM).
 DEFAULT_GPU = "L4"
+# The owner's rule: start no session when the balance is below this. Other GPUs need the owner's go.
+BALANCE_FLOOR = 100.0
 JOB_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 # The CUDA 12 builds, for a driver older than 580. Change them here if the lock moves.
 CUDA13_MIN_DRIVER = 580
@@ -250,6 +256,9 @@ def setup_script(job: Job, aula_ref: str | None) -> str:
         f"test -d {DRIVE}/MyDrive || {{ echo 'Google Drive is not mounted' >&2; exit 3; }}",
         f"mkdir -p {q(job.root)}/jobs {VM_JOBS}",
         "command -v uv >/dev/null || python3 -m pip install -q uv",
+        # The VM's Python can be newer than pyproject allows (3.11-3.12): uv installs its own.
+        "export UV_PYTHON_DOWNLOADS=automatic",
+        "uv python install -q 3.12",
         f'[ -d "$REPO/.git" ] || git clone -q {REPO_URL} "$REPO"',
         'git -C "$REPO" fetch -q origin "$REF"',
         'git -C "$REPO" checkout -q --detach FETCH_HEAD',
@@ -277,9 +286,9 @@ def setup_script(job: Job, aula_ref: str | None) -> str:
         "fi",
         'echo "build $BUILD"',
         'if [ "$BUILD" = cpu ]; then',
-        "  uv sync -q --frozen --no-default-groups --group cpu --group dev",
+        "  uv sync -q --frozen --python 3.12 --no-default-groups --group cpu --group dev",
         "else",
-        "  uv sync -q --frozen --no-default-groups --group gpu --group dev",
+        "  uv sync -q --frozen --python 3.12 --no-default-groups --group gpu --group dev",
         "fi",
         'if [ "$BUILD" = 12 ]; then',
         "  TORCH=$(uv run --no-sync python -c 'import torch; print(torch.__version__.split(\"+\")[0])')",
@@ -291,6 +300,19 @@ def setup_script(job: Job, aula_ref: str | None) -> str:
         'print("torch", torch.__version__, "cuda", torch.cuda.is_available(), "ort", o.__version__, o.get_available_providers())\'',
     ]
     return "\n".join(lines) + "\n"
+
+
+def detached_script(directory: str, step: str, script: str) -> str:
+    """Start `script` detached; it writes <step>.log, then <step>.code (its exit code)."""
+    body = base64.b64encode(script.encode()).decode()
+    return f"""set -euo pipefail
+mkdir -p {directory}
+cd {directory}
+rm -f {step}.code {step}.log
+echo {body} | base64 -d >{step}.sh
+setsid nohup bash -c 'bash {step}.sh >{step}.log 2>&1; echo $? >{step}.code' </dev/null >/dev/null 2>&1 &
+echo started
+"""
 
 
 def job_script(job: Job, command: str, index: int) -> str:
@@ -369,21 +391,38 @@ uptime
 
 
 class Harness:
-    def __init__(self, colab: Colab | None = None, registry: Registry | None = None, out=print):
+    def __init__(self, colab: Colab | None = None, registry: Registry | None = None, out=print, sleep=time.sleep):
+        self.sleep = sleep
+        self.poll_seconds = 15.0
         self.colab = colab or Colab()
         self.registry = registry or Registry()
         self.out = out
 
     # Each step is its own command too, to continue after a failure.
 
-    def new(self, name: str, gpu: str | None, ref: str, high_mem=False, cuda="auto", root=DEFAULT_ROOT) -> Job:
+    def new(
+        self,
+        name: str,
+        gpu: str | None,
+        ref: str,
+        high_mem=False,
+        cuda="auto",
+        root=DEFAULT_ROOT,
+        floor=BALANCE_FLOOR,
+        owner_go=False,
+    ) -> Job:
         if not JOB_NAME.match(name):
             raise SystemExit(f"job name must match {JOB_NAME.pattern}")
         if name in self.registry.load():
             raise SystemExit(f"job {name!r} exists; pick a new name (or `stop` it first and use another name)")
         if gpu is not None and gpu not in GPUS:
             raise SystemExit(f"--gpu must be one of {GPUS} (or None for a CPU session)")
+        if gpu not in (None, DEFAULT_GPU) and not owner_go:
+            raise SystemExit(f"{gpu} needs the owner's go (then pass --owner-go); {DEFAULT_GPU} and CPU do not")
         before = self.colab.usage()
+        self.out(f"balance before: {before.balance} units (account rate {before.rate}/h)")
+        if before.balance < floor:
+            raise SystemExit(f"the balance {before.balance} is below the floor {floor}: no session is made. Report it.")
         job = Job(
             name,
             SESSION_PREFIX + name,
@@ -435,13 +474,37 @@ class Harness:
             )
         return False
 
+    def detached(self, job: Job, step: str, script: str, limit: float = 3600) -> str:
+        """Run a script on the VM detached, and poll it with short `colab ssh` calls (a long call can
+        lose its connection). Returns the script's log; stops with its exit code if it failed."""
+        launched = self.colab.ssh(job.session, detached_script(f"{VM_JOBS}/{job.name}", step, script), timeout=120)
+        if launched.code:
+            self.out(launched.out + launched.err)
+            raise SystemExit(f"{step}: cannot start it (exit {launched.code})")
+        base = f"{VM_JOBS}/{job.name}/{step}"
+        waited = 0.0
+        while True:
+            polled = self.colab.ssh(
+                job.session, f"cat {base}.code 2>/dev/null; echo ---; tail -n 2 {base}.log\n", timeout=120
+            )
+            code, _, tail = polled.out.partition("---")
+            if code.strip():
+                break
+            if waited > limit:
+                raise SystemExit(f"{step}: not done after {limit:.0f} s; it still runs on the VM ({base}.log)")
+            self.out(f"{step}: {tail.strip()[-200:]}")
+            self.sleep(self.poll_seconds)
+            waited += self.poll_seconds
+        log = self.colab.ssh(job.session, f"cat {base}.log\n", timeout=120).out
+        self.out(log)
+        if code.strip() != "0":
+            raise SystemExit(f"{step} failed (exit {code.strip()})")
+        return log
+
     def setup(self, name: str, aula_ref: str | None = "main") -> str | None:
         job = self.registry.get(name)
-        result = self.colab.ssh(job.session, setup_script(job, aula_ref), timeout=3600)
-        self.out(result.out + result.err)
-        if result.code:
-            raise SystemExit(f"setup failed (exit {result.code})")
-        found = re.search(r"^commit ([0-9a-f]{40})$", result.out, re.M)
+        log = self.detached(job, "setup", setup_script(job, aula_ref))
+        found = re.search(r"^commit ([0-9a-f]{40})$", log, re.M)
         job.commit = found.group(1) if found else None
         self.registry.put(job)
         self.registry.record("setup", job, ref=job.ref, commit=job.commit)
@@ -468,9 +531,20 @@ class Harness:
         self.out("the kernel holds the session while the job runs (status and fetch use ssh and the files API)")
 
     def start(
-        self, name, gpu, ref, command, high_mem=False, cuda="auto", root=DEFAULT_ROOT, aula_ref="main", hold=True
+        self,
+        name,
+        gpu,
+        ref,
+        command,
+        high_mem=False,
+        cuda="auto",
+        root=DEFAULT_ROOT,
+        aula_ref="main",
+        hold=True,
+        floor=BALANCE_FLOOR,
+        owner_go=False,
     ):
-        self.new(name, gpu, ref, high_mem, cuda, root)
+        self.new(name, gpu, ref, high_mem, cuda, root, floor, owner_go)
         if not self.mount(name):
             raise SystemExit(
                 f"stopped before setup: Drive is not mounted. The session {SESSION_PREFIX + name} "
@@ -584,13 +658,15 @@ def main(argv=None):
         p.add_argument("--high-mem", action="store_true")
         p.add_argument("--cuda", choices=("auto", "12", "13"), default="auto")
         p.add_argument("--root", default=DEFAULT_ROOT, help="the folder on Drive for data, checkpoints and logs")
+        p.add_argument("--floor", type=float, default=BALANCE_FLOOR, help="refuse to start below this balance")
+        p.add_argument("--owner-go", action="store_true", help="the owner gave the go for a GPU other than L4")
 
     p = sub.add_parser("start", help="new + mount + setup + launch + hold")
     p.add_argument("job")
     session_options(p)
     p.add_argument("--aula-ref", default="main", help="the aula branch or commit to clone ('' for none)")
     p.add_argument("--no-hold", action="store_true")
-    p.add_argument("command", nargs="?", help="the shell command to run in the repository (after --)")
+    p.add_argument("--cmd", dest="command", help="the shell command to run in the repository")
     p = sub.add_parser("new", help="make the session only")
     p.add_argument("job")
     session_options(p)
@@ -601,7 +677,7 @@ def main(argv=None):
     p = sub.add_parser("launch", help="start one more command in the job's session")
     p.add_argument("job")
     p.add_argument("--no-hold", action="store_true")
-    p.add_argument("command")
+    p.add_argument("--cmd", dest="command", required=True, help="the shell command to run in the repository")
     sub.add_parser("hold", help="start the hold cell again").add_argument("job")
     p = sub.add_parser("status", help="state, the end of the log, GPU use, units")
     p.add_argument("job")
@@ -630,9 +706,11 @@ def main(argv=None):
             args.root,
             args.aula_ref or None,
             not args.no_hold,
+            args.floor,
+            args.owner_go,
         )
     elif a == "new":
-        h.new(args.job, args.gpu, args.ref, args.high_mem, args.cuda, args.root)
+        h.new(args.job, args.gpu, args.ref, args.high_mem, args.cuda, args.root, args.floor, args.owner_go)
     elif a == "mount":
         sys.exit(0 if h.mount(args.job) else 1)
     elif a == "setup":
