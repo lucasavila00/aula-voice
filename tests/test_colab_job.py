@@ -26,6 +26,8 @@ class FakeColab:
     def __init__(self, mounted=True, balance=240.0):
         self.balance, self.rate, self.count = balance, 0.08, 1
         self.polls = 0
+        self.live = set()
+        self.drive_bytes = 1e9
         self.mounted = mounted
         self.calls = []
 
@@ -36,17 +38,23 @@ class FakeColab:
         command = args[0]
         if command == "usage":
             return cj.Result(0, USAGE.format(self.balance, self.rate, self.count))
+        if command == "sessions":
+            return cj.Result(0, "".join(f"[{n}] m-s-x | Hardware: GPU\n" for n in self.live) or "No active sessions")
         if command == "new":
+            self.live.add(args[2])
             self.rate += 5.0 if "--gpu" in args else 0.08
             self.count += 1
             return cj.Result(0, "created")
         if command == "stop":
+            self.live.discard(args[2])
             self.balance -= 2.5
             self.rate, self.count = 0.08, 1
             return cj.Result(0, "stopped")
         if command == "drivemount":
             return cj.Result(0, "" if self.mounted else "Please visit:\n\nhttps://example.test/consent\n")
         if command == "ssh":
+            if stdin.startswith("du -sb"):
+                return cj.Result(0, f"{int(self.drive_bytes)}\n")
             if stdin.startswith("test -d"):
                 return cj.Result(0 if self.mounted else 1, "mounted\n" if self.mounted else "")
             if stdin.startswith("cat ") and "setup.code" in stdin:  # a poll of the detached setup
@@ -86,8 +94,8 @@ def test_start_and_stop(tmp_path):
     h, fake, _ = harness(tmp_path)
     h.start("data-1", "L4", "step-2-data", "echo hi")
     commands = [args[0] for args, _ in fake.calls]
-    # mount check, setup start, two polls, setup log, launch
-    assert commands == ["usage", "new", "usage", "drivemount"] + ["ssh"] * 6 + ["exec"]
+    # mount check, Drive size, setup start, two polls, setup log, Drive size, launch
+    assert commands == ["usage", "new", "usage", "drivemount"] + ["ssh"] * 8 + ["exec"]
     new = fake.calls[1][0]
     assert new == ["new", "-s", "av-data-1", "--gpu", "L4"]
     job = h.registry.get("data-1")
@@ -116,7 +124,7 @@ def test_job_names(tmp_path):
         with pytest.raises(SystemExit):
             h.new(bad, None, "main")
     h.new("cpu-test", None, "main")
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match="runs in"):
         h.new("cpu-test", None, "main")
 
 
@@ -239,3 +247,34 @@ def test_detached_script_runs(tmp_path):
         time.sleep(0.05)
     assert (directory / "setup.code").read_text().strip() == "5"
     assert (directory / "setup.log").read_text() == "one\n"
+
+
+def test_lost_session_and_resume(tmp_path):
+    h, fake, lines = harness(tmp_path)
+    h.start("run0", "L4", "main", "bash run0.sh")
+    fake.live.clear()  # Colab stopped the session
+    h.status("run0")
+    job = h.registry.get("run0")
+    assert job.stopped_at and any("is gone" in line for line in lines)
+    events = [json.loads(line)["event"] for line in (tmp_path / "ledger.jsonl").read_text().splitlines()]
+    assert events[-1] == "lost"
+    h.start("run0", "L4", "main", "bash run0.sh")
+    job = h.registry.get("run0")
+    assert job.session == "av-run0-2" and job.stopped_at is None and job.root == cj.DEFAULT_ROOT
+    assert job.sessions[0]["session"] == "av-run0" and job.sessions[0]["commands"][0]["command"] == "bash run0.sh"
+    h.stop("run0")
+    h.start("run0", "L4", "main", "bash run0.sh")  # after a stop too
+    assert h.registry.get("run0").session == "av-run0-3"
+
+
+def test_drive_size_limit(tmp_path):
+    h, fake, lines = harness(tmp_path)
+    fake.drive_bytes = 45e9
+    h.start("a", "L4", "main", "echo hi")
+    assert any("WARNING" in line for line in lines)
+    fake.drive_bytes = 51e9
+    with pytest.raises(SystemExit, match="above the limit"):
+        h.start("b", "L4", "main", "echo hi")
+    assert h.registry.get("b").stopped_at  # its session was stopped at once
+    with pytest.raises(SystemExit, match="no session is made"):
+        h.new("c", "L4", "main")  # the last known size is above the limit

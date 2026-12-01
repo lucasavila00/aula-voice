@@ -17,6 +17,15 @@ The data and the checkpoints live on Drive under one root (`AULA_ROOT`, default
     uv run python scripts/colab_job.py fetch data-1 --path /content/drive/MyDrive/aula-voice/data/full/manifest.json
     uv run python scripts/colab_job.py stop data-1
 
+Several jobs can run at once, each in its own session. A job writes its checkpoints in its own
+folder, `$RUN_DIR` ($AULA_ROOT/runs/<job>). Jobs can read the same data folder, but only one job may
+make it (`ensure`): the other jobs call `scripts/wait_data.py` first.
+
+Resume: each command must continue from its files on Drive (the data pipeline makes only missing
+shards; training resumes from its last checkpoint). `status` sees when Colab stopped a session, and
+writes it to the ledger. `start <job>` again makes a new session for the same job (`av-<job>-2`, ...)
+with the same folders, so the job continues.
+
 Safety:
 - The default GPU is the L4. Another GPU needs the owner's go (`--owner-go`). The script makes no
   session when the balance is below the floor (`--floor`, default 100 units), and prints the
@@ -67,6 +76,9 @@ GPUS = ("L4", "A100", "H100", "T4", "G4")
 DEFAULT_GPU = "L4"
 # The owner's rule: start no session when the balance is below this. Other GPUs need the owner's go.
 BALANCE_FLOOR = 100.0
+# The owner allows 50 GB on Drive for this project: warn above 40 GB, start no job above 50 GB.
+DRIVE_WARN_GB = 40.0
+DRIVE_LIMIT_GB = 50.0
 JOB_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 # The CUDA 12 builds, for a driver older than 580. Change them here if the lock moves.
 CUDA13_MIN_DRIVER = 580
@@ -178,6 +190,8 @@ class Job:
     session_rate: float | None = None
     commit: str | None = None
     commands: list = field(default_factory=list)
+    # The earlier sessions of this job (a job that is started again after a stop resumes).
+    sessions: list = field(default_factory=list)
 
 
 class Registry:
@@ -209,6 +223,14 @@ class Registry:
         jobs = self.load()
         jobs[job.name] = job
         self.save(jobs)
+
+    def drive_gb(self) -> float | None:
+        path = self.dir / "drive.json"
+        return json.loads(path.read_text())["gb"] if path.exists() else None
+
+    def set_drive_gb(self, gb: float):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / "drive.json").write_text(json.dumps({"gb": round(gb, 3), "time": now()}) + "\n")
 
     def record(self, event: str, job: Job, **values):
         self.dir.mkdir(parents=True, exist_ok=True)
@@ -331,6 +353,7 @@ def job_script(job: Job, command: str, index: int) -> str:
     q = shlex.quote
     return f"""#!/bin/bash
 export AULA_ROOT={q(job.root)} JOB={q(job.name)} JOB_DIR={q(local)} JOB_DRIVE={q(remote)}
+export RUN_DIR={q(job.root)}/runs/{q(job.name)}
 export UV_NO_SYNC=1 HF_HOME={q(job.root)}/cache/huggingface PYTHONUNBUFFERED=1
 LOG={q(local)}/log.txt
 mkdir -p "$JOB_DRIVE"
@@ -390,6 +413,7 @@ tail -n {lines} log.txt 2>/dev/null
 echo "--- GPU"
 nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,driver_version --format=csv,noheader 2>/dev/null \
   || echo "no GPU"
+echo "--- size of the root: $(du -sb {shlex.quote(job.root)} 2>/dev/null | cut -f1) bytes"
 echo "--- disk and load"
 df -h /content | tail -n1
 uptime
@@ -422,19 +446,41 @@ class Harness:
     ) -> Job:
         if not JOB_NAME.match(name):
             raise SystemExit(f"job name must match {JOB_NAME.pattern}")
-        if name in self.registry.load():
-            raise SystemExit(f"job {name!r} exists; pick a new name (or `stop` it first and use another name)")
+        old = self.registry.load().get(name)
+        if old is not None and not old.stopped_at:
+            if self.alive(old):
+                raise SystemExit(f"job {name!r} runs in {old.session}: use status or launch, or stop it first")
+            self.lost(old)
         if gpu is not None and gpu not in GPUS:
             raise SystemExit(f"--gpu must be one of {GPUS} (or None for a CPU session)")
         if gpu not in (None, DEFAULT_GPU) and not owner_go:
             raise SystemExit(f"{gpu} needs the owner's go (then pass --owner-go); {DEFAULT_GPU} and CPU do not")
+        known = self.registry.drive_gb()
+        if known is not None and known > DRIVE_LIMIT_GB:
+            raise SystemExit(
+                f"the project's Drive folder had {known:.1f} GB at the last check (limit {DRIVE_LIMIT_GB:.0f} GB): "
+                "no session is made. Free space on Drive first (then `status` or `start` records the new size)."
+            )
         before = self.colab.usage()
         self.out(f"balance before: {before.balance} units (account rate {before.rate}/h)")
         if before.balance < floor:
             raise SystemExit(f"the balance {before.balance} is below the floor {floor}: no session is made. Report it.")
+        earlier = []
+        if old is not None:
+            # Start the job again: the same Drive folders, so the command continues from its files.
+            earlier = old.sessions + [
+                {
+                    "session": old.session,
+                    "created_at": old.created_at,
+                    "stopped_at": old.stopped_at,
+                    "commit": old.commit,
+                    "commands": old.commands,
+                }
+            ]
+            self.out(f"job {name} starts again (session {len(earlier) + 1}); its folders on Drive are kept")
         job = Job(
             name,
-            SESSION_PREFIX + name,
+            SESSION_PREFIX + name + (f"-{len(earlier) + 1}" if earlier else ""),
             gpu,
             ref,
             high_mem,
@@ -443,6 +489,7 @@ class Harness:
             created_at=now(),
             balance_before=before.balance,
             rate_before=before.rate,
+            sessions=earlier,
         )
         args = ["new", "-s", job.session] + (["--gpu", gpu] if gpu else []) + (["--high-mem"] if high_mem else [])
         # Write the job first: if `new` half-works, `stop` can still release the session.
@@ -466,6 +513,25 @@ class Harness:
         )
         self.out(f"session {job.session}: {gpu or 'CPU'}, {job.session_rate} units/h")
         return job
+
+    def alive(self, job: Job) -> bool:
+        """Is the job's session on the server? (`colab sessions`; when it cannot tell: yes.)"""
+        result = self.colab("sessions", timeout=120)
+        if result.code:
+            return True
+        return f"[{job.session}]" in result.out
+
+    def lost(self, job: Job):
+        """The session is gone (Colab stopped it): write it to the ledger as a stop."""
+        stopped = now()
+        try:
+            after = self.colab.usage()
+        except RuntimeError:
+            after = None
+        job.stopped_at = stopped
+        self.registry.put(job)
+        self.registry.record("lost", job, **stop_row(job, after, stopped))
+        self.out(f"the session {job.session} is gone. `start {job.name} ...` makes a new session that resumes the job")
 
     def mount(self, name: str) -> bool:
         job = self.registry.get(name)
@@ -519,8 +585,30 @@ class Harness:
         self.registry.record("setup", job, ref=job.ref, commit=job.commit)
         return job.commit
 
+    def drive_check(self, job: Job) -> float | None:
+        """The size of the Drive root in GB (du on the VM); warn above 40 GB, stop above 50 GB."""
+        if not uses_drive(job):
+            return None
+        result = self.colab.ssh(job.session, f"du -sb {shlex.quote(job.root)} 2>/dev/null | cut -f1\n", timeout=600)
+        try:
+            size = int(result.out.strip().splitlines()[-1]) / 1e9
+        except (ValueError, IndexError):
+            return None
+        self.registry.set_drive_gb(size)
+        self.out(f"Drive root {job.root}: {size:.2f} GB")
+        if size > DRIVE_LIMIT_GB:
+            raise SystemExit(
+                f"the Drive root has {size:.1f} GB, above the limit of {DRIVE_LIMIT_GB:.0f} GB: no job starts"
+            )
+        if size > DRIVE_WARN_GB:
+            self.out(
+                f"WARNING: the Drive root has {size:.1f} GB, above {DRIVE_WARN_GB:.0f} GB (limit {DRIVE_LIMIT_GB:.0f})"
+            )
+        return size
+
     def launch(self, name: str, command: str, hold=True):
         job = self.registry.get(name)
+        self.drive_check(job)
         index = len(job.commands) + 1
         result = self.colab.ssh(job.session, launch_script(job, command, index), timeout=120)
         self.out(result.out + result.err)
@@ -536,7 +624,10 @@ class Harness:
         """Start the hold cell and let the CLI go after a few seconds: the kernel keeps running it."""
         job = self.registry.get(name)
         result = self.colab("exec", "-s", job.session, "--timeout", "20", stdin=hold_code(job), timeout=90)
-        self.out((result.out + result.err).strip()[-500:])
+        # The CLI gives up after 20 s without output (TimeoutError): expected, the cell keeps running.
+        self.out(
+            "hold cell sent" if "holding the kernel" in result.out or "Timeout" in result.err else result.err[-300:]
+        )
         self.out("the kernel holds the session while the job runs (status and fetch use ssh and the files API)")
 
     def start(
@@ -556,9 +647,14 @@ class Harness:
         self.new(name, gpu, ref, high_mem, cuda, root, floor, owner_go)
         if uses_drive(self.registry.get(name)) and not self.mount(name):
             raise SystemExit(
-                f"stopped before setup: Drive is not mounted. The session {SESSION_PREFIX + name} "
+                f"stopped before setup: Drive is not mounted. The session {self.registry.get(name).session} "
                 f"runs (and costs units) until `stop {name}`"
             )
+        try:
+            self.drive_check(self.registry.get(name))
+        except SystemExit:
+            self.stop(name)
+            raise
         self.setup(name, aula_ref)
         if command:
             self.launch(name, command, hold)
@@ -569,8 +665,18 @@ class Harness:
         if job.stopped_at:
             self.out(f"stopped at {job.stopped_at}")
             return
-        result = self.colab.ssh(job.session, status_script(job, lines), timeout=120)
+        if not self.alive(job):
+            self.lost(job)
+            return
+        result = self.colab.ssh(job.session, status_script(job, lines), timeout=600)
         self.out(result.out + result.err)
+        size = re.search(r"size of the root: (\d+) bytes", result.out)
+        if size and uses_drive(job):
+            gb = int(size.group(1)) / 1e9
+            self.registry.set_drive_gb(gb)
+            self.out(f"Drive root: {gb:.2f} GB of {DRIVE_LIMIT_GB:.0f} GB")
+            if gb > DRIVE_WARN_GB:
+                self.out(f"WARNING: above {DRIVE_WARN_GB:.0f} GB; no new job starts above {DRIVE_LIMIT_GB:.0f} GB")
         usage = self.colab.usage()
         hours = hours_between(job.created_at, now())
         estimate = round(hours * (job.session_rate or 0), 3)
