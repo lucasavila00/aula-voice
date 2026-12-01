@@ -107,3 +107,16 @@ def test_join_compounds():
     assert join_compounds("web assembly".split(), "webassembly".split()) == (["webassembly"], ["webassembly"])
     # Two real words stay apart.
     assert join_compounds("the cat sat".split(), "the cat sat".split()) == (["the", "cat", "sat"],) * 2
+
+
+def test_wer_gate():
+    from aula_voice.evaluate.__main__ import wer_gate
+
+    systems = {"kokoro": {"wer": {"wer": 0.0212, "wer_joined": 0.0159}},
+               "run1": {"wer": {"wer": 0.0262, "wer_joined": 0.0215}}}
+    gate = wer_gate(systems, "run1", "kokoro")
+    assert gate["rate"] == "screen" and gate["pass"] is True  # 2.62% is at most 2.12% + 0.5 points
+    assert gate["screen"]["limit"] == pytest.approx(0.0262)
+    assert gate["joined"]["pass"] is False  # 2.15% is above 1.59% + 0.5 points
+    assert wer_gate(systems, "run1", "kokoro", "joined")["pass"] is False
+    assert wer_gate(systems, "run1", None)["pass"] is None
