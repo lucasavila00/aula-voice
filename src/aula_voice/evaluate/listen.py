@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from .cues import load_cues
+from .cues import load_cues, write_atomic
 
 TEMPLATE = Path(__file__).with_name("listen.html")
 TARGET_RMS = 10 ** (-23 / 20)
@@ -84,11 +84,11 @@ def make(audio: Path, systems: list[str], cues: list[dict], count: int, page: Pa
         {"id": f"t{n + 1:03d}", "text": t["text"], "a": f"audio/{clips[(t['a'], t['cue'])]}",
          "b": f"audio/{clips[(t['b'], t['cue'])]}"} for n, t in enumerate(trials)]}
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*TEST*/null", json.dumps(public, ensure_ascii=False))
-    (page / "index.html").write_text(html, encoding="utf-8")
+    write_atomic(page / "index.html", html)
     secret = {"id": test_id, "seed": seed, "systems": systems, "pairs": pairs, "files": files,
               "trials": {f"t{n + 1:03d}": {"cue": t["cue"], "a": t["a"], "b": t["b"]} for n, t in enumerate(trials)}}
-    key.parent.mkdir(parents=True, exist_ok=True)
-    key.write_text(json.dumps(secret, indent=1))
+    # The key is written last: with a key, the page is complete.
+    write_atomic(key, json.dumps(secret, indent=1))
     return {"page": str(page / "index.html"), "key": str(key), "cues": len(chosen), "trials": len(trials)}
 
 

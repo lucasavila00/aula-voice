@@ -7,12 +7,14 @@ geometric mean over the cues. Above 1 is slower than tiny-voca.
 Sizes: the ONNX file (fp32), and the fp16 file made by aula_voice.export.to_fp16.
 """
 
+import hashlib
 import json
 import math
 import subprocess
 from pathlib import Path
 
-from .systems import KokoroLabels, System, TinyVocaFrontend
+from .cues import write_atomic
+from .systems import KokoroLabels, System, TinyVocaFrontend, file_sha256
 
 BENCH = Path(__file__).resolve().parents[3] / "bench"
 
@@ -46,12 +48,20 @@ def time_systems(systems: list[System], cues: list[dict], labels: KokoroLabels, 
         raise RuntimeError(f"the speed check needs its packages: npm ci --prefix {BENCH}")
     need_given = any(s.kind == "student" and has_input(s.path, "given_durations") for s in graphs)
     folder.mkdir(parents=True, exist_ok=True)
-    job = {"graphs": [{"name": s.name, "kind": s.kind, "path": str(s.path.resolve()), "voice": s.voice} for s in graphs],
+    job = {"graphs": [{"name": s.name, "kind": s.kind, "path": str(s.path.resolve()), "voice": s.voice,
+                       "sha256": file_sha256(s.path)} for s in graphs],
            "cues": job_cues(cues, labels, tiny, need_given), "out": str((folder / "speed.json").resolve())}
-    (folder / "speed-job.json").write_text(json.dumps(job))
+    # The same job (graphs, their bytes and the cues) is not timed again.
+    job_sha = hashlib.sha256(json.dumps(job, sort_keys=True).encode()).hexdigest()
+    done = folder / "speed.json"
+    if done.exists() and json.loads(done.read_text()).get("job_sha256") == job_sha:
+        return json.loads(done.read_text())
+    write_atomic(folder / "speed-job.json", json.dumps(job))
     command = ["node", str(BENCH / "time.mjs"), str(folder / "speed-job.json")] + ([chrome] if chrome else [])
     subprocess.run(command, check=True)
-    return json.loads((folder / "speed.json").read_text())
+    result = {**json.loads(done.read_text()), "job_sha256": job_sha}
+    write_atomic(done, json.dumps(result, indent=1))
+    return result
 
 
 def ratios(result: dict, baseline: str) -> dict:
@@ -81,7 +91,13 @@ def sizes(system: System, path: Path, folder: Path) -> dict:
     try:
         from ..export import to_fp16
 
-        to_fp16(path, half)
+        source = folder / f"{system.name}.fp16.source"
+        sha = file_sha256(path)
+        if not (half.exists() and source.exists() and source.read_text() == sha):
+            temporary = folder / f"{system.name}.part.onnx"
+            to_fp16(path, temporary)
+            temporary.replace(half)
+            write_atomic(source, sha)
         out["fp16_mb"] = half.stat().st_size / 1e6
     except Exception as error:  # noqa: BLE001 - a graph the converter cannot take has no fp16 size
         out["fp16_error"] = f"{type(error).__name__}: {error}"[:200]

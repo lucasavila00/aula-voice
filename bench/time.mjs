@@ -8,7 +8,7 @@
 //             "out": "result.json" }
 // The result has, for each graph and cue, the median time of 3 runs (ms) and the audio length (s).
 import { createServer } from "node:http";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";
 import puppeteer from "puppeteer-core";
 
@@ -49,5 +49,6 @@ const results = await page.evaluate(() => window.timeAll());
 const meta = { chrome: await browser.version(), threads: 1, runs: 3 };
 await browser.close();
 server.close();
-await writeFile(job.out, JSON.stringify({ meta, results }, null, 1));
+await writeFile(`${job.out}.part`, JSON.stringify({ meta, results }, null, 1));
+await rename(`${job.out}.part`, job.out);
 console.log(`wrote ${job.out}`);

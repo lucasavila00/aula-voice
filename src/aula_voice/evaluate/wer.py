@@ -20,6 +20,7 @@ import soundfile as sf
 
 from ..data.pins import WHISPER_REPO, WHISPER_REVISION
 from ..data.screen import SAMPLE_RATE, Whisper, edit_distance
+from .cues import write_atomic
 
 WINDOW_SECONDS = 30.0
 
@@ -63,7 +64,7 @@ class LongWhisper(Whisper):
 
 def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) -> dict:
     """The transcript and word errors of each cue whose audio is in `folder` (see systems.synthesize),
-    cached in `folder/wer.json` while the model file stays the same."""
+    cached in `folder/wer.json` after each batch, while the model file stays the same."""
     index = json.loads((folder / "index.json").read_text())
     cache_path = folder / "wer.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
@@ -74,17 +75,18 @@ def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) 
     for cue in todo:
         wave, rate = sf.read(folder / index["cues"][cue["id"]]["file"], dtype="float32")
         (short if len(wave) / rate <= WINDOW_SECONDS - 0.5 else long).append((cue, wave, rate))
-    heard = {}
+    save = lambda: write_atomic(cache_path, json.dumps(cache, indent=1, ensure_ascii=False))  # noqa: E731
     for start in range(0, len(short), batch):
         group = short[start : start + batch]
         for (cue, _, _), text in zip(group, whisper.transcribe([w for _, w, _ in group], group[0][2])):
-            heard[cue["id"]] = text
+            cache["cues"][cue["id"]] = {"heard": text}
+        save()
         print(f"whisper {folder.name}: {min(start + batch, len(short))}/{len(short)} short cues", flush=True)
-    for cue, wave, rate in long:
-        heard[cue["id"]] = whisper.transcribe_one(wave, rate)
-    for cue in todo:
-        cache["cues"][cue["id"]] = {"heard": heard[cue["id"]]}
-    cache_path.write_text(json.dumps(cache, indent=1, ensure_ascii=False))
+    for number, (cue, wave, rate) in enumerate(long):
+        cache["cues"][cue["id"]] = {"heard": whisper.transcribe_one(wave, rate)}
+        save()
+        print(f"whisper {folder.name}: {number + 1}/{len(long)} long cues", flush=True)
+    save()
     rows = {}
     for cue in cues:
         reference, hypothesis = whisper.normalize(cue["text"]), whisper.normalize(cache["cues"][cue["id"]]["heard"])

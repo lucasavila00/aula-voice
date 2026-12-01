@@ -15,6 +15,9 @@ A system is `NAME=KIND[:PATH][:voice=N]` (see aula_voice/evaluate/systems.py). T
 6. writes `<out>/report.md` and `<out>/results.json`.
 
 Everything runs on the CPU. `--cues N` takes N cues spread over the test set, for a quick run.
+
+The command can stop at any moment and be run again: it keeps each clip, transcript, fp16 file,
+speed result and complete listening page that is already made, and makes only what is missing.
 """
 
 import argparse
@@ -25,7 +28,7 @@ import subprocess
 from pathlib import Path
 
 from ..data.pins import WHISPER_REPO, WHISPER_REVISION
-from .cues import aula_commit, load_cues, read_cues, spread, write_cues
+from .cues import aula_commit, load_cues, read_cues, spread, write_atomic, write_cues
 from .systems import KokoroLabels, TinyVocaFrontend, parse_system, synthesize
 
 GATE_WER = 0.02
@@ -128,6 +131,7 @@ def main():
     parser.add_argument("--listen-cues", type=int, default=12, help="cues in the blind test (0: no page)")
     parser.add_argument("--listen-systems", nargs="*", help="systems in the blind test (default: all)")
     parser.add_argument("--listen-seed", type=int, help="for a test only: by default the draw is secret")
+    parser.add_argument("--new-listen", action="store_true", help="make a new page even if a complete one exists")
     parser.add_argument("--speed-cues", type=int, default=10, help="cues in the speed check (0: no speed check)")
     parser.add_argument("--speed-baseline", help="the system to compare with (default: the first tiny-voca)")
     parser.add_argument("--chrome", help="the Chrome executable (default /usr/bin/google-chrome)")
@@ -185,8 +189,15 @@ def main():
         from .listen import make
 
         listen_systems = args.listen_systems or names
-        made = make(out / "audio", listen_systems, cues, min(args.listen_cues, len(cues)), out / "listen",
-                    out / "listen-key.json", seed=args.listen_seed)
+        count = min(args.listen_cues, len(cues))
+        key_path, page = out / "listen-key.json", out / "listen"
+        old = json.loads(key_path.read_text()) if key_path.exists() else None
+        # A complete page (its key is written last) for the same systems is kept: someone may be answering it.
+        if (old and not args.new_listen and old["systems"] == listen_systems and (page / "index.html").exists()
+                and len({t["cue"] for t in old["trials"].values()}) == count):
+            made = {"page": str(page / "index.html"), "key": str(key_path), "cues": count, "trials": len(old["trials"])}
+        else:
+            made = make(out / "audio", listen_systems, cues, count, page, key_path, seed=args.listen_seed)
         result["listen"] = {**made, "systems": listen_systems}
 
     # 5. Size and speed.
@@ -218,8 +229,8 @@ def main():
                           "wer_pass": wer["wer_joined"] <= GATE_WER,
                           "speed": f"{speed['vs_baseline']:.2f}× the time of {baseline}" if speed else "not measured"}
 
-    (out / "results.json").write_text(json.dumps(result, indent=1, ensure_ascii=False))
-    (out / "report.md").write_text(report(result), encoding="utf-8")
+    write_atomic(out / "results.json", json.dumps(result, indent=1, ensure_ascii=False))
+    write_atomic(out / "report.md", report(result))
     print(f"wrote {out / 'report.md'}")
 
 

@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from .cues import file_name
+from .cues import file_name, write_atomic
 
 SAMPLE_RATE = 24000
 KOKORO_MAX = 510
@@ -174,8 +174,7 @@ class KokoroLabels:
         return [b["durations"] for b in batches]
 
     def save(self):
-        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self.cache_path.write_text(json.dumps(self.cache, ensure_ascii=False))
+        write_atomic(self.cache_path, json.dumps(self.cache, ensure_ascii=False))
 
 
 class TinyVocaFrontend:
@@ -201,8 +200,7 @@ class TinyVocaFrontend:
             raise RuntimeError(f"tiny-voca's front end failed:\n{result.stderr}")
         for cue, calls in zip(missing, json.loads(result.stdout)):
             self.cache[cue["id"]] = calls
-        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
-        self.cache_path.write_text(json.dumps(self.cache))
+        write_atomic(self.cache_path, json.dumps(self.cache))
 
     def calls(self, cue: dict) -> list[dict]:
         return self.cache[cue["id"]]
@@ -264,7 +262,9 @@ class Synthesizer:
 
 def synthesize(system: System, cues: list[dict], folder: Path, labels: KokoroLabels, tiny: TinyVocaFrontend) -> dict:
     """The audio of each cue in `folder/<cue>.wav` (16-bit, 24 kHz) and `folder/index.json`. A cue
-    that is already there is not made again, unless the model file changed."""
+    that is already there is not made again, unless the model file changed. Each file is written to a
+    temporary name and then renamed, and the index is written after each cue, so a stop at any moment
+    loses at most one cue."""
     folder.mkdir(parents=True, exist_ok=True)
     synthesizer = Synthesizer(system, labels, tiny)
     model_sha = file_sha256(synthesizer.path)
@@ -280,10 +280,14 @@ def synthesize(system: System, cues: list[dict], folder: Path, labels: KokoroLab
         start = time.perf_counter()
         audio = synthesizer(cue)
         spent = time.perf_counter() - start
-        sf.write(wav, audio, SAMPLE_RATE, subtype="PCM_16")
+        temporary = wav.with_name(wav.name + ".part")
+        sf.write(temporary, audio, SAMPLE_RATE, subtype="PCM_16", format="WAV")
+        os.replace(temporary, wav)
         index["cues"][cue["id"]] = {"file": wav.name, "seconds": len(audio) / SAMPLE_RATE, "compute_seconds": spent}
         print(f"{system.name} {number + 1}/{len(cues)} {cue['id']}: {len(audio) / SAMPLE_RATE:.1f} s", flush=True)
-        index_path.write_text(json.dumps(index, indent=1))
+        write_atomic(index_path, json.dumps(index, indent=1))
+        if number % 8 == 7:
+            labels.save()
     labels.save()
-    index_path.write_text(json.dumps(index, indent=1))
+    write_atomic(index_path, json.dumps(index, indent=1))
     return index

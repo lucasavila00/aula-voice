@@ -9,6 +9,7 @@ cues come from the same reading of the chapter modules as the training filter
 
 import argparse
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -39,10 +40,18 @@ def aula_commit(aula: Path) -> str | None:
         return None
 
 
-def write_cues(cues: list[dict], path: Path) -> Path:
+def write_atomic(path: Path, text: str) -> Path:
+    """Write `text` to a temporary file, then rename it: a stop at any moment leaves the old file or
+    the new one, never half a file."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("".join(json.dumps(c, ensure_ascii=False) + "\n" for c in cues), encoding="utf-8")
+    temporary = path.with_name(path.name + ".part")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
     return path
+
+
+def write_cues(cues: list[dict], path: Path) -> Path:
+    return write_atomic(path, "".join(json.dumps(c, ensure_ascii=False) + "\n" for c in cues))
 
 
 def load_cues(path: Path) -> list[dict]:
