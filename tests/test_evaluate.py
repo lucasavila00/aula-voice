@@ -112,11 +112,27 @@ def test_join_compounds():
 def test_wer_gate():
     from aula_voice.evaluate.__main__ import wer_gate
 
-    systems = {"kokoro": {"wer": {"wer": 0.0212, "wer_joined": 0.0159}},
-               "run1": {"wer": {"wer": 0.0262, "wer_joined": 0.0215}}}
+    systems = {"kokoro": {"wer": {"wer": 0.0212, "wer_raw": 0.0400, "wer_joined": 0.0159}},
+               "run1": {"wer": {"wer": 0.0262, "wer_raw": 0.0500, "wer_joined": 0.0215}}}
     gate = wer_gate(systems, "run1", "kokoro")
-    assert gate["rate"] == "screen" and gate["pass"] is True  # 2.62% is at most 2.12% + 0.5 points
-    assert gate["screen"]["limit"] == pytest.approx(0.0262)
+    assert gate["rate"] == "fixed" and gate["pass"] is True  # 2.62% is at most 2.12% + 0.5 points
+    assert gate["fixed"]["limit"] == pytest.approx(0.0262)
+    assert gate["raw"]["wer"] == 0.05 and gate["raw"]["pass"] is False  # reported, not used
     assert gate["joined"]["pass"] is False  # 2.15% is above 1.59% + 0.5 points
     assert wer_gate(systems, "run1", "kokoro", "joined")["pass"] is False
     assert wer_gate(systems, "run1", None)["pass"] is None
+
+
+def test_wer_rates_raw_and_fixed():
+    from transformers.models.whisper.english_normalizer import EnglishTextNormalizer
+
+    from aula_voice.data.screen import NORMALIZATION, Normalizer
+    from aula_voice.evaluate.wer import compare, rates
+
+    n = Normalizer(EnglishTextNormalizer({}))
+    rows = {"a": compare(n, "aula draws a dot s v g file.", "Aller draws a .SVG file."),
+            "b": compare(n, "The page (in docs) loads.", "The page in docs loads.")}
+    assert rows["a"]["errors"] == 0 and rows["a"]["raw_errors"] > 0
+    assert rows["b"]["errors"] == 0 and rows["b"]["raw_words"] == 3  # the raw rate loses the bracketed words
+    result = rates(rows)
+    assert result["normalization"] == NORMALIZATION and result["wer"] == 0 and result["wer_raw"] > 0

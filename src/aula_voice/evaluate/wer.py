@@ -1,15 +1,19 @@
 """The Whisper word error rate of each system on the test set.
 
-The model and the text normalization are the data pipeline's screen (aula_voice.data.screen):
-`openai/whisper-small.en` at a pinned revision, greedy decoding, and Whisper's English normalizer on
-both texts. A cue longer than 30 s is transcribed in Whisper's long-form mode (with timestamps).
+The model and the comparison are the data pipeline's screen (aula_voice.data.screen):
+`openai/whisper-small.en` at a pinned revision, greedy decoding, and on both texts either Whisper's
+English normalizer alone ("raw") or the screen's fixed comparison ("fixed": brackets, spelled
+letters, file dots, names; version `NORMALIZATION`). A cue longer than 30 s is transcribed in
+Whisper's long-form mode (with timestamps).
 
 The rate of a system is over all its words: the sum of the word errors over the sum of the words of
-the texts. The gate (in __main__.py): run 1's rate is at most Kokoro's plus 0.5 points.
+the texts. The gate (in __main__.py): run 1's fixed rate is at most Kokoro's plus 0.5 points. The
+raw rate is in the report too.
 
 aula's text has many compound names (TypeScript, WebAssembly), and Whisper often writes them as two
 words ("type script"). So a second rate, "compounds joined", first joins two neighbouring words of
-one text when together they make one word of the other text. Both rates are in the report.
+one text when together they make one word of the other text (on the fixed words). All three rates
+are in the report.
 """
 
 import json
@@ -19,7 +23,7 @@ import numpy as np
 import soundfile as sf
 
 from ..data.pins import WHISPER_REPO, WHISPER_REVISION
-from ..data.screen import SAMPLE_RATE, Whisper, edit_distance
+from ..data.screen import NORMALIZATION, SAMPLE_RATE, Whisper, edit_distance
 from .cues import write_atomic
 
 WINDOW_SECONDS = 30.0
@@ -89,13 +93,27 @@ def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) 
     save()
     rows = {}
     for cue in cues:
-        reference, hypothesis = whisper.normalize(cue["text"]), whisper.normalize(cache["cues"][cue["id"]]["heard"])
-        joined = join_compounds(reference, hypothesis)
-        rows[cue["id"]] = {"heard": cache["cues"][cue["id"]]["heard"], "words": len(reference),
-                           "errors": edit_distance(reference, hypothesis), "joined_words": len(joined[0]),
-                           "joined_errors": edit_distance(*joined)}
+        rows[cue["id"]] = compare(whisper.normalizer, cue["text"], cache["cues"][cue["id"]]["heard"])
+    return rates(rows)
+
+
+def compare(normalizer, text: str, heard: str) -> dict:
+    """The word errors of one cue: fixed (the gate's), raw, and fixed with compounds joined."""
+    reference, hypothesis = normalizer.pair(text, heard)
+    raw = normalizer.raw(text), normalizer.raw(heard)
+    joined = join_compounds(reference, hypothesis)
+    return {"heard": heard, "words": len(reference), "errors": edit_distance(reference, hypothesis),
+            "raw_words": len(raw[0]), "raw_errors": edit_distance(*raw), "joined_words": len(joined[0]),
+            "joined_errors": edit_distance(*joined)}
+
+
+def rates(rows: dict) -> dict:
+    """The rates of a system over its cues: errors over all the words."""
     total = lambda key: sum(r[key] for r in rows.values())  # noqa: E731
-    return {"wer": total("errors") / max(total("words"), 1), "words": total("words"), "errors": total("errors"),
+    return {"normalization": NORMALIZATION, "wer": total("errors") / max(total("words"), 1),
+            "words": total("words"), "errors": total("errors"),
+            "wer_raw": total("raw_errors") / max(total("raw_words"), 1), "words_raw": total("raw_words"),
+            "errors_raw": total("raw_errors"),
             "wer_joined": total("joined_errors") / max(total("joined_words"), 1),
             "errors_joined": total("joined_errors"), "cues": rows,
             "cues_with_errors": sum(1 for r in rows.values() if r["errors"])}
