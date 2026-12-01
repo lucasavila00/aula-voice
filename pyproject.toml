@@ -44,3 +44,10 @@ where = ["src"]
 [tool.ruff]
 target-version = "py311"
 line-length = 120
+
+[tool.pytest.ini_options]
+markers = [
+    "network: downloads files (Kokoro, Whisper, data). CI skips it.",
+    "slow: takes more than about one minute on a CPU. CI skips it.",
+    "gpu: needs a CUDA GPU. CI skips it.",
+]

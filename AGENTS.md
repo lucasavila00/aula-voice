@@ -10,7 +10,12 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 - A gate in the plan is a stop: report, and wait for the owner's decision before the next step.
 - Write issues, PRs, commits and docs in STE100: short sentences, plain words, for a reader who does not know the conversation.
 - Push over SSH: `git push git@github.com:lucasavila00/aula-voice.git HEAD:<branch>`.
-- Work on a branch and open a PR. Only the owner merges. Never push to `main`, never force-push `main`, never run `gh pr merge`.
+- Work on a branch and open a PR. Only the owner merges. Never push to `main`, never run `gh pr merge`.
+- Open a draft PR against `main` at the start of the work, with a first commit. Then commit and push at reasonable checkpoints (a working piece, a passing test set, a result), not after every small edit.
+- Push normally. Never force-push, on any branch. Never rebase: to update a branch, merge its base (`git merge origin/main`). The owner squash-merges PRs.
+- Tests run in CI (`.github/workflows/ci.yml`). Run them locally only to debug. A PR is ready for review when its CI is green.
+- Every job (data, training, evaluation) must resume after a stop at any moment, from what it stored. Colab sessions can stop.
+- Long work (runs, sweeps, data, training) goes to background agents. One coordinating session briefs them, relays their results and talks with the owner.
 - Commit and PR attribution: end commit messages with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`, and PR descriptions with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 
 ## Compute
