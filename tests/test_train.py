@@ -135,3 +135,38 @@ def test_run_stops_at_the_steps_and_checks_the_export(data, tmp_path):
     check = next(r for r in records if "export_max_abs_diff" in r)
     assert check["export_durations_equal"] and check["export_max_abs_diff"] < 1e-4
     assert (out / "checkpoint-00000002.pt").exists() and list((out / "samples" / "step-00000002").glob("*.wav"))
+
+
+def losses(out):
+    records = [json.loads(line) for line in (out / "metrics.jsonl").read_text().splitlines()]
+    return {r["step"]: r["loss"] for r in records if "loss" in r}
+
+
+def test_a_longer_resumed_run_is_the_same_as_an_unbroken_one(data, tmp_path):
+    """Run to 3 steps and stop; resume with --steps 6; compare with an unbroken 6-step run."""
+    plan = ["--log-every", "1", "--eval-every", "0", "--sample-every", "0"]
+    unbroken = arguments(data, tmp_path / "unbroken", *plan)
+    unbroken.steps = 6
+    assert Trainer(unbroken, log=lambda _: None).run() == 0
+    short = arguments(data, tmp_path / "staged", *plan)
+    short.steps = 3
+    assert Trainer(short, log=lambda _: None).run() == 0
+    longer = arguments(data, tmp_path / "staged", *plan)
+    longer.steps = 6
+    resumed = Trainer(longer, log=lambda _: None)
+    assert resumed.step == 3
+    assert resumed.run() == 0
+    expected, got = losses(tmp_path / "unbroken"), losses(tmp_path / "staged")
+    assert [got[s] for s in (4, 5, 6)] == [expected[s] for s in (4, 5, 6)]
+
+
+def test_milestones_are_kept(data, tmp_path):
+    out = tmp_path / "run"
+    args = arguments(data, out, "--log-every", "1", "--eval-every", "0", "--sample-every", "0",
+                     "--milestone-every", "2", "--keep", "1")
+    args.steps = 4
+    assert Trainer(args, log=lambda _: None).run() == 0
+    # Step 1 is the start of the adversarial phase; 2 and 4 are milestones.
+    assert sorted(p.name for p in out.glob("milestone-*.pt")) == [
+        "milestone-00000001.pt", "milestone-00000002.pt", "milestone-00000004.pt"]
+    assert [p.name for p in out.glob("checkpoint-*.pt")] == ["checkpoint-00000004.pt"]

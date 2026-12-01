@@ -19,8 +19,9 @@ see NOTICE). The recipe is tiny-voca's:
 
 Changes: the new head and hop 300; no pause output (every Kokoro token has frames); the data is
 the shards of `aula_voice.data`; bf16 or fp16 mixed precision; checkpoints by time, at a signal
-and at the end, written to a temporary file and renamed (for Google Drive), the last 2 kept; the
-run resumes by itself from the last checkpoint in `--out`; validation samples and an ONNX export
+and at the end, written to a temporary file and renamed (for Google Drive), the last 2 kept, and a
+permanent milestone every `--milestone-every` steps; the run resumes by itself from the last
+checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
 check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
 """
@@ -58,7 +59,7 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
-        "no_preload", "init_from", "export_check")
+        "no_preload", "init_from", "export_check", "milestone_every")
 
 
 def masked_std(value, mask):
@@ -311,7 +312,8 @@ class Trainer:
         for old in checkpoints(self.out)[:-self.args.keep]:
             old.unlink(missing_ok=True)
         if keep_copy:
-            atomic_save(state, self.out / f"keep-{self.step:08d}.pt")
+            # Milestones are never deleted (named apart from the rotating checkpoints).
+            atomic_save(state, self.out / f"milestone-{self.step:08d}.pt")
         return time.monotonic() - began
 
     # --- one step ------------------------------------------------------------------------------
@@ -539,7 +541,8 @@ class Trainer:
                     window_start = time.monotonic()
                 elapsed = time.monotonic() - began
                 timed_out = args.max_minutes and elapsed >= args.max_minutes * 60
-                boundary = step == args.gan_start
+                # A milestone: the start of the adversarial phase, and every --milestone-every steps.
+                boundary = step == args.gan_start or bool(args.milestone_every and step % args.milestone_every == 0)
                 if (stop["signal"] or timed_out or boundary or step == args.steps
                         or time.monotonic() - last_save >= args.save_minutes * 60):
                     seconds = self.save(keep_copy=boundary)
@@ -559,7 +562,9 @@ def parser():
     p = argparse.ArgumentParser(description="Train the student (run 1)")
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
     p.add_argument("--out", type=Path, required=True, help="The run folder: checkpoints, metrics.jsonl, samples")
-    p.add_argument("--steps", type=int, default=250000, help="Total steps (it may grow when a run resumes)")
+    p.add_argument("--steps", type=int, default=300000,
+                   help="Total steps. No schedule depends on it, so a resumed run may get a larger value and "
+                        "continues as if it had been planned that long")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--precision", default="auto", choices=("auto", "bf16", "fp16", "fp32"),
                    help="auto: bf16 on a GPU of compute capability 8 or more, fp16 with a gradient scaler on an "
@@ -597,6 +602,8 @@ def parser():
     # Saving and logs.
     p.add_argument("--save-minutes", type=float, default=10.0)
     p.add_argument("--keep", type=int, default=2, help="Checkpoints to keep")
+    p.add_argument("--milestone-every", type=int, default=10000,
+                   help="Also keep a permanent checkpoint every N steps (0: none)")
     p.add_argument("--max-minutes", type=float, default=0, help="Save and stop after this time (0: no limit)")
     p.add_argument("--log-every", type=int, default=50)
     p.add_argument("--eval-every", type=int, default=2000)
