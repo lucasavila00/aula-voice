@@ -33,3 +33,4 @@ node_modules/
 # Logs and local outputs
 *.log
 /results/
+*.egg-info/
