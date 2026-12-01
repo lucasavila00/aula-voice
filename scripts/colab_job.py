@@ -1,50 +1,54 @@
-"""Run a GPU job on Google Colab from this computer, with the Colab CLI (`colab`).
+"""Run jobs on Google Colab from this computer, with the Colab CLI (`colab`) and rclone.
 
-A job is one Colab session that this script makes. The script:
-1. makes the session (`colab new`) with an L4 GPU (`--gpu` for another, `--cpu` for none), and writes its name in a registry;
-2. mounts Google Drive at /content/drive (`colab drivemount`);
-3. clones this repository at a branch or commit (and aula, for the test set), and installs it with uv;
-4. starts your command detached (setsid + nohup on the VM), so it continues when the CLI disconnects;
-5. keeps the kernel busy until the command ends ("hold"), so Colab sees an active session.
+A job is one Colab session that this script makes. A job runs one or more tasks (for example
+run 0 and run 1 side by side on one L4). The script:
+1. makes the session (`colab new`): an L4 by default (`--gpu` for another, `--cpu` for none);
+2. installs rclone and our rclone config on the VM (the remote `aula-drive`, Google Drive);
+3. clones this repository at a branch or commit (and aula, for the test set) and installs it with uv;
+4. starts each task detached (setsid + nohup), so it continues when the CLI disconnects.
 
-The data and the checkpoints live on Drive under one root (`AULA_ROOT`, default
-/content/drive/MyDrive/aula-voice). The job's log is on the VM disk and is copied to
-`$AULA_ROOT/jobs/<job>/` each minute and at the end.
+Storage: the work is on the VM's disk under AULA_ROOT (/content/av). Google Drive
+(`aula-drive:aula-voice`) keeps the copy that lasts. A task first copies down its run folder
+(runs/<task>) and the folders of `--pull` (for example the data), then runs its command. Every
+`--every` seconds (default 300), at the end and when it is stopped, it copies up its run folder, its
+log (logs/<task>) and the folders of `--push`. In each upload, the `done.json` and `manifest.json`
+files go last, and only the ones that were there before the upload started: so Drive never shows a
+half shard as done. (`--drive-mount` uses a Drive mount instead, with one click in the browser per
+new session.)
 
-    uv run python scripts/colab_job.py start data-1 --ref main --cmd \\
-        'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/full ...'
-    uv run python scripts/colab_job.py status data-1
-    uv run python scripts/colab_job.py fetch data-1 --path /content/drive/MyDrive/aula-voice/data/full/manifest.json
-    uv run python scripts/colab_job.py stop data-1
+    uv run python scripts/colab_job.py start runs --ref main --task data \\
+        --push data/sets/full --pull data/sets/full \\
+        --cmd 'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/sets/full ...'
+    uv run python scripts/colab_job.py launch runs --task run1 --pull data/sets/full \\
+        --cmd 'uv run python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25 && \\
+               uv run python -m aula_voice.train --data $AULA_ROOT/data/sets/full --out $RUN_DIR ...'
+    uv run python scripts/colab_job.py status runs --post     # also a comment on issue #10
+    uv run python scripts/colab_job.py stop runs
 
-Several jobs can run at once, each in its own session. A job writes its checkpoints in its own
-folder, `$RUN_DIR` ($AULA_ROOT/runs/<job>). Jobs can read the same data folder, but only one job may
-make it (`ensure`): the other jobs call `scripts/wait_data.py` first.
+In a task: AULA_ROOT, JOB, TASK, RUN_DIR ($AULA_ROOT/runs/<task>), UV_NO_SYNC=1. Only one task of a
+session may make a data folder; the other tasks wait for it with scripts/wait_data.py.
 
-Resume: each command must continue from its files on Drive (the data pipeline makes only missing
-shards; training resumes from its last checkpoint). `status` sees when Colab stopped a session, and
-writes it to the ledger. `start <job>` again makes a new session for the same job (`av-<job>-2`, ...)
-with the same folders, so the job continues.
+Resume: each command must continue from its files (the data pipeline makes only missing shards;
+training resumes from the last checkpoint in its run folder). When a session stops, `start <job>`
+makes a new session (`av-<job>-2`, ...) and starts all its tasks again: each first copies its run
+folder down from Drive. The registry and the ledger are also copied to Drive (`state/`), so another
+computer can continue: `recover` copies them back.
 
-Safety:
-- The default GPU is the L4. Another GPU needs the owner's go (`--owner-go`). The script makes no
-  session when the balance is below the floor (`--floor`, default 100 units), and prints the
-  balance before and after each job.
-- The script uses its own Colab CLI state file (`runs/colab/cli-sessions.json`), so `colab` never
-  sees the names of sessions that other people or programs made. Each command also refuses a job
-  that is not in the registry (`runs/colab/jobs.json`). It never stops a session it did not make.
-- Each job writes the compute units to the ledger `runs/colab/ledger.jsonl`: the balance before
-  `new` and after `stop`, the hours, and the rate of the session (the account rate with the
-  session minus the rate before it). Other sessions of the account also spend units in that time,
-  so `units_estimate` (rate x hours) is the better number for one job; `balance_delta` is the
-  upper bound.
+Rules (the owner's):
+- Only the L4 without the owner's go (`--owner-go` for another GPU).
+- No session when the balance is below the floor (`--floor`, default 20 units). The balance is
+  printed before and after each job.
+- Drive: a warning above 40 GB, and no session above 50 GB (`rclone size`).
+- The script uses its own Colab CLI state file (runs/colab/cli-sessions.json) and refuses a job that
+  is not in its registry: it never touches a session that it did not make.
+- Each job's compute units go to runs/colab/ledger.jsonl: the balance before `new` and after `stop`,
+  the hours, and the session's rate. `units_estimate` (rate x hours) is the number for one job;
+  `balance_delta` also has the other sessions of the account.
+- The rclone config holds a Google token. It goes to the VM over `colab ssh` stdin, with mode 600,
+  and `stop` deletes it. The script never prints it.
 
-CUDA: the lock has torch and onnxruntime-gpu for CUDA 13, which need an NVIDIA driver of 580 or
-newer. Colab's L4 VM has one, so the CUDA 12 path is only a fallback. With `--cuda auto` (the
-default) setup reads the driver version. If it is older than 580, it installs CUDA 12 builds of
-torch and onnxruntime-gpu over the lock (`--cuda 12` forces this; see CUDA12_TORCH_INDEX and
-CUDA12_ORT below). A session without a GPU gets the `cpu` group.
-Jobs then run with UV_NO_SYNC=1, so `uv run` keeps these packages.
+CUDA: the lock has torch and onnxruntime-gpu for CUDA 13 (driver 580 or newer; Colab's L4 has
+580.82). `--cuda 12` (or `auto` on an older driver) installs CUDA 12 builds over the lock.
 """
 
 from __future__ import annotations
@@ -55,35 +59,40 @@ import datetime as dt
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STATE_DIR = REPO_ROOT / "runs" / "colab"
 REPO_URL = "https://github.com/lucasavila00/aula-voice.git"
 AULA_URL = "https://github.com/lucasavila00/aula.git"
+GITHUB_REPO = "lucasavila00/aula-voice"
+STATUS_ISSUE = 10
 DRIVE = "/content/drive"
-DEFAULT_ROOT = "/content/drive/MyDrive/aula-voice"
+DRIVE_ROOT = "/content/drive/MyDrive/aula-voice"
+LOCAL_ROOT = "/content/av"
+REMOTE = "aula-drive:aula-voice"
+RCLONE_CONF = Path.home() / ".config" / "rclone" / "rclone.conf"
+RCLONE_VERSION = "v1.76.0"
+RCLONE_SHA256 = "b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"  # linux-amd64.zip
 VM_REPO = "/content/aula-voice"
 VM_AULA = "/content/aula"
 VM_JOBS = "/content/jobs"
 SESSION_PREFIX = "av-"
 GPUS = ("L4", "A100", "H100", "T4", "G4")
-# The owner's pick: about 2.3 units an hour, bf16, and a driver for CUDA 13 (torch 2.14+cu130 on the VM).
-DEFAULT_GPU = "L4"
-# The owner's rule: start no session when the balance is below this. Other GPUs need the owner's go.
-BALANCE_FLOOR = 100.0
-# The owner allows 50 GB on Drive for this project: warn above 40 GB, start no job above 50 GB.
+DEFAULT_GPU = "L4"  # the owner's pick: bf16, about 2.3 units an hour
+BALANCE_FLOOR = 20.0
 DRIVE_WARN_GB = 40.0
 DRIVE_LIMIT_GB = 50.0
-JOB_NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
-# The CUDA 12 builds, for a driver older than 580. Change them here if the lock moves.
+NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 CUDA13_MIN_DRIVER = 580
 CUDA12_TORCH_INDEX = "https://download.pytorch.org/whl/cu128"
 CUDA12_ORT = "onnxruntime-gpu[cuda,cudnn]>=1.22,<1.24"
+AUTH_ERRORS = re.compile(r"invalid_grant|oauth2|token.*expired|unauthorized|401|403", re.I)
 
 
 def now() -> str:
@@ -94,7 +103,7 @@ def hours_between(start: str, end: str) -> float:
     return (dt.datetime.fromisoformat(end) - dt.datetime.fromisoformat(start)).total_seconds() / 3600
 
 
-# ---------------------------------------------------------------- the Colab CLI
+# ---------------------------------------------------------------- the Colab CLI and rclone
 
 
 @dataclass
@@ -127,38 +136,34 @@ class Result:
     err: str = ""
 
 
+def run(argv: list[str], stdin: str | None = None, timeout: float | None = None) -> Result:
+    # A new session (setsid) has no controlling terminal: `colab drivemount` then cannot wait on
+    # /dev/tty for a person.
+    kwargs = dict(text=True, start_new_session=True, capture_output=True)
+    if stdin is None:
+        kwargs["stdin"] = subprocess.DEVNULL
+    else:
+        kwargs["input"] = stdin
+    try:
+        done = subprocess.run(argv, timeout=timeout, **kwargs)
+        return Result(done.returncode, done.stdout, done.stderr)
+    except subprocess.TimeoutExpired as error:
+        out = error.stdout.decode() if isinstance(error.stdout, bytes) else (error.stdout or "")
+        return Result(124, out, "timeout")
+    except FileNotFoundError as error:
+        return Result(127, "", str(error))
+
+
 class Colab:
     """Calls `colab --config <our state file> ...`. `runner` is replaced in the tests."""
 
     def __init__(self, state_dir: Path = STATE_DIR, runner=None, binary: str = "colab"):
         self.config = state_dir / "cli-sessions.json"
         self.binary = binary
-        self.runner = runner or self._run
-        self.calls: list[list[str]] = []
+        self.runner = runner or (lambda argv, stdin, timeout: run(argv, stdin, timeout))
 
-    @staticmethod
-    def _run(argv: list[str], stdin: str | None, timeout: float | None, stream: bool) -> Result:
-        # A new session (setsid) has no controlling terminal: `colab drivemount` then cannot wait on
-        # /dev/tty for a person, and reads our empty stdin instead.
-        kwargs = dict(text=True, start_new_session=True)
-        if stdin is None:
-            kwargs["stdin"] = subprocess.DEVNULL
-        else:
-            kwargs["input"] = stdin
-        try:
-            if stream:
-                done = subprocess.run(argv, timeout=timeout, **kwargs)
-                return Result(done.returncode, "")
-            done = subprocess.run(argv, capture_output=True, timeout=timeout, **kwargs)
-            return Result(done.returncode, done.stdout, done.stderr)
-        except subprocess.TimeoutExpired as error:
-            out = error.stdout.decode() if isinstance(error.stdout, bytes) else (error.stdout or "")
-            return Result(124, out, "timeout")
-
-    def __call__(self, *args: str, stdin: str | None = None, timeout: float | None = 600, stream=False) -> Result:
-        argv = [self.binary, "--config", str(self.config), *args]
-        self.calls.append(argv)
-        return self.runner(argv, stdin, timeout, stream)
+    def __call__(self, *args: str, stdin: str | None = None, timeout: float | None = 600) -> Result:
+        return self.runner([self.binary, "--config", str(self.config), *args], stdin, timeout)
 
     def usage(self) -> Usage:
         result = self("usage", timeout=60)
@@ -166,12 +171,51 @@ class Colab:
             raise RuntimeError(f"`colab usage` failed: {result.err or result.out}")
         return parse_usage(result.out)
 
-    def ssh(self, session: str, script: str, timeout: float | None = 600, stream=False) -> Result:
-        """Run a bash script on the VM (piped to `colab ssh -s S -- bash`)."""
-        return self("ssh", "-s", session, "--", "bash", stdin=script, timeout=timeout, stream=stream)
+    def ssh(self, session: str, script: str, timeout: float | None = 600) -> Result:
+        """Run a bash script on the VM (piped to `colab ssh -s S -- bash`). Keep each call short."""
+        return self("ssh", "-s", session, "--", "bash", stdin=script, timeout=timeout)
+
+
+def rclone_error(text: str) -> str:
+    """A clear message for rclone output; the auth case first (rclone's shared Google client_id is
+    being retired in 2026: the owner then needs an own client_id)."""
+    if AUTH_ERRORS.search(text):
+        return (
+            "rclone cannot log in to Google Drive (auth). If rclone says its shared client_id was "
+            "retired, the owner must make an own client_id: https://rclone.org/drive/#making-your-own-client-id"
+            f"\n{text.strip()[-500:]}"
+        )
+    return f"rclone failed: {text.strip()[-500:]}"
+
+
+class Rclone:
+    """rclone on this computer (the Drive size, the copy of the registry). `runner` for the tests."""
+
+    def __init__(self, remote: str = REMOTE, runner=None):
+        self.remote = remote
+        self.runner = runner or (lambda argv, stdin, timeout: run(argv, stdin, timeout))
+
+    def __call__(self, *args: str, timeout: float = 600) -> Result:
+        return self.runner(["rclone", *args], None, timeout)
+
+    def size_gb(self) -> float:
+        result = self("size", "--json", self.remote, timeout=600)
+        if result.code:
+            raise SystemExit(rclone_error(result.err + result.out))
+        return json.loads(result.out)["bytes"] / 1e9
 
 
 # ---------------------------------------------------------------- the registry and the ledger
+
+
+@dataclass
+class Task:
+    name: str
+    command: str
+    pull: list = field(default_factory=list)
+    push: list = field(default_factory=list)
+    every: int = 300
+    started_at: str = ""
 
 
 @dataclass
@@ -182,36 +226,53 @@ class Job:
     ref: str
     high_mem: bool = False
     cuda: str = "auto"
-    root: str = DEFAULT_ROOT
+    root: str = LOCAL_ROOT
+    remote: str | None = REMOTE  # None: the Drive mount (root on Drive)
+    aula_ref: str | None = "main"
     created_at: str = ""
     stopped_at: str | None = None
     balance_before: float | None = None
     rate_before: float | None = None
     session_rate: float | None = None
     commit: str | None = None
-    commands: list = field(default_factory=list)
+    tasks: dict = field(default_factory=dict)
     # The earlier sessions of this job (a job that is started again after a stop resumes).
     sessions: list = field(default_factory=list)
 
+    @staticmethod
+    def load(value: dict) -> Job:
+        known = {f.name for f in fields(Job)}
+        value = {k: v for k, v in value.items() if k in known}
+        value["tasks"] = {k: Task(**t) for k, t in value.get("tasks", {}).items()}
+        return Job(**value)
+
+    def dump(self) -> dict:
+        value = dict(self.__dict__)
+        value["tasks"] = {k: t.__dict__ for k, t in self.tasks.items()}
+        return value
+
 
 class Registry:
-    """runs/colab/jobs.json: the jobs (and so the sessions) that this script made."""
+    """runs/colab/jobs.json: the jobs (and so the sessions) that this script made. jobs.json and
+    ledger.jsonl are also copied to Drive (state/), when rclone is there."""
 
-    def __init__(self, state_dir: Path = STATE_DIR):
+    def __init__(self, state_dir: Path = STATE_DIR, rclone: Rclone | None = None):
         self.dir = state_dir
         self.path = state_dir / "jobs.json"
         self.ledger = state_dir / "ledger.jsonl"
+        self.rclone = rclone
 
     def load(self) -> dict[str, Job]:
         if not self.path.exists():
             return {}
-        return {k: Job(**v) for k, v in json.loads(self.path.read_text()).items()}
+        return {k: Job.load(v) for k, v in json.loads(self.path.read_text()).items()}
 
     def save(self, jobs: dict[str, Job]):
         self.dir.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps({k: v.__dict__ for k, v in jobs.items()}, indent=1) + "\n")
+        tmp.write_text(json.dumps({k: v.dump() for k, v in jobs.items()}, indent=1) + "\n")
         tmp.replace(self.path)
+        self.mirror(self.path)
 
     def get(self, name: str) -> Job:
         job = self.load().get(name)
@@ -224,15 +285,7 @@ class Registry:
         jobs[job.name] = job
         self.save(jobs)
 
-    def drive_gb(self) -> float | None:
-        path = self.dir / "drive.json"
-        return json.loads(path.read_text())["gb"] if path.exists() else None
-
-    def set_drive_gb(self, gb: float):
-        self.dir.mkdir(parents=True, exist_ok=True)
-        (self.dir / "drive.json").write_text(json.dumps({"gb": round(gb, 3), "time": now()}) + "\n")
-
-    def record(self, event: str, job: Job, **values):
+    def record(self, event: str, job: Job, **values) -> dict:
         self.dir.mkdir(parents=True, exist_ok=True)
         row = {
             "time": now(),
@@ -244,7 +297,22 @@ class Registry:
         }
         with self.ledger.open("a") as stream:
             stream.write(json.dumps(row) + "\n")
+        self.mirror(self.ledger)
         return row
+
+    def mirror(self, path: Path):
+        if self.rclone is not None and shutil.which("rclone"):
+            result = self.rclone("copyto", str(path), f"{self.rclone.remote}/state/{path.name}", timeout=120)
+            if result.code:
+                print(f"warning: the copy of {path.name} to Drive failed. {rclone_error(result.err)}", file=sys.stderr)
+
+    def recover(self):
+        """Copy jobs.json and ledger.jsonl back from Drive (on a new computer)."""
+        self.dir.mkdir(parents=True, exist_ok=True)
+        for name in ("jobs.json", "ledger.jsonl"):
+            result = self.rclone("copyto", f"{self.rclone.remote}/state/{name}", str(self.dir / name), timeout=120)
+            if result.code:
+                raise SystemExit(rclone_error(result.err))
 
 
 def stop_row(job: Job, after: Usage | None, stopped_at: str) -> dict:
@@ -269,23 +337,24 @@ def stop_row(job: Job, after: Usage | None, stopped_at: str) -> dict:
 # ---------------------------------------------------------------- the scripts that run on the VM
 
 
-def uses_drive(job: Job) -> bool:
-    """A root outside /content/drive (for a test) needs no Drive: no mount, no check."""
-    return job.root.startswith(DRIVE + "/")
-
-
-def setup_script(job: Job, aula_ref: str | None) -> str:
-    """Clone the repository (and aula) and install the environment. Safe to run again."""
+def setup_script(job: Job) -> str:
+    """Install rclone, clone the repository (and aula), install the environment. Safe to run again."""
     q = shlex.quote
-    lines = [
-        "set -euo pipefail",
-        f"REPO={VM_REPO} REF={q(job.ref)} CUDA_MODE={q(job.cuda)}",
-        *(
-            [f"test -d {DRIVE}/MyDrive || {{ echo 'Google Drive is not mounted' >&2; exit 3; }}"]
-            if uses_drive(job)
-            else []
-        ),
-        f"mkdir -p {q(job.root)}/jobs {VM_JOBS}",
+    lines = ["set -euo pipefail", f"REPO={VM_REPO} REF={q(job.ref)} CUDA_MODE={q(job.cuda)}"]
+    if job.remote is None:
+        lines.append(f"test -d {DRIVE}/MyDrive || {{ echo 'Google Drive is not mounted' >&2; exit 3; }}")
+    else:
+        zip_name = f"rclone-{RCLONE_VERSION}-linux-amd64"
+        lines += [
+            f"if ! rclone version 2>/dev/null | grep -q 'rclone {RCLONE_VERSION}$'; then",
+            f"  curl -sSfL -o /tmp/rclone.zip https://downloads.rclone.org/{RCLONE_VERSION}/{zip_name}.zip",
+            f"  echo '{RCLONE_SHA256}  /tmp/rclone.zip' | sha256sum -c --quiet",
+            f"  unzip -q -o /tmp/rclone.zip -d /tmp && install -m 755 /tmp/{zip_name}/rclone /usr/local/bin/rclone",
+            "fi",
+            'echo "rclone $(rclone version | head -n1)"',
+        ]
+    lines += [
+        f"mkdir -p {q(job.root)} {VM_JOBS}",
         "command -v uv >/dev/null || python3 -m pip install -q uv",
         # The VM's Python can be newer than pyproject allows (3.11-3.12): uv installs its own.
         "export UV_PYTHON_DOWNLOADS=automatic",
@@ -295,10 +364,10 @@ def setup_script(job: Job, aula_ref: str | None) -> str:
         'git -C "$REPO" checkout -q --detach FETCH_HEAD',
         'echo "commit $(git -C "$REPO" rev-parse HEAD)"',
     ]
-    if aula_ref:
+    if job.aula_ref:
         lines += [
             f"[ -d {VM_AULA}/.git ] || git clone -q --filter=blob:none {AULA_URL} {VM_AULA}",
-            f"git -C {VM_AULA} fetch -q origin {q(aula_ref)} && git -C {VM_AULA} checkout -q --detach FETCH_HEAD",
+            f"git -C {VM_AULA} fetch -q origin {q(job.aula_ref)} && git -C {VM_AULA} checkout -q --detach FETCH_HEAD",
             f'echo "aula $(git -C {VM_AULA} rev-parse HEAD)"',
         ]
     lines += [
@@ -346,106 +415,129 @@ echo started
 """
 
 
-def job_script(job: Job, command: str, index: int) -> str:
-    """The detached script: runs the command, writes the exit code, copies the log to Drive."""
-    local = f"{VM_JOBS}/{job.name}"
-    remote = f"{job.root}/jobs/{job.name}"
+def task_script(job: Job, task: Task) -> str:
+    """The detached script of one task: copy down, run, copy up every N s, at the end and on TERM."""
     q = shlex.quote
+    pull = " ".join(q(p) for p in task.pull)
+    push = " ".join(q(p) for p in [f"runs/{task.name}", f"logs/{task.name}", *task.push])
     return f"""#!/bin/bash
-export AULA_ROOT={q(job.root)} JOB={q(job.name)} JOB_DIR={q(local)} JOB_DRIVE={q(remote)}
-export RUN_DIR={q(job.root)}/runs/{q(job.name)}
-export UV_NO_SYNC=1 HF_HOME={q(job.root)}/cache/huggingface PYTHONUNBUFFERED=1
-LOG={q(local)}/log.txt
-mkdir -p "$JOB_DRIVE"
-sync_log() {{ cp "$LOG" "$JOB_DRIVE/log.txt" 2>/dev/null; cp "$JOB_DIR"/exit_code "$JOB_DRIVE/" 2>/dev/null; true; }}
-( while sleep 60; do sync_log; done ) &
-SYNC=$!
-echo "== command {index} started $(date -u +%FT%TZ) on $(hostname)" >>"$LOG"
+export AULA_ROOT={q(job.root)} JOB={q(job.name)} TASK={q(task.name)}
+export RUN_DIR="$AULA_ROOT/runs/$TASK" UV_NO_SYNC=1 PYTHONUNBUFFERED=1
+export HF_HOME="$AULA_ROOT/cache/huggingface"
+STATE={VM_JOBS}/{job.name}/{task.name}
+LOG="$AULA_ROOT/logs/$TASK/log.txt"
+REMOTE={q(job.remote or "")}
+mkdir -p "$RUN_DIR" "$(dirname "$LOG")" "$STATE"
+say() {{ echo "== $TASK: $* $(date -u +%FT%TZ)" >>"$LOG"; }}
+rc() {{
+  # rclone, with a clear line in the log when Google Drive refuses the login.
+  if ! out=$(flock {VM_JOBS}/rclone.lock rclone "$@" 2>&1); then
+    echo "$out" | tail -n 5 >>"$LOG"
+    if echo "$out" | grep -qiE {q(AUTH_ERRORS.pattern)}; then
+      echo "RCLONE AUTH FAILED: Google Drive refuses rclone's login (see AGENTS.md)" | tee "$STATE/alert" >>"$LOG"
+    fi
+    return 1
+  fi
+}}
+push_one() {{
+  local src="$AULA_ROOT/$1" markers="$STATE/markers.txt"
+  [ -d "$src" ] || return 0
+  # The done markers that exist now go up last, after the files they describe.
+  (cd "$src" && find . \\( -name done.json -o -name manifest.json \\) | sed 's|^\\./||') >"$markers"
+  rc copy "$src" "$REMOTE/$1" --exclude '*.tmp' --exclude done.json --exclude manifest.json || return 1
+  if [ -s "$markers" ]; then rc copy "$src" "$REMOTE/$1" --files-from "$markers"; fi
+}}
+push() {{ [ -z "$REMOTE" ] && return 0; for p in {push}; do push_one "$p"; done; say "copied up"; }}
+pull() {{
+  [ -z "$REMOTE" ] && return 0
+  for p in runs/$TASK {pull}; do rc copy "$REMOTE/$p" "$AULA_ROOT/$p" --exclude '*.tmp' || return 1; done
+  say "copied down"
+}}
+pull || {{ say "the copy down failed"; echo 90 >"$STATE/exit_code"; exit 90; }}
+( while sleep {task.every}; do push; done ) &
+LOOP=$!
 cd {VM_REPO}
-bash -c {q(command)} >>"$LOG" 2>&1
+setsid bash -c {q(task.command)} >>"$LOG" 2>&1 &
+CHILD=$!
+trap 'say "stopping"; kill -TERM -$CHILD 2>/dev/null; wait $CHILD' TERM
+say "started (pid $CHILD)"
+wait $CHILD
 CODE=$?
-echo "== command {index} ended $(date -u +%FT%TZ) with exit code $CODE" >>"$LOG"
-echo "$CODE" >"$JOB_DIR/exit_code"
-kill "$SYNC" 2>/dev/null
-sync_log
+trap - TERM
+kill $LOOP 2>/dev/null
+say "ended with exit code $CODE"
+push
+echo $CODE >"$STATE/exit_code"
 """
 
 
-def launch_script(job: Job, command: str, index: int) -> str:
-    local = f"{VM_JOBS}/{job.name}"
-    body = base64.b64encode(job_script(job, command, index).encode()).decode()
+def launch_script(job: Job, task: Task) -> str:
+    state = f"{VM_JOBS}/{job.name}/{task.name}"
+    body = base64.b64encode(task_script(job, task).encode()).decode()
     return f"""set -euo pipefail
-mkdir -p {local}
-if [ -f {local}/pid ] && kill -0 "$(cat {local}/pid)" 2>/dev/null; then
-  echo "a command of this job is still running (pid $(cat {local}/pid))" >&2; exit 4
+mkdir -p {state}
+if [ -f {state}/pid ] && kill -0 "$(cat {state}/pid)" 2>/dev/null; then
+  echo "task {task.name} still runs (pid $(cat {state}/pid))" >&2; exit 4
 fi
-rm -f {local}/exit_code
-echo {body} | base64 -d >{local}/job-{index}.sh
-setsid nohup bash {local}/job-{index}.sh </dev/null >/dev/null 2>&1 &
-echo $! >{local}/pid
-echo "started pid $(cat {local}/pid)"
-"""
-
-
-def hold_code(job: Job) -> str:
-    """Python for the kernel: wait while the job runs, so the kernel is busy and Colab keeps the VM."""
-    return f"""import os, time
-pid = int(open("{VM_JOBS}/{job.name}/pid").read())
-print("holding the kernel while pid", pid, "runs", flush=True)
-while True:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        break
-    time.sleep(30)
-print("the job ended", flush=True)
+rm -f {state}/exit_code {state}/alert
+echo {body} | base64 -d >{state}/task.sh
+setsid nohup bash {state}/task.sh </dev/null >{state}/task.out 2>&1 &
+echo $! >{state}/pid
+echo "started {task.name}: pid $(cat {state}/pid)"
 """
 
 
 def status_script(job: Job, lines: int) -> str:
-    local = f"{VM_JOBS}/{job.name}"
-    return f"""cd {local} 2>/dev/null || {{ echo "no job folder"; exit 0; }}
-if [ -f pid ] && kill -0 "$(cat pid)" 2>/dev/null; then echo "state: running (pid $(cat pid))";
-elif [ -f exit_code ]; then echo "state: ended, exit code $(cat exit_code)";
-else echo "state: not started"; fi
+    out = []
+    for task in job.tasks.values():
+        state = f"{VM_JOBS}/{job.name}/{task.name}"
+        run_dir = f"{job.root}/runs/{task.name}"
+        out.append(f"""echo "### task {task.name}"
+if [ -f {state}/pid ] && kill -0 "$(cat {state}/pid)" 2>/dev/null; then echo "state: running";
+elif [ -f {state}/exit_code ]; then echo "state: ended, exit code $(cat {state}/exit_code)";
+else echo "state: not running"; fi
+[ -f {state}/alert ] && echo "ALERT: $(cat {state}/alert)"
+echo "last metrics: $(tail -n 1 {run_dir}/metrics.jsonl 2>/dev/null | cut -c1-600)"
+echo "newest checkpoints: $(cd {run_dir} 2>/dev/null && find . -name '*.pt' -printf '%T@ %p\\n' | sort -rn | head -n 3 | cut -d' ' -f2 | tr '\\n' ' ')"
 echo "--- log (last {lines} lines)"
-tail -n {lines} log.txt 2>/dev/null
-echo "--- GPU"
-nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total,driver_version --format=csv,noheader 2>/dev/null \
-  || echo "no GPU"
-echo "--- size of the root: $(du -sb {shlex.quote(job.root)} 2>/dev/null | cut -f1) bytes"
-echo "--- disk and load"
+tail -n {lines} {job.root}/logs/{task.name}/log.txt 2>/dev/null
+""")
+    out.append("""echo "### GPU"
+nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv,noheader 2>/dev/null || echo "no GPU"
 df -h /content | tail -n1
-uptime
-"""
+""")
+    return "\n".join(out)
 
 
 # ---------------------------------------------------------------- the commands
 
 
 class Harness:
-    def __init__(self, colab: Colab | None = None, registry: Registry | None = None, out=print, sleep=time.sleep):
+    def __init__(self, colab=None, registry=None, rclone=None, out=print, sleep=time.sleep, gh=None):
+        self.colab = colab or Colab()
+        self.rclone = rclone or Rclone()
+        self.registry = registry or Registry(rclone=self.rclone)
+        self.out = out
         self.sleep = sleep
         self.poll_seconds = 15.0
-        self.colab = colab or Colab()
-        self.registry = registry or Registry()
-        self.out = out
+        self.gh = gh or (lambda argv, stdin: run(argv, stdin, 120))
 
-    # Each step is its own command too, to continue after a failure.
+    # --- sessions
 
     def new(
         self,
-        name: str,
-        gpu: str | None,
-        ref: str,
+        name,
+        gpu,
+        ref,
         high_mem=False,
         cuda="auto",
-        root=DEFAULT_ROOT,
         floor=BALANCE_FLOOR,
         owner_go=False,
+        drive_mount=False,
+        aula_ref="main",
     ) -> Job:
-        if not JOB_NAME.match(name):
-            raise SystemExit(f"job name must match {JOB_NAME.pattern}")
+        if not NAME.match(name):
+            raise SystemExit(f"job name must match {NAME.pattern}")
         old = self.registry.load().get(name)
         if old is not None and not old.stopped_at:
             if self.alive(old):
@@ -455,29 +547,27 @@ class Harness:
             raise SystemExit(f"--gpu must be one of {GPUS} (or None for a CPU session)")
         if gpu not in (None, DEFAULT_GPU) and not owner_go:
             raise SystemExit(f"{gpu} needs the owner's go (then pass --owner-go); {DEFAULT_GPU} and CPU do not")
-        known = self.registry.drive_gb()
-        if known is not None and known > DRIVE_LIMIT_GB:
-            raise SystemExit(
-                f"the project's Drive folder had {known:.1f} GB at the last check (limit {DRIVE_LIMIT_GB:.0f} GB): "
-                "no session is made. Free space on Drive first (then `status` or `start` records the new size)."
-            )
         before = self.colab.usage()
         self.out(f"balance before: {before.balance} units (account rate {before.rate}/h)")
         if before.balance < floor:
             raise SystemExit(f"the balance {before.balance} is below the floor {floor}: no session is made. Report it.")
-        earlier = []
+        if not drive_mount:
+            self.drive_size(stop_above_limit=True)
+        earlier, tasks = [], {}
         if old is not None:
-            # Start the job again: the same Drive folders, so the command continues from its files.
+            # Start the job again: its tasks continue from their files on Drive.
             earlier = old.sessions + [
                 {
                     "session": old.session,
                     "created_at": old.created_at,
                     "stopped_at": old.stopped_at,
                     "commit": old.commit,
-                    "commands": old.commands,
                 }
             ]
-            self.out(f"job {name} starts again (session {len(earlier) + 1}); its folders on Drive are kept")
+            tasks = old.tasks
+            self.out(
+                f"job {name} starts again (session {len(earlier) + 1}) with its tasks: {', '.join(tasks) or 'none'}"
+            )
         job = Job(
             name,
             SESSION_PREFIX + name + (f"-{len(earlier) + 1}" if earlier else ""),
@@ -485,10 +575,13 @@ class Harness:
             ref,
             high_mem,
             cuda,
-            root,
+            DRIVE_ROOT if drive_mount else LOCAL_ROOT,
+            None if drive_mount else REMOTE,
+            aula_ref,
             created_at=now(),
             balance_before=before.balance,
             rate_before=before.rate,
+            tasks=tasks,
             sessions=earlier,
         )
         args = ["new", "-s", job.session] + (["--gpu", gpu] if gpu else []) + (["--high-mem"] if high_mem else [])
@@ -497,7 +590,9 @@ class Harness:
         result = self.colab(*args, timeout=900)
         if result.code:
             self.out(result.out + result.err)
-            raise SystemExit(f"`colab new` failed (exit {result.code}); run `stop {name}` to clean up")
+            job.stopped_at = now()
+            self.registry.put(job)
+            raise SystemExit(f"`colab new` failed (exit {result.code}): no session")
         after = self.colab.usage()
         job.session_rate = round(after.rate - before.rate, 4)
         job.created_at = now()
@@ -531,13 +626,28 @@ class Harness:
         job.stopped_at = stopped
         self.registry.put(job)
         self.registry.record("lost", job, **stop_row(job, after, stopped))
-        self.out(f"the session {job.session} is gone. `start {job.name} ...` makes a new session that resumes the job")
+        self.out(f"the session {job.session} is gone. `start {job.name}` makes a new session that resumes its tasks")
+        self.post(job, f"The session `{job.session}` stopped (found by `status`). Resume: `{resume_command(job)}`")
+
+    def drive_size(self, stop_above_limit=False) -> float | None:
+        try:
+            gb = self.rclone.size_gb()
+        except SystemExit as error:
+            if stop_above_limit:
+                raise
+            self.out(str(error))
+            return None
+        self.out(f"Drive ({self.rclone.remote}): {gb:.2f} GB of {DRIVE_LIMIT_GB:.0f} GB")
+        if gb > DRIVE_LIMIT_GB and stop_above_limit:
+            raise SystemExit(f"Drive has {gb:.1f} GB, above the limit of {DRIVE_LIMIT_GB:.0f} GB: no session is made")
+        if gb > DRIVE_WARN_GB:
+            self.out(f"WARNING: Drive has {gb:.1f} GB, above {DRIVE_WARN_GB:.0f} GB (limit {DRIVE_LIMIT_GB:.0f})")
+        return gb
 
     def mount(self, name: str, consent_wait: float = 180) -> bool:
-        """Mount Drive. Colab's Drive grant is per VM: on a new session the CLI opens a consent tab in
-        the default browser. The CLI does not wait for the click here (it has no terminal), so the
-        first try fails. We wait for the click (`consent_wait` seconds, or until the file
-        runs/colab/drive-granted is touched), then try once more: that try needs no click."""
+        """The Drive mount option. Colab's Drive grant is per VM: on a new session the CLI opens a
+        consent tab. It has no terminal here, so it does not wait for the click and the first try
+        fails: we wait for the click (or `touch runs/colab/drive-granted`), then try once more."""
         job = self.registry.get(name)
         for attempt in (1, 2):
             started = time.time()
@@ -564,6 +674,24 @@ class Harness:
                 waited += 5
         self.out(f"Google Drive is not mounted. After the click, run: scripts/colab_job.py mount {name}")
         return False
+
+    def send_rclone_config(self, job: Job):
+        """The rclone config (with its token) goes over ssh stdin, never to the screen or a log."""
+        if not RCLONE_CONF.exists():
+            raise SystemExit(f"no rclone config at {RCLONE_CONF}: set up the remote first (AGENTS.md)")
+        result = self.colab(
+            "ssh",
+            "-s",
+            job.session,
+            "--",
+            "bash",
+            "-c",
+            "umask 077 && mkdir -p ~/.config/rclone && cat >~/.config/rclone/rclone.conf",
+            stdin=RCLONE_CONF.read_text(),
+            timeout=120,
+        )
+        if result.code:
+            raise SystemExit(f"cannot send the rclone config (exit {result.code})")
 
     def detached(self, job: Job, step: str, script: str, limit: float = 3600) -> str:
         """Run a script on the VM detached, and poll it with short `colab ssh` calls (a long call can
@@ -592,128 +720,125 @@ class Harness:
             raise SystemExit(f"{step} failed (exit {code.strip()})")
         return log
 
-    def setup(self, name: str, aula_ref: str | None = "main") -> str | None:
+    def setup(self, name: str) -> str | None:
         job = self.registry.get(name)
-        log = self.detached(job, "setup", setup_script(job, aula_ref))
+        if job.remote is not None:
+            self.send_rclone_config(job)
+        log = self.detached(job, "setup", setup_script(job))
         found = re.search(r"^commit ([0-9a-f]{40})$", log, re.M)
         job.commit = found.group(1) if found else None
         self.registry.put(job)
         self.registry.record("setup", job, ref=job.ref, commit=job.commit)
         return job.commit
 
-    def drive_check(self, job: Job) -> float | None:
-        """The size of the Drive root in GB (du on the VM); warn above 40 GB, stop above 50 GB."""
-        if not uses_drive(job):
-            return None
-        result = self.colab.ssh(job.session, f"du -sb {shlex.quote(job.root)} 2>/dev/null | cut -f1\n", timeout=600)
-        try:
-            size = int(result.out.strip().splitlines()[-1]) / 1e9
-        except (ValueError, IndexError):
-            return None
-        self.registry.set_drive_gb(size)
-        self.out(f"Drive root {job.root}: {size:.2f} GB")
-        if size > DRIVE_LIMIT_GB:
-            raise SystemExit(
-                f"the Drive root has {size:.1f} GB, above the limit of {DRIVE_LIMIT_GB:.0f} GB: no job starts"
-            )
-        if size > DRIVE_WARN_GB:
-            self.out(
-                f"WARNING: the Drive root has {size:.1f} GB, above {DRIVE_WARN_GB:.0f} GB (limit {DRIVE_LIMIT_GB:.0f})"
-            )
-        return size
+    # --- tasks
 
-    def launch(self, name: str, command: str, hold=True):
+    def launch(self, name: str, task: Task, post=True):
+        if not NAME.match(task.name):
+            raise SystemExit(f"task name must match {NAME.pattern}")
         job = self.registry.get(name)
-        self.drive_check(job)
-        index = len(job.commands) + 1
-        result = self.colab.ssh(job.session, launch_script(job, command, index), timeout=120)
+        if job.stopped_at:
+            raise SystemExit(f"job {name} is stopped: `start {name}` first")
+        task.started_at = now()
+        job.tasks[task.name] = task
+        self.registry.put(job)
+        result = self.colab.ssh(job.session, launch_script(job, task), timeout=120)
         self.out(result.out + result.err)
         if result.code:
-            raise SystemExit(f"launch failed (exit {result.code})")
-        job.commands.append({"index": index, "command": command, "started_at": now()})
-        self.registry.put(job)
-        self.registry.record("launch", job, index=index, command=command, commit=job.commit)
-        if hold:
-            self.hold(name)
-
-    def hold(self, name: str):
-        """Start the hold cell and let the CLI go after a few seconds: the kernel keeps running it."""
-        job = self.registry.get(name)
-        result = self.colab("exec", "-s", job.session, "--timeout", "20", stdin=hold_code(job), timeout=90)
-        # The CLI gives up after 20 s without output (TimeoutError): expected, the cell keeps running.
-        self.out(
-            "hold cell sent" if "holding the kernel" in result.out or "Timeout" in result.err else result.err[-300:]
-        )
-        self.out("the kernel holds the session while the job runs (status and fetch use ssh and the files API)")
+            raise SystemExit(f"launch of {task.name} failed (exit {result.code})")
+        self.registry.record("launch", job, task=task.name, command=task.command, commit=job.commit)
+        if post:
+            self.post(job, f"Task `{task.name}` started in `{job.session}`.")
 
     def start(
         self,
         name,
         gpu,
         ref,
-        command,
+        task: Task | None,
         high_mem=False,
         cuda="auto",
-        root=DEFAULT_ROOT,
-        aula_ref="main",
-        hold=True,
         floor=BALANCE_FLOOR,
         owner_go=False,
+        drive_mount=False,
+        aula_ref="main",
     ):
-        self.new(name, gpu, ref, high_mem, cuda, root, floor, owner_go)
-        if uses_drive(self.registry.get(name)) and not self.mount(name):
+        job = self.new(name, gpu, ref, high_mem, cuda, floor, owner_go, drive_mount, aula_ref)
+        if drive_mount and not self.mount(name):
             raise SystemExit(
-                f"stopped before setup: Drive is not mounted. The session {self.registry.get(name).session} "
-                f"runs (and costs units) until `stop {name}`"
+                f"stopped before setup: Drive is not mounted. The session {job.session} runs "
+                f"(and costs units) until `stop {name}`"
             )
-        try:
-            self.drive_check(self.registry.get(name))
-        except SystemExit:
-            self.stop(name)
-            raise
-        self.setup(name, aula_ref)
-        if command:
-            self.launch(name, command, hold)
+        self.setup(name)
+        job = self.registry.get(name)
+        for old in list(job.tasks.values()):
+            if task is None or old.name != task.name:
+                self.launch(name, old, post=False)
+        if task is not None:
+            self.launch(name, task, post=False)
+        job = self.registry.get(name)
+        again = f" (session {len(job.sessions) + 1}: the tasks resume from Drive)" if job.sessions else ""
+        self.post(job, f"Job started{again}.")
 
-    def status(self, name: str, lines=30):
+    # --- state
+
+    def task_states(self, job: Job, lines=30) -> str:
+        result = self.colab.ssh(job.session, status_script(job, lines), timeout=300)
+        return result.out + result.err
+
+    def status(self, name: str, lines=30, post=False):
         job = self.registry.get(name)
         self.out(f"job {name}: session {job.session}, {job.gpu or 'CPU'}, ref {job.ref}, commit {job.commit}")
         if job.stopped_at:
-            self.out(f"stopped at {job.stopped_at}")
+            self.out(f"stopped at {job.stopped_at}. Resume: {resume_command(job)}")
+            if post:
+                self.post(job, "Stopped.")
             return
         if not self.alive(job):
             self.lost(job)
             return
-        result = self.colab.ssh(job.session, status_script(job, lines), timeout=600)
-        self.out(result.out + result.err)
-        size = re.search(r"size of the root: (\d+) bytes", result.out)
-        if size and uses_drive(job):
-            gb = int(size.group(1)) / 1e9
-            self.registry.set_drive_gb(gb)
-            self.out(f"Drive root: {gb:.2f} GB of {DRIVE_LIMIT_GB:.0f} GB")
-            if gb > DRIVE_WARN_GB:
-                self.out(f"WARNING: above {DRIVE_WARN_GB:.0f} GB; no new job starts above {DRIVE_LIMIT_GB:.0f} GB")
+        states = self.task_states(job, lines)
+        self.out(states)
         usage = self.colab.usage()
         hours = hours_between(job.created_at, now())
-        estimate = round(hours * (job.session_rate or 0), 3)
-        self.out(
-            f"units: balance {usage.balance}, account rate {usage.rate}/h, this session {job.session_rate}/h "
-            f"for {hours:.2f} h = about {estimate}"
+        units = round(hours * (job.session_rate or 0), 3)
+        self.out(f"units: balance {usage.balance}, this session {job.session_rate}/h for {hours:.2f} h = about {units}")
+        if job.remote:
+            self.drive_size()
+        if post:
+            short = self.task_states(job, 5)
+            self.post(
+                job,
+                f"Running for {hours:.2f} h, about {units} units. Balance {usage.balance}.\n\n"
+                f"```\n{short.strip()[-3500:]}\n```",
+            )
+
+    def post(self, job: Job, text: str):
+        """A status comment on issue #10, from this computer's `gh` (not from the VM)."""
+        tasks = (
+            "\n".join(
+                f"- `{t.name}`: `{t.command[:300]}` (run folder `{job.remote or job.root}/runs/{t.name}`)"
+                for t in job.tasks.values()
+            )
+            or "- no task"
         )
+        body = (
+            f"**{job.name}** (`{job.session}`, {job.gpu or 'CPU'}, ref `{job.ref}`, commit `{job.commit}`)\n\n"
+            f"{text}\n\nTasks:\n{tasks}\n\nResume: `{resume_command(job)}`\n\n"
+            "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
+        )
+        result = self.gh(["gh", "issue", "comment", str(STATUS_ISSUE), "-R", GITHUB_REPO, "--body-file", "-"], body)
+        if result.code:
+            self.out(f"warning: no status comment on #{STATUS_ISSUE}: {result.err.strip()[-300:]}")
 
     def fetch(self, name: str, paths: list[str], dest: Path | None = None) -> Path:
-        """Download the job's log and exit code, and the files or folders in `paths` (as .tar.gz)."""
+        """Download the given files or folders of the VM (as .tar.gz) to runs/colab/<job>/."""
         job = self.registry.get(name)
         dest = dest or self.registry.dir / name
         dest.mkdir(parents=True, exist_ok=True)
-        local = f"{VM_JOBS}/{job.name}"
-        for remote in (f"{local}/log.txt", f"{local}/exit_code"):
-            got = self.colab("download", "-s", job.session, remote, str(dest / Path(remote).name), timeout=600)
-            if got.code:
-                self.out(f"not downloaded: {remote}")
+        q = shlex.quote
         for number, remote in enumerate(paths):
-            target = f"{local}/fetch-{number}.tar.gz"
-            q = shlex.quote
+            target = f"{VM_JOBS}/{job.name}/fetch-{number}.tar.gz"
             packed = self.colab.ssh(
                 job.session,
                 f"tar -czf {q(target)} -C {q(str(Path(remote).parent))} {q(Path(remote).name)}\n",
@@ -732,10 +857,33 @@ class Harness:
         self.out(f"fetched to {dest}")
         return dest
 
-    def stop(self, name: str) -> dict:
+    def stop(self, name: str, wait: float = 180) -> dict:
+        """Stop the tasks (each copies up its files), delete the rclone config, stop the session."""
         job = self.registry.get(name)
         if job.stopped_at:
             raise SystemExit(f"job {name} was stopped at {job.stopped_at}")
+        if job.tasks and self.alive(job):
+            states = " ".join(f"{VM_JOBS}/{job.name}/{t}" for t in job.tasks)
+            self.colab.ssh(
+                job.session,
+                f"for s in {states}; do [ -f $s/pid ] && kill -TERM $(cat $s/pid) 2>/dev/null; done; true\n",
+                timeout=120,
+            )
+            waited = 0.0
+            while waited < wait:
+                left = self.colab.ssh(
+                    job.session,
+                    f"for s in {states}; do [ -f $s/pid ] && kill -0 $(cat $s/pid) "
+                    "2>/dev/null && echo running; done; true\n",
+                    timeout=120,
+                )
+                if "running" not in left.out:
+                    break
+                self.sleep(self.poll_seconds)
+                waited += self.poll_seconds
+            self.out(self.task_states(job, 4))
+        if job.remote is not None:
+            self.colab.ssh(job.session, "rm -f ~/.config/rclone/rclone.conf\n", timeout=120)
         result = self.colab("stop", "-s", job.session, timeout=300)
         self.out(result.out + result.err)
         stopped = now()
@@ -748,128 +896,100 @@ class Harness:
         self.registry.put(job)
         row = self.registry.record("stop", job, stop_exit=result.code, **stop_row(job, after, stopped))
         self.out(json.dumps(row, indent=1))
-        self.out("The balance can update some minutes later: run `ledger --refresh` to add a later reading.")
+        self.out(f"balance after: {after.balance if after else '?'} units (it can update some minutes later)")
+        self.post(
+            job,
+            f"Stopped. {row.get('hours')} h, about {row.get('units_estimate')} units. "
+            f"Balance {row.get('balance_after')}.",
+        )
         return row
 
-    def ledger(self, refresh=False):
-        if refresh:
-            usage = self.colab.usage()
-            self.registry.dir.mkdir(parents=True, exist_ok=True)
-            with self.registry.ledger.open("a") as stream:
-                stream.write(
-                    json.dumps(
-                        {
-                            "time": now(),
-                            "event": "balance",
-                            "balance": usage.balance,
-                            "rate": usage.rate,
-                            "assignments": usage.assignments,
-                        }
-                    )
-                    + "\n"
-                )
-        if not self.registry.ledger.exists():
-            self.out("no ledger yet")
-            return
-        for line in self.registry.ledger.read_text().splitlines():
-            row = json.loads(line)
-            if row["event"] in ("stop", "balance"):
-                self.out(line)
+
+def resume_command(job: Job) -> str:
+    gpu = f"--gpu {job.gpu}" if job.gpu else "--cpu"
+    mount = " --drive-mount" if job.remote is None else ""
+    return f"uv run python scripts/colab_job.py start {job.name} {gpu} --ref {job.ref}{mount}"
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="action", required=True)
 
-    def session_options(p):
-        kind = p.add_mutually_exclusive_group()
-        kind.add_argument("--gpu", choices=GPUS, default=DEFAULT_GPU, help=f"default {DEFAULT_GPU}")
-        kind.add_argument("--cpu", action="store_true", help="a CPU session (no GPU)")
-        p.add_argument("--ref", required=True, help="the branch or commit of this repository to clone")
-        p.add_argument("--high-mem", action="store_true")
-        p.add_argument("--cuda", choices=("auto", "12", "13"), default="auto")
-        p.add_argument(
-            "--root",
-            default=DEFAULT_ROOT,
-            help="the folder on Drive for data, checkpoints and logs (a folder outside /content/drive: no Drive, for tests)",
-        )
-        p.add_argument("--floor", type=float, default=BALANCE_FLOOR, help="refuse to start below this balance")
-        p.add_argument("--owner-go", action="store_true", help="the owner gave the go for a GPU other than L4")
+    def task_options(p, required):
+        p.add_argument("--task", required=required, help="the task name: its run folder is runs/<task>")
+        p.add_argument("--cmd", dest="command", required=required, help="the shell command, run in the repository")
+        p.add_argument("--pull", action="append", default=[], help="a folder under AULA_ROOT to copy down first")
+        p.add_argument("--push", action="append", default=[], help="a folder under AULA_ROOT to copy up too")
+        p.add_argument("--every", type=int, default=300, help="seconds between the copies up")
 
-    p = sub.add_parser("start", help="new + mount + setup + launch + hold")
+    p = sub.add_parser("start", help="new + setup + launch (or: start a stopped job again, with its tasks)")
     p.add_argument("job")
-    session_options(p)
+    kind = p.add_mutually_exclusive_group()
+    kind.add_argument("--gpu", choices=GPUS, default=DEFAULT_GPU, help=f"default {DEFAULT_GPU}")
+    kind.add_argument("--cpu", action="store_true", help="a CPU session (no GPU)")
+    p.add_argument("--ref", required=True, help="the branch or commit of this repository to clone")
+    p.add_argument("--high-mem", action="store_true")
+    p.add_argument("--cuda", choices=("auto", "12", "13"), default="auto")
+    p.add_argument("--floor", type=float, default=BALANCE_FLOOR, help="no session below this balance")
+    p.add_argument("--owner-go", action="store_true", help="the owner gave the go for a GPU other than L4")
+    p.add_argument("--drive-mount", action="store_true", help="mount Drive instead of rclone (a click per session)")
     p.add_argument("--aula-ref", default="main", help="the aula branch or commit to clone ('' for none)")
-    p.add_argument("--no-hold", action="store_true")
-    p.add_argument("--cmd", dest="command", help="the shell command to run in the repository")
-    p = sub.add_parser("new", help="make the session only")
+    task_options(p, required=False)
+    p = sub.add_parser("launch", help="start one more task in the job's session")
     p.add_argument("job")
-    session_options(p)
-    p = sub.add_parser("mount", help="mount Google Drive (one click in the browser per new session)")
-    p.add_argument("job")
-    p.add_argument("--consent-wait", type=float, default=180, help="seconds to wait for the click")
-    p = sub.add_parser("setup", help="clone and install (again)")
-    p.add_argument("job")
-    p.add_argument("--aula-ref", default="main")
-    p = sub.add_parser("launch", help="start one more command in the job's session")
-    p.add_argument("job")
-    p.add_argument("--no-hold", action="store_true")
-    p.add_argument("--cmd", dest="command", required=True, help="the shell command to run in the repository")
-    sub.add_parser("hold", help="start the hold cell again").add_argument("job")
-    p = sub.add_parser("status", help="state, the end of the log, GPU use, units")
+    task_options(p, required=True)
+    p = sub.add_parser("status", help="each task's state, metrics, checkpoints and log; GPU; units; Drive size")
     p.add_argument("job")
     p.add_argument("-n", "--lines", type=int, default=30)
-    p = sub.add_parser("fetch", help="download the log and the given files or folders to runs/colab/<job>/")
+    p.add_argument("--post", action="store_true", help=f"also post it on issue #{STATUS_ISSUE}")
+    p = sub.add_parser("fetch", help="download files or folders of the VM to runs/colab/<job>/")
     p.add_argument("job")
-    p.add_argument("--path", action="append", default=[], help="a file or folder on the VM or on Drive")
-    sub.add_parser("stop", help="stop the session and write the units to the ledger").add_argument("job")
+    p.add_argument("--path", action="append", default=[], required=True)
+    p = sub.add_parser("mount", help="mount Google Drive (the --drive-mount option)")
+    p.add_argument("job")
+    p.add_argument("--consent-wait", type=float, default=180)
+    sub.add_parser("stop", help="stop the tasks (they copy up), then the session; write the units").add_argument("job")
     sub.add_parser("list", help="the jobs of the registry")
-    p = sub.add_parser("ledger", help="print the stop rows of the ledger")
-    p.add_argument("--refresh", action="store_true", help="add a balance reading now")
+    sub.add_parser("recover", help="copy the registry and the ledger back from Drive (a new computer)")
     args = parser.parse_args(argv)
 
-    if getattr(args, "cpu", False):
-        args.gpu = None
     h = Harness()
     a = args.action
+    task = None
+    if getattr(args, "command", None):
+        if not args.task:
+            parser.error("--cmd needs --task")
+        task = Task(args.task, args.command, args.pull, args.push, args.every)
     if a == "start":
         h.start(
             args.job,
-            args.gpu,
+            None if args.cpu else args.gpu,
             args.ref,
-            args.command,
+            task,
             args.high_mem,
             args.cuda,
-            args.root,
-            args.aula_ref or None,
-            not args.no_hold,
             args.floor,
             args.owner_go,
+            args.drive_mount,
+            args.aula_ref or None,
         )
-    elif a == "new":
-        h.new(args.job, args.gpu, args.ref, args.high_mem, args.cuda, args.root, args.floor, args.owner_go)
-    elif a == "mount":
-        sys.exit(0 if h.mount(args.job, args.consent_wait) else 1)
-    elif a == "setup":
-        h.setup(args.job, args.aula_ref or None)
     elif a == "launch":
-        h.launch(args.job, args.command, not args.no_hold)
-    elif a == "hold":
-        h.hold(args.job)
+        h.launch(args.job, task)
     elif a == "status":
-        h.status(args.job, args.lines)
+        h.status(args.job, args.lines, args.post)
     elif a == "fetch":
         h.fetch(args.job, args.path)
+    elif a == "mount":
+        sys.exit(0 if h.mount(args.job, args.consent_wait) else 1)
     elif a == "stop":
         h.stop(args.job)
+    elif a == "recover":
+        h.registry.recover()
+        print(f"copied to {h.registry.dir}")
     elif a == "list":
         for job in h.registry.load().values():
-            print(
-                f"{job.name}\t{job.session}\t{job.gpu or 'CPU'}\t{job.ref}\t{job.created_at}\t"
-                f"{'stopped ' + job.stopped_at if job.stopped_at else 'live'}"
-            )
-    elif a == "ledger":
-        h.ledger(args.refresh)
+            state = "stopped " + job.stopped_at if job.stopped_at else "live"
+            print(f"{job.name}\t{job.session}\t{job.gpu or 'CPU'}\t{','.join(job.tasks)}\t{job.created_at}\t{state}")
 
 
 if __name__ == "__main__":
