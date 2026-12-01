@@ -1,0 +1,433 @@
+"""The training text list (issue #3): the input of the data pipeline (`python -m aula_voice.data build`).
+
+    uv run python scripts/training_texts.py --aula ../aula --out data/texts/train.jsonl
+
+The list is the same on each run: it comes only from pinned inputs and fixed seeds.
+
+| Source | Share of the speech | Input | License |
+| --- | --- | --- | --- |
+| aula-style prose | 40% | `texts/aula_style.txt` and `texts/headings.txt` (written for this repository by an LLM, Claude) and the text of aula's `docs/` and `examples/`, at the pinned aula commit | Apache-2.0 (this repository); aula is MIT |
+| LibriTTS-R transcripts | 30% | `mythicinfinity/libritts_r` at a pinned revision, some shards, only the text columns | CC BY 4.0 |
+| Common Voice sentences | 20% | the English `sentence-collector.txt` at a pinned commit, sentences joined into clips | CC0 |
+| Templates | 10% | `scripts/text_templates.py`, with a seed | Apache-2.0 (this repository) |
+
+The shares are of the estimated speech time, not of the clip count. A clip's length is estimated from
+its Kokoro token count (`estimate_seconds`, fitted on Kokoro `bf_emma` on the CPU). Each clip is
+estimated at 2.5-14 s, inside the pipeline's limits; a heading clip is 1 s or more. The list holds
+`HOURS` of estimated speech: more than the 25 h goal, because the pipeline refuses some clips
+(Whisper, length) and stops at 25 h.
+
+Only the heading rows have `speed` (0.9, the speed at which aula speaks headings). The other rows
+are at speed 1.
+
+The rows are shuffled with a seed, so each prefix of the list (each set of shards) has the same mix.
+Texts too close to the cues of aula's `projects/` (the test set) are left out here too, with the
+pipeline's own rule.
+
+The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The list
+(aula at the pinned commit) has 14,848 texts, about 27.5 h, and SHA-256
+ee6cc9462341d7f0c0adeb87a2ed5611ffda8419a27d11e8faccd556b204d382. The length estimate uses eSpeak NG
+through the locked `espeakng-loader`, so another eSpeak NG version can change the clips.
+"""
+
+import argparse
+import json
+import random
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from aula_voice.data.pins import fetch  # noqa: E402
+from aula_voice.data.testset import TestSet, chapter_cues, normalize  # noqa: E402
+from aula_voice.text import phonemize, tokenize  # noqa: E402
+from text_templates import templates  # noqa: E402
+
+SEED = 3
+HOURS = 27.5
+SHARES = {"aula-style": 0.40, "libritts-r": 0.30, "common-voice": 0.20, "template": 0.10}
+MIN_SECONDS = 2.5
+MAX_SECONDS = 14.0
+SPLIT_SHARE = 0.5
+LONG_SHARE = 0.25
+LONG_TARGET = (9.0, 13.5)
+# Headings: one per clip, at the speed aula speaks them. The pipeline keeps clips of 1 s or more.
+HEADING_SPEED = 0.9
+HEADING_MIN_SECONDS = 1.0
+HEADING_COUNT = 700
+
+ROOT = Path(__file__).resolve().parent.parent
+PROSE = ROOT / "texts" / "aula_style.txt"
+HEADINGS = ROOT / "texts" / "headings.txt"
+
+# aula: its docs and examples are the owner's own text (MIT). Its `projects/` are the test set.
+AULA_COMMIT = "290347a86692ac69e0370aba99235c175128953a"
+
+# Common Voice (CC0): the English sentences of the sentence collector.
+CV_COMMIT = "b61aa38268f02eaca2ad0e9ab05eb0ad4b3de6c5"
+CV_URL = (
+    f"https://raw.githubusercontent.com/common-voice/common-voice/{CV_COMMIT}/server/data/en/sentence-collector.txt"
+)
+CV_SHA256 = "31ac8e200449ebd7aee4a8c6bd16d4dafd076cf11f7c3efe1035f0283712d136"
+
+# LibriTTS-R (CC BY 4.0): only the text columns of some shards, from many speakers and books.
+LIBRITTS_REPO = "mythicinfinity/libritts_r"
+LIBRITTS_REVISION = "0d1718db351207d5a493135a62d5ed8cc4733830"
+LIBRITTS_SHARDS = [
+    "data/train.clean.100/train.clean.100-00000-of-00018.parquet",
+    "data/train.clean.100/train.clean.100-00009-of-00018.parquet",
+    "data/train.clean.360/train.clean.360-00000-of-00062.parquet",
+    "data/train.clean.360/train.clean.360-00020-of-00062.parquet",
+    "data/train.clean.360/train.clean.360-00040-of-00062.parquet",
+    "data/train.clean.360/train.clean.360-00060-of-00062.parquet",
+]
+
+# Kokoro `bf_emma` at speed 1, on the CPU: seconds = A + tokens / B (tokens: Kokoro's ids of the
+# text, with stress marks, spaces and punctuation; no pads). Fitted by scripts/text_report.py --fit.
+A_SECONDS = 0.96
+B_TOKENS_PER_SECOND = 19.3
+
+
+def estimate_seconds(tokens: int) -> float:
+    return A_SECONDS + tokens / B_TOKENS_PER_SECOND
+
+
+_seconds_cache: dict[str, float] = {}
+
+
+def seconds(text: str) -> float:
+    if text not in _seconds_cache:
+        _seconds_cache[text] = estimate_seconds(len(tokenize(phonemize(text))))
+    return _seconds_cache[text]
+
+
+SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s.strip() for s in SENTENCE_END.split(text.strip()) if s.strip()]
+
+
+def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SECONDS, target=(3.0, 11.0)):
+    """Join consecutive sentences into clips of `low`-`high` estimated seconds. Each clip draws a target
+    length; a sentence longer than `high` alone is dropped."""
+    clips, current, length = [], [], 0.0
+    goal = rng.uniform(*target)
+    for sentence in sentences:
+        own = seconds(sentence)
+        if own > high:
+            if current and length >= low:
+                clips.append(" ".join(current))
+            current, length = [], 0.0
+            continue
+        if current and (length + own > high or length >= goal):
+            if length >= low:
+                clips.append(" ".join(current))
+            current, length, goal = [], 0.0, rng.uniform(*target)
+        current.append(sentence)
+        length = seconds(" ".join(current))
+    if current and low <= length <= high:
+        clips.append(" ".join(current))
+    return clips
+
+
+# --- aula-style prose -------------------------------------------------------------------------------
+
+
+def llm_prose(rng: random.Random) -> list[str]:
+    """`texts/aula_style.txt`: one paragraph per line; `#` lines are batch names. A paragraph is one
+    clip if its length fits, else it is cut at sentences. Short paragraphs join the next one.
+
+    aula's paragraph cues are mostly 10-16 s, so at `LONG_SHARE` of the lines a long clip starts: that
+    line and the next lines of the same batch (the same topic), joined up to a length drawn in
+    `LONG_TARGET`. Of the other paragraphs with more than one sentence, `SPLIT_SHARE` are cut into
+    short clips, so the clips are of many lengths."""
+    batches: list[list[str]] = [[]]
+    for line in PROSE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("#"):
+            batches.append([])
+        elif line:
+            batches[-1].append(line)
+    clips = []
+    for lines in batches:
+        clips.extend(prose_clips(lines, rng))
+    return clips
+
+
+def prose_clips(lines: list[str], rng: random.Random) -> list[str]:
+    clips, short = [], []
+    at = 0
+    while at < len(lines):
+        if rng.random() < LONG_SHARE:
+            goal = rng.uniform(*LONG_TARGET)
+            end = at + 1
+            while end < len(lines) and seconds(" ".join(lines[at:end])) < goal:
+                if seconds(" ".join(lines[at : end + 1])) > MAX_SECONDS:
+                    break
+                end += 1
+            joined = " ".join(lines[at:end])
+            if end > at + 1 and LONG_TARGET[0] <= seconds(joined) <= MAX_SECONDS:
+                clips.append(joined)
+                at = end
+                continue
+        line = lines[at]
+        at += 1
+        sentences = split_sentences(line)
+        length = seconds(line)
+        if length < MIN_SECONDS:
+            short.extend(sentences)
+            if seconds(" ".join(short)) >= MIN_SECONDS:
+                clips.extend(pack(short, rng))
+                short = []
+        elif len(sentences) > 1 and rng.random() < SPLIT_SHARE:
+            clips.extend(pack(sentences, rng, target=(2.5, 5.0)))
+        elif length <= MAX_SECONDS:
+            clips.append(line)
+        else:
+            clips.extend(pack(sentences, rng))
+    return clips
+
+
+def git_show(aula: Path, path: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(aula), "show", f"{AULA_COMMIT}:{path}"], capture_output=True, text=True, check=True
+    ).stdout
+
+
+def git_files(aula: Path, folder: str) -> list[str]:
+    out = subprocess.run(
+        ["git", "-C", str(aula), "ls-tree", "-r", "--name-only", AULA_COMMIT, folder],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return sorted(out.split())
+
+
+# Inline code that reads well aloud: names, commands, flags and file names, not expressions.
+SPEAKABLE_CODE = re.compile(r"^[A-Za-z0-9 ._@/+-]+$")
+
+
+def markdown_paragraphs(source: str) -> list[str]:
+    """The prose of a Markdown file: paragraphs and list items, without code blocks, tables, headings
+    and HTML. Links keep their text. Inline code stays (without its backticks) if it is speakable;
+    a paragraph with other inline code is dropped."""
+    out, block, fenced = [], [], False
+
+    def flush():
+        if block:
+            out.append(" ".join(block))
+            block.clear()
+
+    for raw in source.splitlines():
+        line = raw.strip()
+        if line.startswith("```"):
+            fenced = not fenced
+            flush()
+            continue
+        if fenced or not line or line.startswith(("#", "|", "<", ">")):
+            flush()
+            continue
+        item = re.match(r"^(?:[-*]|\d+\.)\s+(.*)$", line)
+        if item:
+            flush()
+            line = item.group(1)
+        block.append(line)
+    flush()
+    paragraphs = []
+    for text in out:
+        text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
+        text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"\*\*|__", "", text)
+        codes = re.findall(r"`+([^`]*)`+", text)
+        if any(not SPEAKABLE_CODE.match(c.strip()) or len(c) > 30 for c in codes):
+            continue
+        text = re.sub(r"`+([^`]*)`+", r"\1", text)
+        if re.search(r"https?:|[{}<>=$\\~|*_]", text):
+            continue
+        paragraphs.append(" ".join(text.split()))
+    return paragraphs
+
+
+def aula_text(aula: Path, rng: random.Random) -> tuple[list[str], list[str]]:
+    """Clips from aula's `docs/` (Markdown prose) and `examples/` (chapter cues)."""
+    docs = []
+    for path in git_files(aula, "docs"):
+        if path.endswith(".md"):
+            for paragraph in markdown_paragraphs(git_show(aula, path)):
+                docs.extend(pack(split_sentences(paragraph), rng))
+    examples = []
+    for path in git_files(aula, "examples"):
+        if path.endswith(".ts") and "/node_modules/" not in path:
+            for cue in chapter_cues(git_show(aula, path)):
+                examples.extend(pack(split_sentences(cue), rng))
+    return docs, examples
+
+
+# --- LibriTTS-R and Common Voice --------------------------------------------------------------------
+
+
+def libritts(cache: Path, rng: random.Random) -> list[str]:
+    """Utterances in book order; short ones join the next utterances of the same chapter."""
+    rows = []
+    for shard in LIBRITTS_SHARDS:
+        local = cache / "libritts-r" / LIBRITTS_REVISION / (Path(shard).stem + ".jsonl")
+        if not local.exists():
+            import pyarrow.parquet as pq
+            from huggingface_hub import HfFileSystem
+
+            path = f"datasets/{LIBRITTS_REPO}@{LIBRITTS_REVISION}/{shard}"
+            print(f"reading the text of {path}", flush=True)
+            with HfFileSystem().open(path, block_size=1 << 20) as stream:
+                table = pq.ParquetFile(stream).read(columns=["id", "chapter_id", "text_normalized"])
+            local.parent.mkdir(parents=True, exist_ok=True)
+            local.write_text(
+                "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in table.to_pylist()), encoding="utf-8"
+            )
+        rows.extend(json.loads(line) for line in local.read_text(encoding="utf-8").splitlines())
+    rows.sort(key=lambda r: r["id"])
+    clips = []
+    chapter, sentences = None, []
+    for row in rows:
+        text = " ".join(re.sub(r"[\[\]]", "", row["text_normalized"]).split())
+        if not re.search(r"[A-Za-z]", text):
+            continue
+        if row["chapter_id"] != chapter:
+            clips.extend(pack(sentences, rng, target=(2.5, 7.0)))
+            chapter, sentences = row["chapter_id"], []
+        sentences.append(text)
+    clips.extend(pack(sentences, rng, target=(2.5, 7.0)))
+    return clips
+
+
+CV_GOOD = re.compile(r"^[A-Za-z0-9 ,.'?!;:\"()-]+$")
+
+
+def common_voice(cache: Path, rng: random.Random) -> list[str]:
+    """Sentences of 4 or more words, plain characters only, in a seeded order, joined into clips."""
+    path = fetch(CV_URL, cache / "cv-sentence-collector.txt", CV_SHA256)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    sentences = sorted({" ".join(s.split()) for s in lines if CV_GOOD.match(s.strip()) and len(s.split()) >= 4})
+    sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
+    rng.shuffle(sentences)
+    return pack(sentences, rng, target=(2.5, 7.0))
+
+
+# --- The list ---------------------------------------------------------------------------------------
+
+
+def take(
+    clips: list[str],
+    budget: float,
+    seen: set[str],
+    testset: TestSet,
+    refused: Counter,
+    source: str,
+    speed: float = 1.0,
+    low: float = MIN_SECONDS,
+):
+    """Clips in order until `budget` seconds; repeats, test-set matches and clips outside
+    `low`-`MAX_SECONDS` at `speed` are skipped."""
+    out, total = [], 0.0
+    for text in clips:
+        if total >= budget:
+            break
+        key = normalize(text)
+        if key in seen:
+            refused[source + ": repeat"] += 1
+            continue
+        if testset.match(text):
+            refused[source + ": test set"] += 1
+            continue
+        length = seconds(text) / speed
+        if not low <= length <= MAX_SECONDS:
+            refused[source + ": length"] += 1
+            continue
+        seen.add(key)
+        out.append(text)
+        total += length
+    return out, total
+
+
+def headings(rng: random.Random) -> list[str]:
+    """`texts/headings.txt`, one heading per line. A heading without a final mark gets a period, as
+    aula reads it. In a seeded order: the list takes the first `HEADING_COUNT`."""
+    out = []
+    for line in HEADINGS.read_text(encoding="utf-8").splitlines():
+        line = " ".join(line.split())
+        if line and not line.startswith("#"):
+            out.append(line if line[-1] in ".?!" else line + ".")
+    rng.shuffle(out)
+    return out
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--aula", type=Path, required=True, help=f"a clone of aula that has commit {AULA_COMMIT}")
+    parser.add_argument("--out", type=Path, default=Path("data/texts/train.jsonl"))
+    parser.add_argument("--cache", type=Path, help="where the downloaded sources go (default: next to --out)")
+    args = parser.parse_args()
+    cache = args.cache or args.out.parent / "sources"
+    testset = TestSet.from_aula(args.aula)
+    goal = HOURS * 3600
+    seen: set[str] = set()
+    refused: Counter = Counter()
+    rows, totals = [], {}
+
+    # The "aula-style" share: the headings (at the heading speed), the owner's text, then the LLM prose.
+    docs, examples = aula_text(args.aula, random.Random(SEED))
+    prose = llm_prose(random.Random(SEED + 1))
+    random.Random(SEED + 2).shuffle(prose)
+    budget = SHARES["aula-style"] * goal
+    parts = (
+        ("aula-heading", headings(random.Random(SEED + 8))[:HEADING_COUNT], HEADING_SPEED, HEADING_MIN_SECONDS),
+        ("aula-docs", docs, 1.0, MIN_SECONDS),
+        ("aula-examples", examples, 1.0, MIN_SECONDS),
+        ("aula-style", prose, 1.0, MIN_SECONDS),
+    )
+    for source, clips, speed, low in parts:
+        kept, total = take(clips, budget, seen, testset, refused, source, speed, low)
+        budget -= total
+        totals[source] = total
+        rows += [(source, t, speed) for t in kept]
+
+    sources = (
+        ("libritts-r", lambda: libritts(cache, random.Random(SEED + 3))),
+        ("common-voice", lambda: common_voice(cache, random.Random(SEED + 4))),
+        ("template", lambda: templates(random.Random(SEED + 5))),
+    )
+    for source, make in sources:
+        clips = make()
+        if source == "libritts-r":
+            random.Random(SEED + 6).shuffle(clips)
+        kept, total = take(clips, SHARES[source] * goal, seen, testset, refused, source)
+        totals[source] = total
+        rows += [(source, t, 1.0) for t in kept]
+
+    random.Random(SEED + 7).shuffle(rows)
+    numbers = Counter()
+    lines = []
+    for source, text, speed in rows:
+        numbers[source] += 1
+        row = {"id": f"{source}-{numbers[source]:05d}", "source": source, "text": text}
+        if speed != 1.0:
+            row["speed"] = speed
+        lines.append(json.dumps(row))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    summary = {
+        "clips": len(rows),
+        "estimated_hours": round(sum(totals.values()) / 3600, 2),
+        "per_source": {s: {"clips": numbers[s], "hours": round(totals[s] / 3600, 2)} for s in totals},
+        "left_out": dict(sorted(refused.items())),
+    }
+    print(json.dumps(summary, indent=1))
+    print(f"{len(rows)} texts in {args.out}")
+
+
+if __name__ == "__main__":
+    main()
