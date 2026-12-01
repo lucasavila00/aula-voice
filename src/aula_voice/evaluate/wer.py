@@ -1,0 +1,69 @@
+"""The Whisper word error rate of each system on the test set.
+
+The model and the text normalization are the data pipeline's screen (aula_voice.data.screen):
+`openai/whisper-small.en` at a pinned revision, greedy decoding, and Whisper's English normalizer on
+both texts. A cue longer than 30 s is transcribed in Whisper's long-form mode (with timestamps).
+
+The rate of a system is over all its words: the sum of the word errors over the sum of the words of
+the texts. The gate is at most 2% for run 1.
+"""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+from ..data.pins import WHISPER_REPO, WHISPER_REVISION
+from ..data.screen import SAMPLE_RATE, Whisper, edit_distance
+
+WINDOW_SECONDS = 30.0
+
+
+class LongWhisper(Whisper):
+    def transcribe_one(self, wave: np.ndarray, sample_rate: int) -> str:
+        if len(wave) / sample_rate <= WINDOW_SECONDS - 0.5:
+            return self.transcribe([wave], sample_rate)[0]
+        import librosa
+
+        audio = librosa.resample(wave, orig_sr=sample_rate, target_sr=SAMPLE_RATE, res_type="soxr_hq")
+        inputs = self.processor.feature_extractor(audio, sampling_rate=SAMPLE_RATE, return_tensors="pt",
+                                                  truncation=False, padding="longest", return_attention_mask=True)
+        with self.torch.inference_mode():
+            tokens = self.model.generate(inputs.input_features.to(self.device, self.dtype),
+                                         attention_mask=inputs.attention_mask.to(self.device), num_beams=1,
+                                         do_sample=False, return_timestamps=True, condition_on_prev_tokens=False)
+        return self.processor.batch_decode(tokens, skip_special_tokens=True)[0].strip()
+
+
+def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) -> dict:
+    """The transcript and word errors of each cue whose audio is in `folder` (see systems.synthesize),
+    cached in `folder/wer.json` while the model file stays the same."""
+    index = json.loads((folder / "index.json").read_text())
+    cache_path = folder / "wer.json"
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    if cache.get("whisper") != f"{WHISPER_REPO}@{WHISPER_REVISION}" or cache.get("model_sha256") != index["model_sha256"]:
+        cache = {"whisper": f"{WHISPER_REPO}@{WHISPER_REVISION}", "model_sha256": index["model_sha256"], "cues": {}}
+    todo = [c for c in cues if c["id"] not in cache["cues"]]
+    short, long = [], []
+    for cue in todo:
+        wave, rate = sf.read(folder / index["cues"][cue["id"]]["file"], dtype="float32")
+        (short if len(wave) / rate <= WINDOW_SECONDS - 0.5 else long).append((cue, wave, rate))
+    heard = {}
+    for start in range(0, len(short), batch):
+        group = short[start : start + batch]
+        for (cue, _, _), text in zip(group, whisper.transcribe([w for _, w, _ in group], group[0][2])):
+            heard[cue["id"]] = text
+        print(f"whisper {folder.name}: {min(start + batch, len(short))}/{len(short)} short cues", flush=True)
+    for cue, wave, rate in long:
+        heard[cue["id"]] = whisper.transcribe_one(wave, rate)
+    for cue in todo:
+        reference, hypothesis = whisper.normalize(cue["text"]), whisper.normalize(heard[cue["id"]])
+        cache["cues"][cue["id"]] = {"heard": heard[cue["id"]], "words": len(reference),
+                                    "errors": edit_distance(reference, hypothesis)}
+    cache_path.write_text(json.dumps(cache, indent=1, ensure_ascii=False))
+    rows = {c["id"]: cache["cues"][c["id"]] for c in cues}
+    words = sum(r["words"] for r in rows.values())
+    errors = sum(r["errors"] for r in rows.values())
+    return {"wer": errors / words if words else 0.0, "words": words, "errors": errors, "cues": rows,
+            "cues_with_errors": sum(1 for r in rows.values() if r["errors"])}

@@ -1,0 +1,289 @@
+"""The systems of the gate, and their speech for each cue of the test set (on the CPU).
+
+A system is given as `NAME=KIND[:PATH][:voice=N]`, or only `KIND`:
+
+- `kokoro`: Kokoro v1.0 `bf_emma`, the pinned ONNX (aula_voice.data.pins). No path.
+- `tiny-voca:PATH`: a tiny-voca ONNX export (tokens, stress, voice, speed, pitch_shift, pitch_range
+  in; audio, durations out) with tiny-voca's own front end. The default voice is 1 (M2, the voice
+  aula uses). Run 0 is a tiny-voca model trained here: `run0=tiny-voca:runs/run0/model.onnx:voice=0`.
+- `student:PATH`: an ONNX export of the student (aula_voice.export: input_ids, voice, speed in). If the
+  graph also has a `given_durations` input (the speed-check export), it gets Kokoro's durations.
+
+Each system is called as aula calls it: Kokoro and the student get Kokoro's phonemes and token ids,
+one call per cue (cut at sentence marks above 510 tokens), and the silence at both ends is cut
+(aula's `trimSpan`). tiny-voca gets one call per sentence, joined as aula joins them.
+"""
+
+import hashlib
+import json
+import os
+import re
+import subprocess
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+import soundfile as sf
+
+from .cues import file_name
+
+SAMPLE_RATE = 24000
+KOKORO_MAX = 510
+KINDS = ("kokoro", "tiny-voca", "student")
+# The pause between two Kokoro batches of one cue (only for cues above 510 tokens).
+BATCH_PAUSE = 0.3
+PEAK = 0.99
+
+
+@dataclass
+class System:
+    name: str
+    kind: str
+    path: Path | None = None
+    voice: int | None = None
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def spec(self) -> str:
+        out = f"{self.name}={self.kind}"
+        if self.path:
+            out += f":{self.path}"
+        if self.voice is not None:
+            out += f":voice={self.voice}"
+        return out
+
+
+def parse_system(text: str) -> System:
+    head, *rest = text.split(":")
+    name, _, kind = head.partition("=")
+    kind = kind or name
+    if kind not in KINDS:
+        raise ValueError(f"{text!r}: the kind must be one of {', '.join(KINDS)}")
+    path = voice = None
+    for part in rest:
+        if part.startswith("voice="):
+            voice = int(part.removeprefix("voice="))
+        elif part:
+            path = Path(part)
+    if kind == "kokoro" and path:
+        raise ValueError(f"{text!r}: Kokoro is the pinned model; give no path")
+    if kind != "kokoro" and not path:
+        raise ValueError(f"{text!r}: give the path of the ONNX file")
+    if kind == "tiny-voca" and voice is None:
+        voice = 1
+    if kind == "student" and voice is None:
+        voice = 0
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        raise ValueError(f"{text!r}: the name may have only letters, digits, '.', '_' and '-'")
+    return System(name, kind, path, voice)
+
+
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def trim_span(audio: np.ndarray) -> tuple[int, int]:
+    """The non-silent span of `audio`: aula's `trimSpan` (librosa's `trim`, 60 dB, frames of 2048,
+    hop 512, centred)."""
+    frame, hop = 2048, 512
+    count = 1 + len(audio) // hop
+    padded = np.pad(audio.astype(np.float64), (frame // 2, frame // 2 + hop))
+    rms = np.array([np.sqrt(np.mean(padded[f * hop : f * hop + frame] ** 2)) for f in range(count)])
+    db = 20 * np.log10(np.maximum(rms, 1e-5))
+    loud = np.nonzero(db - db.max() > -60)[0]
+    if not len(loud):
+        return 0, 0
+    return int(loud[0] * hop), int(min(len(audio), (loud[-1] + 1) * hop))
+
+
+def token_edges(durations, samples: int) -> list[int]:
+    """aula's `tokenEdges`: the sample where each token starts, and the end."""
+    frames = np.concatenate(([0], np.cumsum(np.asarray(durations, dtype=np.int64))))
+    total = int(frames[-1])
+    return [int(np.round(f * samples / total)) if total else 0 for f in frames]
+
+
+def limited(audio: np.ndarray) -> np.ndarray:
+    loudest = float(np.abs(audio).max()) if len(audio) else 0.0
+    return audio * (PEAK / loudest) if loudest > PEAK else audio
+
+
+def kokoro_batches(phonemes: str) -> list[str]:
+    """Kokoro's phonemes of a cue in pieces of at most 510 tokens, cut after sentence or clause marks."""
+    from ..text import tokenize
+
+    if len(tokenize(phonemes)) <= KOKORO_MAX:
+        return [phonemes]
+    out, current = [], ""
+    for piece in re.split(r"(?<=[.!?;:,—…])\s+", phonemes):
+        joined = f"{current} {piece}" if current else piece
+        if current and len(tokenize(joined)) > KOKORO_MAX:
+            out.append(current)
+            joined = piece
+        current = joined
+    out.append(current)
+    if any(len(tokenize(b)) > KOKORO_MAX for b in out):
+        raise ValueError("a sentence has more than 510 tokens")
+    return out
+
+
+def session(path: Path):
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.log_severity_level = 3
+    return ort.InferenceSession(str(path), options, providers=["CPUExecutionProvider"])
+
+
+class KokoroLabels:
+    """Kokoro's phonemes, token ids (no pads) and durations (Kokoro frames, with pads) for each
+    batch of a cue. The durations are made only when they are asked for (they need a Kokoro run)."""
+
+    def __init__(self, kokoro_dir: Path, cache: Path):
+        self.kokoro_dir = kokoro_dir
+        self.cache_path = cache
+        self.cache = json.loads(cache.read_text()) if cache.exists() else {}
+        self._kokoro = None
+
+    def batches(self, cue: dict) -> list[dict]:
+        from ..text import phonemize, tokenize
+
+        if cue["id"] not in self.cache:
+            phonemes = phonemize(cue["text"])
+            self.cache[cue["id"]] = [{"phonemes": b, "ids": tokenize(b)} for b in kokoro_batches(phonemes)]
+        return self.cache[cue["id"]]
+
+    def kokoro(self):
+        if self._kokoro is None:
+            from ..data.kokoro import Kokoro
+
+            self._kokoro = Kokoro(self.kokoro_dir, "cpu")
+        return self._kokoro
+
+    def durations(self, cue: dict) -> list[list[int]]:
+        batches = self.batches(cue)
+        for batch in batches:
+            if "durations" not in batch:
+                _, frames = self.kokoro()(batch["ids"], 1.0)
+                batch["durations"] = frames.tolist()
+        return [b["durations"] for b in batches]
+
+    def save(self):
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cache_path.write_text(json.dumps(self.cache, ensure_ascii=False))
+
+
+class TinyVocaFrontend:
+    """tiny-voca's model calls for each cue, made in tiny-voca's own environment and cached."""
+
+    def __init__(self, root: Path | None, cache: Path):
+        self.root = root
+        self.cache_path = cache
+        self.cache = json.loads(cache.read_text()) if cache.exists() else {}
+
+    def prepare(self, cues: list[dict]):
+        missing = [c for c in cues if c["id"] not in self.cache]
+        if not missing:
+            return
+        if self.root is None:
+            raise ValueError("tiny-voca's front end needs a clone of tiny-voca with its environment: --tiny-voca DIR")
+        python = self.root / ".venv" / "bin" / "python"
+        script = Path(__file__).with_name("tiny_voca_frontend.py")
+        env = {**os.environ, "DIZIONE_DATA": str(self.root / "weights" / "phonemizer"), "TINY_VOCA_FRONTEND": "own"}
+        result = subprocess.run([str(python), "-I", str(script)], input=json.dumps([c["text"] for c in missing]),
+                                capture_output=True, text=True, env=env, check=False)
+        if result.returncode:
+            raise RuntimeError(f"tiny-voca's front end failed:\n{result.stderr}")
+        for cue, calls in zip(missing, json.loads(result.stdout)):
+            self.cache[cue["id"]] = calls
+        self.cache_path.parent.mkdir(parents=True, exist_ok=True)
+        self.cache_path.write_text(json.dumps(self.cache))
+
+    def calls(self, cue: dict) -> list[dict]:
+        return self.cache[cue["id"]]
+
+
+class Synthesizer:
+    def __init__(self, system: System, labels: KokoroLabels, tiny: TinyVocaFrontend):
+        self.system = system
+        self.labels = labels
+        self.tiny = tiny
+        if system.kind == "kokoro":
+            self.model = labels.kokoro()
+            self.path = labels.kokoro_dir / "model.onnx"
+        else:
+            self.path = system.path
+            self.session = session(system.path)
+            self.inputs = {i.name for i in self.session.get_inputs()}
+
+    def __call__(self, cue: dict) -> np.ndarray:
+        kind = self.system.kind
+        if kind == "tiny-voca":
+            return self.tiny_voca(self.tiny.calls(cue))
+        pieces = []
+        batches = self.labels.batches(cue)
+        given = self.labels.durations(cue) if kind == "student" and "given_durations" in self.inputs else None
+        for number, batch in enumerate(batches):
+            if kind == "kokoro":
+                audio, frames = self.model(batch["ids"], 1.0)
+                batch["durations"] = frames.tolist()
+            else:
+                feed = {"input_ids": np.array([[0, *batch["ids"], 0]], np.int64),
+                        "voice": np.array([self.system.voice], np.int64), "speed": np.array([1.0], np.float32)}
+                if given is not None:
+                    feed["given_durations"] = 2 * np.array([given[number]], np.int64)
+                audio = self.session.run(["audio"], feed)[0][0]
+            head, tail = trim_span(audio)
+            pieces.append(audio[head:tail])
+            if number < len(batches) - 1:
+                pieces.append(np.zeros(int(BATCH_PAUSE * SAMPLE_RATE), np.float32))
+        return np.concatenate(pieces).astype(np.float32)
+
+    def tiny_voca(self, calls: list[dict]) -> np.ndarray:
+        """aula's `speakTinyVoca`: the sentences joined as they come, without the start token of the
+        first and the end token of the last, scaled down if louder than 0.99."""
+        pieces = []
+        for call in calls:
+            audio, durations = self.session.run(["audio", "durations"], {
+                "tokens": np.array([call["ids"]], np.int64), "stress": np.array([call["stress"]], np.int64),
+                "voice": np.array([self.system.voice], np.int64), "speed": np.array([1.0], np.float32),
+                "pitch_shift": np.array([0.0], np.float32), "pitch_range": np.array([1.0], np.float32)})
+            audio = audio.reshape(-1)
+            pieces.append((audio, token_edges(durations[0], len(audio))))
+        head = pieces[0][1][1]
+        last_audio, last_edges = pieces[-1]
+        tail = len(last_audio) - last_edges[-2]
+        joined = np.concatenate([p[0] for p in pieces])
+        return limited(joined[head : len(joined) - tail]).astype(np.float32)
+
+
+def synthesize(system: System, cues: list[dict], folder: Path, labels: KokoroLabels, tiny: TinyVocaFrontend) -> dict:
+    """The audio of each cue in `folder/<cue>.wav` (16-bit, 24 kHz) and `folder/index.json`. A cue
+    that is already there is not made again, unless the model file changed."""
+    folder.mkdir(parents=True, exist_ok=True)
+    synthesizer = Synthesizer(system, labels, tiny)
+    model_sha = file_sha256(synthesizer.path)
+    index_path = folder / "index.json"
+    index = json.loads(index_path.read_text()) if index_path.exists() else {}
+    if index.get("model_sha256") != model_sha or index.get("spec") != system.spec:
+        index = {"spec": system.spec, "model_sha256": model_sha, "model_bytes": synthesizer.path.stat().st_size,
+                 "cues": {}}
+    for number, cue in enumerate(cues):
+        wav = folder / f"{file_name(cue['id'])}.wav"
+        if cue["id"] in index["cues"] and wav.exists():
+            continue
+        start = time.perf_counter()
+        audio = synthesizer(cue)
+        spent = time.perf_counter() - start
+        sf.write(wav, audio, SAMPLE_RATE, subtype="PCM_16")
+        index["cues"][cue["id"]] = {"file": wav.name, "seconds": len(audio) / SAMPLE_RATE, "compute_seconds": spent}
+        print(f"{system.name} {number + 1}/{len(cues)} {cue['id']}: {len(audio) / SAMPLE_RATE:.1f} s", flush=True)
+        index_path.write_text(json.dumps(index, indent=1))
+    labels.save()
+    index_path.write_text(json.dumps(index, indent=1))
+    return index
