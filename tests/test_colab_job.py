@@ -384,7 +384,8 @@ def test_done_markers_go_up_last(tmp_path, monkeypatch):
     # The tar of a finished set goes up next to the set, its SHA-256 after it.
     assert (tmp_path / "drive" / "data" / "sets" / "s.tar").read_text() == "tar"
     tars = [line for line in log if line.startswith("rclone copyto")]
-    assert tars[0].endswith("data/sets/s.tar") and tars[1].endswith("data/sets/s.tar.sha256")
+    # The destination is the 4th word: the rclone flags come after it.
+    assert tars[0].split()[3].endswith("data/sets/s.tar") and tars[1].split()[3].endswith("data/sets/s.tar.sha256")
 
 
 def test_task_stops_on_term_and_copies_up(tmp_path, monkeypatch):
