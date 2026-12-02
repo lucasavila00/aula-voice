@@ -80,6 +80,10 @@ class FakeRclone:
 
 
 def harness(tmp_path, gb=1.0, **kwargs):
+    # A fake rclone config: the tests never read the real one.
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    cj.RCLONE_CONF = tmp_path / "rclone.conf"
+    cj.RCLONE_CONF.write_text("[aula-drive]\ntype = drive\ntoken = fake\n")
     fake = FakeColab(**kwargs)
     rclone = cj.Rclone(runner=FakeRclone(gb))
     posts, lines = [], []
@@ -125,7 +129,8 @@ def test_start_two_tasks_and_stop(tmp_path):
     assert set(job.tasks) == {"run1", "run0"} and job.remote == cj.REMOTE and job.root == cj.LOCAL_ROOT
     assert fake.calls[1][0] == ["new", "-s", "av-runs", "--gpu", "L4"]
     # The rclone config goes over ssh stdin, once.
-    assert len([1 for args, _ in fake.calls if args[0] == "ssh" and "rclone.conf" in args[-1]]) == 1
+    sent = [stdin for args, stdin in fake.calls if args[0] == "ssh" and "rclone.conf" in args[-1]]
+    assert sent == ["[aula-drive]\ntype = drive\ntoken = fake\n"]
     assert h.colab.config == tmp_path / "cli-sessions.json"  # the isolated state file of the CLI
     row = h.stop("runs")
     assert row["balance_delta"] == 2.5 and row["session_rate"] == 2.33 and row["commit"] == SHA
