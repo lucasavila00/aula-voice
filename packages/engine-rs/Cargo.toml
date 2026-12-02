@@ -1,0 +1,36 @@
+# The Rust engine: a library crate (core) and two thin wrappers (the WebAssembly build and the
+# native bench). The settings follow aula's workspace (toolchain, edition, lints), so the core crate
+# can go into aula's workspace unchanged.
+[workspace]
+resolver = "3"
+members = ["core", "wasm", "bench"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+aula-voice-engine = { path = "core" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+too_many_arguments = "allow"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+opt-level = 1
+
+[profile.test]
+opt-level = 3

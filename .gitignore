@@ -37,3 +37,7 @@ node_modules/
 
 # The engine build
 /packages/engine/build/
+
+# The Rust engine build
+/packages/engine-rs/target/
+/packages/engine-rs/build/

@@ -16,7 +16,8 @@ import { createEngine } from "../src/engine.ts";
 ort.env.wasm.numThreads = 1;
 
 const [onnxPath, weightsPath, cuesPath, outPath] = process.argv.slice(2);
-const wasm = await readFile(resolve(import.meta.dirname, "../build/engine.wasm"));
+// ENGINE_WASM picks another engine with the same exports (for example packages/engine-rs).
+const wasm = await readFile(process.env.ENGINE_WASM ?? resolve(import.meta.dirname, "../build/engine.wasm"));
 const weights = await readFile(weightsPath);
 const engine = await createEngine(wasm, weights.buffer.slice(weights.byteOffset, weights.byteOffset + weights.byteLength));
 const session = await ort.InferenceSession.create(onnxPath, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });

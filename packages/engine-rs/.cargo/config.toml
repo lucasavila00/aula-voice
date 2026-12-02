@@ -1,0 +1,4 @@
+# WebAssembly SIMD128 (Chrome, Firefox and Safari have it). No relaxed SIMD: its results can depend
+# on the CPU. Rust never contracts a * b + c into a fused multiply-add on its own, and has no fast-math.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

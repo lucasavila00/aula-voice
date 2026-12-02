@@ -1,0 +1,6 @@
+# The same toolchain as aula's workspace.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
+targets = ["wasm32-unknown-unknown"]
