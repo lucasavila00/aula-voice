@@ -8,11 +8,12 @@ def touch(path):
     path.write_bytes(b"RIFF")
 
 
-def test_scan_orders_steps_and_marks_missing_files(tmp_path):
+def test_scan_keeps_10k_steps_in_order_and_marks_missing_files(tmp_path):
     touch(tmp_path / "run1/step-00020000/a.wav")
     touch(tmp_path / "run1/step-00020000/b.wav")
     touch(tmp_path / "run1/step-00010000/a.wav")
     touch(tmp_path / "run0/step-00008000/b.wav")
+    touch(tmp_path / "run0/step-00010000/b.wav")
     touch(tmp_path / "run0/notes/a.wav")
     (tmp_path / "run0/step-00090000").mkdir()
     touch(tmp_path / "kokoro/a.wav")
@@ -21,8 +22,8 @@ def test_scan_orders_steps_and_marks_missing_files(tmp_path):
 
     run0, run1 = manifest["runs"]
     assert run0["run"] == "run0"
-    assert [s["step"] for s in run0["steps"]] == [8000]
-    assert run0["steps"][0]["files"] == {"a": None, "b": "run0/step-00008000/b.wav"}
+    assert [s["step"] for s in run0["steps"]] == [10000]
+    assert run0["steps"][0]["files"] == {"a": None, "b": "run0/step-00010000/b.wav"}
     assert [s["step"] for s in run1["steps"]] == [10000, 20000]
     assert run1["steps"][1]["files"] == {"a": "run1/step-00020000/a.wav", "b": "run1/step-00020000/b.wav"}
     assert manifest["kokoro"] == {"a": "kokoro/a.wav", "b": None}

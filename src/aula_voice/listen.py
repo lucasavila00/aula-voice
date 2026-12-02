@@ -28,10 +28,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-SENTENCES = ["aula-style-00036", "common-voice-00003", "common-voice-00013", "libritts-r-00020"]
+SENTENCES = ["aula-style-00036", "common-voice-00003", "libritts-r-00020"]
 RUNS = {
-    "run0": "Run 0: tiny-voca's recipe (RTX 4090)",
-    "run1": "Run 1: our model (run1-bf16, RTX 4090)",
+    "run0": "run 0 (tiny-voca)",
+    "run1": "run 1 (ours, run1-bf16)",
 }
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
@@ -49,8 +49,8 @@ def scan(site, sentences=SENTENCES):
         folder = site / run
         for path in sorted(folder.iterdir()) if folder.is_dir() else []:
             match = STEP.match(path.name)
-            if not match or not path.is_dir():
-                continue
+            if not match or not path.is_dir() or int(match.group(1)) % 10_000:
+                continue  # only every 10k steps, the same steps for both runs
             files = {s: f"{run}/{path.name}/{s}.wav" if (path / f"{s}.wav").is_file() else None for s in sentences}
             if any(files.values()):
                 steps.append({"step": int(match.group(1)), "files": files})
@@ -65,42 +65,46 @@ def step_label(step):
 
 
 def page(manifest, texts):
-    """The matrix as one HTML page, with no script."""
+    """One block for each sentence: a table with a column for each step and a row
+    for each run (the same step is in the same column), then Kokoro. No script."""
     e = html.escape
-    head = ["<th rowspan=2>Sentence</th>"]
-    sub = []
-    for run in manifest["runs"]:
-        if run["steps"]:
-            head.append(f'<th colspan={len(run["steps"])} class=run>{e(run["label"])}</th>')
-            sub += [f'<th>{e(run["run"])} {step_label(s["step"])}</th>' for s in run["steps"]]
-    head.append("<th rowspan=2 class=run>Kokoro (teacher)</th>")
-    rows = []
+    steps = sorted({s["step"] for run in manifest["runs"] for s in run["steps"]})
+    head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
+    blocks = []
     for sentence in texts:
-        cells = [f"<th class=text><code>{e(sentence)}</code><br>{e(texts[sentence])}</th>"]
+        rows = []
         for run in manifest["runs"]:
-            for s in run["steps"]:
-                cells.append(cell(s["files"].get(sentence), f'{run["run"]} step {s["step"]}: {sentence}'))
-        cells.append(cell(manifest["kokoro"].get(sentence), f"Kokoro: {sentence}"))
-        rows.append("<tr>" + "".join(cells) + "</tr>")
+            files = {s["step"]: s["files"].get(sentence) for s in run["steps"]}
+            cells = "".join(cell(files.get(step), f'{run["run"]} {step_label(step)}') for step in steps)
+            rows.append(f'<tr><th class=run>{e(run["label"])}</th>{cells}</tr>')
+        kokoro = manifest["kokoro"].get(sentence)
+        teacher = f'<audio controls preload=none src="{e(kokoro)}"></audio>' if kokoro else "(no file)"
+        blocks.append(f"""<section>
+<h2>{e(texts[sentence])}</h2>
+<p><code>{e(sentence)}</code></p>
+<table>
+<tr>{head}</tr>
+{chr(10).join(rows)}
+</table>
+<p>Kokoro (teacher): {teacher}</p>
+</section>""")
     return f"""<!DOCTYPE html>
 <html lang=en><head><meta charset=utf-8><title>aula-voice: listen</title>
 <style>
 body {{ font-family: sans-serif; margin: 1em; }}
+section {{ margin-bottom: 2em; }}
+h2 {{ font-size: 18px; margin-bottom: 0; }}
 table {{ border-collapse: collapse; }}
 th, td {{ border: 1px solid #ccc; padding: 4px; vertical-align: top; font-size: 13px; }}
-th.run {{ background: #eef; }}
-th.text {{ text-align: left; min-width: 18em; max-width: 24em; font-weight: normal; position: sticky; left: 0; background: #fff; }}
+th.run {{ text-align: left; background: #eef; white-space: nowrap; }}
 td small {{ color: #555; }}
 audio {{ width: 150px; }}
 </style></head><body>
 <h1>aula-voice: listen to the training samples</h1>
-<p>Rows: validation sentences. Columns: training steps, by run. To see new steps, run
+<p>One block for each validation sentence. Columns: training steps. Rows: runs. To see new steps, run
 <code>python -m aula_voice.listen build</code> again and reload this page.</p>
-<table>
-<tr>{"".join(head)}</tr>
-<tr>{"".join(sub)}</tr>
-{chr(10).join(rows)}
-</table></body></html>
+{chr(10).join(blocks)}
+</body></html>
 """
 
 
@@ -152,7 +156,8 @@ def render_run0(site, cache, root, texts):
         json.dump(texts, handle)
     for name in sorted(listing):
         out = site / "run0" / name.removesuffix(".pt")
-        if all((out / f"{s}.wav").is_file() for s in texts):
+        # Run 1 writes samples every 10k steps; show run 0 at the same steps.
+        if int(name[5:13]) % 10_000 or all((out / f"{s}.wav").is_file() for s in texts):
             continue
         checkpoint = cache / "run0" / name
         rclone("copyto", f"{DRIVE_RUN0}/{name}", str(checkpoint))
