@@ -9,7 +9,7 @@ import torch
 
 from aula_voice.data.build import AUDIO, to_pcm
 from aula_voice.dataset import Clips, collate
-from aula_voice.train import Trainer, parser
+from aula_voice.train import EXPORT_MIN_SNR_DB, Trainer, parser, snr_db
 
 HOP = AUDIO["hop"]
 
@@ -169,8 +169,15 @@ def test_run_stops_at_the_steps_and_checks_the_export(data, tmp_path):
     assert Trainer(args, log=lambda _: None).run() == 0
     records = [json.loads(line) for line in (out / "metrics.jsonl").read_text().splitlines()]
     check = next(r for r in records if "export_max_abs_diff" in r)
-    assert check["export_durations_equal"] and check["export_max_abs_diff"] < 1e-4
+    # A relative rule (train.EXPORT_MIN_SNR_DB): an absolute 1e-4 held only on random weights.
+    assert check["export_durations_equal"] and check["export_snr_db"] >= EXPORT_MIN_SNR_DB and check["export_pass"]
     assert (out / "checkpoint-00000002.pt").exists() and list((out / "samples" / "step-00000002").glob("*.wav"))
+
+
+def test_snr_db():
+    wave = np.sin(np.linspace(0, 100, 24000)).astype(np.float32)
+    assert snr_db(wave, wave) == float("inf")
+    assert abs(snr_db(wave, wave * 1.001) - 60.0) < 0.01
 
 
 def losses(out):
