@@ -29,6 +29,7 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 ## Files
 
 - Never commit audio, datasets, checkpoints or model weights. They go in the ignored folders (`data/`, `runs/`, `checkpoints/`, `exports/`) or in a GitHub release.
+- Exception: the listening samples and their metrics in `listen/` are committed, so the page survives the deletion of checkpoints.
 - A release holds the exported model, pinned in aula by URL and SHA-256, with a model card.
 - Python code uses [uv](https://docs.astral.sh/uv/) (`pyproject.toml` and `uv.lock`), as aula's narration code does.
 

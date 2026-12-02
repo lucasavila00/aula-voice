@@ -37,3 +37,6 @@ node_modules/
 
 # The engine build
 /packages/engine/build/
+
+# Exception: the inputs of the listening page (aula_voice.listen) are in git.
+!listen/audio/**/*.flac

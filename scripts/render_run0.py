@@ -1,12 +1,12 @@
-"""Speak the listening sentences with one run 0 (tiny-voca) training checkpoint.
+"""Speak the probe texts of the listening page with one run 0 (tiny-voca) training checkpoint.
 
-Run 0 does not write samples. `aula_voice.listen build` calls this script with
+Run 0 does not write samples. `aula_voice.listen pull` calls this script with
 tiny-voca's own Python, once for each new checkpoint:
 
     data/run0/venv/bin/python scripts/render_run0.py STEP.pt OUT_DIR TEXTS.json
 
-TEXTS.json maps a sentence id to its text. The script writes OUT_DIR/<id>.wav
-(24 kHz). It needs TINY_VOCA_FRONTEND=own and DIZIONE_DATA (the phonemizer data).
+TEXTS.json maps a probe id to its text. The script writes OUT_DIR/<id>.flac
+(24 kHz, 16-bit FLAC). It needs TINY_VOCA_FRONTEND=own and DIZIONE_DATA (the phonemizer data).
 """
 
 import json
@@ -42,7 +42,8 @@ def main(checkpoint, out_dir, texts_path):
     for sentence_id, text in texts.items():
         with torch.inference_mode():
             wave, _ = infer.speak_text(tts, text, tts.config.speakers[0])
-        sf.write(out_dir / f"{sentence_id}.wav", wave.numpy(), tts.config.sample_rate)
+        sf.write(out_dir / f"{sentence_id}.flac", wave.numpy().clip(-1, 1), tts.config.sample_rate,
+                 subtype="PCM_16", format="FLAC")
         print(f"step {state['step']}: {sentence_id}", flush=True)
 
 

@@ -1,0 +1,52 @@
+[
+ {
+  "id": "p1",
+  "kind": "Yes/no question",
+  "text": "Did the build finish before the timeout?",
+  "why": "the pitch should rise at the end."
+ },
+ {
+  "id": "p2",
+  "kind": "Wh-question",
+  "text": "Why does the page stop responding when the loop runs?",
+  "why": "the pitch should fall at the end, unlike 1."
+ },
+ {
+  "id": "p3",
+  "kind": "List",
+  "text": "We need the weights, the tokens, and the word times.",
+  "why": "each item should have a small rise and pause, and the last one should fall."
+ },
+ {
+  "id": "p4",
+  "kind": "Long sentence with clauses",
+  "text": "When the worker finishes the first pass, it writes the results to disk, and the main thread reads them only after the last file is closed.",
+  "why": "pauses at the commas, and the pitch should not go flat over a long sentence."
+ },
+ {
+  "id": "p5",
+  "kind": "Contrast",
+  "text": "Not the first file. The second one.",
+  "why": "a stress on 'first' and 'second', and a full stop between the two parts."
+ },
+ {
+  "id": "p6",
+  "kind": "Numbers and units",
+  "text": "It runs at twenty-four kilohertz, at about eight steps a second.",
+  "why": "numbers said as words, with natural rhythm."
+ },
+ {
+  "id": "p7",
+  "kind": "Real aula cue, short",
+  "text": "When you save a file, the page builds again and keeps your place. A paragraph whose words did not change keeps its narration.",
+  "why": "what the narrator says in a lesson.",
+  "source": "from-chapter-module-to-video/the-same-engine-in-a-browser/04"
+ },
+ {
+  "id": "p8",
+  "kind": "Real aula cue, long",
+  "text": "A person asks a coding agent for a video. They give it a subject and some sources. Later, the person watches the video in a browser, and asks for changes in plain words. This video follows one video through every step between the request and the browser.",
+  "why": "what the narrator says in a lesson, over a long sentence.",
+  "source": "from-request-to-video/one-request-three-layers/01"
+ }
+]

@@ -1,22 +1,34 @@
-"""Build a static page to listen to training samples as a matrix.
+"""Build a static page to listen to the training runs on a set of probe texts.
 
-Rows are the validation sentences. Columns are the training steps, grouped by
-run, and Kokoro (the teacher). Each cell is a plain <audio controls> player.
+One block for each probe text. In it, a table: the columns are the training
+steps (every 10k), the rows are run 0, run 1 and Kokoro (the teacher). Each
+cell is a plain <audio controls> player. Under them, charts of the losses.
 
-    uv run python -m aula_voice.listen build --root /path/to/aula-voice
+The inputs of the page are in git, in `listen/` (an exception to the rule of no
+audio in git: the checkpoints on Drive will be deleted):
+    listen/probes.json                            the probe texts and why each one is there
+    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1
+    listen/audio/kokoro/<probe>.flac
+    listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
+
+    uv run python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
+    uv run python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
     python -m http.server --bind 127.0.0.1 --directory runs/listen/site 8765
 
-`build` does this:
-1. Copies the run 1 samples from Google Drive (rclone). The training writes
-   them at each milestone.
-2. Speaks the sentences with each run 0 checkpoint on Drive that has no
-   samples yet (scripts/render_run0.py, with tiny-voca's Python, on the CPU).
-   A step that has all its files is never made again.
-3. Copies each run's metrics.jsonl from Drive.
-4. Writes manifest.json and index.html in the site folder. Under the players,
-   the page has small charts of the losses of each run (inline SVG).
+`pull` adds what is new, on the CPU, under `nice`. A file that is there is not made
+again (to change a probe text, delete the audio of that probe).
+1. Gets the token ids of each probe from aula's own text code (`aula tokens`
+   at the pinned commit, aula_voice.aula_text), and speaks each probe with
+   Kokoro bf_emma, as aula calls it.
+2. For each run 1 milestone (every 10k steps) on Google Drive: downloads it,
+   speaks the probes from the same token ids (voice 0, speed 1), deletes it.
+3. For each run 0 checkpoint (every 10k steps) on Drive: the same, with
+   tiny-voca and its own front end (scripts/render_run0.py, tiny-voca's Python).
+4. Copies each run's metrics.jsonl from Drive and keeps the chart series.
 
-To see new checkpoints, run `build` again and reload the page.
+`site` writes index.html and manifest.json, and copies the audio, into the site
+folder. `build` is `pull` then `site`. To see new checkpoints, run `build` again
+and reload the page.
 """
 
 import argparse
@@ -31,7 +43,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-SENTENCES = ["aula-style-00036", "common-voice-00003", "libritts-r-00020"]
 RUNS = {
     "run0": "run 0 (tiny-voca)",
     "run1": "run 1 (ours, run1-bf16)",
@@ -39,27 +50,33 @@ RUNS = {
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
 STEP = re.compile(r"^step-(\d{8})$")
+LISTEN = Path(__file__).resolve().parents[2] / "listen"
+BIN = 500  # the steps of one bin of a train series in listen/metrics
 
 
-def scan(site, sentences=SENTENCES):
-    """Find the wav files in the site folder. Returns the manifest: for each run,
-    its steps in order, and for each step the file of each sentence (None when
-    there is no file). Kokoro has one file for each sentence."""
-    site = Path(site)
+def load_probes(listen=LISTEN):
+    return json.loads((Path(listen) / "probes.json").read_text(encoding="utf-8"))
+
+
+def scan(audio, probes):
+    """Find the audio files in `audio` (listen/audio). Returns the manifest: for each
+    run, its steps in order, and for each step the file of each probe (None when
+    there is no file), as a path under the site folder. Kokoro has one file for each probe."""
+    audio = Path(audio)
     runs = []
     for run, label in RUNS.items():
         steps = []
-        folder = site / run
+        folder = audio / run
         for path in sorted(folder.iterdir()) if folder.is_dir() else []:
             match = STEP.match(path.name)
             if not match or not path.is_dir() or int(match.group(1)) % 10_000:
                 continue  # only every 10k steps, the same steps for both runs
-            files = {s: f"{run}/{path.name}/{s}.wav" if (path / f"{s}.wav").is_file() else None for s in sentences}
+            files = {p: f"audio/{run}/{path.name}/{p}.flac" if (path / f"{p}.flac").is_file() else None for p in probes}
             if any(files.values()):
                 steps.append({"step": int(match.group(1)), "files": files})
         steps.sort(key=lambda step: step["step"])
         runs.append({"run": run, "label": label, "steps": steps})
-    kokoro = {s: f"kokoro/{s}.wav" if (site / "kokoro" / f"{s}.wav").is_file() else None for s in sentences}
+    kokoro = {p: f"audio/kokoro/{p}.flac" if (audio / "kokoro" / f"{p}.flac").is_file() else None for p in probes}
     return {"runs": runs, "kokoro": kokoro}
 
 
@@ -67,16 +84,18 @@ def step_label(step):
     return f"{step // 1000}k" if step % 1000 == 0 else str(step)
 
 
-def page(manifest, texts, losses=""):
-    """One block for each sentence: a table with a column for each step and a row
+def page(manifest, probes, losses=""):
+    """One block for each probe: a table with a column for each step and a row
     for each run (the same step is in the same column), and a last row for Kokoro.
     Each cell has a plain <audio controls> player. The small script (SCRIPT) makes
-    the cells "speakers" to switch between while one sentence loops."""
+    the cells "speakers" to switch between while one probe loops."""
     e = html.escape
     steps = sorted({s["step"] for run in manifest["runs"] for s in run["steps"]})
     head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
     blocks = []
-    for sentence in texts:
+    for number, probe in enumerate(probes, 1):
+        sentence = probe["id"]
+        source = f' &middot; aula cue <code>{e(probe["source"])}</code>' if probe.get("source") else ""
         rows = []
         for run in manifest["runs"]:
             files = {s["step"]: s["files"].get(sentence) for s in run["steps"]}
@@ -85,8 +104,9 @@ def page(manifest, texts, losses=""):
         teacher = cell(manifest["kokoro"].get(sentence), "Kokoro", f" colspan={max(len(steps), 1)}")
         rows.append(f"<tr><th class=run>Kokoro (teacher)</th>{teacher}</tr>")
         blocks.append(f"""<section>
-<h2>{e(texts[sentence])}</h2>
-<p><code>{e(sentence)}</code> <button class=play hidden>Play</button></p>
+<h2>{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
+<p class=why>Why: {e(probe["why"])}{source}</p>
+<p><button class=play hidden>Play</button></p>
 <table>
 <tr>{head}</tr>
 {chr(10).join(rows)}
@@ -98,6 +118,7 @@ def page(manifest, texts, losses=""):
 body {{ font-family: sans-serif; margin: 1em; }}
 section {{ margin-bottom: 2em; }}
 h2 {{ font-size: 18px; margin-bottom: 0; }}
+p.why {{ color: #666; margin: 2px 0; }}
 table {{ border-collapse: collapse; }}
 th, td {{ border: 1px solid #ccc; padding: 4px; vertical-align: top; font-size: 13px; }}
 th.run {{ text-align: left; background: #eef; white-space: nowrap; }}
@@ -112,10 +133,11 @@ section.playing h2 {{ color: #a50; }}
 figure {{ margin: 0; width: 330px; }}
 figcaption {{ font-size: 12px; color: #333; }}
 </style></head><body>
-<h1>aula-voice: listen to the training samples</h1>
-<p>One block for each validation sentence. Columns: training steps. Rows: runs, then Kokoro. To see new steps, run
-<code>python -m aula_voice.listen build</code> again and reload this page.</p>
-<p class=help hidden>Play loops the sentence. Click a cell to hear it from the same point of the speech.</p>
+<h1>aula-voice: listen to the training runs</h1>
+<p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
+the CPU from the same text: run 1 and Kokoro from aula's token ids, run 0 from tiny-voca's own front end.
+To see new steps, run <code>python -m aula_voice.listen build</code> again and reload this page.</p>
+<p class=help hidden>Play loops the probe. Click a cell to hear it from the same point of the speech.</p>
 {chr(10).join(blocks)}
 {losses}
 <script>{SCRIPT}</script>
@@ -125,7 +147,7 @@ figcaption {{ font-size: 12px; color: #333; }}
 
 def cell(path, label, span=""):
     if path is None:
-        return f"<td{span}><small>{html.escape(label)}<br>(no file)</small></td>"
+        return f"<td{span}><small>{html.escape(label)}<br>not yet</small></td>"
     return (f'<td class=cell{span}><small>{html.escape(label)}</small><br>'
             f'<audio controls loop preload=none src="{html.escape(path)}"></audio></td>')
 
@@ -214,21 +236,7 @@ GAN_START = 8000  # both runs: the adversarial phase starts at step 8,000
 def read_metrics(path, keys=tuple(k for k, _, _ in SERIES)):
     """{key: [(step, value), ...]} in step order. Only finite numbers. A step that
     is in the file twice (a run that resumed) keeps its last value."""
-    series = {key: {} for key in keys}
-    with open(path) as lines:
-        for line in lines:
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError:
-                continue  # a line cut by a copy during the write
-            step = row.get("step")
-            if not isinstance(step, int) or "event" in row:
-                continue
-            for key in keys:
-                value = row.get(key)
-                if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-                    series[key][step] = float(value)
-    return {key: sorted(points.items()) for key, points in series.items() if points}
+    return read_metrics_rows(jsonl(path), keys)
 
 
 def smooth(points, bins=150):
@@ -320,50 +328,104 @@ def charts(metrics):
             + "\n".join(parts) + "\n</div>")
 
 
-def read_texts(path, sentences=SENTENCES):
-    texts = {}
-    with open(path) as lines:
-        for line in lines:
-            row = json.loads(line)
-            if row["id"] in sentences:
-                texts[row["id"]] = row["text"]
-    return {s: texts.get(s, "") for s in sentences}
-
-
 def rclone(*args):
     subprocess.run(["rclone", *args], check=True)
 
 
-def pull_run1(site, cache):
-    """Copy the run 1 samples from Drive, then into the site folder."""
-    samples = cache / "run1-samples"
-    rclone("copy", f"{DRIVE_RUN1}/samples", str(samples))
-    for path in samples.glob("step-*/*.wav"):
-        copy(path, site / "run1" / path.parent.name / path.name)
-    for path in samples.glob("*.kokoro.wav"):
-        copy(path, site / "kokoro" / path.name.replace(".kokoro.wav", ".wav"))
+def drive_steps(remote, pattern, prefix):
+    """{step: file name} of the checkpoints on Drive that match, every 10k steps only."""
+    names = subprocess.run(["rclone", "lsf", "--files-only", remote, "--include", pattern],
+                           check=True, capture_output=True, text=True).stdout.split()
+    steps = {int(name.removeprefix(prefix)[:8]): name for name in names}
+    return {step: name for step, name in sorted(steps.items()) if step % 10_000 == 0}
 
 
-def copy(source, target):
-    if target.is_file() and target.stat().st_size == source.stat().st_size:
-        return
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, target)
+def done(folder, probes):
+    return all((folder / f"{p['id']}.flac").is_file() for p in probes)
 
 
-def render_run0(site, cache, root, texts):
-    """Speak the sentences with each run 0 checkpoint on Drive that has no samples."""
-    listing = subprocess.run(["rclone", "lsf", DRIVE_RUN0, "--include", "step-*.pt"],
-                             check=True, capture_output=True, text=True).stdout.split()
+def write_flac(path, audio, sample_rate):
+    """16-bit FLAC. The same audio gives the same bytes, so a new pull does not change git."""
+    import numpy as np
+    import soundfile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".part")
+    soundfile.write(str(temporary), np.clip(np.asarray(audio, dtype=np.float32), -1, 1), sample_rate,
+                    subtype="PCM_16", format="FLAC")
+    os.replace(temporary, path)
+
+
+def join_batches(batches, speak):
+    """aula's way to join the batches of a cue: the silence at both ends of each
+    batch is cut, and the pause that the last mark of a batch calls for follows it."""
+    import numpy as np
+
+    from .evaluate.systems import SAMPLE_RATE, pause_after, trim_span
+
+    pieces = []
+    for number, batch in enumerate(batches):
+        audio = speak(batch["ids"])
+        head, tail = trim_span(audio)
+        pieces.append(audio[head:tail])
+        if number < len(batches) - 1:
+            pieces.append(np.zeros(int(pause_after(batch["phonemes"]) * SAMPLE_RATE), np.float32))
+    return np.concatenate(pieces).astype(np.float32)
+
+
+def render_kokoro_and_run1(audio, cache, root, probes):
+    """Kokoro once for each probe; run 1 for each milestone on Drive that has no audio.
+    Both get the token ids of aula's text code, cached in cache/probe-tokens.json."""
+    import torch
+
+    from .config import Config
+    from .evaluate.systems import KokoroLabels
+    from .model import Student
+
+    cues = [{"id": p["id"], "text": p["text"]} for p in probes]
+    labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json", root / "data/aula-text")
+    labels.prepare(cues)
+    config = Config()
+    for cue in cues:
+        target = audio / "kokoro" / f"{cue['id']}.flac"
+        if not target.is_file():
+            write_flac(target, join_batches(labels.batches(cue), lambda ids: labels.kokoro()(ids, 1.0)[0]),
+                       config.sample_rate)
+            print(f"kokoro: {cue['id']}", file=sys.stderr)
+    for step, name in drive_steps(DRIVE_RUN1, "milestone-*.pt", "milestone-").items():
+        out = audio / "run1" / f"step-{step:08d}"
+        if done(out, probes):
+            continue
+        checkpoint = cache / "run1" / name
+        rclone("copyto", f"{DRIVE_RUN1}/{name}", str(checkpoint))
+        state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        if state["config"] != config.to_dict():
+            raise ValueError(f"{name} has another model configuration")
+        model = Student(config)
+        model.load_state_dict(state["model"])
+        model.eval()
+
+        def speak(ids):
+            tokens = torch.tensor([[0, *ids, 0]])
+            wave, _, _ = model.synthesize(tokens, torch.tensor([tokens.shape[1]]), torch.tensor([0]), speed=1.0)
+            return wave[0].float().numpy()
+
+        for cue in cues:
+            write_flac(out / f"{cue['id']}.flac", join_batches(labels.batches(cue), speak), config.sample_rate)
+        print(f"run1 step {step}: {len(cues)} probes", file=sys.stderr)
+        checkpoint.unlink()
+
+
+def render_run0(audio, cache, root, probes):
+    """Speak the probes with each run 0 checkpoint on Drive that has no audio."""
     python = root / "data/run0/venv/bin/python"
     env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "TINY_VOCA_FRONTEND": "own",
            "DIZIONE_DATA": str(root / "data/run0/tiny-voca-weights/phonemizer")}
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
-        json.dump(texts, handle)
-    for name in sorted(listing):
-        out = site / "run0" / name.removesuffix(".pt")
-        # Run 1 writes samples every 10k steps; show run 0 at the same steps.
-        if int(name[5:13]) % 10_000 or all((out / f"{s}.wav").is_file() for s in texts):
+        json.dump({p["id"]: p["text"] for p in probes}, handle)
+    for step, name in drive_steps(DRIVE_RUN0, "step-*.pt", "step-").items():
+        out = audio / "run0" / f"step-{step:08d}"
+        if done(out, probes):
             continue
         checkpoint = cache / "run0" / name
         rclone("copyto", f"{DRIVE_RUN0}/{name}", str(checkpoint))
@@ -373,49 +435,105 @@ def render_run0(site, cache, root, texts):
     os.unlink(handle.name)
 
 
-def pull_metrics(cache):
-    """Copy each run's metrics.jsonl from Drive. If a copy fails (the sync can
-    replace the file just then), keep the copy from the last build."""
+def reduce_metrics(rows, bin_steps=BIN, keys=tuple(k for k, _, _ in SERIES)):
+    """The rows of listen/metrics: only the chart keys. A train series is averaged over
+    bins of `bin_steps` steps (the row has the last step of the bin); validation rows stay
+    as they are. One row for each step, in step order."""
+    train = {key for key, _, is_train in SERIES if is_train}
+    bins, out = {}, {}
+    for key, points in read_metrics_rows(rows, keys).items():
+        for step, value in points:
+            if key in train:
+                end = -(-step // bin_steps) * bin_steps
+                bins.setdefault((end, key), []).append(value)
+            else:
+                out.setdefault(step, {})[key] = value
+    for (end, key), values in bins.items():
+        out.setdefault(end, {})[key] = round(sum(values) / len(values), 6)
+    return [{"step": step, **dict(sorted(out[step].items()))} for step in sorted(out)]
+
+
+def read_metrics_rows(rows, keys):
+    series = {key: {} for key in keys}
+    for row in rows:
+        step = row.get("step")
+        if not isinstance(step, int) or "event" in row:
+            continue
+        for key in keys:
+            value = row.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                series[key][step] = float(value)
+    return {key: sorted(points.items()) for key, points in series.items() if points}
+
+
+def pull_metrics(metrics, cache):
+    """Copy each run's metrics.jsonl from Drive, and write its chart rows into
+    listen/metrics/<run>.jsonl. The steps that are only in the old file stay."""
     for run, remote in (("run0", DRIVE_RUN0), ("run1", DRIVE_RUN1)):
-        target = cache / "metrics" / f"{run}.jsonl"
-        done = subprocess.run(["rclone", "copyto", f"{remote}/metrics.jsonl", str(target)], capture_output=True)
-        if done.returncode:
-            print(f"Could not copy the metrics of {run}; using the last copy", file=sys.stderr)
+        source = cache / "metrics" / f"{run}.jsonl"
+        copied = subprocess.run(["rclone", "copyto", f"{remote}/metrics.jsonl", str(source)], capture_output=True)
+        if copied.returncode or not source.is_file():
+            print(f"Could not copy the metrics of {run} from Drive; listen/ keeps its rows", file=sys.stderr)
+            continue
+        target = metrics / f"{run}.jsonl"
+        old = {row["step"]: row for row in jsonl(target)} if target.is_file() else {}
+        new = {row["step"]: row for row in reduce_metrics(jsonl(source))}
+        merged = [{**old.get(step, {}), **new.get(step, {})} for step in sorted(old.keys() | new.keys())]
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in merged))
 
 
-def write_site(site, texts, metrics_dir=None):
-    manifest = scan(site, list(texts))
-    manifest["sentences"] = [{"id": s, "text": t} for s, t in texts.items()]
+def jsonl(path):
+    rows = []
+    for line in Path(path).read_text().splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            pass  # a line cut by a copy during the write
+    return rows
+
+
+def write_site(site, listen=LISTEN):
+    """The page from listen/ only: index.html, manifest.json and a copy of the audio."""
+    listen, site = Path(listen), Path(site)
+    probes = load_probes(listen)
+    manifest = scan(listen / "audio", [p["id"] for p in probes])
+    manifest["probes"] = probes
     metrics = {}
-    for run in RUNS if metrics_dir else ():
-        path = Path(metrics_dir) / f"{run}.jsonl"
+    for run in RUNS:
+        path = listen / "metrics" / f"{run}.jsonl"
         if path.is_file():
             metrics[run] = read_metrics(path)
+    site.mkdir(parents=True, exist_ok=True)
+    if (listen / "audio").is_dir():
+        shutil.copytree(listen / "audio", site / "audio", dirs_exist_ok=True)
     (site / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    (site / "index.html").write_text(page(manifest, texts, charts(metrics)))
+    (site / "index.html").write_text(page(manifest, probes, charts(metrics)))
     return manifest
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["build"])
-    parser.add_argument("--root", type=Path, default=Path.cwd(), help="the aula-voice checkout with data/ and runs/")
+    parser.add_argument("command", choices=["pull", "site", "build"])
+    parser.add_argument("--root", type=Path, default=Path.cwd(),
+                        help="the aula-voice checkout with data/ (Kokoro, aula, tiny-voca) and runs/")
+    parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
     parser.add_argument("--site", type=Path, help="default: ROOT/runs/listen/site")
-    parser.add_argument("--no-pull", action="store_true", help="only write the page from the files there are")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     site = (args.site or root / "runs/listen/site").resolve()
-    cache = site.parent / "cache"
-    site.mkdir(parents=True, exist_ok=True)
-    texts = read_texts(root / "data/texts/train.jsonl")
-    if not args.no_pull:
-        pull_run1(site, cache)
-        render_run0(site, cache, root, texts)
-        pull_metrics(cache)
-    manifest = write_site(site, texts, cache / "metrics")
-    for run in manifest["runs"]:
-        print(f'{run["run"]}: steps {[s["step"] for s in run["steps"]]}', file=sys.stderr)
-    print(f"Wrote {site / 'index.html'}", file=sys.stderr)
+    if args.command in ("pull", "build"):
+        os.nice(19)
+        cache = root / "runs/listen/cache"
+        probes = load_probes(args.listen)
+        render_kokoro_and_run1(args.listen / "audio", cache, root, probes)
+        render_run0(args.listen / "audio", cache, root, probes)
+        pull_metrics(args.listen / "metrics", cache)
+    if args.command in ("site", "build"):
+        manifest = write_site(site, args.listen)
+        for run in manifest["runs"]:
+            print(f'{run["run"]}: steps {[s["step"] for s in run["steps"]]}', file=sys.stderr)
+        print(f"Wrote {site / 'index.html'}", file=sys.stderr)
 
 
 if __name__ == "__main__":
