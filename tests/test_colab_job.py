@@ -3,12 +3,15 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 import pytest
+
+from aula_voice.data.pack import pack
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("colab_job", ROOT / "scripts" / "colab_job.py")
@@ -256,6 +259,10 @@ FAKE_RCLONE = """#!/bin/bash
 # rclone copy between folders; the remote "drive:" is the folder DRIVE.
 echo "rclone $*" >>"$DRIVE.log"
 cmd=$1; src=${2/drive:/$DRIVE/}; dst=${3/drive:/$DRIVE/}; shift 3
+if [ "$cmd" = copyto ]; then
+  if [ ! -f "$src" ]; then echo "ERROR : error reading source root directory: directory not found" >&2; exit 3; fi
+  mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; exit $?
+fi
 [ "$cmd" = copy ] || exit 0
 if [ ! -d "$src" ]; then echo "ERROR : error reading source root directory: directory not found" >&2; exit 3; fi
 mkdir -p "$dst"
@@ -289,10 +296,13 @@ def test_task_runs_copies_and_resumes(tmp_path, monkeypatch):
     """The task script on this machine: VM paths in tmp_path, a folder as the Drive remote."""
     env = vm(tmp_path, monkeypatch)
     drive = tmp_path / "drive"
-    shard = drive / "data" / "sets" / "s" / "shards" / "0"
-    shard.mkdir(parents=True)
-    (shard / "audio.npy").write_text("pcm")
-    (shard / "done.json").write_text("{}")
+    built = tmp_path / "built"
+    (built / "shards" / "0").mkdir(parents=True)
+    (built / "shards" / "0" / "audio.npy").write_text("pcm")
+    (built / "shards" / "0" / "done.json").write_text("{}")
+    (built / "manifest.json").write_text('{"complete": true}')
+    (drive / "data" / "sets").mkdir(parents=True)
+    pack(built, drive / "data" / "sets" / "s.tar")
     root = tmp_path / "vm"
     job = cj.Job("j", "av-j", None, "main", root=str(root), remote="drive:")
     # The command reads the data, writes a checkpoint and a half shard (no done.json yet), exits 3.
@@ -321,6 +331,37 @@ def test_task_runs_copies_and_resumes(tmp_path, monkeypatch):
     assert "step-1" in (root2 / "logs" / "run1" / "log.txt").read_text()
 
 
+def test_pull_unpacks_a_set_tar(tmp_path, monkeypatch):
+    """A set comes down only as its tar; no tar or a wrong SHA-256 stops the pull."""
+    env = vm(tmp_path, monkeypatch)
+    built = tmp_path / "built"
+    (built / "shards" / "0").mkdir(parents=True)
+    (built / "shards" / "0" / "audio.npy").write_text("pcm")
+    (built / "manifest.json").write_text('{"complete": true}')
+    (tmp_path / "drive" / "data").mkdir(parents=True)
+    t = cj.Task("run1", "cat $AULA_ROOT/data/s/shards/0/audio.npy", pull=["data/s"], every=3600)
+    # The set folder alone on Drive (no tar): the job stops.
+    shutil.copytree(built, tmp_path / "drive" / "data" / "s")
+    job = cj.Job("j", "av-j", None, "main", root=str(tmp_path / "vm0"), remote="drive:")
+    subprocess.run(["bash", "-c", cj.task_script(job, t)], timeout=60, env=env)
+    assert (tmp_path / "jobs" / "j" / "run1" / "exit_code").read_text().strip() == "90"
+    assert "data/s.tar or data/s.tar.sha256 is not on Drive" in (tmp_path / "vm0" / "logs" / "run1" / "log.txt").read_text()
+    assert not (tmp_path / "vm0" / "data" / "s").exists()
+    # With the tar.
+    pack(built, tmp_path / "drive" / "data" / "s.tar")
+    job = cj.Job("j", "av-j", None, "main", root=str(tmp_path / "vm"), remote="drive:")
+    subprocess.run(["bash", "-c", cj.task_script(job, t)], check=True, timeout=60, env=env)
+    assert "pcm" in (tmp_path / "vm" / "logs" / "run1" / "log.txt").read_text()
+    assert sorted(p.name for p in (tmp_path / "vm" / "data").iterdir()) == ["s"]
+    # A tar with another SHA-256.
+    (tmp_path / "drive" / "data" / "s.tar.sha256").write_text("0" * 64 + "  s.tar\n")
+    job = cj.Job("j", "av-j", None, "main", root=str(tmp_path / "vm2"), remote="drive:")
+    subprocess.run(["bash", "-c", cj.task_script(job, t)], timeout=60, env=env)
+    assert (tmp_path / "jobs" / "j" / "run1" / "exit_code").read_text().strip() == "90"
+    assert not (tmp_path / "vm2" / "data" / "s").exists()
+    assert "the SHA-256 of data/s.tar is wrong" in (tmp_path / "vm2" / "logs" / "run1" / "log.txt").read_text()
+
+
 def test_done_markers_go_up_last(tmp_path, monkeypatch):
     """A shard that gets its done.json during an upload: its done.json waits for the next upload."""
     env = vm(tmp_path, monkeypatch)
@@ -332,12 +373,18 @@ def test_done_markers_go_up_last(tmp_path, monkeypatch):
     (shard / "audio.npy").write_text("pcm")
     (shard / "done.json").write_text("{}")
     (shard / "rows.jsonl.tmp").write_text("half")
+    (tmp_path / "vm" / "data" / "sets" / "s.tar").write_text("tar")
+    (tmp_path / "vm" / "data" / "sets" / "s.tar.sha256").write_text("x  s.tar\n")
     subprocess.run(["bash", "-c", script], check=True, timeout=60, env=env)
     log = (tmp_path / "drive.log").read_text().splitlines()
     copies = [line for line in log if "data/sets/s" in line and line.startswith("rclone copy " + str(tmp_path / "vm"))]
     assert "--exclude done.json" in copies[0] and "--files-from" in copies[1]
     up = tmp_path / "drive" / "data" / "sets" / "s" / "shards" / "0"
     assert (up / "done.json").exists() and (up / "audio.npy").exists() and not (up / "rows.jsonl.tmp").exists()
+    # The tar of a finished set goes up next to the set, its SHA-256 after it.
+    assert (tmp_path / "drive" / "data" / "sets" / "s.tar").read_text() == "tar"
+    tars = [line for line in log if line.startswith("rclone copyto")]
+    assert tars[0].endswith("data/sets/s.tar") and tars[1].endswith("data/sets/s.tar.sha256")
 
 
 def test_task_stops_on_term_and_copies_up(tmp_path, monkeypatch):

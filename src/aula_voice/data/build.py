@@ -34,7 +34,9 @@ A shard is a folder `shards/<k>` with:
     done.json       written last: the settings, the counts, the timings, the SHA-256 of each file
 
 The `.npy` files open with `numpy.load(..., mmap_mode="r")`. `manifest.json` in `out` lists the
-shards of the slice, with the counts and the throughput.
+shards of the slice, with the counts and the throughput. When the set is complete, the build also
+writes one plain tar of it next to `out` (`<out>.tar` and `<out>.tar.sha256`, see pack.py): jobs pull
+the tar, because Drive is slow with many small files.
 
 Each kept row has the SHA-256 of its text, of its ids and durations (`labels_sha256`), of its
 prosody and of its audio. Only the text and labels hashes are expected to be the same on every
@@ -66,6 +68,7 @@ import numpy as np
 from ..config import Config
 from .. import aula_text
 from . import pins
+from .pack import pack, tar_path
 from .screen import MAX_WER, NORMALIZATION, SHORT_WORDS, refused
 from .testset import TestSet, normalize
 
@@ -452,6 +455,9 @@ def ensure(
     manifest = write_manifest(out, shards, goal, made, testset, made_now)
     log(json.dumps({k: manifest[k] for k in ("hours", "complete", "shards", "made_now", "clips", "refused")}))
     log(source_report([d for _, _, d in shards]))
+    tar = tar_path(out)
+    if manifest["complete"] and (made_now or not Path(f"{tar}.sha256").exists()):
+        log(f"{tar}: sha256 {pack(out, tar)}")
     return manifest
 
 
