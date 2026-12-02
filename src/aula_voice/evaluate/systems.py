@@ -9,9 +9,11 @@ A system is given as `NAME=KIND[:PATH][:voice=N]`, or only `KIND`:
 - `student:PATH`: an ONNX export of the student (aula_voice.export: input_ids, voice, speed in). If the
   graph also has a `given_durations` input (the speed-check export), it gets Kokoro's durations.
 
-Each system is called as aula calls it: Kokoro and the student get Kokoro's phonemes and token ids,
-one call per cue (cut at sentence marks above 510 tokens), and the silence at both ends is cut
-(aula's `trimSpan`). tiny-voca gets one call per sentence, joined as aula joins them.
+Each system is called as aula calls it: Kokoro and the student get the token ids of aula's own text
+code (`aula tokens` at the pinned aula commit, aula_voice.aula_text): one call per batch of the cue,
+with aula's cut above 510 tokens (`splitPhonemes`). The silence at both ends of each batch is cut
+(aula's `trimSpan`), and the pause that the last mark of a batch calls for follows it (aula's
+`pauseAfter`). tiny-voca gets one call per sentence, joined as aula joins them.
 """
 
 import hashlib
@@ -26,13 +28,14 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from .. import aula_text
 from .cues import file_name, write_atomic
 
 SAMPLE_RATE = 24000
-KOKORO_MAX = 510
 KINDS = ("kokoro", "tiny-voca", "student")
-# The pause between two Kokoro batches of one cue (only for cues above 510 tokens).
-BATCH_PAUSE = 0.3
+# aula's `pauseAfter`: the silence after a batch (not the last) that ends with a sentence or a clause mark.
+SENTENCE_MARKS, CLAUSE_MARKS = ".!?…", ",;:"
+SENTENCE_PAUSE, CLAUSE_PAUSE = 0.25, 0.1
 PEAK = 0.99
 
 
@@ -113,23 +116,14 @@ def limited(audio: np.ndarray) -> np.ndarray:
     return audio * (PEAK / loudest) if loudest > PEAK else audio
 
 
-def kokoro_batches(phonemes: str) -> list[str]:
-    """Kokoro's phonemes of a cue in pieces of at most 510 tokens, cut after sentence or clause marks."""
-    from ..text import tokenize
-
-    if len(tokenize(phonemes)) <= KOKORO_MAX:
-        return [phonemes]
-    out, current = [], ""
-    for piece in re.split(r"(?<=[.!?;:,—…])\s+", phonemes):
-        joined = f"{current} {piece}" if current else piece
-        if current and len(tokenize(joined)) > KOKORO_MAX:
-            out.append(current)
-            joined = piece
-        current = joined
-    out.append(current)
-    if any(len(tokenize(b)) > KOKORO_MAX for b in out):
-        raise ValueError("a sentence has more than 510 tokens")
-    return out
+def pause_after(phonemes: str) -> float:
+    """aula's `pauseAfter`: seconds of silence after a batch that ends with these phonemes."""
+    last = phonemes.rstrip()[-1:]
+    if last and last in SENTENCE_MARKS:
+        return SENTENCE_PAUSE
+    if last and last in CLAUSE_MARKS:
+        return CLAUSE_PAUSE
+    return 0.0
 
 
 def session(path: Path):
@@ -142,20 +136,31 @@ def session(path: Path):
 
 class KokoroLabels:
     """Kokoro's phonemes, token ids (no pads) and durations (Kokoro frames, with pads) for each
-    batch of a cue. The durations are made only when they are asked for (they need a Kokoro run)."""
+    batch of a cue, as aula makes them (`aula tokens`). The durations are made only when they are
+    asked for (they need a Kokoro run). The cache holds the aula commit: another pin empties it."""
 
-    def __init__(self, kokoro_dir: Path, cache: Path):
+    def __init__(self, kokoro_dir: Path, cache: Path, text_dir: Path = aula_text.DEFAULT_ROOT):
         self.kokoro_dir = kokoro_dir
         self.cache_path = cache
-        self.cache = json.loads(cache.read_text()) if cache.exists() else {}
+        self.text_dir = text_dir
+        saved = json.loads(cache.read_text()) if cache.exists() else {}
+        self.cache = saved.get("cues", {}) if saved.get("aula") == aula_text.AULA_COMMIT else {}
         self._kokoro = None
 
-    def batches(self, cue: dict) -> list[dict]:
-        from ..text import phonemize, tokenize
+    def prepare(self, cues: list[dict]):
+        """Get the batches of the cues that are not in the cache: one call of `aula tokens`."""
+        missing = [c for c in cues if c["id"] not in self.cache]
+        if not missing:
+            return
+        found = aula_text.token_batches([c["text"] for c in missing], aula_text.checkout(self.text_dir))
+        for cue, batches in zip(missing, found):
+            if not batches:
+                raise ValueError(f"cue {cue['id']} has no phonemes")
+            self.cache[cue["id"]] = batches
+        self.save()
 
-        if cue["id"] not in self.cache:
-            phonemes = phonemize(cue["text"])
-            self.cache[cue["id"]] = [{"phonemes": b, "ids": tokenize(b)} for b in kokoro_batches(phonemes)]
+    def batches(self, cue: dict) -> list[dict]:
+        self.prepare([cue])
         return self.cache[cue["id"]]
 
     def kokoro(self):
@@ -174,7 +179,7 @@ class KokoroLabels:
         return [b["durations"] for b in batches]
 
     def save(self):
-        write_atomic(self.cache_path, json.dumps(self.cache, ensure_ascii=False))
+        write_atomic(self.cache_path, json.dumps({"aula": aula_text.AULA_COMMIT, "cues": self.cache}, ensure_ascii=False))
 
 
 class TinyVocaFrontend:
@@ -239,7 +244,7 @@ class Synthesizer:
             head, tail = trim_span(audio)
             pieces.append(audio[head:tail])
             if number < len(batches) - 1:
-                pieces.append(np.zeros(int(BATCH_PAUSE * SAMPLE_RATE), np.float32))
+                pieces.append(np.zeros(int(pause_after(batch["phonemes"]) * SAMPLE_RATE), np.float32))
         return np.concatenate(pieces).astype(np.float32)
 
     def tiny_voca(self, calls: list[dict]) -> np.ndarray:
@@ -270,9 +275,11 @@ def synthesize(system: System, cues: list[dict], folder: Path, labels: KokoroLab
     model_sha = file_sha256(synthesizer.path)
     index_path = folder / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
-    if index.get("model_sha256") != model_sha or index.get("spec") != system.spec:
+    # tiny-voca has its own front end: aula's pin does not change its audio.
+    text = aula_text.AULA_COMMIT if system.kind != "tiny-voca" else None
+    if index.get("model_sha256") != model_sha or index.get("spec") != system.spec or index.get("aula") != text:
         index = {"spec": system.spec, "model_sha256": model_sha, "model_bytes": synthesizer.path.stat().st_size,
-                 "cues": {}}
+                 "aula": text, "cues": {}}
     for number, cue in enumerate(cues):
         wav = folder / f"{file_name(cue['id'])}.wav"
         if cue["id"] in index["cues"] and wav.exists():
