@@ -15,7 +15,7 @@ export function linear(x: usize, rows: i32, n: i32, w: usize, b: usize, m: i32, 
   let j = 0;
   for (; j + 8 <= m; j += 8) {
     const o = <usize>j << 2;
-    const b0 = b ? v128.load(b + o) : ZERO;
+    const b0 = b ? v128.load(b + o, 0) : ZERO;
     const b1 = b ? v128.load(b + o, 16) : ZERO;
     let r = 0;
     for (; r + 4 <= rows; r += 4) {
@@ -29,44 +29,60 @@ export function linear(x: usize, rows: i32, n: i32, w: usize, b: usize, m: i32, 
       const y3 = y2 + ys;
       let a00 = b0, a01 = b1, a10 = b0, a11 = b1, a20 = b0, a21 = b1, a30 = b0, a31 = b1;
       if (add) {
-        a00 = f32x4.add(a00, v128.load(y0)); a01 = f32x4.add(a01, v128.load(y0, 16));
-        a10 = f32x4.add(a10, v128.load(y1)); a11 = f32x4.add(a11, v128.load(y1, 16));
-        a20 = f32x4.add(a20, v128.load(y2)); a21 = f32x4.add(a21, v128.load(y2, 16));
-        a30 = f32x4.add(a30, v128.load(y3)); a31 = f32x4.add(a31, v128.load(y3, 16));
+        a00 = f32x4.add(a00, v128.load(y0, 0));
+        a01 = f32x4.add(a01, v128.load(y0, 16));
+        a10 = f32x4.add(a10, v128.load(y1, 0));
+        a11 = f32x4.add(a11, v128.load(y1, 16));
+        a20 = f32x4.add(a20, v128.load(y2, 0));
+        a21 = f32x4.add(a21, v128.load(y2, 16));
+        a30 = f32x4.add(a30, v128.load(y3, 0));
+        a31 = f32x4.add(a31, v128.load(y3, 16));
       }
       let wp = w + o;
       for (let k = 0; k < n; k++) {
-        const w0 = v128.load(wp);
+        const w0 = v128.load(wp, 0);
         const w1 = v128.load(wp, 16);
         const k4 = <usize>k << 2;
-        let s = f32x4.splat(load<f32>(x0 + k4));
-        a00 = f32x4.add(a00, f32x4.mul(s, w0)); a01 = f32x4.add(a01, f32x4.mul(s, w1));
-        s = f32x4.splat(load<f32>(x1 + k4));
-        a10 = f32x4.add(a10, f32x4.mul(s, w0)); a11 = f32x4.add(a11, f32x4.mul(s, w1));
-        s = f32x4.splat(load<f32>(x2 + k4));
-        a20 = f32x4.add(a20, f32x4.mul(s, w0)); a21 = f32x4.add(a21, f32x4.mul(s, w1));
-        s = f32x4.splat(load<f32>(x3 + k4));
-        a30 = f32x4.add(a30, f32x4.mul(s, w0)); a31 = f32x4.add(a31, f32x4.mul(s, w1));
+        let s = v128.load32_splat(x0 + k4);
+        a00 = f32x4.add(a00, f32x4.mul(s, w0));
+        a01 = f32x4.add(a01, f32x4.mul(s, w1));
+        s = v128.load32_splat(x1 + k4);
+        a10 = f32x4.add(a10, f32x4.mul(s, w0));
+        a11 = f32x4.add(a11, f32x4.mul(s, w1));
+        s = v128.load32_splat(x2 + k4);
+        a20 = f32x4.add(a20, f32x4.mul(s, w0));
+        a21 = f32x4.add(a21, f32x4.mul(s, w1));
+        s = v128.load32_splat(x3 + k4);
+        a30 = f32x4.add(a30, f32x4.mul(s, w0));
+        a31 = f32x4.add(a31, f32x4.mul(s, w1));
         wp += ys;
       }
-      v128.store(y0, a00); v128.store(y0, a01, 16);
-      v128.store(y1, a10); v128.store(y1, a11, 16);
-      v128.store(y2, a20); v128.store(y2, a21, 16);
-      v128.store(y3, a30); v128.store(y3, a31, 16);
+      v128.store(y0, a00, 0);
+      v128.store(y0, a01, 16);
+      v128.store(y1, a10, 0);
+      v128.store(y1, a11, 16);
+      v128.store(y2, a20, 0);
+      v128.store(y2, a21, 16);
+      v128.store(y3, a30, 0);
+      v128.store(y3, a31, 16);
     }
     for (; r < rows; r++) {
       const x0 = x + <usize>r * xs;
       const y0 = y + <usize>r * ys + o;
-      let a00 = b0, a01 = b1;
-      if (add) { a00 = f32x4.add(a00, v128.load(y0)); a01 = f32x4.add(a01, v128.load(y0, 16)); }
+      let a0 = b0, a1 = b1;
+      if (add) {
+        a0 = f32x4.add(a0, v128.load(y0, 0));
+        a1 = f32x4.add(a1, v128.load(y0, 16));
+      }
       let wp = w + o;
       for (let k = 0; k < n; k++) {
-        const s = f32x4.splat(load<f32>(x0 + (<usize>k << 2)));
-        a00 = f32x4.add(a00, f32x4.mul(s, v128.load(wp)));
-        a01 = f32x4.add(a01, f32x4.mul(s, v128.load(wp, 16)));
+        const s = v128.load32_splat(x0 + (<usize>k << 2));
+        a0 = f32x4.add(a0, f32x4.mul(s, v128.load(wp, 0)));
+        a1 = f32x4.add(a1, f32x4.mul(s, v128.load(wp, 16)));
         wp += ys;
       }
-      v128.store(y0, a00); v128.store(y0, a01, 16);
+      v128.store(y0, a0, 0);
+      v128.store(y0, a1, 16);
     }
   }
   for (; j + 4 <= m; j += 4) {
@@ -201,75 +217,81 @@ function rotate(qkv: usize, rows: i32, table: usize): void {
   }
 }
 
-/** Self-attention of all heads: qkv [rows, 3 * CHANNELS] (q and k rotated) to y [rows, CHANNELS].
- * `keys` [WIDTH, rows] and `scores` [rows] are work space. */
-function attend(qkv: usize, rows: i32, y: usize, keys: usize, scores: usize): void {
-  const stride = <usize>(3 * CHANNELS) << 2;
-  const scale: f32 = 1 / Mathf.sqrt(<f32>WIDTH);
+/** Rows of queries done at once: their scores [QUERIES, rows] stay small. */
+const QUERIES = 64;
+
+/** Work space of `attend` for `rows` positions. */
+export function attentionWork(rows: i32): usize {
   const padded = (rows + 3) & ~3;
+  return scratch(2 * rows * WIDTH + 2 * WIDTH * padded + QUERIES * padded);
+}
+
+/** Self-attention of all heads: qkv [rows, 3 * CHANNELS] (q and k rotated) to y [rows, CHANNELS].
+ * For each head: scores = (q / sqrt(WIDTH)) k^T, a softmax over the keys, then the weighted sum of the
+ * values, both products by `linear`, for QUERIES rows of queries at a time. */
+function attend(qkv: usize, rows: i32, y: usize, work: usize): void {
+  const stride = <usize>(3 * CHANNELS) << 2;
+  const padded = (rows + 3) & ~3;
+  const queries = work;                                        // [rows, WIDTH]
+  const out = queries + (<usize>(rows * WIDTH) << 2);          // [rows, WIDTH]
+  const keys = out + (<usize>(rows * WIDTH) << 2);             // [WIDTH, padded]
+  const values = keys + (<usize>(WIDTH * padded) << 2);        // [padded, WIDTH]
+  const scores = values + (<usize>(WIDTH * padded) << 2);      // [QUERIES, padded]
+  const scale = f32x4.splat(<f32>1 / Mathf.sqrt(<f32>WIDTH));
+  memory.fill(values + (<usize>(rows * WIDTH) << 2), 0, <usize>((padded - rows) * WIDTH) << 2);
   for (let h = 0; h < HEADS; h++) {
-    // The keys of this head, transposed, so the scores of four keys come from one vector product.
-    for (let d = 0; d < WIDTH; d++) {
-      const column = qkv + (<usize>(CHANNELS + h * WIDTH + d) << 2);
-      const out = keys + (<usize>(d * padded) << 2);
-      for (let t = 0; t < rows; t++) store<f32>(out + (<usize>t << 2), load<f32>(column + <usize>t * stride));
-      for (let t = rows; t < padded; t++) store<f32>(out + (<usize>t << 2), 0);
-    }
+    const head = <usize>(h * WIDTH) << 2;
     for (let t = 0; t < rows; t++) {
-      const q = qkv + <usize>t * stride + (<usize>(h * WIDTH) << 2);
-      for (let j = 0; j < padded; j += 4) v128.store(scores + (<usize>j << 2), ZERO);
-      for (let d = 0; d < WIDTH; d++) {
-        const s = f32x4.splat(load<f32>(q + (<usize>d << 2)) * scale);
-        const kd = keys + (<usize>(d * padded) << 2);
-        for (let j = 0; j < padded; j += 4) {
-          const at = scores + (<usize>j << 2);
-          v128.store(at, f32x4.add(v128.load(at), f32x4.mul(s, v128.load(kd + (<usize>j << 2)))));
-        }
-      }
-      // Softmax over the real keys.
-      let top = f32x4.splat(-Infinity);
-      let j = 0;
-      for (; j + 4 <= rows; j += 4) top = f32x4.max(top, v128.load(scores + (<usize>j << 2)));
-      let largest = max4(top);
-      for (; j < rows; j++) largest = max(largest, load<f32>(scores + (<usize>j << 2)));
-      const shift = f32x4.splat(largest);
-      let total = ZERO;
-      for (j = 0; j + 4 <= rows; j += 4) {
-        const at = scores + (<usize>j << 2);
-        const e = exp4(f32x4.sub(v128.load(at), shift));
-        v128.store(at, e);
-        total = f32x4.add(total, e);
-      }
-      let sum = sum4(total);
-      for (; j < rows; j++) {
-        const at = scores + (<usize>j << 2);
-        const e = f32x4.extract_lane(exp4(f32x4.splat(load<f32>(at) - largest)), 0);
-        store<f32>(at, e);
-        sum += e;
-      }
-      // The weighted sum of the values: 48 channels in 12 vectors, in two halves of 6.
-      const inverse: f32 = <f32>1 / sum;
-      const out = y + (<usize>(t * CHANNELS + h * WIDTH) << 2);
-      for (let half = 0; half < 2; half++) {
-        const v = qkv + (<usize>(2 * CHANNELS + h * WIDTH + half * 24) << 2);
-        let a0 = ZERO, a1 = ZERO, a2 = ZERO, a3 = ZERO, a4 = ZERO, a5 = ZERO;
-        for (let k = 0; k < rows; k++) {
-          const p = f32x4.splat(load<f32>(scores + (<usize>k << 2)));
-          const vk = v + <usize>k * stride;
-          a0 = f32x4.add(a0, f32x4.mul(p, v128.load(vk)));
-          a1 = f32x4.add(a1, f32x4.mul(p, v128.load(vk, 16)));
-          a2 = f32x4.add(a2, f32x4.mul(p, v128.load(vk, 32)));
-          a3 = f32x4.add(a3, f32x4.mul(p, v128.load(vk, 48)));
-          a4 = f32x4.add(a4, f32x4.mul(p, v128.load(vk, 64)));
-          a5 = f32x4.add(a5, f32x4.mul(p, v128.load(vk, 80)));
-        }
-        const s = f32x4.splat(inverse);
-        const o = out + <usize>(half * 96);
-        v128.store(o, f32x4.mul(a0, s)); v128.store(o, f32x4.mul(a1, s), 16);
-        v128.store(o, f32x4.mul(a2, s), 32); v128.store(o, f32x4.mul(a3, s), 48);
-        v128.store(o, f32x4.mul(a4, s), 64); v128.store(o, f32x4.mul(a5, s), 80);
+      const row = qkv + <usize>t * stride + head;
+      const q = queries + (<usize>(t * WIDTH) << 2);
+      const v = values + (<usize>(t * WIDTH) << 2);
+      for (let d = 0; d < WIDTH; d += 4) {
+        const o = <usize>d << 2;
+        v128.store(q + o, f32x4.mul(v128.load(row + o), scale));
+        v128.store(v + o, v128.load(row + o, 2 * CHANNELS * 4));
       }
     }
+    for (let d = 0; d < WIDTH; d++) {
+      const column = qkv + (<usize>(CHANNELS + d) << 2) + head;
+      const k = keys + (<usize>(d * padded) << 2);
+      for (let t = 0; t < rows; t++) store<f32>(k + (<usize>t << 2), load<f32>(column + <usize>t * stride));
+      for (let t = rows; t < padded; t++) store<f32>(k + (<usize>t << 2), 0);
+    }
+    for (let first = 0; first < rows; first += QUERIES) {
+      const count = min(QUERIES, rows - first);
+      linear(queries + (<usize>(first * WIDTH) << 2), count, WIDTH, keys, 0, padded, scores, false);
+      for (let i = 0; i < count; i++) {
+        const s = scores + (<usize>(i * padded) << 2);
+        let top = f32x4.splat(-Infinity);
+        let j = 0;
+        for (; j + 4 <= rows; j += 4) top = f32x4.max(top, v128.load(s + (<usize>j << 2)));
+        let largest = max4(top);
+        for (; j < rows; j++) largest = max(largest, load<f32>(s + (<usize>j << 2)));
+        const shift = f32x4.splat(largest);
+        let total = ZERO;
+        for (j = 0; j + 4 <= rows; j += 4) {
+          const at = s + (<usize>j << 2);
+          const e = exp4(f32x4.sub(v128.load(at), shift));
+          v128.store(at, e);
+          total = f32x4.add(total, e);
+        }
+        let sum = sum4(total);
+        for (; j < rows; j++) {
+          const at = s + (<usize>j << 2);
+          const e = f32x4.extract_lane(exp4(f32x4.splat(load<f32>(at) - largest)), 0);
+          store<f32>(at, e);
+          sum += e;
+        }
+        for (; j < padded; j++) store<f32>(s + (<usize>j << 2), 0);
+        const inverse = f32x4.splat(<f32>1 / sum);
+        for (j = 0; j < padded; j += 4) {
+          const at = s + (<usize>j << 2);
+          v128.store(at, f32x4.mul(v128.load(at), inverse));
+        }
+      }
+      linear(scores, count, padded, values, 0, WIDTH, out + (<usize>(first * WIDTH) << 2), false);
+    }
+    for (let t = 0; t < rows; t++) memory.copy(y + (<usize>(t * CHANNELS) << 2) + head, out + (<usize>(t * WIDTH) << 2), WIDTH << 2);
   }
 }
 
@@ -295,16 +317,14 @@ export function stack(table: usize, first: i32, layers: i32, x: usize, rows: i32
   const h = scratch(rows * CHANNELS);
   const qkv = scratch(rows * 3 * CHANNELS);
   const inner = scratch(rows * FEEDFORWARD);
-  const padded = (rows + 3) & ~3;
-  const keys = scratch(WIDTH * padded);
-  const scores = scratch(padded);
+  const work = attentionWork(rows);
   for (let l = 0; l < layers; l++) {
     const t = first + l * BLOCK_TENSORS;
     // x = x + out(attention(norm1(x)))
     layerNorm(x, rows, CHANNELS, weight(table, t + NORM1_W), weight(table, t + NORM1_B), h);
     linear(h, rows, CHANNELS, weight(table, t + QKV_W), weight(table, t + QKV_B), 3 * CHANNELS, qkv, false);
     rotate(qkv, rows, rotary);
-    attend(qkv, rows, h, keys, scores);
+    attend(qkv, rows, h, work);
     linear(h, rows, CHANNELS, weight(table, t + OUT_W), weight(table, t + OUT_B), CHANNELS, x, true);
     // x = x + project(gelu(expand(depthwise(norm2(x)))))
     layerNorm(x, rows, CHANNELS, weight(table, t + NORM2_W), weight(table, t + NORM2_B), qkv);
