@@ -1,6 +1,7 @@
 """The parts of the training text list (scripts/training_texts.py) that need no download."""
 
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -8,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from text_templates import templates  # noqa: E402
 from training_texts import (  # noqa: E402
+    EXAMPLES_STYLE,
     HEADING_COUNT,
     MAX_SECONDS,
     MIN_SECONDS,
@@ -61,3 +63,9 @@ def test_the_prose_file_has_no_markdown():
     lines = [line for line in PROSE.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
     assert len(lines) > 5000
     assert not any(c in line for line in lines for c in "`*|<>{}\\")
+
+
+def test_the_examples_style_file_is_spoken_text():
+    lines = [line for line in EXAMPLES_STYLE.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    assert len(lines) > 1000
+    assert all(re.fullmatch(r"[A-Za-z ,.?!;:'\-]+", line) for line in lines)
