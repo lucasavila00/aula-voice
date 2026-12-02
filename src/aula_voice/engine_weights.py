@@ -1,4 +1,4 @@
-"""The weight file of the WebAssembly engine (packages/engine), made from an ONNX export.
+"""The weight file of the inference engine (in the aula repository), made from an ONNX export.
 
     uv run python -m aula_voice.engine_weights model.onnx model.avw [--fp16] [--noise-input noisy.onnx]
 
@@ -10,7 +10,7 @@ The file:
     The header: {"kind", "dtype": "f32" | "f16", "config": {...}, "tensors": [[name, shape], ...]}.
     Each tensor is little-endian, in the order of the header, padded with zeros to 16 bytes.
 
-The order of the tensors is the order in which the engine reads them (packages/engine/assembly). The
+The order of the tensors is the order in which the engine reads them. The
 layouts are those of the engine's kernels:
     linear weights  [in, out]           (as the ONNX MatMul)
     convolutions    [kernel, in, out]   (a depthwise convolution: [kernel, channels])
