@@ -72,7 +72,12 @@ for (const [c, cue] of cues.entries()) {
         noise: (frames) => (noise = gaussian(frames * engine.hop, 1000 * c + s)) });
       const out = await session.run({ tokens: i64(sentence.ids), stress: i64(sentence.stress), voice: new ort.Tensor("int64",
         BigInt64Array.of(1n), [1]), speed: f32(1), pitch_shift: f32(0), pitch_range: f32(1),
-        noise: new ort.Tensor("float32", noise, [1, noise.length]) });
+        noise: new ort.Tensor("float32", noise, [1, noise.length]) }).catch(() => null);
+      if (!out) {
+        // The graph needs noise of its own length: the total frames differ.
+        compare(c, s, sentence.ids.length, false, ours, new Float32Array(0), new BigInt64Array(0));
+        continue;
+      }
       compare(c, s, sentence.ids.length, false, ours, out.audio.data as Float32Array, out.durations.data as BigInt64Array);
     }
   } else {
@@ -89,8 +94,8 @@ for (const [c, cue] of cues.entries()) {
   }
 }
 const worst = Math.max(...rows.map((r) => r.maxError));
-const lowest = Math.min(...rows.map((r) => r.snr));
-console.log(`${rows.filter((r) => r.equal).length}/${rows.length} calls with equal durations; ` +
+const lowest = Math.min(...rows.filter((r) => r.equal).map((r) => r.snr));
+console.log(`${rows.filter((r) => r.equal).length}/${rows.length} calls with equal durations; (of those) ` +
   `largest error ${worst.toExponential(2)}; lowest SNR ${lowest.toFixed(1)} dB`);
 if (outPath) await writeFile(outPath, JSON.stringify({ kind: engine.kind, rows }, null, 1));
 process.exitCode = rows.every((r) => r.equal) ? 0 : 1;
