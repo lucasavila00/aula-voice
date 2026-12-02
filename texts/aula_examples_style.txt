@@ -1,5 +1,1385 @@
-# Narration in the style of aula's example videos (the cues of aula's `examples/`), for the training text.
-# Written for this repository by an LLM (Claude, Anthropic). A backup source for the templates and docs.
-# One cue (one paragraph of narration) per line. Lines that start with # name a chapter; the cues below a
-# chapter line are one topic, so adjacent lines can be joined into longer clips.
+# Narration in the style of aula's example videos (the cues of aula's examples/), for the training text.
+# Written for this repository by an LLM (Claude, Anthropic), in 6 batches: money and economics, computing,
+# mathematics, physics and engineering, life and earth sciences, society and media. The writers did not
+# read aula's projects/ (the test set). Numbers, units, dates, versions, code and file names and math are
+# written as the narrator says them, as aula's rule for say text asks.
+# One cue (one paragraph of narration) per line. A line that starts with # names a chapter: the cues
+# under it are one topic, so adjacent lines can be joined into longer clips.
 # License: Apache-2.0, as the rest of this repository.
+# Money and economics: Compound interest
+Picture a single coin on the left of the screen. It is one hundred pounds, put away in a savings account that pays five percent a year.
+After the first year, the bar grows by five pounds. Simple enough. The balance is now one hundred and five.
+In the second year, the interest is paid on the whole balance, not just the first hundred. So the bar grows by five pounds twenty-five, not five.
+That extra quarter is interest on interest. It looks tiny here. Watch what it does over time.
+After ten years, the balance is about one hundred and sixty-three pounds. After thirty, it is about four hundred and thirty-two.
+The formula behind the curve is P times one plus r, all to the power of n. P is the starting sum, r is the rate, and n counts the years.
+The line bends upwards because each year's growth is measured against a larger base. That bend is what compounding means.
+# Money and economics: The rule of seventy-two
+Here is a shortcut that bankers have used for centuries. To find how long money takes to double, divide seventy-two by the yearly rate.
+At six percent, seventy-two over six is twelve. So the balance doubles in about twelve years.
+At nine percent, it doubles in about eight. At three percent, it takes about twenty-four.
+Watch the two curves on the screen. The blue one grows at three percent, the orange one at nine. By year twenty-four, blue has doubled once, while orange has doubled three times.
+The rule is not exact. The true answer for six percent is eleven point nine years, but the error is small for ordinary rates.
+It works the other way too. If prices rise at four percent a year, the value of a pound halves in about eighteen years.
+# Money and economics: How a repayment mortgage works
+Picture a house that costs three hundred thousand pounds. The buyer puts down sixty thousand, and borrows the other two hundred and forty thousand.
+The loan runs for twenty-five years, at a fixed rate of four percent. The monthly payment comes to about one thousand two hundred and sixty-seven pounds.
+Each payment has two parts. The dark slice pays the interest for that month. The light slice pays back some of the loan itself.
+In the first month, interest takes about eight hundred pounds. Only around four hundred and sixty goes to reduce the debt.
+Now jump ahead fifteen years. The payment is the same, but the slices have swapped places. Most of it now cuts the balance.
+This happens because interest is charged on what is still owed. As the balance falls, the interest falls with it, and more of each payment is left for the loan.
+Over the full term, the buyer pays back about three hundred and eighty thousand pounds in total. A hundred and forty thousand of that is interest.
+# Money and economics: Fixed and variable rates
+Two neighbours take out the same loan on the same day. One fixes the rate for five years. The other takes a variable rate that follows the central bank.
+For the first year, the lines on the chart run side by side. Both pay about the same.
+Then the central bank raises its rate by two percentage points. The variable line jumps. The fixed line does not move at all.
+On a loan of two hundred thousand pounds, a rise of two points can add more than two hundred pounds to each monthly payment.
+But the risk works both ways. If rates fall instead, the borrower on the variable deal pays less, while the fixed payment stays put.
+A fixed rate is a kind of insurance. The borrower pays a small premium, often hidden in a slightly higher rate, to know the payment in advance.
+# Money and economics: Inflation and the price of bread
+Picture a loaf of bread on a shelf. In the year two thousand, it costs fifty pence.
+Each year, the price tag ticks up a little. Two percent one year, three the next, sometimes more.
+Twenty-four years later, the same loaf costs about one pound forty. Nothing about the bread has changed. The pound has changed.
+Inflation is a general rise in prices across the economy. One price going up is not inflation. Most prices going up together is.
+Statisticians track it with a basket of goods: bread, rent, petrol, haircuts, phone bills, hundreds of items in all. They price the basket every month.
+If the basket cost one thousand pounds last year and one thousand and thirty this year, inflation is three percent.
+# Money and economics: Real and nominal returns
+A saver earns four percent on her deposit. That is the nominal rate, the number printed on the statement.
+But in the same year, prices rose by six percent. Watch the two bars. The balance grew, but the basket grew faster.
+Her real return is roughly the nominal rate minus inflation. Four minus six gives minus two percent.
+She has more pounds than before. She can buy less with them.
+The exact formula is one plus the nominal rate, divided by one plus inflation, minus one. For small numbers, the simple subtraction is close enough.
+This is why economists keep asking whether a rate is real or nominal. A loan at ten percent sounds dear, but not if prices are rising at twelve.
+# Money and economics: The household budget
+Picture a monthly income of two thousand four hundred pounds, drawn as one long bar across the top.
+Below it, the spending comes in blocks. Rent takes the largest, at nine hundred. Food takes three hundred and fifty. Transport takes about one hundred and eighty.
+Then the smaller items: energy, phone, insurance, a gym membership. Each one is modest. Together they fill most of the gap.
+What is left at the end is about one hundred and twenty pounds. That is the margin.
+A common guide splits income into fifty, thirty and twenty: half for needs, three tenths for wants, and a fifth for savings. This household is far from it, mostly because of rent.
+Now raise the rent by ten percent. Ninety pounds a month disappears, and the margin shrinks to thirty.
+Small fixed costs matter more than they look. They come back every month, without anyone choosing them again.
+# Money and economics: A city's budget
+Now scale up. A city of two million people spends about four billion euros a year.
+The left side of the screen shows where the money comes from. Local property taxes bring in about a third. Grants from the national government bring in nearly half. Fees and charges cover the rest.
+The right side shows where it goes. Schools take the biggest share, then social care, then roads and public transport.
+Most of this spending is hard to change quickly. Teachers' salaries and care contracts run for years.
+So when a grant is cut by five percent, the city cannot simply spend five percent less on everything. It cuts where it can: libraries, parks, the opening hours of a swimming pool.
+That is why small changes at the top often show up as large changes in the most visible services.
+# Money and economics: How income tax bands work
+A common mistake is to think that moving into a higher band makes all of your income taxed at the higher rate. It does not.
+Picture a staircase. The first twelve thousand pounds of income sits on the bottom step, where the rate is zero.
+The next block, up to fifty thousand, is taxed at twenty percent. Anything above that is taxed at forty.
+Take someone who earns fifty-two thousand pounds. Only the top two thousand sits on the forty percent step.
+Their tax is twenty percent of thirty-eight thousand, plus forty percent of two thousand. That is seven thousand six hundred, plus eight hundred, so eight thousand four hundred pounds in total.
+Divide that by the full income, and the average rate is about sixteen percent. The marginal rate, on the next pound earned, is forty.
+Both numbers are true. They answer different questions.
+# Money and economics: Value added tax
+A furniture maker buys timber for one hundred pounds, plus twenty pounds of VAT.
+She turns it into a table and sells it to a shop for three hundred, plus sixty pounds of VAT. She pays the tax office the difference: sixty minus twenty, which is forty.
+The shop sells the table for five hundred, plus a hundred in VAT. It hands over a hundred minus sixty, so another forty.
+Watch the column on the right. Twenty, then forty, then forty. Together they make a hundred, which is exactly twenty percent of the final price.
+Each business pays tax only on the value it added. The full weight lands on the last buyer, the one who cannot claim it back.
+This design has a useful side effect. Every business wants a receipt from its supplier, so each link in the chain checks the one before it.
+# Money and economics: Exchange rates
+On the left is a pound. On the right, a pile of euros. Today, one pound buys about one euro fifteen.
+An exchange rate is just a price: the price of one currency in terms of another.
+Suppose the rate falls to one euro five. A British tourist in Lisbon now gets fewer euros for each pound. Her coffee feels dearer.
+But a German firm buying British machines now needs fewer euros for each pound of price. British exports look cheaper.
+The same move helps one group and hurts another. Exporters tend to welcome a weaker currency. Importers and travellers do not.
+The rate moves with trade, with interest rates, and with what investors expect next. Large flows of money can push it several percent in a single day.
+# Money and economics: Purchasing power parity
+Picture the same burger, sold in two countries. In one it costs five dollars. In the other it costs six hundred yen.
+If the market rate is one hundred and fifty yen to the dollar, the yen burger costs four dollars. It looks cheap.
+Purchasing power parity asks a simple question. What exchange rate would make the burger cost the same in both places?
+Here, six hundred divided by five gives one hundred and twenty yen to the dollar. By this measure, the yen is undervalued by about a fifth.
+One burger is a crude test, of course. Real comparisons use a broad basket, but the idea is the same.
+Economists use these adjusted rates to compare living standards. A salary that looks small at market rates may go much further at home.
+# Money and economics: What a share is
+Picture a small company cut into a thousand equal slices. Each slice is a share.
+Own ten slices, and you own one percent of the company. You get one percent of any dividend, and one percent of the votes.
+Suppose the company earns fifty thousand pounds this year and pays out half. Each share receives twenty-five pounds.
+The price of a share on the market is a different thing. It is what buyers think all the future payments are worth today.
+One common yardstick is the price to earnings ratio. A share that costs five hundred pounds, with earnings of twenty-five per share, has a ratio of twenty to one.
+A high ratio means buyers expect profits to grow. If that growth does not come, the price can fall a long way, even while the company stays profitable.
+# Money and economics: Bonds and their yields
+A bond is a loan you can sell. The government borrows one thousand pounds for ten years, and promises thirty pounds of interest every year.
+That thirty pounds is the coupon. On the price of one thousand, it gives a yield of three percent.
+Now new bonds start paying five percent. Nobody will pay a full thousand for the old one, with its weaker coupon.
+Its price drops, until the thirty pounds a year looks like a fair return again. Watch the see-saw on the screen. As the yield rises on one end, the price goes down on the other.
+This is the first rule of bonds. Prices and yields move in opposite directions.
+Longer bonds swing more. A bond with thirty years left can lose a fifth of its price after a rate rise that barely moves a two-year bond.
+# Money and economics: The yield curve
+Line up government bonds by how long they have left to run. On the left, three months. On the right, thirty years. Plot each yield as a dot.
+Usually the line slopes upwards. Lenders want more to tie up their money for longer.
+Sometimes the curve inverts. Short yields climb above long ones, and the line slopes down.
+That shape says investors expect rates to fall in future, often because they expect the economy to weaken.
+In the United States, an inverted curve has come before most recessions since the nineteen seventies. It has also given some false alarms.
+So the curve is a signal, not a forecast. It shows what the market expects, and the market can be wrong.
+# Money and economics: Diversification
+Here are two shops on one street. One sells umbrellas. The other sells ice cream.
+In a rainy year, the umbrella shop does well and the ice cream shop struggles. In a sunny year, the roles swap.
+Own only one of them, and your income swings with the weather. Own half of each, and the swings largely cancel.
+That is diversification. You give up the chance of the best year to avoid the worst one.
+It works best when the investments do not move together. Twenty shares in the same industry give much less protection than five in different ones.
+Watch the combined line. Its average is the same as either shop alone, but it is far smoother.
+# Money and economics: Index funds and fees
+An index fund does not try to pick winners. It simply buys every share in a list, such as the hundred largest companies, in proportion to their size.
+Because no one is paid to choose, the fee is low. Often nought point one percent a year, sometimes less.
+An actively managed fund might charge one point five percent. That gap sounds small.
+Picture two investors who each put in ten thousand pounds, earning six percent a year before fees, for forty years.
+The low-fee investor ends with about ninety-nine thousand pounds. The high-fee one ends with about fifty-eight thousand.
+Much of the difference is not the fees paid. It is the growth that the fee money never had.
+# Money and economics: Pensions
+A pension is a long bridge between working years and retirement. Money goes in at one end, and comes out decades later.
+In a defined contribution scheme, the worker and the employer each pay a share of salary into a pot. Say five percent from the worker and three from the employer.
+The pot is invested. What it is worth at retirement depends on how much went in, and how the markets did.
+In a defined benefit scheme, the promise is different. The pension is a fraction of final salary, perhaps one sixtieth for each year of service.
+So forty years of work would give forty sixtieths, or two thirds of the final salary, every year for life.
+In the first kind, the worker carries the risk. In the second, the employer does. That is why most private employers have moved from the second to the first.
+# Money and economics: How insurance pools risk
+A village has a thousand houses. In a typical year, one of them burns down, and rebuilding costs two hundred thousand pounds.
+No single family could easily face that loss. But a thousand families together can.
+If each pays two hundred pounds a year into a pool, the pool holds two hundred thousand. That covers the one fire.
+The insurer adds a margin for costs and for bad years, so the real premium might be two hundred and fifty.
+This only works because fires are rare and mostly independent. One fire does not cause the next.
+A flood is different. It can hit hundreds of houses at once. That is why flood cover is harder to buy, and often needs help from the state.
+# Money and economics: Moral hazard and adverse selection
+Insurance changes behaviour. Once the car is fully covered, some drivers take a little less care. Economists call this moral hazard.
+Insurers push back with an excess. The driver pays the first three hundred pounds of any claim, so some of the risk stays with them.
+A second problem comes before the policy is even sold. The people most eager to buy cover are often the ones who expect to claim.
+Picture a pool where the safest customers leave because the price is too high for them. The average risk rises, so the price rises, and more customers leave.
+This spiral is called adverse selection. In the worst case, the market shrinks until it barely exists.
+# Money and economics: Supply and demand
+Two lines cross in the middle of the screen. The one sloping down is demand. The one sloping up is supply.
+Demand slopes down because buyers want more of something when it is cheaper. Supply slopes up because sellers offer more when the price is higher.
+Where they cross is the market price. Here, strawberries sell at four pounds a kilo, and a thousand kilos change hands each day.
+Now a late frost destroys part of the crop. The supply line shifts to the left.
+At the old price, buyers want more than there is. So the price rises, to about five pounds fifty, until the two sides meet again.
+Fewer strawberries are sold, and each one costs more. Nobody had to plan this. It came from the shift in one line.
+# Money and economics: Price elasticity
+Some goods barely respond to price. Raise the price of petrol by ten percent, and most people still drive to work.
+Others respond sharply. Raise the price of one brand of crisps by ten percent, and many shoppers just pick the brand next to it.
+Elasticity measures this response. It is the percentage change in quantity, divided by the percentage change in price.
+For petrol in the short run, the figure might be about minus nought point two. A ten percent rise cuts demand by only two percent.
+For the crisps, it might be minus three. The same rise cuts sales by thirty percent.
+This is why taxes tend to fall on goods like fuel, tobacco and alcohol. People keep buying, so the tax keeps raising money.
+# Money and economics: Small business margins
+A small bakery sells a cake for twenty pounds. Flour, butter, eggs and the box cost six. That leaves fourteen.
+That fourteen is the gross margin: seventy percent of the price. It looks healthy.
+But the bakery also pays rent, wages, energy and card fees. Spread across the month, those come to twelve pounds per cake sold.
+So the net margin is two pounds. Ten percent. Watch how thin the green bar has become.
+Now suppose sales drop by a fifth. The fixed costs stay the same, so each cake must carry more of them. The net margin can vanish entirely.
+This is why many small firms worry less about the price of butter, and more about how many customers walk through the door.
+# Money and economics: The break-even point
+On the screen, a flat line shows the fixed costs of a coffee stall: eight hundred pounds a week, whatever happens.
+Each cup sells for three pounds and costs one pound in beans, milk and the cup. So each sale adds two pounds to cover the fixed costs.
+Divide eight hundred by two, and the answer is four hundred. The stall must sell four hundred cups a week just to break even.
+Below that point, the stall loses money. Above it, every extra cup is profit.
+Raise the price to three pounds fifty, and each cup contributes two fifty. Break-even falls to three hundred and twenty cups. That is the case for charging more, if customers stay.
+# Money and economics: Payment cards
+Tap a card at a shop at half past nine in the morning, and a lot happens in under two seconds.
+The terminal sends the request to the shop's bank, which passes it through the card network to the bank that issued the card.
+The issuing bank checks the balance or credit limit, runs its fraud checks, and sends back a yes or a no.
+The shop sees approved. But the money does not move yet. It settles later, usually within a day or two.
+For this service, the shop pays a fee. On a sale of fifty pounds, a fee of one and a half percent costs seventy-five pence.
+Most of that fee goes to the issuing bank. Part of it pays for the rewards and cashback that some cardholders enjoy.
+# Money and economics: How card fraud is caught
+A card that is used in Manchester at nine thirty, and then in Bangkok at nine forty, raises a flag.
+Fraud systems give each payment a score. They look at the amount, the place, the time of day, the type of shop, and how this card usually behaves.
+A score above a threshold might block the payment, or send a text to the cardholder asking them to confirm.
+Set the threshold too low, and honest customers keep getting blocked. Set it too high, and more fraud gets through.
+Picture the two curves crossing. Somewhere between them is the trade-off each bank picks.
+Chip cards made copying a card in a shop much harder. So fraud moved online, where the card is not present, and new checks followed it there.
+# Money and economics: GDP
+GDP stands for gross domestic product. It is the value of all the final goods and services produced in a country in one year.
+Final is the key word. The flour bought by a bakery is not counted separately, because its value is already inside the price of the bread.
+There are three ways to measure it, and in theory they agree. Add up all spending. Add up all incomes. Or add up the value added at every stage of production.
+The spending view is the one most often drawn. It is consumption, plus investment, plus government spending, plus exports minus imports.
+A country with GDP of two trillion pounds and sixty-seven million people has about thirty thousand pounds of output per person.
+GDP measures activity, not wellbeing. Unpaid care at home is left out, while the cost of cleaning up after a flood is counted in.
+# Money and economics: Growth and recessions
+Plot GDP over fifty years, and the line climbs, but not smoothly. It wobbles and sometimes falls.
+Growth of two percent a year sounds modest. Over thirty-five years, it doubles the size of the economy.
+A common rule of thumb calls it a recession when GDP falls for two quarters in a row.
+Look at two thousand and eight. The line drops sharply, and takes several years to climb back to where it was.
+Then twenty twenty. The fall is deeper still, but the rebound comes much faster, as lockdowns lift.
+The shape of the recovery matters as much as the depth of the fall. A short, sharp drop can do less lasting harm than a long, shallow one.
+# Money and economics: Unemployment
+Picture the adult population as a large circle. Inside it, a smaller circle holds the labour force: everyone who has a job, or is actively looking for one.
+Students, retired people and those who are not looking sit outside it. They are not counted as unemployed.
+The unemployment rate is the jobless share of that inner circle. If one point five million are looking out of thirty-three million, the rate is about four point five percent.
+Some unemployment is normal. People leave one job and take a few weeks to find the next.
+The harder kind lasts longer. A factory closes, and the skills of its workers no longer match the jobs nearby.
+Watch what happens when people give up looking. They leave the inner circle, and the rate falls, even though no one found work.
+# Money and economics: Central banks and interest rates
+A central bank sets a single short-term interest rate. In the United Kingdom, the Bank of England sets the Bank Rate.
+Commercial banks pay this rate on money they borrow overnight, and earn it on money they leave with the central bank. So it sets the floor for other rates.
+When inflation is too high, the central bank raises the rate. Borrowing gets dearer, saving looks better, and spending slows.
+Slower spending takes the pressure off prices. But the effect is not instant. It can take a year and a half or two years to show fully.
+Many central banks aim for inflation of two percent. Not zero, because a little inflation gives room to cut rates when trouble comes.
+So the rate on your mortgage, the return on your savings, and the price of your shopping are all tied, loosely, to one number set at a meeting.
+# Money and economics: Tariffs and trade
+A country imports steel at five hundred dollars a tonne. Its own mills can make steel, but only at six hundred.
+Now the government adds a tariff of twenty-five percent on imports. Imported steel now costs six hundred and twenty-five dollars a tonne.
+The local mills can suddenly compete. They sell more, and hire more workers. That is the effect the tariff was meant to have.
+But look at the other side of the screen. Every carmaker, builder and toolmaker that buys steel now pays more.
+Some of those firms raise their own prices. Some cut jobs. And the other country may answer with tariffs of its own, on different goods.
+The gains are concentrated and easy to see. The costs are spread thin across millions of buyers, which makes them harder to notice.
+# Money and economics: Comparative advantage
+Two countries both make cloth and wine. One is better at both. Should it make everything itself?
+David Ricardo, writing in eighteen seventeen, argued that it should not. The answer lies in what each country gives up.
+Say the first country can make one barrel of wine in the time it takes to make two rolls of cloth. The second must give up four rolls of cloth for each barrel.
+So wine is cheaper, in lost cloth, in the first country. Cloth is cheaper, in lost wine, in the second.
+If each makes what it gives up least to produce, and they trade, there is more of both to go round.
+That is comparative advantage. Being better at everything does not mean you should do everything.
+In short: compound growth rewards time, prices only mean something against what they buy, and every trade, tax and rate has winners on one side of the picture and payers on the other.
+# Computing: Files, folders and paths
+Picture a tree turned upside down. At the top sits one folder, the root, and every other folder hangs below it.
+A path is the route from the root to one file. Read it left to right: slash home, slash anna, slash notes dot t x t. Each slash steps one level down.
+Now follow a shorter route. A relative path starts where you already stand, so the folder source slash audio means the audio folder inside the source folder right here.
+Two dots mean the parent folder. Write dot dot slash config dot json, and the program climbs one level before it looks for the file.
+Watch what happens when two folders share a name. They do not clash, because their full paths differ. Only the whole route has to be unique.
+Windows writes the same idea with backslashes and a drive letter, such as C colon backslash users. The tree is the same; only the punctuation changes.
+# Computing: How text becomes bytes
+A computer stores no letters at all. It stores numbers, and an encoding is the agreed table that turns each number back into a character.
+The old ASCII table used seven bits, enough for a hundred and twenty-eight characters. That covered English letters, digits and some punctuation, and very little else.
+Unicode gives every character in every script its own number, called a code point. There are more than a million slots, and about a hundred and fifty thousand are already in use.
+UTF eight is the way most of the web writes those code points down. A plain English letter takes one byte. An accented letter takes two, and many Chinese characters take three.
+Look at the first byte of each character. Its leading bits tell the reader how many bytes follow, so a program can find the start of any character without counting from the beginning.
+When a file is read with the wrong table, the bytes do not change, but the screen fills with strange symbols. The data is fine; the reading is wrong.
+That is why a well-made file says its encoding, or simply uses UTF eight everywhere.
+# Computing: Bits, bytes and memory
+Start with a single switch. It is either off or on, nought or one, and that is a bit.
+Line up eight of them and you have a byte. Eight switches give two to the power of eight patterns, which is two hundred and fifty-six.
+Each extra bit doubles the count. Sixteen bits hold sixty-five thousand five hundred and thirty-six values, and thirty-two bits hold just over four billion.
+Memory is a long row of bytes, each with its own address. When a program asks for byte number one thousand and twenty-four, the hardware fetches exactly that one.
+Here the units get slippery. A kilobyte may mean a thousand bytes or one thousand and twenty-four, depending on who is counting.
+A mid-range graphics card might have eight gigabytes. That is roughly eight billion bytes, enough for a modest model and its working data, but not for a very large one.
+# Computing: Version numbers
+Look at a version such as three point twelve point one. It is not a decimal. It is three separate counters joined by dots.
+Under semantic versioning, the first number is the major version. It goes up when old code may break, so moving from Node twenty-one to Node twenty-two deserves care.
+The middle number is the minor version. It adds features but promises that existing code still works.
+The last number is the patch. It fixes bugs and nothing else, so version two point four point seven should be a safe swap for two point four point six.
+Notice that version one point ten comes after one point nine, not before it. Each counter is compared as a whole number.
+A release before one point oh makes weaker promises. In version nought point three, almost anything may change.
+# Computing: Package managers and lock files
+A modern project rarely stands alone. It borrows dozens of libraries, and each of those borrows more.
+A package manager fetches them for you. You name what you need in a file such as package dot json or pyproject dot toml, and it downloads the rest.
+Usually you ask for a range, not one exact version. Any version from two point one upwards, but below three, for example.
+The trouble is that ranges drift. A build that worked on Monday may pull a newer library on Friday and fail.
+A lock file stops the drift. It records the exact version and a checksum of every package, so the next install gets the same bytes.
+With uv, the lock file is uv dot lock. Commit it, and every machine that runs uv sync builds the same environment, down to the last patch.
+# Computing: Git commits
+Picture a project as a series of snapshots on a line. Each snapshot is a commit.
+A commit stores the full state of the tracked files, plus a short message, an author and a time. It also points back to the commit before it.
+Each commit gets a name made from its own contents, a hash forty hexadecimal characters long. People usually quote only the first seven, such as b four a eight e d eight.
+Because the name comes from the contents, changing anything in an old commit gives it a new name. History cannot be edited quietly.
+Before a commit, you choose what goes in. The command git add puts changes in a staging area, and git commit seals them.
+A good message says what changed and why, in a short first line of about fifty characters.
+# Computing: Branches and merges
+Now let the line fork. A branch is simply a movable label that points at one commit.
+When you commit on a branch, the label moves forward with you. The main branch stays where it was.
+Two people can work on two branches at once. Watch them grow apart, each with its own commits.
+To bring the work together, you merge. Git finds the last commit the two branches share and combines the changes made since.
+If both sides changed the same line, Git cannot choose. It marks a conflict and waits for a person to decide.
+A pull request is a polite request to merge. Others review the changes, the tests run, and the owner merges when everything is green.
+A squash merge folds every commit on the branch into a single new commit on main. The history stays short and easy to read.
+# Computing: Compilers and interpreters
+A processor understands only its own machine code. Every other language has to be translated first.
+A compiler translates the whole program ahead of time. Rust and C work this way, and the result is a file the processor can run directly.
+An interpreter translates as it goes, one statement at a time. That makes the first run quick to start, but each step pays a small cost.
+Python sits in between. It compiles your file to bytecode, stored in a folder called underscore underscore pycache, and a virtual machine then runs that bytecode.
+JavaScript engines go further. They watch which functions run most often and compile those hot paths to machine code while the program is running.
+So the line between the two is not sharp. Most real languages mix both ideas.
+# Computing: Build tools and incremental builds
+A large program may have ten thousand source files. Compiling them all after every small change would take far too long.
+A build tool keeps a map of what depends on what. Change one file, and it rebuilds only that file and the files that use it.
+Here is the trick. The tool compares each input with the last build, by its time stamp or by a hash of its contents.
+If nothing changed, the old output is reused. A build that took twelve minutes from scratch might take eight seconds the second time.
+Make, from the nineteen seventies, still works this way. Newer tools add remote caches, so a whole team can share the same compiled pieces.
+The danger is a missing dependency. If the map forgets one link, the tool skips a rebuild it should have done, and the program runs stale code.
+# Computing: A web request, step by step
+You type an address and press enter. Within a few hundred milliseconds, a page appears. A lot happens in that gap.
+First, the browser finds the server's numeric address. Then it opens a connection, usually on port four hundred and forty-three for secure HTTP.
+Next it sends a request. The first line names a method, such as GET, and a path, such as slash index dot html.
+Below that come headers: short name and value pairs. One says which browser is asking, another says which languages the reader prefers.
+The server replies with a status line, its own headers and a body. For a web page, the body is HTML text.
+The browser reads the HTML and finds links to style sheets, scripts and pictures. Each one is another request, so a single page may need fifty or more.
+# Computing: Status codes
+Every HTTP reply starts with a three-digit code. The first digit tells you the family.
+Codes in the two hundreds mean success. Two hundred is the plain yes: here is what you asked for.
+The three hundreds point elsewhere. Three oh one says the page has moved for good, and the browser follows the new address on its own.
+The four hundreds blame the client. Four oh four means not found, and four oh three means you may not see this.
+The five hundreds blame the server. Five hundred is a general failure, and five oh three says the server is too busy or down for work.
+So when a page fails, read the first digit before anything else. It tells you whose side to look at.
+# Computing: Ports and addresses
+An IP address finds a machine. A port finds one program on that machine.
+Think of a block of flats. The street address brings the post to the building, and the flat number brings it to one door.
+In version four of the protocol, an address is four numbers from nought to two hundred and fifty-five, such as one nine two dot one six eight dot one dot ten.
+That gives about four point three billion addresses, which is not enough for every device on Earth. Version six uses a hundred and twenty-eight bits instead.
+Port numbers run up to sixty-five thousand five hundred and thirty-five. Web servers listen on eighty and four hundred and forty-three by convention.
+During development, a server often runs on localhost port three thousand or port eight thousand. Localhost always means this same machine, at one two seven dot nought dot nought dot one.
+# Computing: Names and DNS
+People remember names, but networks route by numbers. The Domain Name System joins the two.
+Read a name from right to left. In docs dot example dot com, com is the top, example sits under it, and docs sits under example.
+Your computer first asks a nearby resolver. If the resolver does not know the answer, it asks the root servers, then the servers for com, then the servers for example.
+Each answer comes with a time to live, perhaps three hundred seconds. Until that time runs out, the resolver keeps the answer and does not ask again.
+That is why a change of address can take a while to spread. Old answers stay in caches around the world until they expire.
+# Computing: APIs and JSON
+An API is a promise between two programs. One side says: send me this shape of request, and I will send back that shape of reply.
+On the web, the reply is very often JSON. It is plain text, so a person can read it as easily as a machine.
+JSON has only a few building blocks. Text goes between double quote marks, numbers stand alone, and the words true, false and null mean what they say.
+Curly braces hold an object: a set of named fields. Square brackets hold a list, in order.
+Picture a user record. It has a field called name, a field called age with the value thirty-four, and a field called roles that holds a short list.
+Because objects nest inside objects, one reply can describe a whole order, with its customer, its items and each item's price.
+The weak spot is that JSON has no comments and no dates. Every API has to agree on how to write a date, and many choose the ISO format, year first.
+# Computing: Tables and queries
+A relational database keeps data in tables. Each row is one record, and each column is one field.
+Picture two tables side by side. On the left, customers, each with an ID. On the right, orders, each carrying the ID of the customer who placed it.
+A query asks a question in SQL. Select the name from customers where the city is Leeds, for example.
+To combine tables, you join them. The database matches each order to its customer by the shared ID and returns one wider row.
+Now add up. Group the orders by customer and sum the totals, and you get each customer's spending in a single short query.
+The beauty of SQL is that you describe the answer, not the steps. The database chooses its own plan to find it.
+# Computing: Indexes
+Without help, a database answers a question by reading every row. With ten rows, that is instant. With ten million, it is slow.
+An index is like the index at the back of a book. It keeps the values of one column in sorted order, each with a pointer to its row.
+Most databases store it as a B-tree, a short and very wide tree. Even with a billion rows, a lookup may touch only four or five levels.
+Watch the cost fall. A search that read ten million rows now reads perhaps a few dozen pages.
+Indexes are not free, though. Every insert and every update must change the index as well as the table.
+So a good design indexes the columns that questions filter on, and leaves the rest alone.
+# Computing: Caches
+Fetching data from far away is slow. A cache keeps a copy close by, so the second request is fast.
+The idea appears at every scale. A processor keeps recent memory in a tiny cache on the chip, and a browser keeps recent pages on the disk.
+Look at the gap in speed. A read from the processor's first cache takes about one nanosecond. A read from main memory takes about a hundred.
+A hit is when the copy is there. A miss is when it is not, and the slow trip has to happen after all.
+Space is limited, so something must go. Many caches drop whatever was used least recently.
+The hard part is knowing when a copy is stale. If the original changes and the cache does not hear about it, the program serves old data.
+# Computing: CPUs and GPUs
+A CPU is a handful of very clever workers. A typical desktop chip has eight or sixteen cores, each able to follow complex, branching instructions quickly.
+A GPU is an army of simple workers. An RTX twenty seventy has two thousand three hundred and four cores, and each does plain arithmetic.
+Picture an image of two million pixels. Each pixel needs the same small sum, so the GPU hands one pixel to each worker and does them all almost at once.
+Training a neural network is the same kind of job. It is mostly huge grids of numbers multiplied together, again and again.
+Memory is often the real limit. The card's eight gigabytes must hold the model, its gradients and a batch of examples at the same time.
+Half precision helps. Storing each number in sixteen bits instead of thirty-two halves the memory and can nearly double the speed.
+# Computing: Floating point
+Ask a computer for nought point one plus nought point two, and it may say nought point three, followed by many zeros and a stray four.
+This is not a bug. Floating point stores numbers in binary, and a tenth has no exact binary form, just as a third has no exact decimal form.
+A number is kept as a sign, a fraction and an exponent. It is scientific notation, written in base two.
+A thirty-two-bit float keeps about seven significant digits. A sixty-four-bit double keeps about fifteen or sixteen.
+The sixteen-bit half float keeps only about three. Its largest value is sixty-five thousand five hundred and four, so big sums can overflow to infinity.
+That is why mixed precision training scales the loss up before the backward pass, and scales the gradients down again afterwards.
+# Computing: Tests
+A test is a small program that checks another program. It runs a piece of code and compares the result with the expected one.
+Take a function that adds tax. Give it a hundred pounds and a rate of twenty percent, and the test checks that it returns a hundred and twenty.
+A unit test checks one small part on its own. An integration test checks that several parts work together, such as the code and a real database.
+When a test fails, it should say exactly what went wrong. Expected a hundred and twenty, got a hundred and two, is far more useful than a bare failure.
+Good tests are fast and give the same result every time. A test that fails one run in fifty is called flaky, and people soon learn to ignore it.
+Coverage measures how many lines the tests reach. Eighty percent sounds high, but it says nothing about whether the checks are the right ones.
+# Computing: Continuous integration
+Continuous integration means that every change is built and tested automatically, as soon as it is pushed.
+Picture a pull request. A minute after the push, a fresh machine starts in the cloud, fetches the code, installs the packages and runs every test.
+The steps are written in a file, often in a folder called dot github slash workflows. Each file describes jobs, and each job is a list of commands.
+A tick or a cross then appears beside the change. Green means every job passed; red means at least one failed.
+The value is that nobody has to remember. A broken test cannot slip into the main branch while the reviewer is looking elsewhere.
+A clean machine also catches the classic excuse. If it works on my computer but fails in C I, something on my computer is not written down.
+# Computing: Logs and errors
+When a program misbehaves, the log is often the only witness. It is a running record of what the program did, line by line.
+Each line usually starts with a time, down to the millisecond, then a level such as info, warning or error.
+Watch the levels as a filter. In normal running, you may show only warnings and worse. While debugging, you turn on the debug level and see everything.
+An error in Python ends with a traceback. Read it from the bottom: the last line names the error, such as key error, and the lines above show where it happened.
+A good error message names the thing, the value and the cause. File config dot yaml not found in the settings folder, is a message a person can act on.
+Exit codes tell the same story to other programs. Nought means success. Any other number, such as one or two, means something went wrong.
+# Computing: The terminal and its flags
+A terminal is a window where you type commands as words. Each command is a program name, followed by its arguments.
+Flags change how a program behaves. A short flag is one dash and one letter, such as dash v for verbose.
+A long flag uses two dashes and a whole word, such as dash dash output. Many programs accept both forms for the same option.
+Some flags take a value. In dash dash out exports slash model dot o n n x, the value tells the program where to write its file.
+The pipe joins two programs. The output of the first becomes the input of the second, so you can count the words in a file in one short line.
+When in doubt, try dash dash help. Almost every program prints a short guide to its own flags.
+# Computing: How a program draws a frame
+A screen that refreshes sixty times a second gives a program about sixteen point seven milliseconds to draw each frame.
+Each frame starts with the scene: where every object is, and how it moved since the last frame.
+Next, the shapes are turned into triangles, and each triangle is projected from three dimensions onto the flat screen.
+Then the GPU fills in the pixels. For each one, a small program called a shader works out its colour from the light, the surface and the texture.
+The finished frame goes into a back buffer. When it is complete, the two buffers swap, so you never see a half-drawn picture.
+Miss the deadline, and the old frame stays on screen for another sixteen milliseconds. That repeated frame is what people feel as a stutter.
+At a hundred and forty-four frames per second, the budget shrinks to under seven milliseconds.
+# Computing: Sound as numbers
+Sound is a wave of pressure. To store it, a computer measures that wave many thousand times a second.
+Each measurement is a sample. At forty-eight kilohertz, there are forty-eight thousand samples in every second of sound.
+Why so many? A rule from sampling theory says you need more than two samples per cycle of the highest pitch you want to keep.
+Human hearing tops out near twenty kilohertz, so twenty-four kilohertz, half the sample rate, leaves a little room above it.
+Each sample also needs a size. Sixteen bits give sixty-five thousand five hundred and thirty-six levels, enough for quiet passages to stay clean.
+A speech model often works at a lower rate, perhaps twenty-four kilohertz. Speech carries most of its meaning well below twelve kilohertz.
+# Computing: How text-to-speech works
+A text-to-speech system turns written words into sound. Modern ones do it in three broad stages.
+The front end comes first. It cleans the text, expands numbers and abbreviations into words, and then turns those words into phonemes, the basic sounds of the language.
+So the year nineteen eighty-four becomes those three spoken words, and then a string of phonemes, each one a small token the model knows.
+In the middle sits the acoustic model. It reads the tokens and predicts a picture of the sound over time, often a mel spectrogram, with eighty frequency bands per frame.
+Last comes the vocoder. It turns that picture into an actual waveform, sample by sample, at perhaps twenty-four kilohertz.
+Some newer models merge the last two stages and go from tokens straight to the waveform in one network.
+# Computing: Durations and alignment
+Now look closer at timing. Every phoneme lasts a different time: a short t, a long vowel, a pause at a comma.
+A duration model predicts how many frames each token should last. A frame might be about twelve milliseconds of sound.
+Picture the tokens on one row and the frames on the row below. Each token stretches across its own run of frames, never overlapping the next.
+Because the durations are explicit, the timing of every word is known before a single sample is made.
+That matters for video. If the narrator says the word triangle at two point four seconds, the triangle can appear at exactly that moment.
+And because there is no random noise and no sampling, the same text gives the same timing on every run.
+# Computing: How a computer keeps time
+Most computers count time as a single number: the seconds since midnight on the first of January, nineteen seventy, in London.
+Right now that count is close to one point eight billion. Watch it tick up by one every second, with no months, no weeks and no time zones.
+Turning it into a date is the hard part. The program must know about leap years, time zones and the clocks going forward in late March.
+Old systems stored the count in thirty-two signed bits. That runs out at fourteen minutes past three in the morning on the nineteenth of January, twenty thirty-eight.
+After that moment, the number wraps round to a large negative value, and the date jumps back to nineteen oh one.
+The fix is simple: use sixty-four bits. That lasts for about two hundred and ninety-two billion years, which should be long enough.
+# Computing: Compression
+A compressed file says the same thing in fewer bytes. The trick is to find patterns and describe them once.
+Picture a row of pixels: forty white, then three black, then forty white again. Instead of eighty-three values, you can write just three short pairs.
+Text works in a similar way. A word that appears a hundred times can be replaced, after its first use, by a short pointer back to it.
+Lossless methods, such as the ones inside zip files, give back every bit exactly. A text file often shrinks to a third of its size.
+Lossy methods throw away detail that people barely notice. An M P three file at a hundred and twenty-eight kilobits per second is about a tenth the size of the raw audio.
+Random data cannot be compressed at all. With no pattern to describe, there is nothing to save.
+# Computing: Hashes and checksums
+A hash function takes any amount of data and returns a short, fixed-length fingerprint.
+SHA two fifty-six always returns two hundred and fifty-six bits, written as sixty-four hexadecimal characters, whether the input is one byte or one gigabyte.
+Change a single bit of the input, and about half the bits of the output change. The two fingerprints look completely unrelated.
+That makes a hash a strong check. When you download a model file, you compute its hash and compare it with the published one.
+If they match, the file is the one the author released. If they differ by even one character, something changed on the way, and you should not use it.
+In short: paths find files, versions name them, hashes prove them, and tests and logs tell you when something has gone wrong.
+# mathematics: area and perimeter of a garden
+Picture a rectangular garden, eight metres long and five metres wide. A fence runs all the way round it.
+To find the length of the fence, add the four sides. Eight plus five plus eight plus five gives twenty-six metres. That is the perimeter.
+The area is a different question. It asks how much ground lies inside the fence. Eight times five is forty square metres.
+Now watch the shape change. The garden becomes ten metres by four. The area is still forty square metres, but the fence has grown to twenty-eight.
+Stretch it further, to twenty metres by two. The area stays at forty. The perimeter jumps to forty-four metres.
+So the same ground can need very different amounts of fence. Long, thin shapes are expensive to enclose.
+Of all rectangles with a given area, the square needs the least fence. A square of about six point three metres a side holds forty square metres with roughly twenty-five metres of fence.
+If fencing costs twelve pounds fifty a metre, the long thin garden costs five hundred and fifty pounds. The near square costs about three hundred and sixteen.
+# mathematics: fractions on a number line
+Here is a number line from nought to one, cut into four equal pieces. Each piece is a quarter.
+Three of those pieces take us to the mark labelled three quarters. The bottom number says how many pieces make a whole; the top number says how many we take.
+Now cut the same line into eight pieces instead. The mark for three quarters lands exactly on six eighths.
+That is the whole idea of equivalent fractions. Multiply the top and the bottom by the same number, and the point on the line does not move.
+To add a third and a quarter, we need pieces of the same size. Twelfths work for both. A third is four twelfths, a quarter is three twelfths, and together they make seven twelfths.
+Watch the two arrows join end to end. They stop a little past the halfway mark, because seven twelfths is just over a half.
+Fractions with a common bottom are easy to compare. Fractions without one only look hard.
+# mathematics: ratios in a recipe
+A pancake recipe calls for two cups of flour to three cups of milk. We write that as a ratio of two to three.
+Watch the bowl on the left. If we double everything, four cups of flour meet six cups of milk. The ratio is still two to three.
+Ratios describe the mix, not the amount. A small bakery and a large factory can use exactly the same ratio.
+Suppose the bakery has fifteen cups of milk. How much flour does it need? Fifteen is five lots of three, so it needs five lots of two: ten cups.
+Now split the batter between two people in a ratio of three to one. Add the parts first. Three plus one is four, so one person gets three quarters and the other gets a quarter.
+If the bowl holds two litres, that is one and a half litres for the first person and half a litre for the second.
+The trick in both cases is the same: find the size of one part, then scale up.
+# mathematics: percentages up and down
+A jacket costs eighty pounds. In a sale, the shop takes twenty percent off.
+Twenty percent means twenty in every hundred, or one fifth. One fifth of eighty is sixteen, so the jacket now costs sixty-four pounds.
+After the sale, the price goes back up by twenty percent. Many people expect to land on eighty again. Watch the bar: it stops short.
+Twenty percent of sixty-four is twelve pounds eighty. The new price is seventy-six pounds eighty, not eighty.
+The two changes used different starting points. The cut was taken from eighty; the rise was taken from a smaller number.
+A quick way to apply a percentage change is to multiply. A twenty percent cut is times nought point eight; a twenty percent rise is times one point two.
+Nought point eight times one point two is nought point nine six. So the two steps together leave a four percent loss.
+This is why a fall of fifty percent needs a rise of a hundred percent to recover. Halving is easy; doubling back is hard.
+# mathematics: compound interest
+Put one thousand pounds in a savings account that pays five percent a year. After one year, the balance is one thousand and fifty pounds.
+In the second year, the five percent is paid on the new balance. That adds fifty-two pounds fifty, not fifty.
+Watch the bars grow. Each one is the last bar times one point oh five. The steps get slightly taller every year.
+After ten years, the balance is about one thousand six hundred and twenty-nine pounds. Simple interest, paid only on the first thousand, would give one thousand five hundred.
+The formula is short: the amount equals the principal times one plus r, all to the power of n. Here r is nought point oh five and n is the number of years.
+A handy rule of thumb is the rule of seventy-two. Divide seventy-two by the rate, and you get the years needed to double. At five percent, that is about fourteen and a half years.
+The same rule works against you on a debt. A card that charges twenty-four percent a year doubles an unpaid balance in about three years.
+# mathematics: powers and roots
+Two times two times two is eight. We call that two to the power of three, or two cubed.
+The small raised number counts how many times the base appears. Two to the power of ten is one thousand and twenty-four.
+Watch the column of powers of two climb: two, four, eight, sixteen, thirty-two. Each step doubles the one before.
+Going the other way gives roots. The square root of forty-nine is seven, because seven squared is forty-nine.
+Some roots are not whole numbers. The square root of two is about one point four one four, and its digits never repeat.
+Powers have neat rules. Two cubed times two to the fourth is two to the seventh: the powers add. Dividing makes them subtract.
+That rule explains two odd cases. Any number to the power of nought is one. And two to the power of minus one is a half.
+A fractional power is a root in disguise. Nine to the power of a half is the square root of nine, which is three.
+# mathematics: logarithms
+A logarithm answers one question: what power do I need? The log base ten of a thousand is three, because ten cubed is a thousand.
+On this scale, each tick is ten times the last. One, ten, a hundred, a thousand, ten thousand: equal steps on the page, huge steps in value.
+That is why logarithms appear wherever numbers span many sizes. Sound levels in decibels, earthquake magnitudes and the pH of a liquid all use them.
+On the decibel scale, a rise of ten decibels means ten times the power. A rise of twenty means a hundred times.
+Logs turn multiplication into addition. The log of a times b equals the log of a plus the log of b.
+Before electronic calculators, engineers used slide rules built on this fact. Sliding two log scales along each other added the logs, and so multiplied the numbers.
+The natural logarithm uses the base e, about two point seven one eight. It appears whenever something grows in proportion to its own size.
+# mathematics: solving a linear equation
+Here is a balance with a bag of unknown weight and some loose weights. The equation reads three x plus four equals nineteen.
+Whatever we do to one side, we must do to the other, or the balance tips.
+First take four from both sides. Three x equals fifteen. Watch the loose weights vanish from each pan.
+Now divide both sides by three. One bag is left, and it weighs five. So x equals five.
+Always check by putting the answer back. Three times five is fifteen, plus four is nineteen. The balance holds.
+The same steps solve harder cases. With seven x minus two equals two x plus thirteen, first gather the x terms on one side: five x equals fifteen, and x equals three.
+Every linear equation in one unknown has at most one answer. That changes as soon as x is squared.
+# mathematics: straight-line graphs
+On these axes, the line passes through nought, one, then through one, three, then through two, five.
+Each step of one to the right lifts the line by two. That number is the gradient, and here it is two.
+Where the line crosses the vertical axis, x is nought and y is one. That is the intercept.
+Together they give the equation: y equals two x plus one. In general, y equals m x plus c, with m the gradient and c the intercept.
+Watch what happens when m changes. A larger m makes the line steeper. A negative m tilts it downwards from left to right.
+Change c instead, and the line slides up or down without turning. Parallel lines share the same gradient.
+A taxi fare is a good example. If it starts at three pounds and adds two pounds fifty a kilometre, the fare is y equals two point five x plus three.
+A ride of eight kilometres costs twenty-three pounds. The graph shows it at a glance.
+# mathematics: quadratics and the parabola
+The graph of y equals x squared is a U-shaped curve called a parabola. Its lowest point, the vertex, sits at the origin.
+Add a few terms: y equals x squared minus five x plus six. The curve keeps its shape but moves.
+Where it crosses the x axis, y is nought. To find those points, we solve x squared minus five x plus six equals nought.
+This one factorises neatly. It is x minus two, times x minus three. So x is two or x is three.
+Watch the two dots appear on the axis, at two and at three. The vertex sits halfway between them, at two and a half.
+When factorising is hard, the quadratic formula always works. x equals minus b, plus or minus the square root of b squared minus four a c, all over two a.
+The part under the root, b squared minus four a c, is called the discriminant. If it is positive, there are two crossings; if it is nought, the curve just touches; if it is negative, it misses the axis.
+A thrown ball follows a parabola too, if we ignore the air.
+# mathematics: Pythagoras' theorem
+Here is a right-angled triangle with sides of three and four centimetres. How long is the slanted side?
+Build a square on each side. The small square has an area of nine; the middle one, sixteen.
+Pythagoras' theorem says the two smaller squares together match the largest one. Nine plus sixteen is twenty-five.
+So the square on the long side has an area of twenty-five, and the long side is five centimetres.
+In symbols, a squared plus b squared equals c squared, where c is the side opposite the right angle. That side is the hypotenuse.
+Three, four, five is the best known whole number case. Five, twelve, thirteen is another.
+The theorem also measures distance on a map. A walk of six hundred metres east and eight hundred metres north ends one kilometre from the start, as the crow flies.
+Builders have long used a rope with knots at three, four and five units to mark out a true right angle.
+# mathematics: circles and pi
+Wrap a string round a tin can, then lay it flat next to the can's width. It is just over three times as long.
+That ratio, the distance round over the distance across, is the same for every circle. We call it pi, and it is about three point one four one six.
+The distance round is the circumference. It equals pi times the diameter, or two pi r, where r is the radius.
+For the area, slice the circle into thin wedges and lay them head to tail. Watch them form a rough rectangle.
+The rectangle is half the circumference long and one radius high. Its area is pi r times r, which is pi r squared.
+A pizza thirty centimetres across has a radius of fifteen. Its area is pi times two hundred and twenty-five, about seven hundred and seven square centimetres.
+Two pizzas of twenty centimetres sound like more. Together they give only about six hundred and twenty-eight square centimetres.
+The area grows with the square of the radius. A little more width means a lot more pizza.
+# mathematics: angles and radians
+A full turn is three hundred and sixty degrees. A right angle is ninety, and a straight line is a hundred and eighty.
+The number three hundred and sixty is old and convenient. It divides evenly by two, three, four, five, six, eight, nine, ten and twelve.
+Mathematicians often prefer another unit, the radian. Take the radius of a circle and bend it round the edge. The angle it covers is one radian.
+One radian is about fifty-seven point three degrees. A full turn is two pi radians, so a half turn is pi.
+On the dial, ninety degrees reads pi over two. Forty-five degrees reads pi over four.
+Radians make many formulas simpler. The length of an arc is just r times theta, with theta in radians.
+In most programming languages, the function math dot sin expects radians. Passing in ninety by mistake gives a strange answer.
+# mathematics: sine and cosine
+Picture a point moving round a circle with a radius of one. Watch its shadow on the horizontal axis and on the vertical axis.
+The horizontal shadow is the cosine of the angle theta. The vertical shadow is the sine.
+At nought degrees, the point is on the right. The cosine is one, the sine is nought.
+Turn to ninety degrees. Now the point is at the top, the cosine is nought and the sine is one.
+Because the radius is one, Pythagoras gives a neat rule. Sine squared theta plus cosine squared theta equals one, for every angle.
+Unroll the vertical shadow along a time axis, and it traces a smooth wave. That is the sine curve.
+The wave repeats every full turn, every two pi radians. Mains electricity in Britain follows such a wave fifty times a second.
+Sound, light and the tides can all be built from sine waves of different sizes and speeds.
+# mathematics: summing a series
+Add the numbers from one to a hundred. A young pupil is said to have done it in moments.
+Write the list forwards, then write it backwards underneath. Each column adds to a hundred and one.
+There are a hundred columns, so the two rows together make ten thousand one hundred. One row is half of that: five thousand and fifty.
+In general, the sum from one to n is n times n plus one, over two.
+Now a geometric series: a half plus a quarter plus an eighth, and so on. Watch the square fill up, piece by piece.
+Each piece covers half of the gap that is left. The pieces never stop, but the total never passes one.
+So an endless series can have a finite sum. A half plus a quarter plus an eighth and onwards adds up to exactly one.
+# mathematics: limits
+Look at the expression one over n. When n is ten, it is nought point one. When n is a thousand, it is nought point nought nought one.
+As n grows, the value gets as close to nought as we like. We say the limit of one over n, as n tends to infinity, is nought.
+The value never actually reaches nought. The limit describes where it is heading, not where it arrives.
+Some limits are less obvious. Take one plus one over n, all to the power of n.
+At n equals one, it is two. At n equals ten, about two point five nine. At a million, it is about two point seven one eight.
+Watch the dots settle on a line. That line is the number e, one of the most important constants in mathematics.
+Limits let us talk precisely about the infinitely small. Calculus is built on them.
+# mathematics: the derivative
+A car's position is plotted against time. The curve gets steeper as the car speeds up.
+The steepness at any moment is the speed. To measure it, pick two points close together and draw a line through them.
+Watch the second point slide towards the first. The line turns until it just touches the curve. Its gradient is the derivative.
+For f of x equals x squared, the derivative is two x. At x equals three, the curve climbs six units for each step across.
+There is a pattern for powers. The derivative of x cubed is three x squared. The derivative of x to the n is n x to the n minus one.
+A constant has a derivative of nought. A flat line does not climb at all.
+Where the derivative is nought, the curve is momentarily flat. That is where peaks and valleys hide, which is why derivatives find the best and worst values.
+# mathematics: the integral
+Now the reverse question. If we know the speed at every moment, how far has the car gone?
+Under the speed curve, draw thin rectangles. Each one is a short time multiplied by the speed then. Its area is a small distance.
+Add up all the rectangles. Watch them get thinner and more numerous until they fill the shape exactly.
+That total area is the integral. For a constant speed of twenty metres per second over ten seconds, it is simply two hundred metres.
+For a curve, we need the rule. The integral of x squared from nought to three is x cubed over three, taken between the ends: nine.
+Integration undoes differentiation. This link, the fundamental theorem of calculus, was set out by Newton and Leibniz in the late sixteen hundreds.
+So one tool finds rates, and the other adds them back up into totals.
+# mathematics: vectors
+An arrow on the screen points three units right and two units up. That arrow is a vector, written three, two.
+A vector has a size and a direction, but no fixed place. Slide it anywhere, and it is the same vector.
+To add two vectors, put the tail of the second on the head of the first. Watch the new arrow run from the start to the end.
+Three, two plus one, four gives four, six. The parts simply add.
+The length of three, four is five, by Pythagoras again.
+Multiplying a vector by two doubles its length but keeps its direction. Multiplying by minus one flips it round.
+A boat heading north at six kilometres an hour, in a current flowing east at two, really moves along the sum of those two arrows. Its speed over the ground is about six point three kilometres an hour.
+# mathematics: matrices as transformations
+A matrix is a grid of numbers. This one has two rows and two columns: two, nought on top, nought, one below.
+Apply it to every point of the picture. Each x is doubled, and each y stays the same. The face on the screen stretches sideways.
+Watch where the two basic arrows land. The columns of the matrix tell you: the first arrow goes to two, nought, and the second stays at nought, one.
+A different matrix, nought, minus one on top and one, nought below, turns the picture a quarter turn anticlockwise.
+Doing one transformation after another is matrix multiplication. The order matters: stretch then turn is not the same as turn then stretch.
+The determinant tells how much areas change. For the stretch, it is two: every shape doubles in area.
+A GPU does this kind of arithmetic millions of times a second. Every frame of a game at sixty frames per second is full of matrices.
+# mathematics: probability with dice
+Roll one fair die. There are six faces, so the chance of a four is one in six.
+Now roll two dice and add them. This grid shows all thirty-six outcomes.
+Watch the diagonals light up. Seven appears six times, more than any other total. Two and twelve appear only once each.
+So the chance of a seven is six in thirty-six, or one in six. The chance of a twelve is one in thirty-six.
+Probabilities run from nought, impossible, to one, certain. The chance that something does not happen is one minus the chance that it does.
+For independent events, multiply. The chance of two sixes in a row is a sixth times a sixth, one in thirty-six.
+A common trap is to think the dice remember. After five rolls without a six, the next roll still has a one in six chance.
+# mathematics: expected value
+A game costs two pounds to play. You roll a die. A six wins ten pounds; anything else wins nothing.
+Is it worth it? Picture playing six hundred times. You would expect about a hundred sixes.
+That is a thousand pounds won, against one thousand two hundred pounds paid. Over the long run, you lose about thirty-three pence a game.
+The expected value is the average result per play. Multiply each outcome by its chance, then add.
+Here it is a sixth times ten, minus two. That gives minus a third of a pound.
+A lottery works the same way. Most tickets pay out much less than they cost on average, because the operator keeps a share.
+Expected value does not say what will happen next time. It says what happens on average, over many tries.
+# mathematics: mean, median and mode
+Five people in a small office earn twenty, twenty-two, twenty-five, twenty-eight and a hundred and fifty thousand pounds a year.
+The mean adds them up and divides by five. That gives forty-nine thousand pounds.
+But look at the bars. Four of the five people earn far less than the mean. One large salary has pulled it up.
+The median is the middle value when the list is sorted. Here it is twenty-five thousand, and it is not moved by the outlier.
+The mode is the most common value. In this list, every value appears once, so there is no mode.
+For incomes and house prices, reports often prefer the median for this reason.
+Each average answers a slightly different question. A good chart says which one it uses.
+# mathematics: spread and standard deviation
+Two classes both have a mean test score of sixty percent. Are they alike?
+In the first class, every score lies between fifty-five and sixty-five. In the second, scores run from twenty to ninety-five.
+The range, highest minus lowest, captures some of this. But one strange score can change it a lot.
+The standard deviation looks at every score. Find how far each lies from the mean, square those gaps, average them, and take the square root.
+For the first class it is about three points. For the second, about twenty.
+Watch the dots spread out as the standard deviation grows. Same centre, very different shape.
+In code, the function standard deviation in Python's statistics module does all of this in one line.
+# mathematics: the normal curve
+Measure the heights of ten thousand adults and plot them. The bars form a smooth hill.
+That bell shape is the normal curve. It is symmetrical, with the mean at the peak.
+About sixty-eight percent of values lie within one standard deviation of the mean. About ninety-five percent lie within two.
+If adult height has a mean of one hundred and seventy centimetres and a standard deviation of ten, about ninety-five percent of people are between one hundred and fifty and one hundred and ninety.
+Watch the shaded area grow from the centre outwards. Beyond three standard deviations, only about three people in a thousand remain.
+Many measurements roughly follow this curve. Sums of many small random effects tend towards it, whatever the effects look like alone.
+That fact, the central limit theorem, is why the bell curve turns up so often.
+# mathematics: sampling and margins of error
+A city of two million people votes on a new bridge. A poll asks only one thousand of them.
+How can so few speak for so many? If the sample is random, every person has the same chance of being asked.
+Suppose fifty-two percent of the sample say yes. The true figure is probably close, but not exactly fifty-two.
+For a random sample of a thousand, the margin of error is about three percentage points either way.
+So the poll suggests support between forty-nine and fifty-five percent. Watch the bar: it now overlaps the halfway line.
+Doubling the sample does not halve the error. The error shrinks with the square root of the sample size, so four thousand people are needed for half the margin.
+And no sample size can fix a biased sample. If only one kind of person answers, the result is wrong however large it is.
+# mathematics: prime numbers
+A prime number has exactly two factors: one and itself. Two, three, five, seven and eleven are the first five.
+Here is a grid of the numbers up to a hundred. Cross out every multiple of two after two. Then every multiple of three after three.
+Keep going with five and seven. Watch the grid thin out. What remains are the twenty-five primes below a hundred.
+This method is the sieve of Eratosthenes, named after a Greek scholar who lived more than two thousand years ago.
+Every whole number above one breaks down into primes in exactly one way. Sixty is two times two times three times five.
+Euclid proved that the primes never run out. However far you go, there is always another.
+Large primes protect the internet. Multiplying two primes with hundreds of digits each is fast; splitting the product back is, as far as anyone knows, very slow.
+# mathematics: binary numbers
+We count in tens because we have ten fingers. A computer counts in twos, with only nought and one.
+In binary, each column is worth twice the one to its right: one, two, four, eight, sixteen.
+Read the number one oh one one. That is one eight, no fours, one two and one one. Together, eleven.
+Watch the counter tick upwards: nought, one, one nought, one one, one nought nought. Each time a column fills, it carries.
+Eight binary digits make a byte, and a byte holds values from nought to two hundred and fifty-five.
+A kilobyte in the binary sense is one thousand and twenty-four bytes, which is two to the power of ten.
+Sixteen gigabytes of memory hold about one hundred and twenty-eight billion separate ones and noughts.
+Every photo, song and file on a computer is, in the end, a long row of these two digits.
+# Speed and acceleration: from rest to motorway
+Picture a car waiting at a red light. Its speed is zero, and the arrow above it has no length at all.
+The light turns green. Every second, the car gains three metres per second of speed. That steady gain is its acceleration: three metres per second squared.
+Watch the speed bar on the right. After one second it reads three, after two seconds six, after ten seconds thirty metres per second.
+Thirty metres per second sounds small, but it is a hundred and eight kilometres an hour. To convert, multiply by three point six.
+The distance grows faster than the speed. The formula is a half a t squared, so in ten seconds the car covers a hundred and fifty metres.
+On the graph, speed is a straight line. Distance is a curve that bends upwards, because each second adds more ground than the one before.
+So acceleration is the slope of the speed line, and distance is the area beneath it.
+# Speed and acceleration: braking distance
+Now reverse the picture. A driver sees a hazard and needs to stop.
+First comes the thinking time. A typical figure is about two thirds of a second, and during it the car does not slow down at all.
+At ninety kilometres an hour, that is twenty-five metres per second. In two thirds of a second, the car travels almost seventeen metres before the brakes even start.
+Then the brakes act. On a dry road they can take away perhaps seven metres per second of speed every second.
+The braking distance is v squared over two a. Here that gives six hundred and twenty-five over fourteen, or about forty-five metres.
+Look at the bar for double the speed. It is not twice as long, it is four times as long. Speed enters the formula squared.
+That is why a small rise in speed costs so much road when something goes wrong.
+# Falling objects: the same pull for everyone
+Drop a hammer and a feather on the Moon, and they land together. An astronaut did exactly that on Apollo fifteen in nineteen seventy-one.
+On Earth, air spoils the experiment. Take the air away, and every object near the surface gains about nine point eight metres per second of speed every second.
+Watch the ball leave the tower. After one second it falls just under five metres. After two seconds, nearly twenty. After three, about forty-four.
+The rule is the same as for the car: a half g t squared. Only the letter has changed.
+A heavier ball feels a bigger pull, but it also needs a bigger push to speed up. The two effects cancel exactly.
+That cancellation is why mass drops out of the equation, and why the two balls in the picture stay side by side.
+# Falling objects: terminal velocity
+Now let the air back in. The falling skydiver on the left feels two forces: her weight pulling down, and drag pushing up.
+At first, drag is tiny. It grows roughly with the square of speed, so it climbs quickly as she speeds up.
+Watch the two arrows. The upward one gets longer until it matches the downward one.
+At that moment the net force is zero, and the speed stops rising. For a person lying flat, this terminal velocity is about fifty-five metres per second, or two hundred kilometres an hour.
+Tuck in head first, and the drag arrow shrinks. The skydiver then falls faster, sometimes above eighty metres per second.
+Open the parachute, and the area jumps by a factor of perhaps twenty. The new balance is reached at only five or six metres per second.
+A parachute does not cancel gravity. It just moves the point where the two arrows meet.
+# Forces and levers: the seesaw
+Picture a seesaw with a child on each end. The plank tips towards the heavier one.
+Move the heavier child closer to the middle, and the plank levels out. What matters is not weight alone, but weight times distance from the pivot.
+That product is called a moment, or torque, and it is measured in newton metres.
+On the left, a child of thirty kilograms sits two metres out. On the right, a child of forty kilograms sits one and a half metres out. Both sides give sixty, so they balance.
+Archimedes understood this principle more than two thousand years ago.
+A crowbar is the same seesaw. Push down a long way on the far end, and the short end lifts a heavy load a little way.
+You never get something for nothing. The force goes down by the same ratio that the distance goes up.
+# Forces and levers: gears and bicycles
+A bicycle hides its levers in a circle. The pedal crank is one lever, and the chain passes the force to the back wheel.
+Look at the two cogs. The front one has forty-eight teeth, the rear one sixteen. That is a ratio of three to one.
+One turn of the pedals now turns the wheel three times. On the flat, that gives speed.
+On a hill, the rider shifts to a rear cog with thirty-two teeth. The ratio drops to one and a half to one.
+Each push now moves the bike less far, but the force at the road is doubled.
+Power, the work done each second, stays about the same. A fit cyclist can hold around two hundred and fifty watts for an hour.
+Gears only choose how that power is split between force and speed.
+# Energy and power: lifting a weight
+Picture a crate of fifty kilograms at the foot of a stair. Carry it up three metres, and you give it energy.
+The energy is m g h: fifty times nine point eight times three, about one thousand four hundred and seventy joules.
+A joule is small. One food calorie, the kind printed on a label, is about four thousand one hundred and eighty-six joules.
+Now add the clock. If you climb in ten seconds, your power is about a hundred and forty-seven watts.
+Take thirty seconds instead, and the energy is the same, but the power falls to a third.
+Power is energy over time. Watts are simply joules per second.
+# Energy and power: the kilowatt hour on your bill
+An electricity bill does not charge for power. It charges for energy, in kilowatt hours.
+One kilowatt hour is a thousand watts running for one hour. That is three point six million joules.
+On the left, a two kilowatt kettle. It runs for three minutes, a twentieth of an hour, and uses a tenth of a kilowatt hour.
+On the right, a ten watt L E D bulb. To use the same tenth of a kilowatt hour, it must stay on for ten hours.
+At thirty pence per kilowatt hour, one kettle of tea costs about three pence.
+A fridge never draws much power, but it never stops. Over a year, it may use three hundred kilowatt hours.
+The big numbers on a bill usually come from small loads that run all day, or from heat.
+# Electricity and circuits: Ohm's law
+Picture water in a pipe. The pressure pushes it, the pipe resists it, and some amount flows each second.
+A wire works in a similar way. Voltage is the push, resistance slows the flow, and current is the flow itself.
+Ohm's law links all three: V equals I R. Voltage equals current times resistance.
+Watch the meter. A nine volt battery across a resistor of three hundred ohms drives a current of thirty milliamps.
+Swap in a six hundred ohm resistor, and the current halves to fifteen milliamps.
+Power in the resistor is I squared R. At thirty milliamps through three hundred ohms, that is about a quarter of a watt, and the resistor gets warm.
+So doubling the resistance halves the current and, with the voltage fixed, halves the heat as well.
+# Electricity and circuits: series and parallel
+Here are two bulbs, wired one after the other. This is a series circuit.
+The same current passes through both. Their resistances add, so each bulb glows more dimly than it would alone.
+Remove one bulb, and the path is broken. Both go dark.
+Now rewire them side by side. This is a parallel circuit, and each bulb gets the full voltage.
+For two equal resistors in parallel, the total resistance is half of one. The battery has to supply twice the current.
+That is how the lights in a house are wired. Switch one off, and the others carry on.
+It is also why too many heaters on one extension lead can overload it. Each new load adds another path, and the total current keeps climbing.
+# Batteries: what the label means
+A phone battery label might read three point eight five volts and five thousand milliamp hours.
+The milliamp hours measure charge. Five thousand milliamp hours could supply five amps for one hour, or half an amp for ten hours.
+To get energy, multiply by the voltage. Five amp hours times three point eight five volts is about nineteen watt hours.
+Watt hours are the fairer way to compare batteries. A laptop with a sixty watt hour pack holds about three times as much as that phone.
+An electric car may carry sixty kilowatt hours. That is a thousand times the laptop.
+On the chart, the voltage starts near four point two when full and slides towards three as it empties. The phone shuts down well before the cell is truly flat, to protect it.
+# The power grid: keeping fifty hertz
+Picture the whole grid as one giant spinning wheel. Every large generator on it turns in step.
+In Britain and most of Europe, that wheel turns fifty times a second. The frequency is fifty hertz. In North America it is sixty.
+When demand rises, the wheel slows a little. When supply rises, it speeds up.
+Operators keep the frequency within a narrow band, about nought point two of a hertz either side of fifty.
+At half time in a big football match, millions of kettles switch on at once. The grid must find several hundred extra megawatts within a minute or two.
+Watch the frequency dip on the graph, then recover as reserve plants and batteries respond.
+The frequency is the grid's own alarm. Everyone connected can read it, at the same moment.
+# The power grid: why high voltage
+A power station may sit a hundred kilometres from the city it supplies. The wires in between waste some energy as heat.
+That loss is I squared R. Halve the current, and the loss falls to a quarter.
+To carry the same power with less current, raise the voltage. Power is voltage times current, so ten times the voltage needs a tenth of the current.
+Transformers do the raising. On the left, the generator makes perhaps twenty-five thousand volts. A transformer lifts it to four hundred thousand for the long lines.
+Near the town, other transformers step it down in stages, until the socket in a British home gives two hundred and thirty volts.
+That is why transmission uses alternating current: transformers only work on a current that keeps changing direction.
+# Magnets and motors: the force on a wire
+Place a wire between the poles of a magnet, and pass a current through it. The wire jumps sideways.
+The force is B I L: field strength times current times length. Double any one of them, and the push doubles.
+Field strength is measured in teslas. A fridge magnet gives about five thousandths of a tesla. A hospital MRI scanner gives one and a half, or three.
+Now bend the wire into a loop. One side is pushed up, the other side down, and the loop starts to turn.
+Watch what happens at the top of the turn. A split ring, called a commutator, flips the current, so the push keeps the loop spinning the same way.
+That is a simple DC motor. Larger motors use many loops, stronger magnets and careful timing, but the force is the same.
+# Magnets and motors: the generator
+Run the motor backwards. Instead of feeding it current, turn the shaft by hand.
+The moving wire cuts through the magnetic field, and a voltage appears across its ends. Michael Faraday found this effect in eighteen thirty-one.
+Spin faster, and the voltage rises. Use more turns of wire, and it rises again.
+On the screen, the output traces a smooth wave. Each half turn, the voltage swings from positive to negative.
+A power station generator spins at three thousand revolutions per minute. That is fifty turns per second, which gives the grid its fifty hertz.
+A wind turbine, a bicycle dynamo and a hydro plant all use the same trick: move a wire through a field.
+# Heat and insulation: how heat leaks
+Picture a house on a cold night. Inside it is twenty degrees Celsius, outside it is zero.
+Heat flows from warm to cold, always. The question is only how fast.
+Engineers rate a wall by its U value, in watts per square metre per kelvin. A lower U value means a slower leak.
+An old solid brick wall might have a U value of about two. A modern insulated wall might reach nought point two, ten times better.
+Take a wall of a hundred square metres, with a twenty degree difference. At a U value of two, it loses four thousand watts. At nought point two, just four hundred.
+Look at the colours in the thermal image. Bright patches show windows, doors and gaps, where heat is escaping fastest.
+# Pressure and fluids: weight of water
+Picture a tall tank of water. Push a pressure gauge down the side, and the reading rises steadily with depth.
+The extra pressure is rho g h: density times gravity times depth. For water, every ten metres adds about one atmosphere.
+At the surface, the air already presses down with about a hundred and one thousand pascals. That is one atmosphere, or about one bar.
+At ten metres down, a diver feels two bar. At thirty metres, four bar.
+The shape of the tank does not matter. A narrow tube and a wide lake of the same depth give the same pressure at the bottom.
+That surprising result is why dams are thick at the base. It is the depth of the water behind them, not the size of the lake, that sets the push.
+# Pressure and fluids: hydraulic lift
+Watch the two pistons joined by a pipe full of oil. The small one on the left has an area of one square centimetre. The big one on the right has fifty.
+Pressure in a closed fluid spreads equally in every direction. Blaise Pascal described this in the sixteen hundreds.
+Push down on the small piston with ten newtons. The same pressure on the big piston gives five hundred newtons.
+That is a force gain of fifty to one, just from the ratio of the areas.
+But look at the distances. To lift the big piston by one centimetre, the small one must travel fifty.
+The energy in equals the energy out, less a little friction. A car jack and a digger arm both trade distance for force this way.
+# Sound waves and decibels: what we hear
+Picture a speaker cone pushing the air forwards and back. Each push squeezes the air, and the squeeze travels outwards.
+In air at twenty degrees Celsius, sound travels at about three hundred and forty-three metres per second.
+Count the seconds between lightning and thunder, and divide by three. That gives the distance in kilometres.
+The number of pushes each second is the frequency. Middle A on a piano is four hundred and forty hertz.
+Healthy young ears hear from about twenty hertz up to twenty kilohertz. With age, the top end falls, often to twelve or fourteen kilohertz.
+Wavelength is speed over frequency. At four hundred and forty hertz, each wave is about seventy-eight centimetres long.
+# Sound waves and decibels: the log scale
+The decibel scale does not count in steps of one. Every ten decibels means ten times the sound intensity.
+Look at the ladder. A quiet room is about thirty decibels. Normal speech is about sixty. Busy traffic is about eighty.
+From thirty to sixty is not double. It is a thousand times the intensity.
+Our ears follow this scale quite well. A rise of ten decibels sounds roughly twice as loud.
+Above about eighty-five decibels, long exposure starts to harm hearing. Every extra three decibels halves the safe time.
+So eight hours at eighty-five equals four hours at eighty-eight, and only about fifteen minutes at a hundred.
+# Light and lenses: bending light
+A straw in a glass of water looks broken at the surface. Light changes direction as it passes from water into air.
+This bending is refraction. It happens because light travels more slowly in water, at about three quarters of its speed in a vacuum.
+That speed in a vacuum is almost three hundred thousand kilometres per second. Exactly, it is two hundred and ninety-nine million, seven hundred and ninety-two thousand, four hundred and fifty-eight metres per second.
+A convex lens uses refraction to bring parallel rays together at a single point. That point is the focus.
+The distance from the lens to the focus is the focal length. A short focal length means a strong lens.
+Opticians use dioptres: one over the focal length in metres. A lens with a focal length of fifty centimetres has a power of two dioptres.
+# Light and lenses: the camera
+Picture a camera as a dark box with a lens at the front and a sensor at the back.
+A fifty millimetre lens on a full frame camera gives roughly the view of a human eye.
+The aperture sets how much light gets in. It is written as an f-number, such as f two point eight or f eight.
+Each full stop halves the light. From f two point eight to f four is one stop, and f four to f five point six is another.
+Watch the background as the aperture closes. At f one point eight it melts into a blur. At f eleven, the whole scene is sharp.
+Shutter speed does the rest. One five-hundredth of a second freezes a runner; one thirtieth lets them smear.
+# Colour: mixing light and mixing paint
+Shine a red, a green and a blue light onto a white wall, and let the circles overlap.
+Where red and green meet, you see yellow. Where all three meet, you see white. This is additive mixing.
+A computer screen works this way. Each pixel has three tiny lights, and each can take two hundred and fifty-six levels.
+Two hundred and fifty-six cubed is about sixteen point seven million colours.
+Paint does the opposite. Each pigment absorbs some colours and reflects the rest, so mixing removes light.
+Cyan, magenta and yellow ink together give a muddy dark brown, not a true black. That is why printers add a separate black cartridge.
+# Radio and wifi: waves without wires
+A radio wave is the same kind of wave as light, just with a much longer wavelength.
+An FM station at a hundred megahertz has waves about three metres long. Wavelength equals the speed of light over the frequency.
+Wifi uses two point four gigahertz and five gigahertz. At two point four gigahertz, each wave is about twelve and a half centimetres.
+Lower frequencies pass through walls more easily. That is why the two point four band often reaches the back bedroom when five gigahertz does not.
+Higher frequencies carry more data, because there is more room in the spectrum for wide channels.
+Watch the signal strength fall as the laptop moves away. In open space, double the distance and the power drops to a quarter.
+Walls, floors and even a fish tank take more off the top. Water absorbs microwaves well.
+# Orbits and satellites: falling around the Earth
+Picture a cannon on a very tall mountain. Fire a ball slowly, and it curves down to the ground nearby.
+Fire it faster, and it lands further away. Isaac Newton drew this picture in the late sixteen hundreds.
+At about seven point eight kilometres per second, the ground curves away as fast as the ball falls. It never lands. It is in orbit.
+The International Space Station flies about four hundred kilometres up. It goes round the Earth in roughly ninety-two minutes.
+That means about sixteen sunrises every day for the crew on board.
+The astronauts feel weightless, but gravity up there is still about nine tenths of its strength at the surface. They are simply falling all the time, together with the station.
+# Orbits and satellites: the geostationary ring
+Move the orbit further out, and it takes longer to go round.
+At about thirty-six thousand kilometres above the equator, one orbit takes one day. A satellite there keeps pace with the turning Earth.
+Seen from the ground, it hangs still in the sky. That is why satellite TV dishes point at one fixed spot.
+The price is the distance. A radio signal needs about a hundred and twenty milliseconds to go up, and the same to come back.
+For a phone call through such a satellite, a quarter of a second of delay each way is easy to notice.
+Low orbit constellations fly at about five hundred and fifty kilometres. Their delay is tens of milliseconds, but each satellite crosses the sky in a few minutes, so thousands are needed.
+# Bridges and loads: the simple beam
+Picture a plank resting across a stream. Stand in the middle, and it sags.
+The top of the plank is squeezed. This is compression. The bottom is stretched. This is tension.
+Somewhere in between is a line with no stress at all, the neutral axis.
+Make the plank twice as deep, and it gets eight times stiffer. Stiffness grows with depth cubed.
+That is why floor joists stand on their edges, and why steel beams are shaped like a capital I. The metal goes where the stress is greatest, at the top and the bottom.
+Engineers add a safety factor, often one and a half or more, on top of the worst load they expect.
+# Engines and fuel: the energy in a litre
+A litre of petrol holds about thirty-four megajoules of chemical energy. That is close to nine and a half kilowatt hours.
+A typical car engine turns only about a quarter to a third of that into work at the wheels.
+The rest leaves as heat, through the radiator and the exhaust pipe.
+On the diagram, follow the four strokes: intake, compression, power and exhaust. Only one stroke in four does useful work.
+At three thousand revolutions per minute, each cylinder fires twenty-five times a second.
+Compare an electric motor, which converts about ninety percent of its input into motion. That gap in efficiency is the main reason an electric car needs so much less energy per kilometre.
+# Solar panels and wind turbines: sunlight to watts
+On a clear day at noon, sunlight brings about a thousand watts to each square metre of ground.
+A typical silicon panel turns about twenty percent of that into electricity. So one square metre gives roughly two hundred watts.
+A panel of about two square metres is therefore rated near four hundred watts.
+But the sun is not at its peak all day, and some days are cloudy. In southern England, a panel rated at one kilowatt yields about nine hundred kilowatt hours a year.
+Look at the daily curve. It rises from zero at dawn, peaks around midday, and falls back to zero at dusk.
+Heat lowers the output too. For every degree above twenty-five Celsius, a panel loses about nought point four percent.
+# Solar panels and wind turbines: the cube of wind speed
+The power in the wind grows with the cube of the wind speed.
+Double the wind from five to ten metres per second, and the available power rises eight times.
+That is why turbine sites are chosen so carefully. A site with a little more wind can produce far more energy.
+The swept area matters as well. It is pi r squared, so doubling the blade length gives four times the area.
+No turbine can capture all the energy. Albert Betz showed in nineteen nineteen that the limit is sixteen twenty-sevenths, or about fifty-nine percent.
+Modern turbines reach about forty-five percent at their best wind speed. Above about twenty-five metres per second, they turn their blades out of the wind and stop, to protect themselves.
+# Measurement and error: precision and accuracy
+Picture four targets, each with a cluster of arrows.
+On the first, the arrows are tightly grouped right in the centre. That is both accurate and precise.
+On the second, they are tightly grouped but off to one side. Precise, but not accurate. Something is pulling every shot the same way.
+That steady pull is a systematic error. A scale that always reads two hundred grams heavy has one.
+On the third target, the arrows are scattered around the centre. Their average is right, but each shot is unreliable. That is random error.
+Repeat a measurement many times and take the mean, and random error shrinks. With a hundred readings, it falls to a tenth.
+A systematic error does not shrink, however many times you repeat. You have to find it, and correct it.
+# The SI units: seven base units
+All of science measures with seven base units. Everything else is built from them.
+They are the metre, the kilogram, the second, the ampere, the kelvin, the mole and the candela.
+Look at the newton in the middle of the chart. It is a kilogram metre per second squared. The joule is a newton metre. The watt is a joule per second.
+Prefixes stretch the scale. Kilo means a thousand, mega a million, giga a billion. Milli means a thousandth, micro a millionth, nano a billionth.
+In twenty twenty-two, four new prefixes were added: ronna and quetta at the top, ronto and quecto at the bottom. Quetta means ten to the power of thirty.
+# The SI units: fixing the kilogram
+For a hundred and thirty years, the kilogram was a single metal cylinder, kept near Paris.
+Every scale in the world traced back to that one lump of platinum and iridium.
+Over the decades, its official copies drifted from it by about fifty micrograms. Nobody could say which one had really changed.
+On the twentieth of May, twenty nineteen, the definition changed. The kilogram is now fixed by Planck's constant, a number of nature.
+That constant is set exactly at six point six two six oh seven oh one five times ten to the minus thirty-four joule seconds.
+Now any well-equipped lab can realise a kilogram, using an instrument called a Kibble balance.
+So every unit in the system now rests on fixed constants, not on objects that can wear, drift or be lost.
+# Cells and DNA: the code inside every cell
+Picture a single cell from your cheek, far too small to see. Inside it, a nucleus holds about two metres of DNA, folded into a space a few millionths of a metre across.
+DNA is a ladder twisted into a spiral. Each rung is a pair of bases, and there are only four kinds: A, T, G and C.
+Watch how they pair. A always faces T, and G always faces C. So if you know one side of the ladder, you know the other.
+In nineteen fifty-three, James Watson and Francis Crick published this double helix. Their model leaned heavily on X-ray images taken in Rosalind Franklin's laboratory.
+A human genome holds roughly three billion base pairs. Printed as letters, it would fill thousands of thick books.
+Yet only about one or two percent of it codes for proteins. The rest includes switches, spacers and long stretches whose job is still debated.
+When a cell divides, the ladder unzips down the middle, and each half becomes a template. Two copies come out, each one half old and half new.
+# Cells and DNA: from gene to protein
+A gene is a stretch of DNA that carries the recipe for one protein. The cell does not read it directly. First it makes a working copy, called messenger RNA.
+That copy leaves the nucleus and reaches a ribosome. Here the code is read three letters at a time.
+Each group of three is a codon. Four letters taken three at a time give four to the power of three, or sixty-four possible codons.
+But there are only twenty amino acids to choose from. So several codons mean the same thing, and three of them simply mean stop.
+On the screen, the ribosome slides along the strand, adding one amino acid per codon. A protein of three hundred amino acids needs nine hundred letters of code, plus the stop.
+The finished chain then folds into a shape. That shape, not the chain itself, decides what the protein does.
+Change one letter in the wrong place, and the fold can fail. This is how a single mutation can cause a disease.
+# Genes and inheritance: Mendel's peas
+In the eighteen sixties, the monk Gregor Mendel grew thousands of pea plants in a monastery garden. He counted their traits with unusual care.
+Take flower colour. Cross a pure purple plant with a pure white one, and every child is purple. White seems to vanish.
+Now let those children breed with each other. In the next generation, white comes back, in about one plant in four.
+Mendel explained it with pairs of factors, which we now call alleles. Each parent passes on one of its two.
+Look at the grid on the right. Purple is dominant, so any plant with at least one purple allele shows purple. Only the plant with two white alleles is white.
+Three squares purple, one square white: a ratio of three to one. Mendel's counts came remarkably close to it.
+The lesson is that inheritance comes in units. It does not blend like paint.
+# The heart: a pump in two halves
+Picture the heart as two pumps sitting side by side. The right side sends blood to the lungs. The left side sends it to the rest of the body.
+Each side has two chambers: an atrium that collects blood, and a ventricle that pushes it out.
+At rest, an adult heart beats about seventy times a minute. Each beat moves roughly seventy millilitres from the left ventricle.
+Multiply the two. Seventy beats times seventy millilitres is close to five litres a minute, about the whole volume of blood in the body.
+So at rest, your blood makes a full lap every minute or so. During hard exercise, the output can rise four or five times.
+Over a lifetime of eighty years, that comes to nearly three billion beats.
+The valves are one-way doors. The sound of the heartbeat is mostly these doors snapping shut.
+# The heart: reading blood pressure
+A blood pressure reading has two numbers, such as a hundred and twenty over eighty. Both are in millimetres of mercury.
+The first number is the peak, when the ventricle squeezes. That is the systolic pressure.
+The second is the lowest point, while the heart refills between beats. That is the diastolic pressure.
+Watch the trace. It rises sharply with each beat and then drains away, like a wave on a beach.
+Many guidelines treat a reading of a hundred and forty over ninety or above, repeated on several days, as high blood pressure.
+One reading proves little. Pressure changes with stress, coffee, posture and even the cuff size.
+High pressure rarely hurts. Its damage builds silently over years, in the arteries, the kidneys and the brain.
+# Lungs and oxygen: the exchange surface
+Air is about twenty-one percent oxygen and nought point oh four percent carbon dioxide. The lungs exist to swap one for the other.
+Picture an upside-down tree. The windpipe is the trunk, and it branches about twenty-three times before the airways end.
+At the tips sit tiny air sacs, the alveoli. An adult has around four hundred and eighty million of them.
+Spread flat, their surface would cover roughly the floor of a small flat, often quoted as about seventy square metres.
+The wall between air and blood is thinner than a micrometre. Oxygen simply diffuses across, from high concentration to low.
+At rest, you take about twelve to sixteen breaths a minute, each roughly half a litre.
+Breathed-out air still holds around sixteen percent oxygen. Only a quarter of the oxygen you take in is actually used.
+# Vaccines and immunity: training the body
+Picture the immune system as a security service with a long memory. Once it has met an invader, it recognises it far faster the next time.
+The first meeting is slow. It can take one to two weeks for antibodies to rise.
+The second meeting is fast and strong. Watch the second curve: it rises within days, and climbs many times higher.
+A vaccine gives the first meeting without the disease. It shows the body a harmless piece or copy of the germ.
+In seventeen ninety-six, Edward Jenner used material from cowpox to protect a boy against smallpox. The word vaccine comes from the Latin for cow.
+Smallpox was declared eradicated in nineteen eighty. It is still the only human disease to have been wiped out.
+Some vaccines need a booster. Memory fades, and a second dose a few months later pushes the curve back up.
+# Vaccines and immunity: how efficacy is measured
+A trial reports that a vaccine is ninety percent effective. What does that number really mean?
+Picture two groups of ten thousand people. One gets the vaccine, the other gets a dummy injection.
+Over the trial, a hundred people fall ill in the dummy group, and ten in the vaccine group.
+The vaccine removed ninety of every hundred cases that would have happened. That is ninety percent efficacy.
+It does not mean that ten percent of vaccinated people will get sick. In this trial, only one in a thousand did.
+The number also depends on what the trial counted. Efficacy against any infection is usually lower than efficacy against severe illness.
+# Medicine doses: half-life
+Picture a glass of water with dye in it. Every hour, you pour out half and top it up with clean water.
+A drug in the blood behaves in much the same way. The time it takes for the level to fall by half is its half-life.
+Say a drug has a half-life of six hours. A dose of four hundred milligrams leaves two hundred after six hours, a hundred after twelve, and fifty after a day.
+The curve never touches zero. But after about five half-lives, less than three percent remains, and doctors usually treat it as gone.
+Caffeine is a familiar case. In many healthy adults, its half-life is around five hours, so an afternoon coffee is still partly active at bedtime.
+The rule in symbols is simple: the amount left equals the dose times one half to the power of t over h.
+# Medicine doses: steady state and the window
+Now give the same dose again, every half-life. Watch the line: each new dose lands on top of what is left.
+The peaks climb, but each step is smaller. After four or five doses, the level rises and falls around a fixed band. This is the steady state.
+Above the band sits a line where side effects begin. Below it sits a line where the drug does nothing useful.
+The space between them is the therapeutic window. For most drugs it is wide. For a few, such as lithium, it is narrow, and doctors check blood levels.
+A double dose taken to catch up pushes the peak toward the upper line. That is why the leaflet usually says not to do it.
+Kidneys and liver clear most drugs. If they slow down with age or illness, the half-life grows, and the same dose builds higher.
+# Sleep: the nightly cycle
+A night's sleep is not one long state. It is a series of cycles, each lasting about ninety minutes.
+Watch the graph. It drops from light sleep into deep sleep, then climbs back toward rapid eye movement sleep, often called REM.
+Early in the night, the deep stages are long. Toward morning, the REM periods stretch, sometimes to half an hour or more.
+So an eight-hour night holds about five cycles. Cut it to six hours, and you lose mostly the late REM sleep.
+Many health bodies recommend seven to nine hours for adults. Teenagers need more, closer to nine.
+The body clock runs on a rhythm of about twenty-four hours. Light in the morning resets it. Bright screens late at night can push it later.
+# Nutrition and calories: energy in, energy out
+A food calorie is really a kilocalorie: the energy to warm one kilogram of water by one degree Celsius.
+Each nutrient carries a different amount. A gram of carbohydrate or protein gives about four kilocalories. A gram of fat gives about nine.
+So look at the label on the right. Twenty grams of fat supply a hundred and eighty kilocalories, as much as forty-five grams of sugar.
+A common reference intake is two thousand kilocalories a day for an adult woman and about two thousand five hundred for a man.
+Your resting body uses most of it, just to keep the heart, brain and liver working.
+A brisk walk of half an hour burns perhaps a hundred and fifty kilocalories. That is about two chocolate biscuits.
+# Epidemics: the reproduction number
+Picture one infected person in a crowd. On average, how many people will they infect?
+That average is the basic reproduction number, written R nought. It assumes nobody is immune yet.
+If R nought is three, one case becomes three, then nine, then twenty-seven. After ten rounds, it is three to the power of ten, about fifty-nine thousand.
+If R is below one, each round is smaller than the last, and the outbreak shrinks away.
+Measles is one of the most contagious diseases known. Its R nought is often quoted at twelve to eighteen.
+Seasonal flu sits much lower, usually between one and two. Yet it still spreads widely, because each round is short.
+R is not fixed by the germ alone. It also depends on how people meet, touch and share air.
+# Epidemics: herd immunity and doubling time
+Now add immunity. If a fraction of the crowd is protected, each case finds fewer people to infect.
+The threshold has a neat formula: one minus one over R nought.
+With R nought of four, that is one minus a quarter: three quarters of the population must be immune.
+For measles, with R nought near fifteen, the threshold is above ninety percent. That is why vaccine cover for measles must be so high.
+Another useful figure is the doubling time. If cases double every three days, a hundred cases become about twelve thousand eight hundred within three weeks.
+Watch the line flip when the scale changes to logarithmic. Exponential growth becomes a straight line, and its slope shows the speed.
+# Clinical trials: a fair test
+A new drug looks promising. How do we know it really works?
+Picture two groups chosen by lot, not by the doctor. That is randomisation. It spreads the hidden differences evenly.
+One group gets the drug. The other gets a placebo or the current best treatment.
+Ideally, neither the patient nor the doctor knows who got what. This is a double-blind trial.
+In the results file, outcomes dot csv, each row is a patient and each column a measurement. The analysis plan is written before anyone opens it.
+A p value below nought point oh five is a common threshold. It means a result this large would turn up by chance less than one time in twenty, if the drug did nothing.
+That is a test of chance, not of size. A tiny benefit in a huge trial can pass it easily.
+# Clinical trials: phases and costs
+New drugs pass through phases. Phase one tests safety in a small group, often twenty to a hundred volunteers.
+Phase two tries the drug in a few hundred patients, to find a dose and look for an effect.
+Phase three is the big one, often thousands of patients, sometimes across dozens of countries.
+Most candidates fail along the way. Commonly cited estimates put the share that reach approval at around one in ten of those entering phase one.
+Industry reports estimate the total cost of bringing one drug to market at more than a billion dollars, though the methods behind such figures are debated.
+After approval, phase four keeps watching. Rare side effects, say one in fifty thousand, may only show up once millions of people take the drug.
+# The water cycle: one drop's journey
+Picture a drop of water on the surface of the sea. The sun warms it, and it rises as vapour.
+Around ninety-seven percent of Earth's water is salty ocean. Most of the fresh water is locked in ice caps and glaciers.
+Rivers and lakes hold less than one percent of all fresh water. Yet that thin slice supplies much of what people drink.
+High up, the vapour cools and condenses on specks of dust. Billions of droplets make a cloud.
+When droplets merge and grow heavy, they fall as rain or snow.
+A water molecule may spend about nine days in the atmosphere. In the deep ocean, it can stay for over a thousand years.
+The cycle has no start and no end. The water in your glass has been rain, river and sea many times before.
+# Weather and climate: what is the difference?
+Weather is what happens today. Climate is the pattern of weather over thirty years or more.
+Picture a dog on a lead. The dog darts left and right: that is the weather. The owner walks steadily down the street: that is the climate.
+A cold week in June does not disprove a warming trend. A single heat record does not prove one either.
+Scientists compare each year to a baseline, such as the average from nineteen fifty-one to nineteen eighty. The difference is called an anomaly.
+In the data file global temps dot csv, the column mean anomaly holds one value per year, in degrees Celsius.
+Plot it, and the year-to-year noise is large. Draw a ten-year average through it, and the trend becomes plain.
+# Carbon dioxide and temperature: the Keeling curve
+In nineteen fifty-eight, Charles David Keeling began measuring carbon dioxide on Mauna Loa, a volcano in Hawaii.
+The first readings were near three hundred and fifteen parts per million. That means three hundred and fifteen molecules in every million molecules of air.
+Watch the line. It saw-tooths up and down every year. Plants in the northern hemisphere take in carbon in summer and release it in winter.
+Underneath the wiggle, the line climbs steadily. In twenty thirteen, the daily reading passed four hundred parts per million for the first time.
+Before the industrial age, the level was about two hundred and eighty. Air bubbles trapped in ice cores show this.
+So the rise since then is roughly half as much again. Most of it has come since the nineteen fifties.
+# Carbon dioxide and temperature: the warming record
+Carbon dioxide lets sunlight in but absorbs part of the heat the Earth sends back. More of it means a warmer surface.
+Look at the temperature record beside the carbon curve. Global surface temperature has risen by about one point two degrees Celsius since the late eighteen hundreds, the IPCC reports.
+That may sound small. But the coldest part of the last ice age was only about five or six degrees cooler than the pre-industrial world.
+The warming is not even. Land warms faster than sea, and the Arctic has warmed roughly three or four times as fast as the global average in recent decades, several studies estimate.
+Each degree of warming lets the air hold about seven percent more water vapour. So heavy rain gets heavier.
+In short: more carbon dioxide, more trapped heat, and a wetter, more extreme atmosphere.
+# Oceans and tides: the pull of the Moon
+Twice a day, the sea rises and falls along most coasts. The cause is gravity, mostly the Moon's.
+Picture the Earth wrapped in water. The Moon pulls the near side a little more than the centre, and the centre a little more than the far side.
+The water stretches into two bulges, one facing the Moon and one facing away. The Earth turns beneath them.
+So a coast passes through two high tides in about twenty-four hours and fifty minutes. The extra fifty minutes come from the Moon's own motion along its orbit.
+The Sun adds its own, smaller pull, a little under half as strong. When Sun and Moon line up, at new moon and full moon, we get spring tides, with the biggest range.
+At the half moons, they pull at right angles, and the range is smallest. These are neap tides.
+In the Bay of Fundy in Canada, the range can exceed fifteen metres. In much of the Mediterranean, it is only a few tens of centimetres.
+# Earthquakes and plates: a cracked shell
+Picture the Earth's outer shell as a cracked eggshell. The pieces are tectonic plates, and there are about fifteen major ones.
+They drift on hotter, softer rock below, at a few centimetres a year. That is about as fast as your fingernails grow.
+Where two plates grind past each other, they stick. Strain builds for decades or centuries.
+Then the rock snaps, and the plates jump in seconds. The release spreads out as seismic waves. That is an earthquake.
+Watch the map. Most quakes trace the plate edges, like stitches along a seam.
+The ring around the Pacific is the busiest of these seams. It also holds most of the world's active volcanoes.
+# Earthquakes and plates: measuring magnitude
+Magnitude scales are logarithmic. Each whole step means about ten times the ground motion on a seismograph.
+In energy, each step is about thirty-two times larger. So a magnitude seven releases roughly a thousand times the energy of a magnitude five.
+Look at the bar chart. A magnitude six bar is tiny beside a magnitude eight bar, which is about a thousand times taller.
+Small quakes are common. Worldwide, there are many thousands of magnitude three each year, and roughly one of magnitude eight or above.
+Damage depends on more than magnitude. Depth, distance, soil type and building quality matter just as much.
+Soft wet ground can shake far harder than solid rock a few kilometres away.
+# Volcanoes: pressure under the ground
+Picture a bottle of fizzy drink. Gas stays dissolved while the cap is on. Open it fast, and foam bursts out.
+Magma works in a similar way. It holds water vapour and other gases under great pressure deep underground.
+As it rises, pressure drops, and the gas forms bubbles. Runny magma lets them escape gently. Sticky magma traps them.
+That is why Hawaiian eruptions often pour out rivers of lava, while others explode.
+On the eighteenth of May nineteen eighty, Mount Saint Helens in Washington State erupted after its north side collapsed in a huge landslide. The blast flattened forest across about six hundred square kilometres.
+Lava itself is hot, often around one thousand to twelve hundred degrees Celsius. But it usually moves slowly enough to walk away from.
+# Soil and farming yields: feeding the plant
+Picture a handful of good soil. Roughly half of it is mineral grains and a little organic matter. The other half is spaces, filled with air and water.
+Plants need three main nutrients from it: nitrogen, phosphorus and potassium. Farmers often write them as N, P and K.
+Nitrogen is the one most often in short supply. Air is about seventy-eight percent nitrogen, yet plants cannot use it in that form.
+In the early nineteen hundreds, the Haber-Bosch process made it possible to turn air nitrogen into fertiliser on an industrial scale.
+Watch the yield line on the right. Wheat yields in England were about two tonnes per hectare in the nineteen forties. Today they are often around eight.
+More fertiliser helps only up to a point. Past it, the extra nitrogen washes into rivers instead of into the grain.
+# Food chains: energy up the pyramid
+Picture a pyramid of living things. Grass sits at the base, rabbits above it, foxes near the top.
+At each step up, most of the energy is lost. It goes into movement, body heat and waste.
+A common rule of thumb says only about ten percent passes to the next level.
+So ten thousand kilocalories of grass support about a thousand in rabbits, and about a hundred in foxes.
+That is why there are far fewer foxes than rabbits, and why top predators need such large territories.
+It also explains a point about food. Eating plants directly feeds more people per hectare than feeding those plants to animals first.
+# Food chains: poison that climbs
+Now follow a substance that the body cannot break down. In the nineteen fifties and sixties, the insecticide DDT was a famous example.
+A tiny trace in the water is taken up by plankton. Small fish eat a great deal of plankton, and keep the chemical in their fat.
+Watch the dots grow brighter at each level. Bigger fish eat many small fish. Birds of prey eat many big fish.
+At the top, the concentration can be millions of times higher than in the water. This is biomagnification.
+In birds such as the peregrine falcon and the bald eagle, DDT thinned the eggshells, and many eggs broke before hatching.
+After bans in many countries from the nineteen seventies, several of these bird populations recovered.
+# Animal populations: growth and limits
+Picture a few rabbits released on an empty island with plenty of grass. At first, their numbers explode.
+If each pair has enough young to double the population every year, ten rabbits become over ten thousand in ten years.
+But no island is endless. As food runs short, births fall and deaths rise.
+Watch the curve bend. It rises steeply, then flattens into an S shape, levelling off near a ceiling.
+That ceiling is the carrying capacity, often written K. It is the number the land can support year after year.
+Near K, the population wobbles up and down, as good and bad seasons come and go.
+# Animal populations: predators and prey
+For centuries, the Hudson's Bay Company bought furs from trappers in Canada. Its records later showed a striking pattern.
+Look at the two lines. Snowshoe hares rise and crash in a cycle of roughly ten years. Lynx numbers follow, a year or two behind.
+More hares means more food for lynx, so lynx thrive. More lynx means more hares eaten, so hares decline.
+Then lynx starve, and the pressure lifts. The hares recover, and the loop starts again.
+Food supply and disease also shape the hare cycle. Ecologists still argue about how much each factor matters.
+The same idea appears in simple equations: the change in prey depends on births minus the rate at which predators meet them.
+# Rivers and floods: the hundred-year flood
+A river carries the rain that falls across its whole basin. Its flow is measured in cubic metres per second.
+A small stream might carry half a cubic metre per second. The Thames in London averages roughly sixty-five.
+Picture a hydrograph after a storm. Rain falls first. The river peaks hours, or even days, later.
+Engineers speak of the hundred-year flood. It does not mean once a century. It means a one percent chance in any given year.
+Over thirty years, the chance of at least one such flood is about one minus nought point nine nine to the power of thirty. That is roughly twenty-six percent.
+So a house in that zone faces about one chance in four of a major flood during a typical mortgage.
+# Rivers and floods: why cities flood faster
+In a forest, rain soaks into soil and leaf litter. Only a fraction runs straight to the river.
+Now pave the same ground. Roofs, roads and car parks shed almost all of it at once.
+Watch the two hydrographs. The urban curve rises sooner, peaks higher and falls faster. The forest curve is low and wide.
+Drains help, but each is designed for a storm of a certain size. When rain falls faster than, say, thirty millimetres an hour, older drains may overflow.
+Some cities now build parks that are meant to flood. They hold water for a few hours and release it slowly.
+In short, a flood is not only about how much rain falls. It is about how fast the land sends it downhill.
+# Calendars: why we need leap years
+Picture the Earth on its path around the Sun. One full lap takes about three hundred and sixty-five days, five hours and forty-nine minutes.
+A calendar of exactly three hundred and sixty-five days falls short by almost a quarter of a day each year. That sounds small.
+Watch the date of the spring equinox on the strip below. After four years it has slipped by a whole day. After a century, by nearly twenty-five days.
+The Julian calendar fixed most of this. It added one extra day every fourth year, so the average year became three hundred and sixty-five and a quarter days.
+But a quarter is slightly too much. The surplus is about eleven minutes a year, and by the fifteen hundreds it had grown to roughly ten days.
+In fifteen eighty-two, the Gregorian reform dropped those ten days. In parts of Europe, Thursday the fourth of October was followed by Friday the fifteenth.
+It also changed the rule. A year divisible by a hundred is not a leap year, unless it is also divisible by four hundred. So nineteen hundred was not a leap year, but two thousand was.
+The new average is three hundred and sixty-five point two four two five days. The error is now about one day in three thousand years.
+# Calendars: the week and the day of the week
+Now look at a different cycle: the seven-day week. It does not fit neatly into a month or a year.
+Fifty-two weeks make three hundred and sixty-four days. So an ordinary year is one day longer than fifty-two weeks, and a leap year is two days longer.
+That is why your birthday moves forward by one weekday each year, and jumps by two after the twenty-ninth of February.
+The Gregorian cycle repeats exactly every four hundred years. That span holds one hundred and forty-six thousand and ninety-seven days, which divides by seven with nothing left over.
+A small program can find the weekday of any date. It counts the days since a known Monday and takes the remainder after division by seven.
+In code, that is often a single line: the day count mod seven. A remainder of nought means Monday, one means Tuesday, and so on to six.
+# Time zones: one sun, many clocks
+Before railways, each town kept its own time. Noon was simply the moment the Sun stood highest over the local church.
+Picture two towns a hundred and fifty kilometres apart, east and west. Their local noons differ by about eight or nine minutes in mid-latitudes.
+For a train timetable, that is chaos. A guard leaving one town at ten fifteen would arrive in a town whose clocks disagreed with his own.
+In eighteen forty-seven, many British railways adopted a single time based on Greenwich. Within a few years, most public clocks in Britain followed it.
+The Earth turns three hundred and sixty degrees in twenty-four hours. That is fifteen degrees an hour, so each standard zone is roughly fifteen degrees wide.
+On the map, the bands are not straight. Their edges bend around borders, so a country, or at least a region, shares one clock.
+Some zones are offset by half an hour, and a few by three quarters. India, for example, sits five and a half hours ahead of Greenwich.
+# Time zones: storing time in software
+Now move from the map to a server. A server in London and a phone in Tokyo must agree on when an event happened.
+The usual answer is to store every moment in UTC, coordinated universal time, and convert to local time only when you show it to a person.
+Many systems count seconds since midnight UTC on the first of January nineteen seventy. That count is called Unix time.
+A signed thirty-two-bit counter runs out at two to the power of thirty-one, minus one, seconds. That moment falls early on the nineteenth of January, twenty thirty-eight.
+Watch the counter on the right roll over. Without a fix, the date would jump back to December nineteen oh one. Most modern systems now use sixty-four bits instead.
+Local rules change too. Governments move their clocks or drop summer time, so a library such as the I A N A time zone database is updated several times a year.
+A good rule of thumb: never write your own time zone logic. Store UTC, keep the zone name, and let a tested library do the rest.
+# Maps: scale and distance
+Picture a paper map with a small bar in the corner. That bar is the scale, and it links the paper to the ground.
+A scale of one to fifty thousand means one centimetre on the map stands for fifty thousand centimetres on the ground. That is five hundred metres.
+So a path that measures four centimetres on this map is two kilometres long. At five kilometres an hour, you walk it in about twenty-four minutes.
+Now halve the scale to one to one hundred thousand. The same sheet covers four times the area, because both the width and the height double.
+The detail drops accordingly. Small footpaths and single houses disappear, and roads are drawn wider than they really are, just so they stay visible.
+Hikers in Britain often carry one to twenty-five thousand maps. At that scale, four centimetres make one kilometre, which is easy to judge by eye.
+# Maps: projections and their distortions
+You cannot flatten an orange peel without tearing or stretching it. The same is true of the Earth.
+Every flat map is a projection, a rule that sends each point on the sphere to a point on the page. Each rule keeps some properties and gives up others.
+The Mercator projection, from fifteen sixty-nine, keeps angles. A straight line on it is a line of constant compass bearing, which sailors valued.
+The price is area. Watch Greenland on the left: on a Mercator map it looks about as large as Africa.
+In fact, Africa is roughly fourteen times larger. The stretch grows towards the poles, and at sixty degrees north, lengths are doubled.
+Equal-area projections fix the sizes but bend the shapes. There is no perfect choice, only the right one for the job.
+# Population: growth and doubling time
+Picture a town of ten thousand people that grows by two percent a year.
+After one year it has ten thousand two hundred. The next year, the two percent applies to the larger number, so the town gains a little more.
+This is compound growth. A handy shortcut is the rule of seventy: divide seventy by the growth rate to get the doubling time.
+At two percent, the town doubles in about thirty-five years. At seven percent, in about ten.
+World population passed one billion around eighteen oh four, and eight billion in late twenty twenty-two, according to United Nations estimates.
+Watch the curve flatten at the right. Growth rates have fallen since the nineteen sixties, even though the absolute numbers still rise.
+# Population: cities and density
+Density is people divided by area. A city of two million spread across five hundred square kilometres has four thousand people per square kilometre.
+Now picture the same two million on half the land. The density doubles to eight thousand.
+High density makes public transport work. A bus line needs enough riders within a short walk, often taken as four hundred metres, to justify frequent service.
+Low density spreads homes apart. Trips grow longer, and most of them are made by car.
+On the left, a dense core with tall blocks. On the right, a suburb of detached houses. Both hold the same population, but the suburb covers many times the area.
+Planners often use these figures to decide where to build schools, clinics and stations.
+# Census: counting a whole country
+A census tries to count every person in a country on one night.
+In England and Wales, the census runs every ten years. The most recent one took place on Sunday the twenty-first of March, twenty twenty-one.
+It was the first one there to be mainly online. Households answered on a phone or computer, with paper forms for those who asked.
+Even a careful count misses people. So statisticians run a second, smaller survey of sample areas and compare the two lists.
+If the survey finds a hundred people and the census caught ninety-six of them, the census missed about one in twenty-five in that kind of area.
+The figures are then adjusted. The published total is an estimate built from the count and the check, not just a raw tally.
+# Census: privacy and the hundred-year rule
+Census returns hold names, ages, jobs and family ties. That is sensitive information.
+In the United Kingdom, the personal returns are closed for a hundred years. The nineteen twenty-one census for England and Wales opened to the public in January twenty twenty-two.
+Until then, only summary tables are published. They show counts by area, age band and so on, never single people.
+Small areas need extra care. If a table showed one person aged ninety in a village, anyone could work out who that was.
+So the statisticians blur small cells, swap a few records between areas, or merge rare categories into larger ones.
+# Elections: first past the post
+Picture a single seat with three candidates. Each voter marks one name, and the candidate with the most votes wins.
+This is first past the post. The winner needs a plurality, not a majority.
+Suppose A gets forty percent, B gets thirty-five, and C gets twenty-five. A takes the seat, even though sixty percent of voters chose someone else.
+Now scale up to a parliament of six hundred and fifty seats. Small leads in many seats can turn into a large majority of seats.
+Watch the bars on the right. A party with about a third of the national vote can win over half of the seats.
+Supporters say the system gives clear winners and a local member for each area. Critics say it wastes many votes.
+# Elections: proportional representation
+Under proportional representation, seats follow the share of the vote more closely.
+In a list system, each party presents a ranked list. A party with twenty percent of the vote gets about twenty percent of the seats.
+The seats must still be whole numbers, so a formula rounds the shares. One common rule is the D'Hondt method.
+It divides each party's votes by one, then two, then three, and so on. The largest results win seats, one after another.
+Look at the table. Party X has sixty thousand votes, party Y has thirty-five thousand. The first seat goes to X, the second to Y at thirty-five thousand, and the third to X at thirty thousand.
+Many systems also set a threshold, often five percent, below which a party wins no seats at all.
+# Elections: ranked ballots
+In a ranked ballot, each voter numbers the candidates in order: first choice, second choice, and so on.
+If no one has more than half of the first choices, the candidate with the fewest is removed.
+Watch that candidate's ballots move. Each goes to the next choice still in the race.
+The count repeats until someone passes fifty percent of the remaining ballots.
+This avoids the spoiler problem, where two similar candidates split their voters and let a third win.
+The cost is a slower count, and results that are harder to check by hand.
+# Transport: reading a timetable
+Picture a bus route with a stop every four hundred metres, and a bus every twelve minutes.
+The timetable on the right lists departures at seven oh five, seven seventeen, seven twenty-nine and so on.
+If you arrive at a random moment, your average wait is half the interval. With a twelve-minute gap, that is six minutes.
+Now let the buses bunch. Two arrive together, then nothing for twenty-four minutes.
+The average interval is still twelve, but most passengers now arrive during the long gap. Their average wait doubles to twelve minutes.
+That is why operators care about regularity, not just frequency. An even gap matters as much as a short one.
+# Transport: the twenty-four hour clock
+Railway timetables often use the twenty-four hour clock. It removes any doubt about morning and evening.
+Half past two in the afternoon is written fourteen thirty. A quarter to midnight becomes twenty-three forty-five.
+Midnight itself is tricky. A train at nought nought ten leaves ten minutes after midnight, at the start of the new day.
+Watch the long-distance train on the map. It leaves at twenty-two fifteen and arrives at oh six forty the next morning, eight hours and twenty-five minutes later.
+Software that adds journey times must carry over the day, and sometimes the time zone, or the arrival appears before the departure.
+# Traffic: why jams appear from nowhere
+Picture a ring road with cars evenly spaced, all at eighty kilometres an hour.
+One driver brakes briefly. The car behind brakes a little harder, and the next harder still.
+Watch the red band. It travels backwards, against the flow, at roughly fifteen to twenty kilometres an hour.
+Researchers in Japan showed this on a circular track in two thousand and eight. With about twenty cars, a jam formed without any obstacle at all.
+The road's capacity peaks at moderate speeds. Many studies put a lane's maximum near two thousand vehicles an hour.
+Above that density, small disturbances grow instead of fading. Variable speed limits try to keep the flow just below that point.
+# Shipping: the container
+Before the nineteen fifties, ships were loaded piece by piece. Sacks, barrels and crates were carried on by hand.
+A cargo ship could spend a week or more in port, often longer than it spent at sea.
+The shipping container changed that. In nineteen fifty-six, Malcolm McLean sent a converted tanker from New Jersey to Houston carrying fifty-eight containers.
+The standard sizes are twenty and forty feet long. Ship capacity is measured in T E U, twenty-foot equivalent units.
+A forty-foot box counts as two T E U. The largest ships today carry over twenty thousand.
+Picture a crane lifting one box every two minutes. Several cranes can unload thousands of boxes in a day or two.
+# Shipping: speed, fuel and slow steaming
+Now look at fuel. A ship's fuel use per hour rises roughly with the cube of its speed.
+So if a ship slows from twenty-four knots to eighteen, its speed falls by a quarter. Its fuel use per hour falls to about forty-two percent.
+The voyage takes longer, so the saving per trip is smaller, about forty-four percent rather than fifty-eight.
+After two thousand and eight, many lines adopted slow steaming. Fuel was expensive, and there were too many ships for the cargo.
+The trade-off is time. A trip from Asia to northern Europe might grow from about four weeks to five.
+# Energy: a household's electricity
+Picture a kettle rated at three kilowatts. It boils a litre of water in about two minutes.
+Energy is power times time. Three kilowatts for a thirtieth of an hour is nought point one kilowatt hours.
+At thirty pence per kilowatt hour, that boil costs about three pence.
+Now look at a fridge. It draws only about a hundred watts, but it runs for many hours a day.
+Over a year, a fridge may use around three hundred kilowatt hours. That is far more than the kettle.
+A typical British home uses about two thousand seven hundred kilowatt hours of electricity a year. Ofgem uses a figure close to that as a typical value.
+# Energy: heating a home
+Heating usually takes far more energy than lighting and appliances.
+A gas boiler might burn twelve thousand kilowatt hours a year in an average house, more than four times the electricity.
+A heat pump moves heat instead of making it. For every kilowatt hour of electricity, it can deliver three or more kilowatt hours of heat.
+That ratio is the coefficient of performance. A value of three means a ratio of three to one.
+It falls as the outdoor air gets colder. At minus five degrees Celsius, the pump works harder for each unit of heat.
+Insulation cuts the demand at the source. Halve the heat loss, and every heating method costs half as much to run.
+# Printing: from the press to the page
+Before printing, every book was copied by hand. One scribe might take months to copy a single Bible.
+Around fourteen fifty, Gutenberg in Mainz combined movable metal type, oil-based ink and a screw press.
+The Gutenberg Bible followed in the mid fourteen fifties. Fewer than two hundred copies are thought to have been printed.
+Picture the type on the left. Each letter is a small metal block, set in a frame line by line, then inked and pressed onto paper.
+After printing, the letters are cleaned and reused for the next page. That reuse is what made the method cheap.
+By fifteen hundred, presses were working in hundreds of European towns. Estimates of the books printed by then run into the millions.
+# Telegraph and telephone: signals over wires
+The electric telegraph sent messages as pulses of current. Morse code turned each letter into short and long signals.
+A skilled operator could send about twenty-five to thirty words a minute.
+In eighteen sixty-six, a lasting cable was laid across the Atlantic. A message that once took ten days by ship now took minutes.
+The telephone carried the voice itself. Alexander Graham Bell was granted a patent for it in eighteen seventy-six.
+Watch the wire on the right. Sound moves a thin plate, the plate changes the current, and at the far end the current moves another plate.
+Early lines needed an operator to connect each call by hand on a switchboard.
+# Photography: exposure and the f-number
+Picture light entering a camera through a round hole, the aperture.
+The f-number is the focal length divided by the width of that hole. A fifty-millimetre lens at f two has a hole twenty-five millimetres wide.
+Each full stop lets in half as much light. The sequence runs f two, two point eight, four, five point six, eight.
+Why those odd numbers? Each step multiplies the width by about one over the square root of two, which halves the area.
+Shutter speed works the same way. Moving from a sixtieth of a second to a hundred and twenty-fifth also halves the light.
+So f eight at a sixtieth gives roughly the same exposure as f five point six at a hundred and twenty-fifth.
+# Film: frame rates
+A film is a run of still pictures shown quickly. The eye blends them into motion.
+Sound films settled on twenty-four frames per second in the late nineteen twenties.
+At twenty-four frames, each picture stays on screen for about forty-one point seven milliseconds.
+Television in Europe used twenty-five frames per second, matched to the fifty hertz mains. In North America it was close to thirty, matched to sixty hertz.
+Watch the spinning wheel at the bottom. When its spokes move nearly one gap per frame, the wheel seems to turn slowly backwards.
+Games and sports often use sixty frames per second or more. Fast motion then looks smoother and sharper.
+# Digital audio: sample rate and bit depth
+Picture a sound wave as a smooth curve. To store it, a computer measures its height many times a second.
+Each measurement is one sample. CD audio takes forty-four thousand one hundred samples per second, or forty-four point one kilohertz.
+The sampling theorem says the rate must be more than twice the highest frequency. Human hearing tops out near twenty kilohertz, so forty-four point one is enough.
+Bit depth sets the precision of each sample. Sixteen bits give two to the power of sixteen levels, which is sixty-five thousand five hundred and thirty-six.
+Each extra bit adds about six decibels of range. So sixteen bits allow roughly ninety-six decibels.
+Now add it up. Two channels times sixteen bits times forty-four thousand one hundred gives about one point four megabits per second.
+Video work often uses forty-eight kilohertz instead. A script might call a function named resample, with the flag dash dash rate forty-eight thousand.
+# Video: resolution and compression
+A full HD frame is one thousand nine hundred and twenty pixels wide and one thousand and eighty high. That is just over two million pixels.
+Each pixel needs about three bytes for colour. So one frame is around six megabytes before compression.
+At thirty frames per second, raw video would need about one point five gigabits per second.
+Streaming services send a few megabits per second instead. The codec throws away what the eye will not miss.
+Watch the grid of blocks. Most frames are stored as changes from the frame before, so a still background costs almost nothing.
+A sudden cut or a burst of confetti forces the encoder to spend many more bits, and the picture may turn blocky for a moment.
+Four K doubles both the width and the height of full HD. It therefore holds four times as many pixels per frame.
+# Music: tempo and time
+Tempo is measured in beats per minute. A tempo of sixty means one beat every second.
+At a hundred and twenty beats per minute, each beat lasts half a second, or five hundred milliseconds.
+A bar of four four time holds four beats. At that tempo, one bar takes two seconds.
+Picture the grid in a music program. Each beat splits into four sixteenth notes, each lasting a hundred and twenty-five milliseconds.
+Delay effects are often timed to the beat. An echo every dotted eighth note at a hundred and twenty beats per minute repeats every three hundred and seventy-five milliseconds.
+So the formula is sixty thousand over the tempo, times the note length in beats.
+# Sport: scores and statistics
+Picture a football season of thirty-eight matches. A win earns three points, a draw one, a loss none.
+Before the nineteen eighties, a win in English league football was worth only two points. The change rewarded teams that played to win.
+A team with twenty wins, ten draws and eight losses ends on seventy points.
+In cricket, a batting average is runs scored divided by the number of times out. Two thousand runs over forty dismissals gives an average of fifty.
+Averages hide variation. Watch the two players on the right: both average fifty, but one scores steadily and the other swings between nought and a hundred and fifty.
+Analysts now track much more, such as expected goals, which estimates the chance that each shot ends in a goal.
+# Surveys and polls: sample size and error
+A poll asks a sample to stand in for a whole population.
+With a random sample of about one thousand people, the margin of error is roughly three percentage points either way.
+The error shrinks with the square root of the sample size. To halve it, you need four times as many people.
+So four thousand people give a margin near one and a half points. That costs four times as much for only twice the precision.
+The bigger danger is bias. If one group is less likely to answer, no sample size will fix the gap.
+Pollsters weight their results to match known figures, such as age, region and past vote, often taken from the census.
+# Libraries and archives: finding a book
+Picture a library of a million books. Without a system, finding one would take days.
+The Dewey Decimal Classification, first published in eighteen seventy-six, splits knowledge into ten main classes.
+Each class gets a number from nought to nine hundred and ninety-nine. Mathematics sits at five hundred and ten, for example.
+Decimals add detail. Five hundred and sixteen is geometry, and five hundred and sixteen point three narrows it further.
+Watch the shelf. Books sit in number order, so related subjects end up side by side.
+Archives work differently. They keep records in the order their creator made them, because that order itself tells a story.
+A digital catalogue adds another layer. A search might query a field called subject, or read a record stored as catalogue dot x m l.
+# Postal codes: addressing a letter
+Picture a sorting office with millions of letters a day. Postal codes turn an address into something a machine can read.
+A British postcode has two parts. The outward code, such as S W one A, points to a district. The inward code narrows it to a street or a building.
+One full postcode covers about fifteen addresses on average.
+In the United States, ZIP codes were introduced in nineteen sixty-three. The basic code has five digits, read from a broad region down to a local office.
+Watch the envelope pass the scanner. A camera reads the code, and a printed barcode guides it through each later stage.
+Recap: a code turns a long, messy address into a short, ordered key, and the whole network sorts by that key.
+# Radio: frequency and wavelength
+Radio waves travel at the speed of light, about three hundred thousand kilometres per second.
+Wavelength is that speed divided by the frequency. Picture a station on one hundred megahertz: its waves are three metres long.
+Long wave sits far lower. At two hundred kilohertz, a single wave stretches one and a half kilometres.
+Long waves follow the curve of the Earth, so one transmitter can cover a whole country. That made them useful for early national broadcasts in the nineteen twenties.
+Higher frequencies travel in fairly straight lines. FM signals fade beyond the horizon, often after fifty to a hundred kilometres.
+Now look at the antenna on the right. A simple design is half a wavelength long, so an FM aerial for a hundred megahertz is about one and a half metres.
+# Subtitles: timing words on screen
+Subtitles must appear when the words are spoken and stay long enough to read.
+A common guideline is a reading speed of about fifteen to seventeen characters per second.
+So a line of thirty-four characters needs at least two seconds on screen.
+In a subtitle file, each block holds a start time, an end time and the text. A start of nought nought, nought one, twelve comma five hundred means one minute, twelve and a half seconds.
+A file such as episode dot s r t can drift if the video is converted from twenty-five to twenty-four frames per second. Every timestamp must then be stretched by about four percent.
