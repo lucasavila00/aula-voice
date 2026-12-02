@@ -2,12 +2,14 @@
 //! student's head.
 
 use crate::fft::Plan;
-use crate::kernels::{blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear, predictor, stack, take,
-    StackWork, BLOCK_TENSORS};
+use crate::kernels::{
+    BLOCK_TENSORS, StackWork, blocks, conv, depthwise, gemm, im2col_weight, layer_norm, linear,
+    pack, predictor, stack, take,
+};
 use crate::mlas::{exp, gelu};
 use crate::musl;
 use crate::tables::STUDENT_WINDOW;
-use crate::weights::{Kind, Weights, CHANNELS};
+use crate::weights::{CHANNELS, Kind, Weights, tensor_list};
 
 // tiny-voca's head.
 pub const TINY_HOP: usize = 256;
@@ -39,7 +41,11 @@ const DFT_BLOCK: usize = 128;
 const TOP_LOGIT: f32 = 5.993_961_3_f64 as f32;
 
 fn hann64(size: usize) -> Vec<f32> {
-    (0..size).map(|i| (0.5 - 0.5 * libm::cos(2.0 * core::f64::consts::PI * i as f64 / size as f64)) as f32).collect()
+    (0..size)
+        .map(|i| {
+            (0.5 - 0.5 * libm::cos(2.0 * core::f64::consts::PI * i as f64 / size as f64)) as f32
+        })
+        .collect()
 }
 
 fn lifter(out: &mut Vec<f32>, size: usize, first: usize) {
@@ -76,7 +82,16 @@ fn layout(stress: bool) -> Layout {
     let prosody = frame_voices + 3;
     let prosody_head = prosody + stack_tensors(2);
     let acoustic = prosody_head + 4;
-    Layout { voices: 1 + s, encoder, duration, frame_voices, prosody, prosody_head, acoustic, after: acoustic + stack_tensors(5) }
+    Layout {
+        voices: 1 + s,
+        encoder,
+        duration,
+        frame_voices,
+        prosody,
+        prosody_head,
+        acoustic,
+        after: acoustic + stack_tensors(5),
+    }
 }
 
 /// The work space of a call. It grows to the longest input, then stays.
@@ -122,12 +137,44 @@ pub struct Scratch {
 impl Scratch {
     /// The bytes it holds.
     pub fn bytes(&self) -> usize {
-        let v = [&self.embed, &self.hidden, &self.logits, &self.features, &self.frames, &self.prosody_hidden, &self.prosody,
-            &self.voiced, &self.condition, &self.pitch, &self.acoustic, &self.f0, &self.noise, &self.harmonic,
-            &self.noise_params, &self.source, &self.within, &self.frequency, &self.fft_work, &self.cepstrum, &self.response,
-            &self.segment, &self.spectrum, &self.wave, &self.envelope, &self.head_input, &self.head_x, &self.head_y,
-            &self.head_inner, &self.head_update, &self.head_out, &self.columns, &self.zeros];
-        4 * (v.iter().map(|v| v.capacity()).sum::<usize>() + self.stack.floats() + self.owner.capacity())
+        let v = [
+            &self.embed,
+            &self.hidden,
+            &self.logits,
+            &self.features,
+            &self.frames,
+            &self.prosody_hidden,
+            &self.prosody,
+            &self.voiced,
+            &self.condition,
+            &self.pitch,
+            &self.acoustic,
+            &self.f0,
+            &self.noise,
+            &self.harmonic,
+            &self.noise_params,
+            &self.source,
+            &self.within,
+            &self.frequency,
+            &self.fft_work,
+            &self.cepstrum,
+            &self.response,
+            &self.segment,
+            &self.spectrum,
+            &self.wave,
+            &self.envelope,
+            &self.head_input,
+            &self.head_x,
+            &self.head_y,
+            &self.head_inner,
+            &self.head_update,
+            &self.head_out,
+            &self.columns,
+            &self.zeros,
+        ];
+        4 * (v.iter().map(|v| v.capacity()).sum::<usize>()
+            + self.stack.floats()
+            + self.owner.capacity())
     }
 }
 
@@ -167,7 +214,7 @@ fn student_basis() -> Vec<f32> {
             basis[(BINS + k) * FFT + n] = -w * libm::sinf(angle);
         }
     }
-    basis
+    pack(&basis, 2 * BINS, FFT)
 }
 
 impl Model {
@@ -175,10 +222,35 @@ impl Model {
     pub fn new(w: Weights, parity: bool) -> Model {
         let stressed = w.kind == Kind::TinyVoca;
         let l = layout(stressed);
-        let t = w.tensors;
+        let mut t = w.tensors;
+        // The weights of the linear layers, packed for `gemm`.
+        let linear = [
+            "qkv.weight",
+            "attention.out.weight",
+            "expand.weight",
+            "project.weight",
+            "duration.out.weight",
+            "frame_position.weight",
+            "prosody_head.weight",
+            "prosody_projection.weight",
+            "harmonic.weight",
+            "noise.weight",
+            "head.out.weight",
+        ];
+        for (tensor, (name, shape)) in
+            t.iter_mut().zip(tensor_list(w.kind, w.vocab, w.voices, w.head_blocks))
+        {
+            if linear.iter().any(|suffix| name.ends_with(suffix)) {
+                *tensor = pack(tensor, shape[0], shape[1]);
+            }
+        }
         let conv1 = im2col_weight(&t[l.duration], 3, CHANNELS, 128);
         let conv2 = im2col_weight(&t[l.duration + 4], 3, 128, 128);
-        let embed = if stressed { Vec::new() } else { im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD) };
+        let embed = if stressed {
+            Vec::new()
+        } else {
+            im2col_weight(&t[l.after], HEAD_KERNEL, CHANNELS + 3, HEAD)
+        };
         let mut harmonic_lifter = Vec::new();
         lifter(&mut harmonic_lifter, CAUSAL, 0);
         lifter(&mut harmonic_lifter, ANTI, 1);
@@ -209,7 +281,8 @@ impl Model {
 
     /// Chooses the DFT: a matrix product (parity) or the FFT.
     pub fn set_parity(&mut self, parity: bool) {
-        self.basis = if parity && self.kind == Kind::Student { Some(student_basis()) } else { None };
+        self.basis =
+            if parity && self.kind == Kind::Student { Some(student_basis()) } else { None };
     }
 
     /// Whether the DFT is a matrix product.
@@ -229,7 +302,10 @@ impl Model {
 
     /// The weight file's tensors and the work space, in bytes.
     pub fn weight_bytes(&self) -> usize {
-        4 * (self.t.iter().map(|v| v.len()).sum::<usize>() + self.conv1.len() + self.conv2.len() + self.embed.len()
+        4 * (self.t.iter().map(|v| v.len()).sum::<usize>()
+            + self.conv1.len()
+            + self.conv2.len()
+            + self.embed.len()
             + self.basis.as_ref().map_or(0, |b| b.len()))
     }
 
@@ -259,7 +335,16 @@ impl Model {
         stack(&t[l.encoder..l.encoder + stack_tensors(4)], 4, x, count, hidden, &mut s.stack);
         let outputs = self.outputs();
         let logits = take(&mut s.logits, count * outputs);
-        predictor(&t[l.duration..l.duration + 10], &self.conv1, &self.conv2, hidden, count, outputs, logits, &mut s.stack);
+        predictor(
+            &t[l.duration..l.duration + 10],
+            &self.conv1,
+            &self.conv2,
+            hidden,
+            count,
+            outputs,
+            logits,
+            &mut s.stack,
+        );
     }
 
     /// The frames of each token from the logits of `encode`: round((exp(clip(x, 0, log 401)) - 1) /
@@ -284,8 +369,17 @@ impl Model {
 
     /// The audio of a call after `encode`, for the given durations (their sum is `total`, at least 1).
     /// tiny-voca: `noise` [total * 256] is the source noise; if None, it comes from `seed`.
-    pub fn audio(&self, ids: &[u32], durations: &[u32], voice: usize, pitch_shift: f32, pitch_range: f32,
-        noise: Option<&[f32]>, seed: u32, s: &mut Scratch) -> Vec<f32> {
+    pub fn audio(
+        &self,
+        ids: &[u32],
+        durations: &[u32],
+        voice: usize,
+        pitch_shift: f32,
+        pitch_range: f32,
+        noise: Option<&[f32]>,
+        seed: u32,
+        s: &mut Scratch,
+    ) -> Vec<f32> {
         let stressed = self.kind == Kind::TinyVoca;
         let l = &self.l;
         let t = &self.t;
@@ -312,7 +406,16 @@ impl Model {
             features[3 * i + 2] = musl::logf(1.0 + owned as f32) / 4.0;
         }
         let x = take(&mut s.frames, total * CHANNELS);
-        linear(features, total, 3, &t[l.frame_voices + 1], &t[l.frame_voices + 2], CHANNELS, x, false);
+        linear(
+            features,
+            total,
+            3,
+            &t[l.frame_voices + 1],
+            &t[l.frame_voices + 2],
+            CHANNELS,
+            x,
+            false,
+        );
         let voices = &t[l.frame_voices][voice * CHANNELS..(voice + 1) * CHANNELS];
         for (i, row) in x.chunks_exact_mut(CHANNELS).enumerate() {
             let h = &s.hidden[owner[i] as usize * CHANNELS..(owner[i] as usize + 1) * CHANNELS];
@@ -322,10 +425,30 @@ impl Model {
         }
         // Frame transformer A and the prosody head.
         let prosody_hidden = take(&mut s.prosody_hidden, total * CHANNELS);
-        stack(&t[l.prosody..l.prosody + stack_tensors(2)], 2, x, total, prosody_hidden, &mut s.stack);
+        stack(
+            &t[l.prosody..l.prosody + stack_tensors(2)],
+            2,
+            x,
+            total,
+            prosody_hidden,
+            &mut s.stack,
+        );
         let prosody = take(&mut s.prosody, total * 3);
-        linear(prosody_hidden, total, CHANNELS, &t[l.prosody_head], &t[l.prosody_head + 1], 3, prosody, false);
-        let vowels = if stressed { &t[l.after + 5] } else { &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 4] };
+        linear(
+            prosody_hidden,
+            total,
+            CHANNELS,
+            &t[l.prosody_head],
+            &t[l.prosody_head + 1],
+            3,
+            prosody,
+            false,
+        );
+        let vowels = if stressed {
+            &t[l.after + 5]
+        } else {
+            &t[l.after + 4 + self.head_blocks * HEAD_BLOCK + 4]
+        };
         let voiced = take(&mut s.voiced, total);
         let mut mean = 0.0f32;
         let mut voiced_count = 0.0f32;
@@ -351,9 +474,25 @@ impl Model {
             condition[3 * i + 2] = prosody[3 * i + 2].clamp(-4.5, 3.0);
         }
         // Frame transformer B.
-        linear(condition, total, 3, &t[l.prosody_head + 2], &t[l.prosody_head + 3], CHANNELS, prosody_hidden, true);
+        linear(
+            condition,
+            total,
+            3,
+            &t[l.prosody_head + 2],
+            &t[l.prosody_head + 3],
+            CHANNELS,
+            prosody_hidden,
+            true,
+        );
         let acoustic = take(&mut s.acoustic, total * CHANNELS);
-        stack(&t[l.acoustic..l.acoustic + stack_tensors(5)], 5, prosody_hidden, total, acoustic, &mut s.stack);
+        stack(
+            &t[l.acoustic..l.acoustic + stack_tensors(5)],
+            5,
+            prosody_hidden,
+            total,
+            acoustic,
+            &mut s.stack,
+        );
         if !stressed {
             return self.head(total, s);
         }
@@ -395,7 +534,15 @@ impl Model {
         audio
     }
 
-    fn shape(&self, harmonic: bool, params: &[f32], frames: usize, source: &[f32], audio: &mut [f32], s: &mut Scratch) {
+    fn shape(
+        &self,
+        harmonic: bool,
+        params: &[f32],
+        frames: usize,
+        source: &[f32],
+        audio: &mut [f32],
+        s: &mut Scratch,
+    ) {
         let size = if harmonic { SYNTH_FFT } else { NOISE_FFT };
         let hop = if harmonic { SYNTH_HOP } else { NOISE_HOP };
         let plan = if harmonic { &self.synth_plan } else { &self.noise_plan };
@@ -451,7 +598,11 @@ impl Model {
             let from = (m * hop) as isize - half as isize;
             for i in 0..size {
                 let at = from + i as isize;
-                segment[i] = if at >= 0 && (at as usize) < samples { source[at as usize] * window[i] } else { 0.0 };
+                segment[i] = if at >= 0 && (at as usize) < samples {
+                    source[at as usize] * window[i]
+                } else {
+                    0.0
+                };
             }
             plan.rfft(segment, spectrum, fft_work);
             for k in 0..bins {
@@ -481,7 +632,8 @@ impl Model {
         const IN: usize = CHANNELS + 3;
         let input = take(&mut s.head_input, frames * IN);
         for i in 0..frames {
-            input[i * IN..i * IN + CHANNELS].copy_from_slice(&s.acoustic[i * CHANNELS..(i + 1) * CHANNELS]);
+            input[i * IN..i * IN + CHANNELS]
+                .copy_from_slice(&s.acoustic[i * CHANNELS..(i + 1) * CHANNELS]);
             input[i * IN + CHANNELS..(i + 1) * IN].copy_from_slice(&s.condition[i * 3..i * 3 + 3]);
         }
         let x = take(&mut s.head_x, frames * HEAD);
@@ -527,12 +679,24 @@ impl Model {
         // The frames [frames, 1200], times the window.
         let wave_frames = take(&mut s.segment, frames * FFT);
         match &self.basis {
-            Some(basis) => gemm(out, frames, 2 * BINS, basis, FFT, &blocks(2 * BINS, DFT_BLOCK), None, false, wave_frames),
+            Some(basis) => gemm(
+                out,
+                frames,
+                2 * BINS,
+                basis,
+                FFT,
+                &blocks(2 * BINS, DFT_BLOCK),
+                None,
+                false,
+                wave_frames,
+            ),
             None => {
                 let plan = &self.student_plan;
                 let fft_work = take(&mut s.fft_work, plan.work_size());
                 let spectrum = take(&mut s.spectrum, 2 * BINS);
-                for (row, frame) in out.chunks_exact(2 * BINS).zip(wave_frames.chunks_exact_mut(FFT)) {
+                for (row, frame) in
+                    out.chunks_exact(2 * BINS).zip(wave_frames.chunks_exact_mut(FFT))
+                {
                     for k in 0..BINS {
                         spectrum[2 * k] = row[k];
                         spectrum[2 * k + 1] = row[BINS + k];
@@ -556,7 +720,10 @@ impl Model {
             for i in 0..STUDENT_HOP {
                 let part = |q: usize| -> (f32, f32) {
                     if j >= q && j - q < frames {
-                        (wave_frames[(j - q) * FFT + q * STUDENT_HOP + i], squares[q * STUDENT_HOP + i])
+                        (
+                            wave_frames[(j - q) * FFT + q * STUDENT_HOP + i],
+                            squares[q * STUDENT_HOP + i],
+                        )
                     } else {
                         (0.0, 0.0)
                     }
@@ -599,7 +766,11 @@ fn pulses(f0: &[f32], out: &mut [f32], within: &mut Vec<f32>, frequency: &mut Ve
             let harmonics = (LIMIT / fr).max(1.0);
             let k = harmonics.floor();
             let denominator = 2.0 * libm::sinf(theta / 2.0);
-            let core = if denominator.abs() < 1e-6 { k } else { libm::sinf((k + 0.5) * theta) / denominator - 0.5 };
+            let core = if denominator.abs() < 1e-6 {
+                k
+            } else {
+                libm::sinf((k + 0.5) * theta) / denominator - 0.5
+            };
             let wave = core + (harmonics - k) * libm::cosf((k + 1.0) * theta);
             o[j] = wave * (2.0 / harmonics).sqrt();
         }

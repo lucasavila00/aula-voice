@@ -25,13 +25,20 @@ impl Plan {
         let mut factors = Vec::new();
         let mut rest = m;
         while rest > 1 {
-            let r = [4, 2, 3, 5].into_iter().find(|r| rest % r == 0).expect("an FFT size of 2, 3 and 5");
+            let r = [4, 2, 3, 5]
+                .into_iter()
+                .find(|&r| rest.is_multiple_of(r))
+                .expect("an FFT size of 2, 3 and 5");
             factors.push(r);
             rest /= r;
         }
         let angle = |k: usize, n: usize| -2.0 * core::f64::consts::PI * k as f64 / n as f64;
-        let roots = (0..m).flat_map(|k| [libm::cos(angle(k, m)) as f32, libm::sin(angle(k, m)) as f32]).collect();
-        let twiddles = (0..=m).flat_map(|k| [libm::cos(angle(k, length)) as f32, libm::sin(angle(k, length)) as f32]).collect();
+        let roots = (0..m)
+            .flat_map(|k| [libm::cos(angle(k, m)) as f32, libm::sin(angle(k, m)) as f32])
+            .collect();
+        let twiddles = (0..=m)
+            .flat_map(|k| [libm::cos(angle(k, length)) as f32, libm::sin(angle(k, length)) as f32])
+            .collect();
         Plan { m, factors, roots, twiddles }
     }
 
@@ -47,7 +54,8 @@ impl Plan {
         let mut in_b = false;
         let mut ns = 1;
         for &r in &self.factors {
-            let (src, dst): (&[f32], &mut [f32]) = if in_b { (&*b, &mut *a) } else { (&*a, &mut *b) };
+            let (src, dst): (&[f32], &mut [f32]) =
+                if in_b { (&*b, &mut *a) } else { (&*a, &mut *b) };
             let groups = m / r;
             let step = m / (ns * r);
             let st = 2 * ns;
@@ -148,7 +156,11 @@ impl Plan {
         for k in 0..m {
             let xr = spectrum[2 * k];
             let xi = if k == 0 { 0.0 } else { spectrum[2 * k + 1] };
-            let (cr, ci) = if k == 0 { (last_re, 0.0) } else { (spectrum[2 * (m - k)], -spectrum[2 * (m - k) + 1]) };
+            let (cr, ci) = if k == 0 {
+                (last_re, 0.0)
+            } else {
+                (spectrum[2 * (m - k)], -spectrum[2 * (m - k) + 1])
+            };
             let (er, ei) = (0.5 * (xr + cr), 0.5 * (xi + ci));
             let (dr, di) = (0.5 * (xr - cr), 0.5 * (xi - ci));
             let (wr, wi) = (self.twiddles[2 * k], -self.twiddles[2 * k + 1]);
@@ -185,7 +197,11 @@ mod tests {
                     re += v as f64 * a.cos();
                     im += v as f64 * a.sin();
                 }
-                assert!((spectrum[2 * k] as f64 - re).abs() < 1e-3 && (spectrum[2 * k + 1] as f64 - im).abs() < 1e-3, "{n} {k}");
+                assert!(
+                    (spectrum[2 * k] as f64 - re).abs() < 1e-3
+                        && (spectrum[2 * k + 1] as f64 - im).abs() < 1e-3,
+                    "{n} {k}"
+                );
             }
             let mut back = vec![0.0; n];
             plan.irfft(&spectrum, &mut back, &mut work);

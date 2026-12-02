@@ -60,7 +60,16 @@ pub struct Options<'a> {
 
 impl Default for Options<'_> {
     fn default() -> Self {
-        Options { stress: None, voice: None, speed: 1.0, pitch_shift: 0.0, pitch_range: 1.0, seed: 0, durations: None, noise: None }
+        Options {
+            stress: None,
+            voice: None,
+            speed: 1.0,
+            pitch_shift: 0.0,
+            pitch_range: 1.0,
+            seed: 0,
+            durations: None,
+            noise: None,
+        }
     }
 }
 
@@ -103,7 +112,10 @@ impl Engine {
     /// header, the names and shapes of its tensors, its size and its values.
     pub fn new(weight_file: &[u8]) -> Result<Engine, Error> {
         let weights = Weights::read(weight_file)?;
-        Ok(Engine { model: Model::new(weights, cfg!(feature = "parity")), scratch: Scratch::default() })
+        Ok(Engine {
+            model: Model::new(weights, cfg!(feature = "parity")),
+            scratch: Scratch::default(),
+        })
     }
 
     /// The model of the weight file.
@@ -149,21 +161,32 @@ impl Engine {
             return Err(Error::new("no tokens"));
         }
         if ids.len() > MAX_TOKENS {
-            return Err(Error::new(format!("too many tokens: {}; the limit is {MAX_TOKENS}", ids.len())));
+            return Err(Error::new(format!(
+                "too many tokens: {}; the limit is {MAX_TOKENS}",
+                ids.len()
+            )));
         }
         let vocab = self.model.vocab;
         if let Some((i, id)) = ids.iter().enumerate().find(|&(_, &id)| id as usize >= vocab) {
-            return Err(Error::new(format!("token id {id} (at {i}) is out of range: the ids are below {vocab}")));
+            return Err(Error::new(format!(
+                "token id {id} (at {i}) is out of range: the ids are below {vocab}"
+            )));
         }
         let tiny = self.model.kind == Kind::TinyVoca;
         let stress = match (tiny, o.stress) {
             (true, None) => return Err(Error::new("tiny-voca needs the stress of each token")),
             (true, Some(s)) if s.len() != ids.len() => {
-                return Err(Error::new(format!("{} stress values for {} tokens", s.len(), ids.len())));
+                return Err(Error::new(format!(
+                    "{} stress values for {} tokens",
+                    s.len(),
+                    ids.len()
+                )));
             }
             (true, Some(s)) => {
                 if let Some((i, v)) = s.iter().enumerate().find(|&(_, &v)| v > 2) {
-                    return Err(Error::new(format!("stress {v} (at {i}) is out of range: it is 0, 1 or 2")));
+                    return Err(Error::new(format!(
+                        "stress {v} (at {i}) is out of range: it is 0, 1 or 2"
+                    )));
                 }
                 s.to_vec()
             }
@@ -171,10 +194,16 @@ impl Engine {
         };
         let voice = o.voice.unwrap_or(if tiny { 1 } else { 0 }) as usize;
         if voice >= self.model.voices {
-            return Err(Error::new(format!("no voice {voice}: the voices are below {}", self.model.voices)));
+            return Err(Error::new(format!(
+                "no voice {voice}: the voices are below {}",
+                self.model.voices
+            )));
         }
         if !(o.speed.is_finite() && (0.25..=4.0).contains(&o.speed)) {
-            return Err(Error::new(format!("speed {} is out of range: it is from 0.25 to 4", o.speed)));
+            return Err(Error::new(format!(
+                "speed {} is out of range: it is from 0.25 to 4",
+                o.speed
+            )));
         }
         if !o.pitch_shift.is_finite() {
             return Err(Error::new("the pitch shift is not a finite number"));
@@ -212,12 +241,25 @@ impl Engine {
         }
         let noise = match (self.model.kind, o.noise) {
             (Kind::TinyVoca, Some(n)) if n.len() != frames * self.hop() => {
-                return Err(Error::new(format!("the noise has {} samples; it needs {}", n.len(), frames * self.hop())));
+                return Err(Error::new(format!(
+                    "the noise has {} samples; it needs {}",
+                    n.len(),
+                    frames * self.hop()
+                )));
             }
             (Kind::TinyVoca, n) => n,
             (Kind::Student, _) => None,
         };
-        let audio = self.model.audio(ids, &durations, call.voice, o.pitch_shift, o.pitch_range, noise, o.seed, &mut self.scratch);
+        let audio = self.model.audio(
+            ids,
+            &durations,
+            call.voice,
+            o.pitch_shift,
+            o.pitch_range,
+            noise,
+            o.seed,
+            &mut self.scratch,
+        );
         Ok(Speech { audio, durations })
     }
 

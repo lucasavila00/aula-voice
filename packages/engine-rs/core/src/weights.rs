@@ -54,7 +54,12 @@ pub struct Weights {
 }
 
 /// The names and shapes of the tensors of a model, in the order of the weight file.
-pub fn tensor_list(kind: Kind, vocab: usize, voices: usize, head_blocks: usize) -> Vec<(String, Vec<usize>)> {
+pub fn tensor_list(
+    kind: Kind,
+    vocab: usize,
+    voices: usize,
+    head_blocks: usize,
+) -> Vec<(String, Vec<usize>)> {
     let c = CHANNELS;
     let mut list: Vec<(String, Vec<usize>)> = Vec::new();
     let mut add = |name: String, shape: &[usize]| list.push((name, shape.to_vec()));
@@ -89,9 +94,18 @@ pub fn tensor_list(kind: Kind, vocab: usize, voices: usize, head_blocks: usize) 
     add(s("model.voices.weight"), &[voices, c]);
     stack(&mut add, "model.encoder", 4);
     let p = PREDICTOR;
-    for (name, shape) in [("conv1.weight", vec![3, c, p]), ("conv1.bias", vec![p]), ("norm1.weight", vec![p]),
-        ("norm1.bias", vec![p]), ("conv2.weight", vec![3, p, p]), ("conv2.bias", vec![p]), ("norm2.weight", vec![p]),
-        ("norm2.bias", vec![p]), ("out.weight", vec![p, outputs]), ("out.bias", vec![outputs])] {
+    for (name, shape) in [
+        ("conv1.weight", vec![3, c, p]),
+        ("conv1.bias", vec![p]),
+        ("norm1.weight", vec![p]),
+        ("norm1.bias", vec![p]),
+        ("conv2.weight", vec![3, p, p]),
+        ("conv2.bias", vec![p]),
+        ("norm2.weight", vec![p]),
+        ("norm2.bias", vec![p]),
+        ("out.weight", vec![p, outputs]),
+        ("out.bias", vec![outputs]),
+    ] {
         add(format!("model.duration.{name}"), &shape);
     }
     add(s("model.frame_voices.weight"), &[voices, c]);
@@ -148,9 +162,15 @@ fn half(bits: u16) -> f32 {
     match exponent {
         0 => sign * fraction * f32::from_bits(0x3380_0000), // 2^-24
         31 => {
-            if fraction != 0.0 { f32::NAN } else { sign * f32::INFINITY }
+            if fraction != 0.0 {
+                f32::NAN
+            } else {
+                sign * f32::INFINITY
+            }
         }
-        _ => sign * (1.0 + fraction / 1024.0) * f32::from_bits(((exponent - 15 + 127) as u32) << 23),
+        _ => {
+            sign * (1.0 + fraction / 1024.0) * f32::from_bits(((exponent - 15 + 127) as u32) << 23)
+        }
     }
 }
 
@@ -160,43 +180,68 @@ impl Weights {
         if file.len() < 4 || &file[..4] != b"AVW1" {
             return Err(Error::new("not an engine weight file (it does not start with \"AVW1\")"));
         }
-        let length = file.get(4..8).ok_or_else(|| bad("the file is truncated in the header length"))?;
+        let length =
+            file.get(4..8).ok_or_else(|| bad("the file is truncated in the header length"))?;
         let length = u32::from_le_bytes([length[0], length[1], length[2], length[3]]) as usize;
         let text = file.get(8..8 + length).ok_or_else(|| {
-            bad(format!("the header length is {length} bytes, but the file is truncated after {} bytes", file.len()))
+            bad(format!(
+                "the header length is {length} bytes, but the file is truncated after {} bytes",
+                file.len()
+            ))
         })?;
-        let header = json::parse(text).map_err(|e| bad(format!("the header is not valid JSON: {e}")))?;
+        let header =
+            json::parse(text).map_err(|e| bad(format!("the header is not valid JSON: {e}")))?;
         let kind = match header.get("kind").and_then(Value::as_str) {
             Some("tiny-voca") => Kind::TinyVoca,
             Some("student") => Kind::Student,
-            other => return Err(bad(format!("the header's kind is {other:?}, not \"tiny-voca\" or \"student\""))),
+            other => {
+                return Err(bad(format!(
+                    "the header's kind is {other:?}, not \"tiny-voca\" or \"student\""
+                )));
+            }
         };
         let bytes_per = match header.get("dtype").and_then(Value::as_str) {
             Some("f32") => 4,
             Some("f16") => 2,
-            other => return Err(bad(format!("the header's dtype is {other:?}, not \"f32\" or \"f16\""))),
+            other => {
+                return Err(bad(format!(
+                    "the header's dtype is {other:?}, not \"f32\" or \"f16\""
+                )));
+            }
         };
         let config = header.get("config").ok_or_else(|| bad("the header has no config"))?;
         let count = |key: &str, limit: usize| -> Result<usize, Error> {
             match config.get(key).and_then(Value::as_count) {
                 Some(n) if (1..=limit).contains(&n) => Ok(n),
-                _ => Err(bad(format!("the config's {key} must be a whole number from 1 to {limit}"))),
+                _ => {
+                    Err(bad(format!("the config's {key} must be a whole number from 1 to {limit}")))
+                }
             }
         };
         let vocab = count("vocab", MAX_VOCAB)?;
         let voices = count("voices", MAX_VOICES)?;
         let channels = count("channels", 1 << 16)?;
         if channels != CHANNELS {
-            return Err(bad(format!("the config's channels is {channels}; the engine needs {CHANNELS}")));
+            return Err(bad(format!(
+                "the config's channels is {channels}; the engine needs {CHANNELS}"
+            )));
         }
         let head_blocks = match kind {
             Kind::TinyVoca => 0,
             Kind::Student => count("head_blocks", MAX_HEAD_BLOCKS)?,
         };
-        let listed = header.get("tensors").and_then(Value::as_array).ok_or_else(|| bad("the header has no tensor list"))?;
+        let listed = header
+            .get("tensors")
+            .and_then(Value::as_array)
+            .ok_or_else(|| bad("the header has no tensor list"))?;
         let expected = tensor_list(kind, vocab, voices, head_blocks);
         if listed.len() != expected.len() {
-            return Err(bad(format!("{} tensors; {} has {}", listed.len(), kind.name(), expected.len())));
+            return Err(bad(format!(
+                "{} tensors; {} has {}",
+                listed.len(),
+                kind.name(),
+                expected.len()
+            )));
         }
         for (item, (name, shape)) in listed.iter().zip(&expected) {
             let pair = item.as_array().unwrap_or(&[]);
@@ -204,21 +249,31 @@ impl Weights {
             if got_name != Some(name.as_str()) {
                 return Err(bad(format!("the tensor {got_name:?} is in the place of \"{name}\"")));
             }
-            let got_shape: Option<Vec<usize>> =
-                pair.get(1).and_then(Value::as_array).map(|dims| dims.iter().map(|d| d.as_count().unwrap_or(usize::MAX)).collect());
+            let got_shape: Option<Vec<usize>> = pair
+                .get(1)
+                .and_then(Value::as_array)
+                .map(|dims| dims.iter().map(|d| d.as_count().unwrap_or(usize::MAX)).collect());
             if got_shape.as_ref() != Some(shape) {
-                return Err(bad(format!("the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}")));
+                return Err(bad(format!(
+                    "the shape of \"{name}\" is {got_shape:?}; the config gives {shape:?}"
+                )));
             }
         }
         let mut at = (8 + length).div_ceil(16) * 16;
         let mut tensors = Vec::with_capacity(expected.len());
         for (name, shape) in &expected {
             let n: usize = shape.iter().product();
-            let bytes = file
-                .get(at..at + n * bytes_per)
-                .ok_or_else(|| bad(format!("the file is truncated in the tensor \"{name}\" ({} bytes)", file.len())))?;
+            let bytes = file.get(at..at + n * bytes_per).ok_or_else(|| {
+                bad(format!(
+                    "the file is truncated in the tensor \"{name}\" ({} bytes)",
+                    file.len()
+                ))
+            })?;
             let values: Vec<f32> = if bytes_per == 4 {
-                bytes.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
+                bytes
+                    .chunks_exact(4)
+                    .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+                    .collect()
             } else {
                 bytes.chunks_exact(2).map(|b| half(u16::from_le_bytes([b[0], b[1]]))).collect()
             };
@@ -229,7 +284,10 @@ impl Weights {
             at += (n * bytes_per).div_ceil(16) * 16;
         }
         if at != file.len() {
-            return Err(bad(format!("the size is {} bytes; the header gives {at} bytes", file.len())));
+            return Err(bad(format!(
+                "the size is {} bytes; the header gives {at} bytes",
+                file.len()
+            )));
         }
         Ok(Weights { kind, vocab, voices, head_blocks, tensors })
     }

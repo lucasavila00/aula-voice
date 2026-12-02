@@ -28,7 +28,10 @@ mod kernels;
 mod mlas;
 mod model;
 mod musl;
+mod simd;
 mod tables;
+#[cfg(test)]
+mod tests;
 mod weights;
 
 pub use engine::{Encoding, Engine, Error, MAX_FRAMES, MAX_TOKENS, Options, SAMPLE_RATE, Speech};

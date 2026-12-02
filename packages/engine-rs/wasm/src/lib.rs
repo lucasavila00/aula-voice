@@ -100,8 +100,19 @@ const DURATIONS: u32 = 2;
 const NOISE: u32 = 4;
 const VOICE: u32 = 8;
 
-fn run(tokens: usize, flags: u32, voice: u32, speed: f32, pitch_shift: f32, pitch_range: f32, seed: u32,
-    what: fn(&mut Engine, &[u32], &Options) -> Result<Vec<u32>, String>) -> u32 {
+/// A call of the engine that gives the durations and fills the output.
+type Call = fn(&mut Engine, &[u32], &Options) -> Result<Vec<u32>, String>;
+
+fn run(
+    tokens: usize,
+    flags: u32,
+    voice: u32,
+    speed: f32,
+    pitch_shift: f32,
+    pitch_range: f32,
+    seed: u32,
+    what: Call,
+) -> u32 {
     with(|s| {
         let State { engine, args, output, error, .. } = s;
         let Some(engine) = engine.as_mut() else {
@@ -145,7 +156,15 @@ fn bits(values: &[f32]) -> impl Iterator<Item = u32> + '_ {
 
 /// The audio and the durations: the output is the durations [tokens] (u32), then the audio (f32).
 #[unsafe(no_mangle)]
-pub extern "C" fn speak(tokens: usize, flags: u32, voice: u32, speed: f32, pitch_shift: f32, pitch_range: f32, seed: u32) -> u32 {
+pub extern "C" fn speak(
+    tokens: usize,
+    flags: u32,
+    voice: u32,
+    speed: f32,
+    pitch_shift: f32,
+    pitch_range: f32,
+    seed: u32,
+) -> u32 {
     run(tokens, flags, voice, speed, pitch_shift, pitch_range, seed, |e, ids, o| {
         let speech = e.speak(ids, o).map_err(|e| e.to_string())?;
         Ok(speech.durations.iter().copied().chain(bits(&speech.audio)).collect())
@@ -155,7 +174,9 @@ pub extern "C" fn speak(tokens: usize, flags: u32, voice: u32, speed: f32, pitch
 /// The durations [tokens] (u32).
 #[unsafe(no_mangle)]
 pub extern "C" fn durations(tokens: usize, flags: u32, voice: u32, speed: f32) -> u32 {
-    run(tokens, flags, voice, speed, 0.0, 1.0, 0, |e, ids, o| e.durations(ids, o).map_err(|e| e.to_string()))
+    run(tokens, flags, voice, speed, 0.0, 1.0, 0, |e, ids, o| {
+        e.durations(ids, o).map_err(|e| e.to_string())
+    })
 }
 
 /// The encoder output [tokens, 192], then the duration logits [tokens, outputs] (f32).

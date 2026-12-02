@@ -20,7 +20,7 @@ pub fn logf(x: f32) -> f32 {
             return x;
         }
         if (ux >> 31) != 0 || (ux << 1) >= 0xFF000000 {
-            return (x - x) / (x - x);
+            return f32::NAN; // musl: (x - x) / (x - x)
         }
         ux = (x * f32::from_bits(0x4B000000)).to_bits();
         ux = ux.wrapping_sub(23 << 23);
@@ -44,11 +44,28 @@ pub fn logf(x: f32) -> f32 {
 /// ln x in f64 (AssemblyScript `Math.log`, musl `log`).
 pub fn log(x: f64) -> f64 {
     const N_MASK: u64 = (1 << 7) - 1;
-    let b = [0xBFE0000000000000u64, 0x3FD5555555555577, 0xBFCFFFFFFFFFFDCB, 0x3FC999999995DD0C, 0xBFC55555556745A7,
-        0x3FC24924A344DE30, 0xBFBFFFFFA4423D65, 0x3FBC7184282AD6CA, 0xBFB999EB43B068FF, 0x3FB78182F7AFD085,
-        0xBFB5521375D145CD].map(f64::from_bits);
-    let a = [0xBFE0000000000001u64, 0x3FD555555551305B, 0xBFCFFFFFFFEB4590, 0x3FC999B324F10111, 0xBFC55575E506C89F]
-        .map(f64::from_bits);
+    let b = [
+        0xBFE0000000000000u64,
+        0x3FD5555555555577,
+        0xBFCFFFFFFFFFFDCB,
+        0x3FC999999995DD0C,
+        0xBFC55555556745A7,
+        0x3FC24924A344DE30,
+        0xBFBFFFFFA4423D65,
+        0x3FBC7184282AD6CA,
+        0xBFB999EB43B068FF,
+        0x3FB78182F7AFD085,
+        0xBFB5521375D145CD,
+    ]
+    .map(f64::from_bits);
+    let a = [
+        0xBFE0000000000001u64,
+        0x3FD555555551305B,
+        0xBFCFFFFFFFEB4590,
+        0x3FC999B324F10111,
+        0xBFC55575E506C89F,
+    ]
+    .map(f64::from_bits);
     const LO: u64 = 0x3FEE000000000000;
     const HI: u64 = 0x3FF1090000000000;
     let ln2hi = f64::from_bits(0x3FE62E42FEFA3800);
@@ -61,7 +78,13 @@ pub fn log(x: f64) -> f64 {
         let r2 = r * r;
         let r3 = r2 * r;
         let y = r3
-            * (b[1] + r * b[2] + r2 * b[3] + r3 * (b[4] + r * b[5] + r2 * b[6] + r3 * (b[7] + r * b[8] + r2 * b[9] + r3 * b[10])));
+            * (b[1]
+                + r * b[2]
+                + r2 * b[3]
+                + r3 * (b[4]
+                    + r * b[5]
+                    + r2 * b[6]
+                    + r3 * (b[7] + r * b[8] + r2 * b[9] + r3 * b[10])));
         let mut w = r * ox1p27;
         let rhi = r + w - w;
         let rlo = r - rhi;
@@ -80,7 +103,7 @@ pub fn log(x: f64) -> f64 {
             return x;
         }
         if (top & 0x8000) != 0 || (top & 0x7FF0) == 0x7FF0 {
-            return (x - x) / (x - x);
+            return f64::NAN; // musl: (x - x) / (x - x)
         }
         ix = (x * ox1p52).to_bits();
         ix = ix.wrapping_sub(52u64 << 52);

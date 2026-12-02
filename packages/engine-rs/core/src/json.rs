@@ -31,7 +31,9 @@ impl Value {
     /// The number, if it is a whole number from 0 to 2^32.
     pub fn as_count(&self) -> Option<usize> {
         match self {
-            Value::Number(n) if n.fract() == 0.0 && (0.0..=4_294_967_296.0).contains(n) => Some(*n as usize),
+            Value::Number(n) if n.fract() == 0.0 && (0.0..=4_294_967_296.0).contains(n) => {
+                Some(*n as usize)
+            }
             _ => None,
         }
     }
@@ -156,9 +158,15 @@ impl Reader<'_> {
                         b'b' => out.push(8),
                         b'f' => out.push(12),
                         b'u' => {
-                            let hex = self.text.get(self.at..self.at + 4).ok_or("the text ends inside a string")?;
-                            let code = u32::from_str_radix(core::str::from_utf8(hex).map_err(|_| "bad \\u escape")?, 16)
-                                .map_err(|_| "bad \\u escape")?;
+                            let hex = self
+                                .text
+                                .get(self.at..self.at + 4)
+                                .ok_or("the text ends inside a string")?;
+                            let code = u32::from_str_radix(
+                                core::str::from_utf8(hex).map_err(|_| "bad \\u escape")?,
+                                16,
+                            )
+                            .map_err(|_| "bad \\u escape")?;
                             self.at += 4;
                             let c = char::from_u32(code).unwrap_or('\u{fffd}');
                             out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
@@ -174,11 +182,14 @@ impl Reader<'_> {
 
     fn number(&mut self) -> Result<Value, String> {
         let start = self.at;
-        while matches!(self.text.get(self.at), Some(b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')) {
+        while matches!(self.text.get(self.at), Some(b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E'))
+        {
             self.at += 1;
         }
         let text = core::str::from_utf8(&self.text[start..self.at]).map_err(|_| "bad number")?;
-        text.parse::<f64>().map(Value::Number).map_err(|_| format!("unexpected text at byte {start}"))
+        text.parse::<f64>()
+            .map(Value::Number)
+            .map_err(|_| format!("unexpected text at byte {start}"))
     }
 }
 
@@ -190,7 +201,10 @@ mod tests {
     fn reads_a_header() {
         let v = parse(br#" {"kind": "student", "config": {"vocab": 178, "x": [1, -2.5e3, true, null]}, "s": "a\"\u00e9"} "#).unwrap();
         assert_eq!(v.get("kind").and_then(Value::as_str), Some("student"));
-        assert_eq!(v.get("config").and_then(|c| c.get("vocab")).and_then(Value::as_count), Some(178));
+        assert_eq!(
+            v.get("config").and_then(|c| c.get("vocab")).and_then(Value::as_count),
+            Some(178)
+        );
         assert_eq!(v.get("s").and_then(Value::as_str), Some("a\"é"));
     }
 

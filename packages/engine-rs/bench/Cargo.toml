@@ -1,0 +1,21 @@
+[package]
+name = "aula-voice-engine-bench"
+description = "The native speed check of the aula-voice engine: one thread, the cues of a cue file."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "aula-voice-bench"
+path = "src/main.rs"
+
+[features]
+parity = ["aula-voice-engine/parity"]
+
+[dependencies]
+aula-voice-engine.workspace = true
+serde_json = "=1.0.145"
+
+[lints]
+workspace = true
