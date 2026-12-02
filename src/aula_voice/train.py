@@ -62,6 +62,18 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every")
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
+# The export check: equal durations, and the ONNX audio at least this far above its difference from PyTorch.
+# A relative rule: the float32 rounding difference grows with trained weights (an absolute 1e-4 held only
+# on random weights; run 1 at step 100,000 has 8e-4, at 71 dB or more).
+EXPORT_MIN_SNR_DB = 60.0
+
+
+def snr_db(reference, other):
+    """The signal-to-noise ratio of `other` against `reference`, in dB (inf when they are equal)."""
+    error = float(np.sum((reference.astype(np.float64) - other) ** 2))
+    if error == 0:
+        return math.inf
+    return 10 * math.log10(float(np.sum(reference.astype(np.float64) ** 2)) / error)
 
 
 def masked_std(value, mask):
@@ -484,7 +496,7 @@ class Trainer:
         began = time.monotonic()
         model = copy.deepcopy(self.system.model).float().cpu().eval()
         clips = self.validation_set
-        worst, same = 0.0, True
+        worst, lowest, same = 0.0, math.inf, True
         with self.rng_fork(), tempfile.TemporaryDirectory() as folder, warnings.catch_warnings():
             warnings.simplefilter("ignore")
             path = Path(folder) / "student.onnx"
@@ -498,9 +510,11 @@ class Trainer:
                 same &= bool(np.array_equal(durations, expected.numpy()))
                 if audio.shape == tuple(wave.shape):
                     worst = max(worst, float(np.abs(audio - wave.numpy()).max()))
+                    lowest = min(lowest, snr_db(wave.numpy(), audio))
                 else:
-                    worst = math.inf
-        return {"export_durations_equal": same, "export_max_abs_diff": worst,
+                    worst, lowest = math.inf, -math.inf
+        return {"export_durations_equal": same, "export_max_abs_diff": worst, "export_snr_db": lowest,
+                "export_pass": same and lowest >= EXPORT_MIN_SNR_DB,
                 "export_seconds": round(time.monotonic() - began, 1)}
 
     # --- the loop ------------------------------------------------------------------------------
