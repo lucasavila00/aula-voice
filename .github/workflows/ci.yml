@@ -39,11 +39,30 @@ jobs:
       - name: Test
         run: uv run --no-sync pytest -q -m "not network and not slow and not gpu"
 
-  js:
+  rust:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/engine-rs
     steps:
       - uses: actions/checkout@v7
+      # rustup reads rust-toolchain.toml: the pinned toolchain, clippy, rustfmt and wasm32.
+      - run: rustup show active-toolchain || rustup toolchain install
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets --features aula-voice-engine/parity -- -D warnings
+      - run: cargo test --release --workspace
+      - run: cargo test --release --workspace --features aula-voice-engine/parity
+      - run: cargo build --release -p aula-voice-engine-wasm --target wasm32-unknown-unknown
+
+  js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # The build of packages/engine-rs runs cargo (rustup reads its rust-toolchain.toml).
+      - run: cd packages/engine-rs && (rustup show active-toolchain || rustup toolchain install)
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
