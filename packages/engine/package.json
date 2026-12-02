@@ -7,14 +7,15 @@
   "type": "module",
   "exports": {
     ".": "./src/engine.ts",
-    "./engine.wasm": "./build/engine.wasm"
+    "./engine.wasm": "./build/engine.wasm",
+    "./engine-parity.wasm": "./build/engine-parity.wasm"
   },
   "files": [
     "src",
     "build/engine.wasm"
   ],
   "scripts": {
-    "build": "asc assembly/index.ts --config asconfig.json",
+    "build": "asc assembly/index.ts --config asconfig.json --target optimized && asc assembly/index.ts --config asconfig.json --target parity && asc test/parity/mathf.ts -o build/mathf.wasm -O3 --runtime stub",
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
