@@ -6,7 +6,8 @@
 pub enum Value {
     Null,
     Bool(bool),
-    Number(f64),
+    /// A number: its value if it is a whole number from 0 to 2^32 written in digits only, else None.
+    Number(Option<u64>),
     String(String),
     Array(Vec<Value>),
     Object(Vec<(String, Value)>),
@@ -31,9 +32,7 @@ impl Value {
     /// The number, if it is a whole number from 0 to 2^32.
     pub fn as_count(&self) -> Option<usize> {
         match self {
-            Value::Number(n) if n.fract() == 0.0 && (0.0..=4_294_967_296.0).contains(n) => {
-                Some(*n as usize)
-            }
+            Value::Number(Some(n)) => Some(*n as usize),
             _ => None,
         }
     }
@@ -186,10 +185,32 @@ impl Reader<'_> {
         {
             self.at += 1;
         }
-        let text = core::str::from_utf8(&self.text[start..self.at]).map_err(|_| "bad number")?;
-        text.parse::<f64>()
-            .map(Value::Number)
-            .map_err(|_| format!("unexpected text at byte {start}"))
+        // The syntax of a JSON number (RFC 8259); only whole numbers keep their value (no float parse).
+        let text = &self.text[start..self.at];
+        let digits = |t: &[u8]| !t.is_empty() && t.iter().all(u8::is_ascii_digit);
+        let (int, rest) = text.strip_prefix(b"-").unwrap_or(text).split_at(
+            text.iter().position(|c| matches!(c, b'.' | b'e' | b'E')).unwrap_or(text.len())
+                - usize::from(text.starts_with(b"-")),
+        );
+        let mut ok = digits(int) && (int == b"0" || int[0] != b'0');
+        let mut rest = rest;
+        if let Some(r) = rest.strip_prefix(b".") {
+            let end = r.iter().position(|c| matches!(c, b'e' | b'E')).unwrap_or(r.len());
+            ok &= digits(&r[..end]);
+            rest = &r[end..];
+        }
+        if let Some(r) = rest.strip_prefix(b"e").or_else(|| rest.strip_prefix(b"E")) {
+            ok &= digits(r.strip_prefix(b"-").or_else(|| r.strip_prefix(b"+")).unwrap_or(r));
+        } else {
+            ok &= rest.is_empty();
+        }
+        if !ok {
+            return Err(format!("unexpected text at byte {start}"));
+        }
+        let whole = (text.len() == int.len() && int.len() <= 10)
+            .then(|| int.iter().fold(0u64, |n, d| n * 10 + u64::from(d - b'0')))
+            .filter(|&n| n <= 1 << 32);
+        Ok(Value::Number(whole))
     }
 }
 
@@ -206,11 +227,40 @@ mod tests {
             Some(178)
         );
         assert_eq!(v.get("s").and_then(Value::as_str), Some("a\"é"));
+        let x = v.get("config").and_then(|c| c.get("x")).and_then(Value::as_array).unwrap();
+        assert_eq!(x[0].as_count(), Some(1));
+        assert_eq!(x[1].as_count(), None);
+        for (text, count) in [
+            ("0", Some(0)),
+            ("4294967296", Some(1 << 32)),
+            ("4294967297", None),
+            ("1.0", None),
+            ("1e2", None),
+            ("-0", None),
+            ("99999999999", None),
+        ] {
+            assert_eq!(parse(text.as_bytes()).unwrap().as_count(), count, "{text}");
+        }
     }
 
     #[test]
     fn refuses_bad_text() {
-        for bad in [&b""[..], b"{", b"{\"a\" 1}", b"[1,]", b"1 2", b"\"abc", b"tru", &[b'['; 100]] {
+        for bad in [
+            &b""[..],
+            b"{",
+            b"{\"a\" 1}",
+            b"[1,]",
+            b"1 2",
+            b"\"abc",
+            b"tru",
+            b"01",
+            b"1.",
+            b"-",
+            b"1e",
+            b".5",
+            b"1-2",
+            &[b'['; 100],
+        ] {
             assert!(parse(bad).is_err(), "{:?}", core::str::from_utf8(bad));
         }
     }
