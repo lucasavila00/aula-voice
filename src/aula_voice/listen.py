@@ -12,7 +12,9 @@ run, and Kokoro (the teacher). Each cell is a plain <audio controls> player.
 2. Speaks the sentences with each run 0 checkpoint on Drive that has no
    samples yet (scripts/render_run0.py, with tiny-voca's Python, on the CPU).
    A step that has all its files is never made again.
-3. Writes manifest.json and index.html in the site folder.
+3. Copies each run's metrics.jsonl from Drive.
+4. Writes manifest.json and index.html in the site folder. Under the players,
+   the page has small charts of the losses of each run (inline SVG).
 
 To see new checkpoints, run `build` again and reload the page.
 """
@@ -20,6 +22,7 @@ To see new checkpoints, run `build` again and reload the page.
 import argparse
 import html
 import json
+import math
 import os
 import re
 import shutil
@@ -64,7 +67,7 @@ def step_label(step):
     return f"{step // 1000}k" if step % 1000 == 0 else str(step)
 
 
-def page(manifest, texts):
+def page(manifest, texts, losses=""):
     """One block for each sentence: a table with a column for each step and a row
     for each run (the same step is in the same column), and a last row for Kokoro.
     Each cell has a plain <audio controls> player. The small script (SCRIPT) makes
@@ -105,12 +108,16 @@ audio {{ width: 150px; }}
 .js td.cell:hover {{ background: #f4f4ff; }}
 td.selected {{ background: #ffe9a8 !important; outline: 2px solid #c80; }}
 section.playing h2 {{ color: #a50; }}
+.charts {{ display: flex; flex-wrap: wrap; gap: 8px; }}
+figure {{ margin: 0; width: 330px; }}
+figcaption {{ font-size: 12px; color: #333; }}
 </style></head><body>
 <h1>aula-voice: listen to the training samples</h1>
 <p>One block for each validation sentence. Columns: training steps. Rows: runs, then Kokoro. To see new steps, run
 <code>python -m aula_voice.listen build</code> again and reload this page.</p>
 <p class=help hidden>Play loops the sentence. Click a cell to hear it from the same point of the speech.</p>
 {chr(10).join(blocks)}
+{losses}
 <script>{SCRIPT}</script>
 </body></html>
 """
@@ -187,6 +194,132 @@ document.querySelectorAll('td.cell').forEach(td => td.addEventListener('click', 
 """
 
 
+# The loss charts. Both runs write the same keys to metrics.jsonl (run 0's tiny-voca
+# names them the same way). (key, title, train): a train series is noisy, so it is
+# averaged in bins of steps; a validation series is drawn as it is.
+SERIES = [
+    ("loss", "train: total loss", True),
+    ("mel", "train: mel loss", True),
+    ("stft", "train: STFT loss", True),
+    ("duration", "train: duration loss", True),
+    ("adversarial", "train: adversarial (generator)", True),
+    ("discriminator", "train: discriminator", True),
+    ("validation_predicted_mel", "validation: mel, predicted durations", False),
+    ("validation_predicted_stft", "validation: STFT, predicted durations", False),
+    ("validation_duration", "validation: duration loss", False),
+]
+GAN_START = 8000  # both runs: the adversarial phase starts at step 8,000
+
+
+def read_metrics(path, keys=tuple(k for k, _, _ in SERIES)):
+    """{key: [(step, value), ...]} in step order. Only finite numbers. A step that
+    is in the file twice (a run that resumed) keeps its last value."""
+    series = {key: {} for key in keys}
+    with open(path) as lines:
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue  # a line cut by a copy during the write
+            step = row.get("step")
+            if not isinstance(step, int) or "event" in row:
+                continue
+            for key in keys:
+                value = row.get(key)
+                if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                    series[key][step] = float(value)
+    return {key: sorted(points.items()) for key, points in series.items() if points}
+
+
+def smooth(points, bins=150):
+    """The mean of the values in each of `bins` equal ranges of steps, at the mean step."""
+    if len(points) <= bins:
+        return points
+    first, last = points[0][0], points[-1][0]
+    width = (last - first) / bins or 1
+    groups = {}
+    for step, value in points:
+        groups.setdefault(min(int((step - first) / width), bins - 1), []).append((step, value))
+    return [(sum(s for s, _ in g) / len(g), sum(v for _, v in g) / len(g)) for _, g in sorted(groups.items())]
+
+
+def trend(points, part=0.1):
+    """Compare the mean of the last `part` of the steps with the part before it:
+    "falling", "flat" (less than 1 % change) or "rising"."""
+    if len(points) < 2:
+        return "too few points"
+    first, last = points[0][0], points[-1][0]
+    span = (last - first) * part
+    recent = [v for s, v in points if s > last - span]
+    before = [v for s, v in points if last - 2 * span < s <= last - span] or [points[0][1]]
+    a, b = sum(before) / len(before), sum(recent) / len(recent)
+    change = (b - a) / abs(a) if a else 0.0
+    word = "flat" if abs(change) < 0.01 else "falling" if change < 0 else "rising"
+    return f"{word} ({change:+.1%} over the last {span / 1000:.0f}k steps)" if span >= 1000 else f"{word} ({change:+.1%})"
+
+
+def chart(title, points, width=330, height=170):
+    """One small line chart as inline SVG. Log y when the values span more than 20x."""
+    left, right, top, bottom = 52, 10, 22, 30
+    w, h = width - left - right, height - top - bottom
+    steps = [s for s, _ in points]
+    values = [v for _, v in points]
+    x0, x1 = min(steps + [GAN_START]), max(steps)
+    x1 = x1 if x1 > x0 else x0 + 1
+    low, high = min(values), max(values)
+    log = low > 0 and high / low > 20
+    f = math.log10 if log else (lambda v: v)
+    y0, y1 = f(low), f(high)
+    if y1 == y0:
+        y0, y1 = y0 - 1, y1 + 1
+
+    def x(step):
+        return left + (step - x0) / (x1 - x0) * w
+
+    def y(value):
+        return top + (1 - (f(value) - y0) / (y1 - y0)) * h
+
+    line = " ".join(f"{x(s):.1f},{y(v):.1f}" for s, v in points)
+    ticks = []
+    for value in (low, (low * high) ** 0.5 if log else (low + high) / 2, high):
+        ticks.append(f'<text x={left - 4} y={y(value) + 4:.1f} text-anchor=end>{value:.3g}</text>'
+                     f'<line x1={left} x2={left + w} y1={y(value):.1f} y2={y(value):.1f} stroke="#eee"/>')
+    for step in (x0, (x0 + x1) / 2, x1):
+        ticks.append(f'<text x={x(step):.1f} y={top + h + 14} text-anchor=middle>{step / 1000:.0f}k</text>')
+    gan = ""
+    if x0 <= GAN_START <= x1:
+        gan = (f'<line x1={x(GAN_START):.1f} x2={x(GAN_START):.1f} y1={top} y2={top + h} stroke="#c33" '
+               f'stroke-dasharray="3,3"/><text x={x(GAN_START) + 3:.1f} y={top + 10} fill="#c33">GAN</text>')
+    return (f'<svg width={width} height={height} viewBox="0 0 {width} {height}" font-size=10 font-family=sans-serif>'
+            f'<text x={left} y=13 font-size=12 font-weight=bold>{html.escape(title)}</text>'
+            f'{"".join(ticks)}<rect x={left} y={top} width={w} height={h} fill=none stroke="#999"/>{gan}'
+            f'<polyline points="{line}" fill=none stroke="#2a5db0" stroke-width=1.5/>'
+            f'<text x={left + w / 2} y={height - 3} text-anchor=middle>step{" (y: log scale)" if log else ""}</text>'
+            f'</svg>')
+
+
+def charts(metrics):
+    """{run: series from read_metrics} -> one HTML section with the charts of each run."""
+    parts = []
+    for run, series in metrics.items():
+        figures = []
+        for key, title, train in SERIES:
+            if key not in series:
+                continue
+            points = smooth(series[key]) if train else series[key]
+            caption = f"{key}: {trend(points)}. Last step {series[key][-1][0]:,}."
+            figures.append(f"<figure>{chart(title, points)}<figcaption>{html.escape(caption)}</figcaption></figure>")
+        if figures:
+            parts.append(f"<h3>{html.escape(RUNS.get(run, run))}</h3>\n<div class=charts>{''.join(figures)}</div>")
+    if not parts:
+        return ""
+    return ("<div class=losses>\n<h2>Losses</h2>\n<p>x: training step. y: the loss value (no unit). "
+            "Train series are averaged over bins of steps; validation series are as measured. "
+            f"The dashed red line is step {GAN_START:,}, where the adversarial (GAN) phase starts. "
+            "The text under each chart compares the last 10 % of the steps with the 10 % before.</p>\n"
+            + "\n".join(parts) + "\n</div>")
+
+
 def read_texts(path, sentences=SENTENCES):
     texts = {}
     with open(path) as lines:
@@ -240,11 +373,26 @@ def render_run0(site, cache, root, texts):
     os.unlink(handle.name)
 
 
-def write_site(site, texts):
+def pull_metrics(cache):
+    """Copy each run's metrics.jsonl from Drive. If a copy fails (the sync can
+    replace the file just then), keep the copy from the last build."""
+    for run, remote in (("run0", DRIVE_RUN0), ("run1", DRIVE_RUN1)):
+        target = cache / "metrics" / f"{run}.jsonl"
+        done = subprocess.run(["rclone", "copyto", f"{remote}/metrics.jsonl", str(target)], capture_output=True)
+        if done.returncode:
+            print(f"Could not copy the metrics of {run}; using the last copy", file=sys.stderr)
+
+
+def write_site(site, texts, metrics_dir=None):
     manifest = scan(site, list(texts))
     manifest["sentences"] = [{"id": s, "text": t} for s, t in texts.items()]
+    metrics = {}
+    for run in RUNS if metrics_dir else ():
+        path = Path(metrics_dir) / f"{run}.jsonl"
+        if path.is_file():
+            metrics[run] = read_metrics(path)
     (site / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    (site / "index.html").write_text(page(manifest, texts))
+    (site / "index.html").write_text(page(manifest, texts, charts(metrics)))
     return manifest
 
 
@@ -263,7 +411,8 @@ def main(argv=None):
     if not args.no_pull:
         pull_run1(site, cache)
         render_run0(site, cache, root, texts)
-    manifest = write_site(site, texts)
+        pull_metrics(cache)
+    manifest = write_site(site, texts, cache / "metrics")
     for run in manifest["runs"]:
         print(f'{run["run"]}: steps {[s["step"] for s in run["steps"]]}', file=sys.stderr)
     print(f"Wrote {site / 'index.html'}", file=sys.stderr)
