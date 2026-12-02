@@ -79,6 +79,9 @@ REMOTE = "aula-drive:aula-voice"
 RCLONE_CONF = Path.home() / ".config" / "rclone" / "rclone.conf"
 RCLONE_VERSION = "v1.76.0"
 RCLONE_SHA256 = "b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"  # linux-amd64.zip
+# Node for aula's text code (aula_text.py), when the VM has no Node 24.
+NODE_VERSION = "v24.18.0"
+NODE_SHA256 = "55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742"  # linux-x64.tar.xz
 VM_REPO = "/content/aula-voice"
 VM_AULA = "/content/aula"
 VM_JOBS = "/content/jobs"
@@ -354,6 +357,13 @@ def setup_script(job: Job) -> str:
             'echo "rclone $(rclone version | head -n1)"',
         ]
     lines += [
+        f"NODE={NODE_VERSION}",
+        'if [ "$(node --version 2>/dev/null | cut -d. -f1)" != v24 ]; then',
+        '  curl -sSfL -o /tmp/node.tar.xz "https://nodejs.org/dist/$NODE/node-$NODE-linux-x64.tar.xz"',
+        f"  echo '{NODE_SHA256}  /tmp/node.tar.xz' | sha256sum -c --quiet",
+        '  tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 "node-$NODE-linux-x64/bin" "node-$NODE-linux-x64/lib"',
+        "fi",
+        'echo "node $(node --version)"',
         f"mkdir -p {q(job.root)} {VM_JOBS}",
         "command -v uv >/dev/null || python3 -m pip install -q uv",
         # The VM's Python can be newer than pyproject allows (3.11-3.12): uv installs its own.
