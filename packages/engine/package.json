@@ -12,7 +12,7 @@
   "files": ["src", "build/engine.wasm"],
   "scripts": {
     "build": "asc assembly/index.ts --config asconfig.json",
-    "test": "node --test test/"
+    "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
     "assemblyscript": "0.28.21",

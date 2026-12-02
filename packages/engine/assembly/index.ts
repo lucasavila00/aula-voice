@@ -15,7 +15,10 @@ import { f, fix, n, restart, scratch, setf, setn, take } from "./memory";
 import * as tiny from "./tinyvoca";
 import * as student from "./student";
 
+// For the unit tests.
 export { testBuffer, testPlan, rfft, irfft, realWork } from "./fft";
+export { linear, layerNorm } from "./kernels";
+export { gelu } from "./math";
 
 export const TINY_VOCA = 0;
 export const STUDENT = 1;
