@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pytest
 
-from aula_voice.text import phonemize, tokenize
+from aula_voice.text import VOCAB, tokenize
 from aula_voice.data.build import (
     Tools,
     ensure,
@@ -98,6 +98,12 @@ def test_labels_hash_and_wer():
     assert word_error_rate("a b c d".split(), "a x c".split()) == 0.5
 
 
+def fake_phonemes(text: str) -> str:
+    """The fake front end of FakeTools: the lower-case letters, spaces and marks of `text` that
+    are in Kokoro's table."""
+    return "".join(c for c in text.lower() if c in VOCAB).strip()
+
+
 class FakeTools(Tools):
     """Kokoro, Whisper and the pitch tracker replaced by cheap fakes (3 Kokoro frames per token)."""
 
@@ -106,8 +112,9 @@ class FakeTools(Tools):
         self.spoken = []
 
     def tokens(self, texts):
-        # The Python port of aula's text path, in place of aula's own (Node). It is near enough here.
-        return [[{"phonemes": p, "ids": tokenize(p)}] for p in map(phonemize, texts)]
+        # A small fixed table in place of aula's text path (Node): each letter of the text that is
+        # in Kokoro's table is a phoneme.
+        return [[{"phonemes": p, "ids": tokenize(p)}] for p in (fake_phonemes(t) for t in texts)]
 
     def speak(self, ids, speed):
         self.spoken.append(tuple(ids))

@@ -1,8 +1,9 @@
 """Kokoro token ids from aula's own text code: the command `aula tokens` (issue #15).
 
 The data pipeline must give Kokoro and the labels the same token ids that aula's narrator makes at
-run time. So it does not phonemize in Python. It runs aula's text path (numbers, eSpeak NG `en-gb`
-phonemes, batches of at most 510, Kokoro's token table) in Node, one process for many texts.
+run time. So it does not phonemize in Python. It runs aula's text path in Node, one process for
+many texts: misaki's British G2P with eSpeak NG (Kokoro's own front end, ported to Rust in aula's
+engine, byte-equal to Python misaki 0.9.4), batches of at most 510, and Kokoro's token table.
 
 The pin: `AULA_COMMIT` is a commit of aula. `checkout` gets aula at that commit into a folder
 under `data/` and installs the packages of its CLI there (Node 24 or newer, and npm, which runs
@@ -18,8 +19,9 @@ import subprocess
 from pathlib import Path
 
 AULA_URL = "https://github.com/lucasavila00/aula.git"
-# A commit of aula's main: the merge of aula#425, which adds `aula tokens`.
-AULA_COMMIT = "48941cad64f1ac30dce765ad221423e41455b22f"
+# The head commit of aula#429 (misaki's British G2P in the engine). `checkout` fetches it by its
+# SHA-256, so it works before the merge too. Keep it after the merge unless the tokens change.
+AULA_COMMIT = "9b986113732c020f0a18dc5a342f1be732d8f0cf"
 PNPM = "pnpm@10.34.9"  # aula's `packageManager`
 NODE_MAJOR = 24
 DEFAULT_ROOT = Path("data/aula-text")

@@ -4,6 +4,8 @@ diphone coverage of the training phonemes against the phonemes of the cues of au
     uv run python scripts/text_report.py --texts data/texts/train.jsonl --aula ../aula
     uv run python scripts/text_report.py --texts data/texts/train.jsonl --aula ../aula --fit 120
 
+The phonemes and token counts come from aula's own text code (`aula tokens`, aula_text.py).
+
 `--fit N` runs Kokoro `bf_emma` on the CPU on N texts of the list (a seeded sample) and on the cues,
 and fits seconds = a + tokens / b: the length estimate of training_texts.py.
 
@@ -23,7 +25,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from aula_voice.data.testset import TestSet, chapter_cues  # noqa: E402
-from aula_voice.text import VOCAB, phonemize, tokenize  # noqa: E402
+from aula_voice import aula_text  # noqa: E402
+from aula_voice.text import VOCAB  # noqa: E402
 from training_texts import estimate_seconds  # noqa: E402
 
 STRESS = set("ˈˌ")
@@ -49,6 +52,12 @@ def diphones(phonemes: str) -> list[str]:
     return [a + b for a, b in zip(s, s[1:]) if not (a == "#" and b == "#")]
 
 
+def tokens_of(texts: list[str]) -> list[tuple[str, int]]:
+    """For each text, its phonemes and its token count, from aula's own text code (`aula tokens`)."""
+    batches = aula_text.token_batches(texts, aula_text.checkout())
+    return [(" ".join(b["phonemes"] for b in bs), sum(len(b["ids"]) for b in bs)) for bs in batches]
+
+
 def cues_of(aula: Path) -> list[str]:
     files = sorted((aula / "projects").glob("*/*.ts"))
     return [cue for path in files for cue in chapter_cues(path.read_text(encoding="utf-8"))]
@@ -65,9 +74,12 @@ def fit(rows, cues, count, kokoro_dir):
     kokoro = Kokoro(kokoro_dir, "cpu")
     sample = random.Random(0).sample(rows, count)
     points = []
-    for text in [r["text"] for r in sample] + cues:
-        ids = tokenize(phonemize(text))
-        if not ids or len(ids) > 510:
+    texts = [r["text"] for r in sample] + cues
+    for batches in aula_text.token_batches(texts, aula_text.checkout()):
+        if len(batches) != 1:
+            continue
+        ids = batches[0]["ids"]
+        if not ids:
             continue
         audio, _ = kokoro(ids, 1.0)
         points.append((len(ids), len(audio) / 24000))
@@ -106,9 +118,8 @@ def main():
     # Lengths and shares.
     seconds = defaultdict(list)
     train = Counter()
-    for row in rows:
-        phonemes = phonemize(row["text"])
-        seconds[row["source"]].append(estimate_seconds(len(tokenize(phonemes))) / row.get("speed", 1.0))
+    for row, (phonemes, count) in zip(rows, tokens_of([r["text"] for r in rows])):
+        seconds[row["source"]].append(estimate_seconds(count) / row.get("speed", 1.0))
         train.update(diphones(phonemes))
     total = sum(sum(v) for v in seconds.values())
     result["clips"] = len(rows)
@@ -134,9 +145,8 @@ def main():
     # The cues: lengths (aula sends batches of at most 510 tokens) and diphones.
     test = Counter()
     cue_tokens = []
-    for cue in cues:
-        phonemes = phonemize(cue)
-        cue_tokens.append(len(tokenize(phonemes)))
+    for phonemes, count in tokens_of(cues):
+        cue_tokens.append(count)
         test.update(diphones(phonemes))
     cue_seconds = [estimate_seconds(t) for t in cue_tokens]
     result["cues"] = {
