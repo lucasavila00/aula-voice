@@ -30,8 +30,8 @@ from pathlib import Path
 
 SENTENCES = ["aula-style-00036", "common-voice-00003", "common-voice-00013", "libritts-r-00020"]
 RUNS = {
-    "run0": "Run 0: tiny-voca's recipe",
-    "run1": "Run 1: our model",
+    "run0": "Run 0: tiny-voca's recipe (RTX 4090)",
+    "run1": "Run 1: our model (run1-bf16, RTX 4090)",
 }
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
