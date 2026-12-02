@@ -1,0 +1,5 @@
+# Narration in the style of aula's example videos (the cues of aula's `examples/`), for the training text.
+# Written for this repository by an LLM (Claude, Anthropic). A backup source for the templates and docs.
+# One cue (one paragraph of narration) per line. Lines that start with # name a chapter; the cues below a
+# chapter line are one topic, so adjacent lines can be joined into longer clips.
+# License: Apache-2.0, as the rest of this repository.
