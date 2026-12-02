@@ -55,3 +55,15 @@ def kokoro_files(directory: Path) -> dict[str, Path]:
     """The pinned Kokoro files in `directory`, downloaded and checked."""
     base = f"https://huggingface.co/{KOKORO_REPO}/resolve/{KOKORO_REVISION}/"
     return {name: fetch(base + remote, directory / name, sha) for name, (remote, sha) in KOKORO_FILES.items()}
+
+
+# The RMVPE pitch tracker (rmvpe.py, issue #33): RVC's weights (MIT), on Hugging Face.
+RMVPE_REPO = "lj1995/VoiceConversionWebUI"
+RMVPE_REVISION = "e6d0c1a17da07c33557852f9dfa2bd44cc75737d"
+RMVPE_FILE = ("rmvpe.pt", "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193")
+
+
+def rmvpe_weights(directory: Path) -> Path:
+    """The pinned RMVPE weights in `directory`, downloaded and checked."""
+    name, sha = RMVPE_FILE
+    return fetch(f"https://huggingface.co/{RMVPE_REPO}/resolve/{RMVPE_REVISION}/{name}", directory / name, sha)

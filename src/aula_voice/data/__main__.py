@@ -4,10 +4,13 @@
         --hours 25 --kokoro /content/kokoro
     uv run python -m aula_voice.data verify --out <set> --count 50 --device cpu
     uv run python -m aula_voice.data pack --set data/full --out data/full.tar
+    uv run python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe
 
 `build` calls `ensure`: it makes only the shards that are missing or incomplete. `verify` makes the
 first clips again and compares their hashes: the labels (token ids and durations) and the audio.
-`pack` writes one plain tar of a finished set and its SHA-256 (see pack.py).
+`pack` writes one plain tar of a finished set and its SHA-256 (see pack.py). `relabel` copies a
+finished set with new pitch, voicing and energy labels from another pitch tracker (issue #33); the
+audio stays the same.
 """
 
 import argparse
@@ -42,6 +45,14 @@ def verify(args):
     print(json.dumps({**result, "max_abs_difference": worst}))
 
 
+def add_tracker(parser):
+    from .prosody import TRACKERS
+
+    parser.add_argument("--pitch-tracker", choices=TRACKERS, default="pyin",
+                        help="pyin (CPU, the default) or rmvpe (neural, on --device; issue #33)")
+    parser.add_argument("--rmvpe", type=Path, default=Path("data/rmvpe"), help="the pinned RMVPE weights (downloaded)")
+
+
 def main():
     parser = argparse.ArgumentParser(
         prog="python -m aula_voice.data", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -65,6 +76,13 @@ def main():
         default=Path("data/aula-text"),
         help="where aula's text code is installed at the pinned commit (made on first use; needs Node 24)",
     )
+    add_tracker(build)
+    again = commands.add_parser("relabel", help="copy a finished set with labels from another pitch tracker")
+    again.add_argument("--set", type=Path, required=True, help="the finished set (it must have manifest.json)")
+    again.add_argument("--out", type=Path, required=True)
+    again.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    again.add_argument("--workers", type=int, help="processes for pYIN (default: CPUs - 2)")
+    add_tracker(again)
     check = commands.add_parser("verify", help="make the first clips again and compare their hashes")
     check.add_argument("--out", type=Path, required=True)
     check.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
@@ -74,7 +92,12 @@ def main():
     tar.add_argument("--set", type=Path, required=True, help="the set folder (it must have manifest.json)")
     tar.add_argument("--out", type=Path, required=True, help="the tar file; its SHA-256 goes to <out>.sha256")
     args = parser.parse_args()
-    if args.command == "pack":
+    if args.command == "relabel":
+        from .build import relabel
+
+        manifest = relabel(args.set, args.out, args.pitch_tracker, args.device, args.workers, args.rmvpe)
+        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
+    elif args.command == "pack":
         from .pack import pack
 
         print(pack(args.set, args.out))
@@ -94,6 +117,8 @@ def main():
             args.workers,
             args.batch,
             text_dir=args.aula_text,
+            pitch_tracker=args.pitch_tracker,
+            rmvpe_dir=args.rmvpe,
         )
     else:
         verify(args)
