@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 
+from aula_voice.text import phonemize, tokenize
 from aula_voice.data.build import (
     Tools,
     ensure,
@@ -103,6 +104,10 @@ class FakeTools(Tools):
     def __init__(self):
         super().__init__(None, "cpu", 1, batch=3)
         self.spoken = []
+
+    def tokens(self, texts):
+        # The Python port of aula's text path, in place of aula's own (Node). It is near enough here.
+        return [[{"phonemes": p, "ids": tokenize(p)}] for p in map(phonemize, texts)]
 
     def speak(self, ids, speed):
         self.spoken.append(tuple(ids))

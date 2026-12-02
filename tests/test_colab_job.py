@@ -379,6 +379,8 @@ def test_cuda_switch(tmp_path, monkeypatch):
     for name in ("uv", "git"):
         (bin_dir / name).write_text(f'#!/bin/bash\necho "{name} $*" >>{log}\n')
         (bin_dir / name).chmod(0o755)
+    (bin_dir / "node").write_text("#!/bin/bash\necho v24.18.0\n")  # Node 24 is there: no download
+    (bin_dir / "node").chmod(0o755)
     monkeypatch.setattr(cj, "VM_REPO", str(tmp_path / "repo"))
     monkeypatch.setattr(cj, "VM_JOBS", str(tmp_path / "jobs"))
     (tmp_path / "repo" / ".git").mkdir(parents=True)
