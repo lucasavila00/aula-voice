@@ -1,0 +1,52 @@
+import json
+
+import torch
+
+from aula_voice.config import Config
+from aula_voice.model import Student
+from aula_voice.release import CONFIG, ONNX, WEIGHTS, load, release, sha256
+from aula_voice.text import VOWEL_IDS
+
+
+def checkpoint(tmp_path):
+    torch.manual_seed(0)
+    model = Student(Config()).eval()
+    path = tmp_path / "checkpoint.pt"
+    torch.save({"config": model.config.to_dict(), "step": 7, "model": model.state_dict()}, path)
+    return model, path
+
+
+def synthesize(model):
+    torch.manual_seed(1)
+    ids = torch.randint(16, 170, (1, 30))
+    ids[0, 0] = ids[0, -1] = 0
+    return model.synthesize(ids, torch.tensor([ids.shape[1]]), torch.tensor([0]))
+
+
+def test_the_release_files_make_the_same_model_again(tmp_path):
+    model, path = checkpoint(tmp_path)
+    paths = release(path, tmp_path / "out", onnx=False)
+    assert [p.name for p in paths] == [WEIGHTS, CONFIG]
+    again = load(tmp_path / "out")
+    for name, tensor in model.state_dict().items():
+        assert torch.equal(again.state_dict()[name], tensor), name
+    wave, samples, durations = synthesize(model)
+    wave2, samples2, durations2 = synthesize(again)
+    assert torch.equal(durations, durations2)
+    assert torch.equal(samples, samples2)
+    assert torch.equal(wave, wave2)
+    config = json.loads((tmp_path / "out" / CONFIG).read_text())
+    assert config["sample_rate"] == 24000 and config["hop"] == 300 and config["voices"] == ["bf_emma"]
+    assert config["tokens"]["size"] == 178 and config["tokens"]["pad_id"] == 0
+    assert config["tokens"]["vowel_ids"] == VOWEL_IDS
+    assert config["source_checkpoint"] == {"sha256": sha256(path), "step": 7}
+    assert config["weights"]["parameters"] == sum(p.numel() for p in model.parameters())
+
+
+def test_two_exports_give_the_same_bytes(tmp_path):
+    _, path = checkpoint(tmp_path)
+    first = release(path, tmp_path / "a")
+    second = release(path, tmp_path / "b")
+    assert [p.name for p in first] == [WEIGHTS, CONFIG, ONNX]
+    for a, b in zip(first, second):
+        assert a.read_bytes() == b.read_bytes(), a.name

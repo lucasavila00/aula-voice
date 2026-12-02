@@ -21,6 +21,7 @@ dependencies = [
     "numba>=0.60,<0.68",
     "pyarrow>=17",
     "transformers>=4.46",
+    "safetensors>=0.4",
 ]
 
 # ONNX Runtime comes in two packages that install the same `onnxruntime` module, so only one
