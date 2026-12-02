@@ -30,8 +30,14 @@ def fake_data(root, clips=6, seed=0):
         audio = 0.3 * np.sin(2 * np.pi * rng.uniform(100, 250) * t) + 0.01 * rng.standard_normal(len(t))
         voiced = (rng.uniform(size=frames) > 0.3).astype(np.float32)
         prosody = np.stack((voiced * rng.normal(0, 0.1, frames), voiced, rng.normal(-4, 1, frames)), -1)
-        row = {"id": f"fake-{n}", "text": f"Fake clip {n}.", "kept": True, "split": "validation" if n == 0 else "train",
-               "seconds": len(t) / AUDIO["sample_rate"], "speed": 0.9 if n == 2 else 1.0}
+        row = {
+            "id": f"fake-{n}",
+            "text": f"Fake clip {n}.",
+            "kept": True,
+            "split": "validation" if n == 0 else "train",
+            "seconds": len(t) / AUDIO["sample_rate"],
+            "speed": 0.9 if n == 2 else 1.0,
+        }
         for name, size in (("audio", len(audio)), ("tokens", tokens), ("frames", frames)):
             row[name] = [at[name], at[name] + size]
             at[name] += size
@@ -43,17 +49,47 @@ def fake_data(root, clips=6, seed=0):
     for name, values in parts.items():
         np.save(shard / f"{name}.npy", np.concatenate(values))
     (shard / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    manifest = {"settings": {"audio": AUDIO}, "shard_dirs": ["shards/00000"], "excluded_ids": [],
-                "shard_sha256": {"0": "fake"}}
+    manifest = {
+        "settings": {"audio": AUDIO},
+        "shard_dirs": ["shards/00000"],
+        "excluded_ids": [],
+        "shard_sha256": {"0": "fake"},
+    }
     (root / "manifest.json").write_text(json.dumps(manifest))
     return root
 
 
 def arguments(data, out, *extra):
-    return parser().parse_args([
-        "--data", str(data), "--out", str(out), "--device", "cpu", "--steps", "10", "--batch-frames", "300",
-        "--max-batch", "2", "--gan-start", "1", "--crop-samples", "2048", "--teacher-hold", "1", "--teacher-ramp", "2",
-        "--samples", "1", "--validation-size", "2", "--no-export-check", *extra])
+    return parser().parse_args(
+        [
+            "--data",
+            str(data),
+            "--out",
+            str(out),
+            "--device",
+            "cpu",
+            "--steps",
+            "10",
+            "--batch-frames",
+            "300",
+            "--max-batch",
+            "2",
+            "--gan-start",
+            "1",
+            "--crop-samples",
+            "2048",
+            "--teacher-hold",
+            "1",
+            "--teacher-ramp",
+            "2",
+            "--samples",
+            "1",
+            "--validation-size",
+            "2",
+            "--no-export-check",
+            *extra,
+        ]
+    )
 
 
 @pytest.fixture
@@ -163,13 +199,28 @@ def test_a_longer_resumed_run_is_the_same_as_an_unbroken_one(data, tmp_path):
 
 def test_milestones_are_kept(data, tmp_path):
     out = tmp_path / "run"
-    args = arguments(data, out, "--log-every", "1", "--eval-every", "0", "--sample-every", "0",
-                     "--milestone-every", "2", "--keep", "1")
+    args = arguments(
+        data,
+        out,
+        "--log-every",
+        "1",
+        "--eval-every",
+        "0",
+        "--sample-every",
+        "0",
+        "--milestone-every",
+        "2",
+        "--keep",
+        "1",
+    )
     args.steps = 4
     assert Trainer(args, log=lambda _: None).run() == 0
     # Step 1 is the start of the adversarial phase; 2 and 4 are milestones.
     assert sorted(p.name for p in out.glob("milestone-*.pt")) == [
-        "milestone-00000001.pt", "milestone-00000002.pt", "milestone-00000004.pt"]
+        "milestone-00000001.pt",
+        "milestone-00000002.pt",
+        "milestone-00000004.pt",
+    ]
     assert [p.name for p in out.glob("checkpoint-*.pt")] == ["checkpoint-00000004.pt"]
 
 

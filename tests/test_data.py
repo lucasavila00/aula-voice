@@ -225,3 +225,51 @@ def test_comparison_fixes():
     # The rule: 15%, and one error is allowed in fewer than 7 words.
     assert not refused(1, 6) and refused(2, 6) and refused(1, 2) is False
     assert not refused(3, 20) and refused(4, 20) and refused(2, 7)
+
+
+def test_comparison_fixed_2():
+    from transformers.models.whisper.english_normalizer import EnglishTextNormalizer
+
+    from aula_voice.data.screen import NORMALIZATION, Normalizer
+
+    assert NORMALIZATION == "fixed-2"
+    n = Normalizer(EnglishTextNormalizer({}))
+    # camelCase and PascalCase, on both sides.
+    assert (
+        n.compare("Call splitTime with the window and openBatch.", "Call split time with the window and open batch.")[
+            "errors"
+        ]
+        == 0
+    )
+    assert n.compare("The worker lives in crates.", "TheWorkerLivesIn crates.")["errors"] == 0
+    assert n.compare("ManimBanner and VoiceOver.", "Manim banner and Voice over.")["errors"] == 0
+    # Numbers with points as one stream of digits; numbers with no point stay as they are.
+    assert (
+        n.compare("Update Manim to version 9.10.12 or later.", "Update Manim to version 9.1, 0.1.2, or later.")[
+            "errors"
+        ]
+        == 0
+    )
+    assert n.compare("Version 23.23.3 of Lottie.", "Version 23.2 3.3 of Lottie.")["errors"] == 0
+    assert n.compare("It costs 66,542 dollars.", "It costs 66 542 dollars.")["errors"] > 0
+    # "all or" is "aula", only when the text holds "aula".
+    assert n.compare("ffmpeg, only for aula export.", "FFmpeg only for all or export.")["errors"] == 0
+    assert n.compare("It is all or nothing.", "It is all or nothing.")["errors"] == 0
+    assert (
+        n.compare("Use aula for all or most of it.", "Use aula for all or most of it.")["errors"] == 0
+    )  # the text holds "all or"
+    # An ordinal date.
+    assert n.compare("It came out on the 16th of September.", "It came out on 16 September.")["errors"] == 0
+
+
+def test_pitch_tracker_in_a_spawned_process():
+    """The pipeline runs pYIN in spawned processes; a numba or numpy mismatch crashes it there."""
+    import multiprocessing
+
+    from aula_voice.data.prosody import timed_prosody
+
+    t = np.arange(40 * 300) / 24000
+    wave = (0.3 * np.sin(2 * np.pi * 180 * t)).astype(np.float32)
+    with concurrent.futures.ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        labels, _ = pool.submit(timed_prosody, wave, 40).result(timeout=300)
+    assert labels.shape == (40, 3) and labels[10:30, 1].min() == 1.0

@@ -8,10 +8,13 @@ The comparison (the data screen and the gate's word error rate use the same one)
 - **Fixed** (the screen and the gate use it): the raw rules, and also
   1. brackets become commas first, because Whisper's normalizer deletes the words between brackets;
   2. a run of two or more single letters becomes one word, on both sides ("s v g" and "svg");
-  3. a full stop right before a letter (".svg", "index.ts") becomes the word "dot", on both sides:
+  3. camelCase and PascalCase names become words ("splitTime" and "split time");
+  4. a run of numbers with points becomes one stream of digits ("9.10.12" and "9.1, 0.1.2");
+  5. "the 16th of" becomes "16" ("the 16th of September" and "16 September");
+  6. a full stop right before a letter (".svg", "index.ts") becomes the word "dot", on both sides:
      Whisper writes ".SVG" for the spoken "dot s v g";
-  4. a few names that Whisper does not know: when the text holds the name, the words that Whisper
-     writes for it become the name ("aller" for "aula").
+  7. a few names that Whisper does not know: when the text holds the name, the words that Whisper
+     writes for it become the name ("aller" or "all or" for "aula").
 
 `NORMALIZATION` names this version. It is in each shard's settings and in each report, so a change
 to the rules makes the shards again.
@@ -27,7 +30,7 @@ import numpy as np
 
 from .pins import WHISPER_REPO, WHISPER_REVISION
 
-NORMALIZATION = "fixed-1"  # change it with any change to the rules: the shards are made again
+NORMALIZATION = "fixed-2"  # change it with any change to the rules: the shards are made again
 SAMPLE_RATE = 16000
 MAX_WER = 0.15
 SHORT_WORDS = 7  # a reference shorter than this may have one word error
@@ -36,10 +39,24 @@ QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
 BRACKETS = str.maketrans({b: ", " for b in "()[]{}"})
 # A name, and the words that Whisper writes for it (after the normalizer). Keep this small.
 NAMES = {
-    "aula": ("aller", "auler", "aulla", "ola"),
+    "aula": ("aller", "auler", "aulla", "ola", "all or"),
 }
 LETTER = re.compile(r"^[a-z]$")
 DOT = re.compile(r"\.(?=[A-Za-z])")
+# A lower-case letter after a letter, then a capital and a lower-case letter: "splitTime", "GoTest",
+# not "kHz".
+CAMEL = re.compile(r"(?<=[A-Za-z][a-z])(?=[A-Z][a-z])")
+# A run of numbers with points, apart only by spaces or commas: "9.10.12" or "9.1, 0.1.2".
+NUMBERS = re.compile(r"\d+(?:\.\d+)*(?:[ ,]+\d+(?:\.\d+)*)*")
+ORDINAL_DATE = re.compile(r"\bthe (\d+)(?:st|nd|rd|th) of ", re.IGNORECASE)
+
+
+def digit_stream(match: re.Match) -> str:
+    """A run of numbers with points as one stream of digits; a run with no point stays."""
+    span = match.group(0)
+    if not re.search(r"\d\.\d", span):
+        return span
+    return re.sub(r"\D", "", span)
 
 
 def edit_distance(a: list[str], b: list[str]) -> int:
@@ -78,6 +95,21 @@ def join_letters(words: list[str]) -> list[str]:
     return out
 
 
+def replace_words(words: list[str], variants: list[list[str]], name: str) -> list[str]:
+    """`words`, with each run of words that is one of `variants` replaced by `name`."""
+    out, i = [], 0
+    while i < len(words):
+        for variant in sorted(variants, key=len, reverse=True):
+            if words[i : i + len(variant)] == variant:
+                out.append(name)
+                i += len(variant)
+                break
+        else:
+            out.append(words[i])
+            i += 1
+    return out
+
+
 class Normalizer:
     """The comparison of a text and a transcript. `english` is Whisper's English normalizer."""
 
@@ -90,7 +122,9 @@ class Normalizer:
         return self.english(text.translate(QUOTES)).split()
 
     def fixed(self, text: str) -> list[str]:
-        text = DOT.sub(" dot ", text.translate(QUOTES).translate(BRACKETS))
+        text = NUMBERS.sub(digit_stream, text.translate(QUOTES).translate(BRACKETS))
+        text = ORDINAL_DATE.sub(r"\1 ", text)
+        text = CAMEL.sub(" ", DOT.sub(" dot ", text))
         return join_letters(self.english(text).split())
 
     def pair(self, reference: str, heard: str) -> tuple[list[str], list[str]]:
@@ -98,7 +132,9 @@ class Normalizer:
         ref, hyp = self.fixed(reference), self.fixed(heard)
         for name, heard_as in NAMES.items():
             if name in ref:
-                hyp = [name if word in heard_as else word for word in hyp]
+                # A variant that the text itself holds ("all or" in "all or most") is not the name.
+                variants = [v.split() for v in heard_as if f" {v} " not in f" {' '.join(ref)} "]
+                hyp = replace_words(hyp, variants, name)
         return ref, hyp
 
     def compare(self, reference: str, heard: str) -> dict:

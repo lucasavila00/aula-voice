@@ -90,10 +90,12 @@ def test_listen_make_and_score(tmp_path):
 
 
 def test_ratios():
-    result = {"results": {
-        "base": [{"id": "x", "ms": 100, "seconds": 1.0}, {"id": "y", "ms": 400, "seconds": 2.0}],
-        "new": [{"id": "x", "ms": 200, "seconds": 1.0}, {"id": "y", "ms": 1600, "seconds": 2.0}],
-    }}
+    result = {
+        "results": {
+            "base": [{"id": "x", "ms": 100, "seconds": 1.0}, {"id": "y", "ms": 400, "seconds": 2.0}],
+            "new": [{"id": "x", "ms": 200, "seconds": 1.0}, {"id": "y", "ms": 1600, "seconds": 2.0}],
+        }
+    }
     out = ratios(result, "base")
     assert out["base"]["vs_baseline"] == pytest.approx(1.0)
     assert out["new"]["vs_baseline"] == pytest.approx(math.sqrt(2 * 4))
@@ -103,7 +105,9 @@ def test_join_compounds():
     from aula_voice.evaluate.wer import join_compounds
 
     assert join_compounds("typescript over webassembly".split(), "type script over web assembly".split()) == (
-        ["typescript", "over", "webassembly"], ["typescript", "over", "webassembly"])
+        ["typescript", "over", "webassembly"],
+        ["typescript", "over", "webassembly"],
+    )
     assert join_compounds("web assembly".split(), "webassembly".split()) == (["webassembly"], ["webassembly"])
     # Two real words stay apart.
     assert join_compounds("the cat sat".split(), "the cat sat".split()) == (["the", "cat", "sat"],) * 2
@@ -112,8 +116,10 @@ def test_join_compounds():
 def test_wer_gate():
     from aula_voice.evaluate.__main__ import wer_gate
 
-    systems = {"kokoro": {"wer": {"wer": 0.0212, "wer_raw": 0.0400, "wer_joined": 0.0159}},
-               "run1": {"wer": {"wer": 0.0262, "wer_raw": 0.0500, "wer_joined": 0.0215}}}
+    systems = {
+        "kokoro": {"wer": {"wer": 0.0212, "wer_raw": 0.0400, "wer_joined": 0.0159}},
+        "run1": {"wer": {"wer": 0.0262, "wer_raw": 0.0500, "wer_joined": 0.0215}},
+    }
     gate = wer_gate(systems, "run1", "kokoro")
     assert gate["rate"] == "fixed" and gate["pass"] is True  # 2.62% is at most 2.12% + 0.5 points
     assert gate["fixed"]["limit"] == pytest.approx(0.0262)
@@ -130,8 +136,10 @@ def test_wer_rates_raw_and_fixed():
     from aula_voice.evaluate.wer import compare, rates
 
     n = Normalizer(EnglishTextNormalizer({}))
-    rows = {"a": compare(n, "aula draws a dot s v g file.", "Aller draws a .SVG file."),
-            "b": compare(n, "The page (in docs) loads.", "The page in docs loads.")}
+    rows = {
+        "a": compare(n, "aula draws a dot s v g file.", "Aller draws a .SVG file."),
+        "b": compare(n, "The page (in docs) loads.", "The page in docs loads."),
+    }
     assert rows["a"]["errors"] == 0 and rows["a"]["raw_errors"] > 0
     assert rows["b"]["errors"] == 0 and rows["b"]["raw_words"] == 3  # the raw rate loses the bracketed words
     result = rates(rows)
