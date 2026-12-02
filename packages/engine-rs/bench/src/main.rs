@@ -1,6 +1,8 @@
 //! The native speed check of the engine (one thread). It reads a weight file and a cue file, runs
-//! every call, and prints x real time. With `--out`, it writes each call's durations and audio as
-//! JSON lines (for the accuracy check against ONNX Runtime, packages/engine-rs/scripts/native.py).
+//! every call, and prints x real time: the best of N runs of all calls. The calls are those of the
+//! browser check (bench/engine.html): tiny-voca with voice 1, the student with Kokoro's durations
+//! (`student_durations`). scripts/ort-native.py times ONNX Runtime CPU on the same calls. With
+//! `--out`, it writes each call's durations and audio as JSON lines.
 //!
 //! ```text
 //! aula-voice-bench <weights.avw> <cues.json> [--repeats N] [--out calls.jsonl]
@@ -34,15 +36,18 @@ fn main() {
             .map(|x| x.as_u64().expect("a whole number") as u32)
             .collect()
     };
-    let mut calls: Vec<(Vec<u32>, Option<Vec<u8>>)> = Vec::new();
+    // (ids, stress, durations)
+    type Call = (Vec<u32>, Option<Vec<u8>>, Option<Vec<u32>>);
+    let mut calls: Vec<Call> = Vec::new();
     for cue in cues.as_array().expect("a list of cues") {
         if let Some(sentences) = cue.get("sentences").and_then(|s| s.as_array()) {
             for s in sentences {
                 let stress = numbers(&s["stress"]).into_iter().map(|x| x as u8).collect();
-                calls.push((numbers(&s["ids"]), Some(stress)));
+                calls.push((numbers(&s["ids"]), Some(stress), None));
             }
         } else {
-            calls.push((numbers(&cue["input_ids"]), None));
+            let durations = cue.get("student_durations").map(numbers);
+            calls.push((numbers(&cue["input_ids"]), None, durations));
         }
     }
 
@@ -52,8 +57,13 @@ fn main() {
     let run = |engine: &mut Engine, out: Option<&mut dyn Write>| -> usize {
         let mut samples = 0;
         let mut out = out;
-        for (ids, stress) in &calls {
-            let options = Options { stress: stress.as_deref(), ..Options::default() };
+        for (ids, stress, durations) in &calls {
+            let options = Options {
+                stress: stress.as_deref(),
+                voice: Some(if stress.is_some() { 1 } else { 0 }),
+                durations: durations.as_deref(),
+                ..Options::default()
+            };
             let speech = engine.speak(ids, &options).unwrap_or_else(|e| panic!("{e}"));
             samples += speech.audio.len();
             if let Some(w) = out.as_deref_mut() {

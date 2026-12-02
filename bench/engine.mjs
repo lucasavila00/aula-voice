@@ -1,6 +1,7 @@
-// The engine's speed check: the engine (packages/engine) and ONNX Runtime Web, each on one
-// WebAssembly thread in headless Chrome, on the same model and the same cues. For each cue: the
-// median of 3 runs of all its model calls, after one warm-up cue.
+// The engine's speed check: the engines (Rust: packages/engine-rs, AssemblyScript: packages/engine) and
+// ONNX Runtime Web, each on one WebAssembly thread in headless Chrome, on the same model and the same
+// cues. For each cue: the median of 3 runs of all its model calls, after one warm-up cue. The engines
+// run their default (optimized) build.
 //
 //   node bench/engine.mjs job.json [chrome path]
 //
@@ -15,7 +16,8 @@ import puppeteer from "puppeteer-core";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const job = JSON.parse(await readFile(process.argv[2], "utf8"));
-const files = { "/engine.wasm": join(ROOT, "packages/engine/build/engine.wasm") };
+const ENGINES = { rust: "packages/engine-rs", as: "packages/engine" };
+const files = Object.fromEntries(Object.entries(ENGINES).map(([name, dir]) => [`/${name}.wasm`, join(ROOT, dir, "build/engine.wasm")]));
 job.models.forEach((m, i) => {
   files[`/model/${i}.onnx`] = m.onnx;
   files[`/model/${i}.avw`] = m.weights;
@@ -29,9 +31,10 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { "content-type": "application/json" });
       return res.end(JSON.stringify(job.models.map(({ name, kind }) => ({ name, kind }))));
     }
-    if (url === "/engine.js") {
+    const wrapper = url.match(/^\/(\w+)\.js$/);
+    if (wrapper && ENGINES[wrapper[1]]) {
       // The engine's TypeScript wrapper, with its types removed.
-      const source = await readFile(join(ROOT, "packages/engine/src/engine.ts"), "utf8");
+      const source = await readFile(join(ROOT, ENGINES[wrapper[1]], "src/engine.ts"), "utf8");
       res.writeHead(200, { "content-type": "text/javascript" });
       return res.end(stripTypeScriptTypes(source));
     }
@@ -54,7 +57,7 @@ await page.goto(`http://127.0.0.1:${port}/bench/engine.html`);
 await page.waitForFunction("window.ready === true", { timeout: 60000 });
 const results = await page.evaluate(() => window.timeAll());
 const meta = { chrome: await browser.version(), threads: 1, runs: 3,
-  wasm: (await stat(files["/engine.wasm"])).size,
+  wasm: Object.fromEntries(await Promise.all(Object.keys(ENGINES).map(async (e) => [e, (await stat(files[`/${e}.wasm`])).size]))),
   models: Object.fromEntries(await Promise.all(job.models.map(async (m) =>
     [m.name, { onnx: (await stat(m.onnx)).size, weights: (await stat(m.weights)).size }]))) };
 await browser.close();
@@ -62,11 +65,11 @@ server.close();
 await writeFile(job.out, JSON.stringify({ meta, results }, null, 1));
 
 const geo = (xs) => Math.exp(xs.reduce((s, x) => s + Math.log(x), 0) / xs.length);
-console.log(meta.chrome, `engine.wasm ${meta.wasm} bytes`);
+console.log(meta.chrome, Object.entries(meta.wasm).map(([e, n]) => `${e}.wasm ${n} bytes`).join(", "));
 for (const [name, r] of Object.entries(results)) {
-  const ratio = geo(r.engine.map((e, i) => r.ort[i].ms / e.ms));
   const rtf = (rows) => geo(rows.map((x) => x.seconds / (x.ms / 1000)));
-  console.log(`${name}: engine ${ratio.toFixed(2)}x faster than ONNX Runtime Web (geometric mean over ${r.engine.length} cues); ` +
-    `x real time: engine ${rtf(r.engine).toFixed(1)}, ORT ${rtf(r.ort).toFixed(1)}`);
-  console.log(`  per cue ms (engine / ORT): ${r.engine.map((e, i) => `${e.ms.toFixed(0)}/${r.ort[i].ms.toFixed(0)}`).join(" ")}`);
+  const ratio = (a, b) => geo(r[a].map((x, i) => r[b][i].ms / x.ms));
+  console.log(`${name} (${r.ort.length} cues), x real time: ` + ["rust", "as", "ort"].map((e) => `${e} ${rtf(r[e]).toFixed(1)}`).join(", "));
+  console.log(`  geometric mean of time ratios: rust ${ratio("rust", "ort").toFixed(2)}x faster than ORT Web, ` +
+    `as ${ratio("as", "ort").toFixed(2)}x faster than ORT Web, rust ${ratio("rust", "as").toFixed(2)}x faster than as`);
 }

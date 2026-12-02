@@ -64,6 +64,11 @@ mod imp {
         pub fn flip_sign(self, sign: V4) -> V4 {
             V4(v128_xor(self.0, v128_and(sign.0, u32x4_splat(0x8000_0000))))
         }
+        /// The float with the bits (bits of self << 23) + 0x3f80_0000 (2^m from MLAS's biased exponent).
+        #[inline(always)]
+        pub fn biased_pow2(self) -> V4 {
+            V4(i32x4_add(i32x4_shl(self.0, 23), i32x4_splat(0x3f80_0000)))
+        }
         /// 2^q for whole q from -128 to 0, exactly: 2^(q + 2) / 4.
         #[inline(always)]
         pub fn exp2_whole(self) -> V4 {
@@ -144,6 +149,15 @@ mod imp {
         #[inline(always)]
         pub fn flip_sign(self, sign: V4) -> V4 {
             self.map(sign, |x, s| f32::from_bits(x.to_bits() ^ (s.to_bits() & 0x8000_0000)))
+        }
+        /// The float with the bits (bits of self << 23) + 0x3f80_0000 (2^m from MLAS's biased exponent).
+        #[inline(always)]
+        pub fn biased_pow2(self) -> V4 {
+            self.map(self, |x, _| {
+                f32::from_bits(
+                    (x.to_bits() as i32).wrapping_shl(23).wrapping_add(0x3f80_0000) as u32
+                )
+            })
         }
         /// 2^q for whole q from -128 to 0, exactly: 2^(q + 2) / 4.
         #[inline(always)]

@@ -4,7 +4,8 @@
 <script type="module">
 // See engine.mjs.
 import * as ort from "/bench/node_modules/onnxruntime-web/dist/ort.wasm.min.mjs";
-import { createEngine } from "/engine.js";
+import { createEngine as createRust } from "/rust.js";
+import { createEngine as createAs } from "/as.js";
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.wasmPaths = "/bench/node_modules/onnxruntime-web/dist/";
 
@@ -47,23 +48,30 @@ async function time(run, list) {
 
 window.timeAll = async () => {
   const models = await (await fetch("/job.json")).json();
-  const wasm = await WebAssembly.compileStreaming(fetch("/engine.wasm"));
+  const engines = { rust: createRust, as: createAs };
+  const modules = {};
+  for (const name of Object.keys(engines)) modules[name] = await WebAssembly.compileStreaming(fetch(`/${name}.wasm`));
   const results = {};
   for (const [index, model] of models.entries()) {
     const cues = (await (await fetch(`/model/${index}.json`)).json()).map((cue) => calls(model.kind, cue));
-    const engine = await createEngine(wasm, await (await fetch(`/model/${index}.avw`)).arrayBuffer());
-    const runEngine = async (call) => engine.speak(...call.engine).audio.length;
-    await time(runEngine, cues[1]);    // warm-up
-    const fromEngine = [];
-    for (const list of cues) fromEngine.push(await time(runEngine, list));
+    const weights = await (await fetch(`/model/${index}.avw`)).arrayBuffer();
+    const result = {};
+    for (const [name, create] of Object.entries(engines)) {
+      const engine = await create(modules[name], weights.slice(0));
+      const run = async (call) => engine.speak(...call.engine).audio.length;
+      await time(run, cues[1]);    // warm-up
+      result[name] = [];
+      for (const list of cues) result[name].push(await time(run, list));
+      result[`${name}Memory`] = engine.memoryBytes;
+    }
     const session = await ort.InferenceSession.create(`/model/${index}.onnx`, { executionProviders: ["wasm"],
       graphOptimizationLevel: "all" });
     const runOrt = async (call) => (await session.run(call.ort)).audio.dims.at(-1);
     await time(runOrt, cues[1]);
-    const fromOrt = [];
-    for (const list of cues) fromOrt.push(await time(runOrt, list));
+    result.ort = [];
+    for (const list of cues) result.ort.push(await time(runOrt, list));
     await session.release();
-    results[model.name] = { engine: fromEngine, ort: fromOrt, memory: engine.memoryBytes };
+    results[model.name] = result;
     console.log(`done ${model.name}`);
   }
   return results;

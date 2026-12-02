@@ -12,7 +12,7 @@
 //!
 //! The kernels keep this order and work on 4 rows and 8 columns at once.
 
-use crate::mlas::{gelu, softmax_exp};
+use crate::mlas::{gelu, softmax_exp, softmax_exp4};
 use crate::simd::V4;
 use crate::tables::INVERSE_FREQUENCIES;
 use crate::weights::CHANNELS;
@@ -351,7 +351,12 @@ fn softmax(row: &mut [f32]) {
         }
     }
     let shift = -top;
-    for v in row.iter_mut() {
+    let mut chunks = row.chunks_exact_mut(4);
+    for chunk in &mut chunks {
+        let v = V4::load((&*chunk).try_into().unwrap()).add(V4::splat(shift));
+        chunk.copy_from_slice(&softmax_exp4(v).array());
+    }
+    for v in chunks.into_remainder() {
         *v = softmax_exp(*v + shift);
     }
     let body = if d >= 4 { d / 4 * 4 } else { 0 };

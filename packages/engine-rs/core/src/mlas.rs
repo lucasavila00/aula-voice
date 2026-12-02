@@ -74,6 +74,22 @@ pub fn softmax_exp(x: f32) -> f32 {
     p * f32::from_bits((biased.to_bits() as i32).wrapping_shl(23).wrapping_add(0x3f80_0000) as u32)
 }
 
+/// `softmax_exp` of four values.
+#[inline(always)]
+pub fn softmax_exp4(x: V4) -> V4 {
+    let c = V4::splat;
+    let v = x.max(c(-88.376_262_664_794_9_f64 as f32));
+    let biased = v.mul(c(LOG2E)).add(c(SHIFT));
+    let m = biased.sub(c(SHIFT));
+    let r = m.mul(c(LN2_HI)).add(v);
+    let r = m.mul(c(LN2_LO)).add(r);
+    let mut p = c(P[0]);
+    for k in [P[1], P[2], P[3], P[4], 1.0, 1.0] {
+        p = p.mul(r).add(c(k));
+    }
+    p.mul(biased.biased_pow2())
+}
+
 /// 2^q for a whole q from -128 to 127, exactly: 2^(q + 2) / 4 (2^-127 and 2^-128 are subnormal, and
 /// exact).
 #[inline(always)]
@@ -187,6 +203,19 @@ mod tests {
         }
         assert_eq!(erf4(V4::splat(-0.0)).array()[0].to_bits(), erf(-0.0).to_bits());
         let _ = x;
+    }
+
+    #[test]
+    fn softmax_exp_of_four_is_softmax_exp() {
+        for i in 0..200_000u32 {
+            let x = -f32::from_bits(i.wrapping_mul(21_474)).abs();
+            let x = if x.is_nan() { -1.0 } else { x };
+            assert_eq!(
+                softmax_exp4(V4::splat(x)).array()[0].to_bits(),
+                softmax_exp(x).to_bits(),
+                "{x}"
+            );
+        }
     }
 
     #[test]
