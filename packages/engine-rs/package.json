@@ -1,0 +1,23 @@
+{
+  "name": "@aula-voice/engine-rs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The aula-voice inference engine in Rust, built to WebAssembly, with the API of @aula-voice/engine.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/engine.ts",
+    "./engine.wasm": "./build/engine.wasm",
+    "./engine-parity.wasm": "./build/engine-parity.wasm"
+  },
+  "files": [
+    "src",
+    "build/engine.wasm"
+  ],
+  "scripts": {
+    "build": "node scripts/build.ts"
+  },
+  "devDependencies": {
+    "binaryen": "131.0.0-nightly.20260721"
+  }
+}

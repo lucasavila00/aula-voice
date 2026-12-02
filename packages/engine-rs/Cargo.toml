@@ -3,7 +3,7 @@
 # can go into aula's workspace unchanged.
 [workspace]
 resolver = "3"
-members = ["core", "wasm", "bench"]
+members = ["core", "wasm"]
 
 [workspace.package]
 version = "0.0.0"

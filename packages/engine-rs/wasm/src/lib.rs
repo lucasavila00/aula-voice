@@ -1,86 +1,198 @@
-//! The WebAssembly entry points: the same exports as the AssemblyScript engine, so the same
-//! JavaScript wrapper (packages/engine/src/engine.ts) drives both. A plain C ABI, no wasm-bindgen.
+//! The WebAssembly build of the engine: a plain C ABI over [`aula_voice_engine::Engine`] for the
+//! TypeScript wrapper (src/engine.ts). It holds no model logic: it moves bytes in and out.
 //!
-//!   alloc(bytes)                      lasting memory (the weights and their pointer table)
-//!   bind(kind, table, blocks)         the model: kind 0 is tiny-voca, 1 the student
-//!   begin(count)                      where to write token ids, stress and given durations (i32 x 3)
-//!   durations(voice, speed, given)    the number of frames
-//!   durationsPointer()                the durations (i32 [count])
-//!   noise()                           tiny-voca: the noise buffer [frames * 256]
-//!   audio(voice, shift, range, noiseGiven, seed)   the audio pointer (frames * hop samples)
+//! The calls:
+//!
+//! 1. `input(bytes)` gives a buffer for the weight file; then `load(bytes)` makes the engine.
+//! 2. For each call, `args(tokens, noise)` gives a buffer of u32: ids [tokens], stress [tokens],
+//!    durations [tokens], then the noise [noise] as f32 bits. The flags say which parts count.
+//! 3. `speak`, `durations` or `encode` run the call. Each returns 0 (done) or 1 (an error).
+//! 4. `output()` and `output_length()` give the result (f32 or u32 values); after an error, `error()`
+//!    and `error_length()` give the message (UTF-8).
+//!
+//! The only unsafe code is `#[unsafe(no_mangle)]` on the exports (the core crate has none).
 
-use crate::model::{tensor_count, Call, Kind, Model};
-use crate::work::Work;
+#![allow(unsafe_code)]
 
+use aula_voice_engine::{Engine, Kind, Options};
+use std::cell::RefCell;
+
+#[derive(Default)]
 struct State {
-    model: Model,
-    call: Call,
-    work: Work,
-    inputs: Vec<i32>,
-    noise: Vec<f32>,
+    engine: Option<Engine>,
+    input: Vec<u8>,
+    args: Vec<u32>,
+    output: Vec<u32>,
+    error: Vec<u8>,
 }
 
-static mut STATE: Option<State> = None;
-
-#[allow(static_mut_refs)]
-fn state() -> &'static mut State {
-    unsafe { STATE.as_mut().expect("bind first") }
+thread_local! {
+    static STATE: RefCell<State> = RefCell::default();
 }
 
-#[no_mangle]
-pub extern "C" fn alloc(bytes: usize) -> *mut u8 {
-    let layout = std::alloc::Layout::from_size_align(bytes.max(16), 16).unwrap();
-    unsafe { std::alloc::alloc_zeroed(layout) }
+fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
+    STATE.with(|s| f(&mut s.borrow_mut()))
 }
 
-#[no_mangle]
-pub unsafe extern "C" fn bind(kind: i32, table: *const u32, blocks: i32) {
-    let kind = if kind == 0 { Kind::TinyVoca } else { Kind::Student };
-    let count = tensor_count(kind, blocks as usize);
-    let w = (0..count).map(|i| *table.add(i) as usize as *const f32).collect();
-    STATE = Some(State { model: Model::new(kind, w, 0, 0, blocks as usize), call: Call::default(), work: Work::default(),
-        inputs: Vec::new(), noise: Vec::new() });
+/// A buffer of `bytes` for the weight file. Returns its address.
+#[unsafe(no_mangle)]
+pub extern "C" fn input(bytes: usize) -> usize {
+    with(|s| {
+        s.input = vec![0; bytes];
+        s.input.as_ptr() as usize
+    })
 }
 
-#[no_mangle]
-pub extern "C" fn hop() -> i32 {
-    state().model.hop() as i32
+/// Makes the engine from the weight file in the input buffer. Returns 0, or 1 on an error.
+#[unsafe(no_mangle)]
+pub extern "C" fn load() -> u32 {
+    with(|s| {
+        let file = core::mem::take(&mut s.input);
+        match Engine::new(&file) {
+            Ok(engine) => {
+                s.engine = Some(engine);
+                0
+            }
+            Err(e) => fail(s, e.message()),
+        }
+    })
 }
 
-#[no_mangle]
-pub extern "C" fn begin(count: i32) -> *mut i32 {
-    let s = state();
-    s.inputs.clear();
-    s.inputs.resize(3 * count as usize, 0);
-    s.inputs.as_mut_ptr()
+fn fail(s: &mut State, message: &str) -> u32 {
+    s.error = message.as_bytes().to_vec();
+    1
 }
 
-#[no_mangle]
-pub extern "C" fn durations(voice: i32, speed: f32, given: i32) -> i32 {
-    let s = state();
-    let count = s.inputs.len() / 3;
-    s.call.tokens = s.inputs[..count].to_vec();
-    s.call.stress = s.inputs[count..2 * count].to_vec();
-    s.call.given = s.inputs[2 * count..].to_vec();
-    s.noise.clear();
-    s.model.durations(&mut s.call, voice as usize, speed, given != 0, &mut s.work) as i32
+/// 0 for tiny-voca, 1 for the student.
+#[unsafe(no_mangle)]
+pub extern "C" fn kind() -> u32 {
+    with(|s| match s.engine.as_ref().map(Engine::kind) {
+        Some(Kind::TinyVoca) => 0,
+        _ => 1,
+    })
 }
 
-#[no_mangle]
-pub extern "C" fn durationsPointer() -> *const i32 {
-    state().call.durations.as_ptr()
+/// Samples a frame.
+#[unsafe(no_mangle)]
+pub extern "C" fn hop() -> u32 {
+    with(|s| s.engine.as_ref().map_or(0, |e| e.hop() as u32))
 }
 
-#[no_mangle]
-pub extern "C" fn noise() -> *mut f32 {
-    let s = state();
-    s.noise.resize(s.call.total * s.model.hop(), 0.0);
-    s.noise.as_mut_ptr()
+/// 1 if this is the parity build (see the core crate).
+#[unsafe(no_mangle)]
+pub extern "C" fn parity() -> u32 {
+    with(|s| s.engine.as_ref().is_some_and(Engine::parity) as u32)
 }
 
-#[no_mangle]
-pub extern "C" fn audio(_voice: i32, pitch_shift: f32, pitch_range: f32, noise_given: i32, seed: u32) -> *const f32 {
-    let s = state();
-    let noise = if noise_given != 0 { Some(&s.noise[..]) } else { None };
-    s.model.audio(&mut s.call, pitch_shift, pitch_range, noise, seed, &mut s.work)
+/// A buffer for the arguments of a call: ids, stress and durations [tokens] each, then the noise.
+#[unsafe(no_mangle)]
+pub extern "C" fn args(tokens: usize, noise: usize) -> usize {
+    with(|s| {
+        s.args.clear();
+        s.args.resize(3 * tokens + noise, 0);
+        s.args.as_ptr() as usize
+    })
+}
+
+/// The flags of a call.
+const STRESS: u32 = 1;
+const DURATIONS: u32 = 2;
+const NOISE: u32 = 4;
+const VOICE: u32 = 8;
+
+fn run(tokens: usize, flags: u32, voice: u32, speed: f32, pitch_shift: f32, pitch_range: f32, seed: u32,
+    what: fn(&mut Engine, &[u32], &Options) -> Result<Vec<u32>, String>) -> u32 {
+    with(|s| {
+        let State { engine, args, output, error, .. } = s;
+        let Some(engine) = engine.as_mut() else {
+            *error = b"no engine: call load first".to_vec();
+            return 1;
+        };
+        if args.len() < 3 * tokens {
+            *error = b"the arguments are shorter than the tokens".to_vec();
+            return 1;
+        }
+        let (ids, rest) = args.split_at(tokens);
+        let stress: Vec<u8> = rest[..tokens].iter().map(|&v| v.min(255) as u8).collect();
+        let durations = &rest[tokens..2 * tokens];
+        let noise: Vec<f32> = rest[2 * tokens..].iter().map(|&b| f32::from_bits(b)).collect();
+        let options = Options {
+            stress: (flags & STRESS != 0).then_some(&stress[..]),
+            voice: (flags & VOICE != 0).then_some(voice),
+            speed,
+            pitch_shift,
+            pitch_range,
+            seed,
+            durations: (flags & DURATIONS != 0).then_some(durations),
+            noise: (flags & NOISE != 0).then_some(&noise[..]),
+        };
+        match what(engine, ids, &options) {
+            Ok(values) => {
+                *output = values;
+                0
+            }
+            Err(message) => {
+                *error = message.into_bytes();
+                1
+            }
+        }
+    })
+}
+
+fn bits(values: &[f32]) -> impl Iterator<Item = u32> + '_ {
+    values.iter().map(|v| v.to_bits())
+}
+
+/// The audio and the durations: the output is the durations [tokens] (u32), then the audio (f32).
+#[unsafe(no_mangle)]
+pub extern "C" fn speak(tokens: usize, flags: u32, voice: u32, speed: f32, pitch_shift: f32, pitch_range: f32, seed: u32) -> u32 {
+    run(tokens, flags, voice, speed, pitch_shift, pitch_range, seed, |e, ids, o| {
+        let speech = e.speak(ids, o).map_err(|e| e.to_string())?;
+        Ok(speech.durations.iter().copied().chain(bits(&speech.audio)).collect())
+    })
+}
+
+/// The durations [tokens] (u32).
+#[unsafe(no_mangle)]
+pub extern "C" fn durations(tokens: usize, flags: u32, voice: u32, speed: f32) -> u32 {
+    run(tokens, flags, voice, speed, 0.0, 1.0, 0, |e, ids, o| e.durations(ids, o).map_err(|e| e.to_string()))
+}
+
+/// The encoder output [tokens, 192], then the duration logits [tokens, outputs] (f32).
+#[unsafe(no_mangle)]
+pub extern "C" fn encode(tokens: usize, flags: u32, voice: u32) -> u32 {
+    run(tokens, flags, voice, 1.0, 0.0, 1.0, 0, |e, ids, o| {
+        let encoding = e.encode(ids, o).map_err(|e| e.to_string())?;
+        Ok(bits(&encoding.encoder).chain(bits(&encoding.logits)).collect())
+    })
+}
+
+/// The address of the output.
+#[unsafe(no_mangle)]
+pub extern "C" fn output() -> usize {
+    with(|s| s.output.as_ptr() as usize)
+}
+
+/// The values of the output.
+#[unsafe(no_mangle)]
+pub extern "C" fn output_length() -> usize {
+    with(|s| s.output.len())
+}
+
+/// The address of the error message.
+#[unsafe(no_mangle)]
+pub extern "C" fn error() -> usize {
+    with(|s| s.error.as_ptr() as usize)
+}
+
+/// The bytes of the error message.
+#[unsafe(no_mangle)]
+pub extern "C" fn error_length() -> usize {
+    with(|s| s.error.len())
+}
+
+/// The bytes that the engine holds (weights and work space).
+#[unsafe(no_mangle)]
+pub extern "C" fn memory_bytes() -> usize {
+    with(|s| s.engine.as_ref().map_or(0, Engine::memory_bytes))
 }

@@ -1,0 +1,19 @@
+[package]
+name = "aula-voice-engine-wasm"
+description = "The WebAssembly build of the aula-voice engine: a C ABI for the TypeScript wrapper."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+parity = ["aula-voice-engine/parity"]
+
+[dependencies]
+aula-voice-engine.workspace = true
+
+[lints]
+workspace = true
