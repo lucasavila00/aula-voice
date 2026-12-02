@@ -18,9 +18,8 @@ import subprocess
 from pathlib import Path
 
 AULA_URL = "https://github.com/lucasavila00/aula.git"
-# aula's branch `narration-text-library` (aula#425), which adds `aula tokens`. After that PR is
-# merged, pin a commit of aula's main.
-AULA_COMMIT = "25fafcfe2fdacce52c8c3eb55e755bfd73056a35"
+# A commit of aula's main: the merge of aula#425, which adds `aula tokens`.
+AULA_COMMIT = "48941cad64f1ac30dce765ad221423e41455b22f"
 PNPM = "pnpm@10.34.9"  # aula's `packageManager`
 NODE_MAJOR = 24
 DEFAULT_ROOT = Path("data/aula-text")
