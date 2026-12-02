@@ -6,16 +6,23 @@ audio does not compress well, and a plain tar unpacks faster.
 """
 
 import hashlib
+import json
 import os
 import tarfile
 from pathlib import Path
 
 
+def tar_path(set_dir: Path) -> Path:
+    """The tar of a set lives next to the set folder: data/full -> data/full.tar."""
+    return set_dir.with_name(set_dir.name + ".tar")
+
+
 def pack(set_dir: Path, out: Path) -> str:
     """Write `out` (the tar) and `out.sha256` (in `sha256sum` format). Return the SHA-256."""
     set_dir = Path(set_dir)
-    if not (set_dir / "manifest.json").is_file():
-        raise SystemExit(f"{set_dir} has no manifest.json: the set is not finished")
+    manifest = set_dir / "manifest.json"
+    if not manifest.is_file() or not json.loads(manifest.read_text()).get("complete"):
+        raise SystemExit(f"{set_dir} is not finished: its manifest.json is missing or not complete")
     files = sorted(p.relative_to(set_dir).as_posix() for p in set_dir.rglob("*") if p.is_file())
     files = [f for f in files if not f.endswith(".tmp")]
     partial = out.with_name(out.name + ".tmp")

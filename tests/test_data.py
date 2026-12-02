@@ -177,6 +177,8 @@ def test_ensure_makes_only_missing_shards(tmp_path):
     # Source a: 4 texts, one Whisper refusal (the repeat does not count): above 10%.
     assert first["by_source"]["a"] == {"texts": 4, "refused": {"repeat": 1, "wer": 1}, "share": 0.25, "alarm": True}
     assert first["by_source"]["b"]["share"] == 0 and not first["by_source"]["b"]["alarm"]
+    # A complete set: the build writes its tar next to the set folder.
+    assert (tmp_path / "set.tar").exists() and (tmp_path / "set.tar.sha256").exists()
     spoken = len(tools.spoken)
     again = make(tmp_path, tools, 0.0035)
     assert again["made_now"] == 0 and len(tools.spoken) == spoken
@@ -296,18 +298,21 @@ def test_pack_round_trip(tmp_path):
     (built / "shards" / "00000").mkdir(parents=True)
     (built / "shards" / "00000" / "audio.npy").write_bytes(b"pcm")
     (built / "shards" / "00000" / "rows.jsonl.tmp").write_text("half")
-    # Not finished: no manifest.json.
+    # Not finished: no manifest.json, or a manifest that is not complete.
+    with pytest.raises(SystemExit, match="not finished"):
+        pack(built, tmp_path / "set.tar")
+    (built / "manifest.json").write_text('{"complete": false}')
     with pytest.raises(SystemExit, match="not finished"):
         pack(built, tmp_path / "set.tar")
     assert not (tmp_path / "set.tar").exists()
-    (built / "manifest.json").write_text("{}")
+    (built / "manifest.json").write_text('{"complete": true}')
     digest = pack(built, tmp_path / "set.tar")
     assert (tmp_path / "set.tar.sha256").read_text() == f"{digest}  set.tar\n"
     import hashlib
 
     assert hashlib.sha256((tmp_path / "set.tar").read_bytes()).hexdigest() == digest
     with tarfile.open(tmp_path / "set.tar") as tar:
-        assert tar.getnames() == ["manifest.json", "shards/00000/audio.npy"]
+        assert tar.getnames() == ["manifest.json", "shards/00000/audio.npy"]  # no *.tmp
         tar.extractall(tmp_path / "out", filter="data")
     assert (tmp_path / "out" / "shards" / "00000" / "audio.npy").read_bytes() == b"pcm"
     # The same set gives the same tar.

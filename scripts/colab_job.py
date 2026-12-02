@@ -9,17 +9,18 @@ run 0 and run 1 side by side on one L4). The script:
 
 Storage: the work is on the VM's disk under AULA_ROOT (/content/av). Google Drive
 (`aula-drive:aula-voice`) keeps the copy that lasts. A task first copies down its run folder
-(runs/<task>) and the folders of `--pull` (for example the data), then runs its command. When Drive
-has `<folder>.tar` and `<folder>.tar.sha256` (a finished set, from `python -m aula_voice.data pack`),
-the pull downloads the tar, checks the SHA-256 and unpacks it into the folder. Every
-`--every` seconds (default 300), at the end and when it is stopped, it copies up its run folder, its
-log (logs/<task>) and the folders of `--push`. In each upload, the `done.json` and `manifest.json`
-files go last, and only the ones that were there before the upload started: so Drive never shows a
-half shard as done. (`--drive-mount` uses a Drive mount instead, with one click in the browser per
-new session.)
+(runs/<task>) and the data sets of `--pull`, then runs its command. A data set comes down only as
+one tar: `<set>.tar` and `<set>.tar.sha256` on Drive (made by `python -m aula_voice.data pack`, and
+at the end of a complete `data build`). The job checks the SHA-256 and unpacks the tar into the set
+folder. No tar or a wrong SHA-256 stops the job. Every `--every` seconds (default 300), at the end
+and when it is stopped, it copies up its run folder, its log (logs/<task>) and the folders of
+`--push`, with `<folder>.tar` and its SHA-256 when they exist. In each upload, the `done.json` and
+`manifest.json` files go last, and only the ones that were there before the upload started: so Drive
+never shows a half shard as done. (`--drive-mount` uses a Drive mount instead, with one click in the
+browser per new session.)
 
     uv run python scripts/colab_job.py start runs --ref main --task data \\
-        --push data/sets/full --pull data/sets/full \\
+        --push data/sets/full \\
         --cmd 'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/sets/full ...'
     uv run python scripts/colab_job.py launch runs --task run1 --pull data/sets/full \\
         --cmd 'uv run python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25 && \\
@@ -459,16 +460,22 @@ push_one() {{
   # The done markers that exist now go up last, after the files they describe.
   (cd "$src" && find . \\( -name done.json -o -name manifest.json \\) | sed 's|^\\./||') >"$markers"
   rc copy "$src" "$REMOTE/$1" --exclude '*.tmp' --exclude done.json --exclude manifest.json || return 1
-  if [ -s "$markers" ]; then rc copy "$src" "$REMOTE/$1" --files-from "$markers"; fi
+  if [ -s "$markers" ]; then rc copy "$src" "$REMOTE/$1" --files-from "$markers" || return 1; fi
+  # The tar of a finished set (data build writes it next to the set), and its SHA-256 last.
+  for f in "$src.tar" "$src.tar.sha256"; do
+    if [ -f "$f" ]; then rc copyto "$f" "$REMOTE/$1${{f#$src}}" || return 1; fi
+  done
 }}
 push() {{ [ -z "$REMOTE" ] && return 0; for p in {push}; do push_one "$p"; done; say "copied up"; }}
-pull_tar() {{
-  # A finished data set can be one tar on Drive (<set>.tar and <set>.tar.sha256, issue #39):
-  # one file comes down much faster than many. Return 2 when there is no tar.
+pull_set() {{
+  # A data set comes down as one tar (<set>.tar and <set>.tar.sha256, issue #39): Drive is slow with
+  # many small files. No tar or a wrong SHA-256 stops the job.
   local dst="$AULA_ROOT/$1"
-  flock {VM_JOBS}/rclone.lock rclone lsf "$REMOTE/$1.tar" >/dev/null 2>&1 || return 2
   [ -f "$dst/manifest.json" ] && return 0
   rc copyto "$REMOTE/$1.tar" "$dst.tar" && rc copyto "$REMOTE/$1.tar.sha256" "$dst.tar.sha256" || return 1
+  if [ ! -f "$dst.tar" ] || [ ! -f "$dst.tar.sha256" ]; then
+    say "$1.tar or $1.tar.sha256 is not on Drive (pack the set: python -m aula_voice.data pack)"; return 1
+  fi
   if [ "$(cut -d' ' -f1 "$dst.tar.sha256")" != "$(sha256sum "$dst.tar" | cut -d' ' -f1)" ]; then
     say "the SHA-256 of $1.tar is wrong"; return 1
   fi
@@ -476,11 +483,8 @@ pull_tar() {{
 }}
 pull() {{
   [ -z "$REMOTE" ] && return 0
-  for p in runs/$TASK {pull}; do
-    pull_tar "$p"; code=$?
-    [ $code = 2 ] && {{ rc copy "$REMOTE/$p" "$AULA_ROOT/$p" --exclude '*.tmp'; code=$?; }}
-    [ $code = 0 ] || return 1
-  done
+  rc copy "$REMOTE/runs/$TASK" "$RUN_DIR" --exclude '*.tmp' || return 1
+  for p in {pull}; do pull_set "$p" || return 1; done
   say "copied down"
 }}
 pull || {{ say "the copy down failed"; echo 90 >"$STATE/exit_code"; exit 90; }}
@@ -948,7 +952,7 @@ def main(argv=None):
     def task_options(p, required):
         p.add_argument("--task", required=required, help="the task name: its run folder is runs/<task>")
         p.add_argument("--cmd", dest="command", required=required, help="the shell command, run in the repository")
-        p.add_argument("--pull", action="append", default=[], help="a folder under AULA_ROOT to copy down first")
+        p.add_argument("--pull", action="append", default=[], help="a finished data set under AULA_ROOT; it comes down as <set>.tar")
         p.add_argument("--push", action="append", default=[], help="a folder under AULA_ROOT to copy up too")
         p.add_argument("--every", type=int, default=300, help="seconds between the copies up")
 
