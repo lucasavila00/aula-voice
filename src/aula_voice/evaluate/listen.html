@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind listening test</title>
+<style>
+  :root { color-scheme: light dark; --accent: #2b6cb0; }
+  body { font: 17px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 40rem; padding: 1rem; }
+  h1 { font-size: 1.3rem; margin: 0 0 .5rem; }
+  .text { padding: .75rem; border-radius: .5rem; background: rgba(127,127,127,.12); margin: .75rem 0; }
+  .side { margin: .75rem 0; }
+  .side b { display: inline-block; width: 1.5rem; }
+  audio { width: calc(100% - 2rem); vertical-align: middle; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem; margin: 1rem 0; }
+  button { font: inherit; padding: .8rem .4rem; border-radius: .5rem; border: 2px solid var(--accent);
+           background: transparent; color: inherit; cursor: pointer; }
+  button.chosen { background: var(--accent); color: #fff; }
+  .nav { display: flex; justify-content: space-between; gap: .5rem; }
+  .nav button { flex: 1; }
+  progress { width: 100%; height: 1rem; }
+  textarea { width: 100%; height: 8rem; font: 12px monospace; }
+  .muted { opacity: .7; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Which one sounds better?</h1>
+<p class="muted">Listen to A and B. Both read the same text. Choose the voice you prefer as a narrator: natural,
+clear, no noise. If you cannot hear a difference, choose "No preference". Your answers stay in this browser
+until you save them.</p>
+<progress id="progress" value="0" max="1"></progress>
+<p id="where" class="muted"></p>
+<div class="text" id="text"></div>
+<div class="side"><b>A</b> <audio id="a" controls preload="auto"></audio></div>
+<div class="side"><b>B</b> <audio id="b" controls preload="auto"></audio></div>
+<div class="choices">
+  <button data-choice="A">A is better</button>
+  <button data-choice="same">No preference</button>
+  <button data-choice="B">B is better</button>
+</div>
+<div class="nav">
+  <button id="previous">Previous</button>
+  <button id="next">Next</button>
+</div>
+<h1 style="margin-top:2rem">When you are done</h1>
+<p class="muted">Save the answers and send the file. On a phone, if the download does not work, copy the text below.</p>
+<div class="nav"><button id="save">Save answers (JSON)</button><button id="copy">Copy answers</button></div>
+<p><textarea id="out" readonly></textarea></p>
+<script>
+const TEST = /*TEST*/null;
+const STORE = `listen-${TEST.id}`;
+const state = JSON.parse(localStorage.getItem(STORE) || "null") || { at: 0, answers: {} };
+const $ = (id) => document.getElementById(id);
+const answers = () => JSON.stringify({ id: TEST.id, saved: new Date().toISOString(), answers: state.answers }, null, 1);
+
+function show() {
+  const trial = TEST.trials[state.at];
+  const done = Object.keys(state.answers).length;
+  $("progress").max = TEST.trials.length;
+  $("progress").value = done;
+  $("where").textContent = `Trial ${state.at + 1} of ${TEST.trials.length} (${done} answered)`;
+  $("text").textContent = trial.text;
+  for (const side of ["a", "b"]) {
+    const audio = $(side);
+    audio.pause();
+    if (audio.getAttribute("src") !== trial[side]) audio.setAttribute("src", trial[side]);
+  }
+  for (const button of document.querySelectorAll("[data-choice]")) {
+    button.classList.toggle("chosen", state.answers[trial.id] === button.dataset.choice);
+  }
+  $("previous").disabled = state.at === 0;
+  $("next").disabled = state.at === TEST.trials.length - 1;
+  $("out").value = answers();
+  localStorage.setItem(STORE, JSON.stringify(state));
+}
+
+// Only one clip plays at a time.
+$("a").addEventListener("play", () => $("b").pause());
+$("b").addEventListener("play", () => $("a").pause());
+for (const button of document.querySelectorAll("[data-choice]")) {
+  button.addEventListener("click", () => {
+    state.answers[TEST.trials[state.at].id] = button.dataset.choice;
+    if (state.at < TEST.trials.length - 1) state.at++;
+    show();
+  });
+}
+$("previous").addEventListener("click", () => { state.at = Math.max(0, state.at - 1); show(); });
+$("next").addEventListener("click", () => { state.at = Math.min(TEST.trials.length - 1, state.at + 1); show(); });
+$("save").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([answers()], { type: "application/json" }));
+  link.download = `answers-${TEST.id}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+});
+$("copy").addEventListener("click", async () => {
+  $("out").select();
+  try { await navigator.clipboard.writeText(answers()); } catch { document.execCommand("copy"); }
+});
+show();
+</script>
+</body>
+</html>

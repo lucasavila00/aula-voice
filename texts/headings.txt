@@ -1,0 +1,840 @@
+# Chapter headings for the training text (issue #3), one per clip, spoken at speed 0.9 as aula speaks them.
+# Written for this repository by an LLM (Claude, Anthropic), in aula's heading style. License: Apache-2.0.
+How a page gets painted
+The DOM is a tree
+Tabs live in separate processes
+Cookies remember you
+Reflow and repaint
+Parsing HTML by hand
+A browser in five parts
+Fetching the first byte
+Scripts block the parser
+Layout before paint
+Each tab has a sandbox
+The address bar knows more
+Where extensions run
+Caching static files
+Service workers stay awake
+Rendering text in Firefox
+Chrome and its engine
+What happens after Enter?
+Styles flow down
+CSS selectors read right to left
+Fonts arrive late
+The event loop in the browser
+Clicks become events
+Scrolling without jank
+Local storage has limits
+Why does the tab freeze?
+Two engines, one standard
+Debugging in DevTools
+Types catch mistakes early
+Variables are names for boxes
+Functions return values
+Closures carry their scope
+Ownership in Rust
+Borrowing without a copy
+Go keeps it small
+Python reads like prose
+Lists, tuples and sets
+Pattern matching in OCaml
+Generics without the pain
+Exceptions climb the stack
+Errors as plain values
+Async and await
+A loop that never ends
+Recursion meets its base
+Strings are not characters
+Integers can overflow
+Floats lie a little
+Macros write code for you
+Lisp is mostly brackets
+Haskell stays lazy
+Interfaces in TypeScript
+The cost of dynamic types
+Immutable by default
+One language, many styles
+Who frees the memory?
+Garbage collectors at work
+From source to tokens
+The lexer splits words
+Parsing with a grammar
+Trees of expressions
+Type checking in passes
+Lowering to bytecode
+Registers are scarce
+Inlining small functions
+Dead code disappears
+Constant folding at work
+The optimizer guesses
+Why is the build slow?
+Linking object files
+Symbols and their tables
+LLVM in the middle
+Just in time compiling
+A compiler in one file
+Errors that point at lines
+Three passes over the code
+Static single assignment
+Loops get unrolled
+Tail calls save stack
+Bootstrapping a compiler
+Warnings worth reading
+Machine code at last
+Each phase hands off
+What the assembler does
+Incremental builds save time
+The kernel in charge
+Processes and threads
+A scheduler picks the next task
+Context switches cost time
+Virtual memory explained
+Pages and page faults
+The stack grows down
+System calls cross a line
+Files are just bytes
+Inodes hold the details
+Drivers talk to hardware
+Interrupts break in
+Booting a Linux machine
+Init starts everything
+Signals between processes
+Pipes connect programs
+Permissions on Unix
+Root can do anything
+Why did the process die?
+Locks and deadlocks
+Two threads, one counter
+Memory maps a file
+The shell is a program
+Swap space on disk
+Containers share a kernel
+Mounting a file system
+Users and groups
+Time slices for everyone
+Packets find their way
+IP addresses in brief
+Ports open doors
+TCP shakes hands
+UDP does not wait
+Lost packets come back
+DNS turns names into numbers
+Routers pass it on
+Latency versus bandwidth
+The speed of light matters
+Subnets and masks
+NAT hides your network
+How Wi-Fi shares the air
+Ethernet frames on a wire
+Firewalls drop traffic
+HTTP in plain text
+Headers tell the story
+Status codes mean things
+WebSockets stay open
+Sockets in C
+Is the ping too high?
+Congestion control slows down
+Retries with backoff
+Load balancers split the work
+IPv6 has room for all
+Tracing a route
+Peer to peer networks
+Checksums catch damage
+A request comes in
+Handlers return responses
+Threads per connection
+Event loops in Node
+Nginx in front
+Reverse proxies explained
+Health checks every minute
+Logs tell you what failed
+Metrics over time
+Scaling out, not up
+Stateless servers scale
+Sessions need a home
+Graceful shutdowns
+Timeouts protect the server
+Rate limits keep it fair
+Queues absorb the spikes
+Background jobs run later
+Deploying without downtime
+Blue and green releases
+Config lives outside the code
+Secrets in the environment
+Who restarts the server?
+Ten thousand connections
+REST endpoints by example
+GraphQL asks for fields
+gRPC and protocol buffers
+Serving files fast
+Static sites need no server
+Rows and columns
+Tables relate to each other
+SQL in five verbs
+Joins bring tables together
+Indexes speed up reads
+A slow query, explained
+Reading a query plan
+Transactions are all or nothing
+ACID in practice
+Isolation levels compared
+Write ahead logs
+B-trees on disk
+Keys must be unique
+Normal forms explained
+Postgres under the hood
+SQLite in one file
+Documents in MongoDB
+Key value stores
+Redis keeps it in memory
+Replicas follow the leader
+Sharding by user
+Backups you can restore
+Migrations change the schema
+Null is not zero
+Counting rows quickly
+Locks between writers
+Eventual consistency
+When to denormalize
+Big O in plain words
+Sorting a deck of cards
+Quicksort picks a pivot
+Merge sort splits in half
+Binary search halves the list
+Hash tables in constant time
+Collisions in a hash map
+Graphs of nodes and edges
+Breadth first search
+Depth first and back
+Shortest paths with Dijkstra
+Greedy choices sometimes work
+Dynamic programming remembers
+Memoize the slow parts
+Trees that stay balanced
+Heaps keep the smallest
+Stacks and queues
+Linked lists and pointers
+Searching inside strings
+Edit distance between words
+Random numbers on demand
+Sampling a large stream
+Divide and conquer
+Two pointers, one pass
+Sliding windows
+Prime numbers by sieve
+Is it quadratic?
+Approximation is good enough
+Passwords need salt
+Hashes go one way
+Public and private keys
+Signing a message
+Inside the TLS handshake
+Certificates prove identity
+Trust starts with a root
+SQL injection in action
+Escaping user input
+Cross site scripting
+Tokens expire for a reason
+Two factors beat one
+Least privilege
+Secrets leak in logs
+Buffer overflows
+Fuzzing finds crashes
+Threat models on paper
+Who can read this file?
+Encryption at rest
+Random keys, not clever keys
+Phishing targets people
+Patching old software
+Supply chain attacks
+Sandboxes contain damage
+Audit logs keep a record
+Attacks on timing
+CORS and the same origin
+Zero trust networks
+Bytes with a header
+Magic numbers at the start
+Text or binary?
+UTF-8 everywhere
+Line endings differ
+CSV is harder than it looks
+JSON for everything
+YAML and its traps
+TOML for config files
+XML with angle brackets
+PNG compresses without loss
+JPEG throws data away
+GIF has 256 colours
+SVG draws with paths
+PDF is a small program
+ZIP holds many files
+Tar keeps the order
+Compression with gzip
+WAV stores raw samples
+MP3 drops what you miss
+Fonts as files
+Endianness matters
+Parquet stores columns
+Protocol buffers in brief
+Version fields save you
+Reading a hex dump
+Checksums at the end
+The file extension lies
+Commits are snapshots
+Branches are cheap
+Merging two histories
+Rebase rewrites history
+Conflicts in the same line
+The staging area
+Undoing a bad commit
+Git log tells the story
+Blame finds the change
+Bisect finds the bug
+Pull requests for review
+Tags mark releases
+Remotes and origin
+Hooks run before commit
+Flaky tests at night
+Unit tests stay small
+Integration tests touch real things
+Mocks stand in
+Tests that never flake
+Coverage is not quality
+Snapshot tests compare output
+Property based testing
+Test first, then code
+Continuous integration
+A red build blocks the merge
+Golden files on disk
+Fixtures set the stage
+One assert per idea
+Data before models
+Features and labels
+A line through the points
+Loss tells how wrong
+Gradient descent goes downhill
+Learning rates too high
+Overfitting the training set
+Validation keeps you honest
+Neurons add and squash
+Layers stack up
+Backpropagation step by step
+Batches and epochs
+Weights start random
+Dropout during training
+Convolutions see edges
+Attention looks around
+Transformers in brief
+Tokens become vectors
+Embeddings place words
+Training on a GPU
+Mixed precision saves memory
+Checkpoints save the run
+When the loss stops falling
+Bias in the data
+Evaluating on held out data
+Small models, fast answers
+Fine tuning a base model
+Decision trees split
+Pixels on a grid
+Colours as three numbers
+Drawing a line
+Triangles make everything
+Vertices and shaders
+The GPU draws in parallel
+What a shader does
+Textures wrap the shape
+Light and shadow
+Ray tracing in brief
+Depth buffers sort it out
+Anti-aliasing smooths edges
+Sixty frames each second
+Easing in and out
+Keyframes and tweens
+Sprites on a sheet
+Bezier curves by hand
+Matrices move things
+Rotation with quaternions
+Cameras and projection
+Canvas in the browser
+WebGL from scratch
+Blending transparent layers
+Gamma is not linear
+Motion blur on purpose
+Particles in a fountain
+Vector or raster?
+Sound is pressure
+Samples per second
+Bit depth and noise
+Waves add together
+Frequencies in a spectrum
+The Fourier transform
+Mel scales follow the ear
+Spectrograms show time
+Phonemes are small sounds
+Text to phonemes
+Stress on syllables
+Pitch rises at the end
+Durations for each sound
+Vocoders make waves
+A voice from numbers
+Speech recognition in brief
+Word error rate
+Clipping ruins audio
+Normalizing loudness
+Silence between words
+Latency in real time
+Filters cut the hiss
+Echo and reverb
+Stereo from two channels
+Resampling the audio
+Microphones and gain
+Robotic voices, explained
+Prosody carries meaning
+Frames per second
+Codecs compress frames
+Every keyframe counts
+H.264 in brief
+Containers hold streams
+FFmpeg on the command line
+Cutting without re-encoding
+Bitrate versus quality
+Subtitles in sync
+Audio drifts from video
+Timelines and tracks
+Rendering the final cut
+Screen recording tips
+Colour grading basics
+Aspect ratios
+Scaling to 1080p
+Hardware encoders
+Variable frame rate
+Streaming in chunks
+Thumbnails from a frame
+Burning in captions
+Fades and cuts
+Overlays on top
+Muxing audio and video
+OBS for live streams
+Proxy files for editing
+Exporting for the web
+The video stutters
+Counting on your fingers
+Why zero took so long
+Carrying the one
+Long division, step by step
+Fractions are just division
+Halves, thirds and quarters
+Place value matters
+Ten fingers, ten digits
+Borrowing from the next column
+Odd numbers and even numbers
+What makes a number prime?
+Sieving for primes
+Remainders tell a story
+Times tables without tears
+Decimals line up
+Percent means per hundred
+Rounding to the nearest ten
+Negative numbers on a line
+Multiplying by nine
+Every number has factors
+Common denominators
+Ratios compare two things
+Order of operations
+Doubling and halving
+A trick for mental sums
+Estimates before answers
+Nothing divides by zero
+Powers of ten
+Letters stand for numbers
+Solve for x
+Balance both sides
+An equation is a promise
+The unknown has a name
+Like terms go together
+Expanding the brackets
+Factoring a quadratic
+A formula for every quadratic
+Two roots or none?
+Slope is rise over run
+Lines that never meet
+Systems of two equations
+Solving by substitution
+Elimination wins sometimes
+Inequalities flip their sign
+Functions take an input
+Graphs of simple functions
+Exponents grow fast
+Logarithms undo powers
+Domain and range
+Completing the square
+Absolute value as distance
+Polynomials of every degree
+Sequences and their rules
+Arithmetic or geometric?
+When x appears twice
+Patterns become formulas
+Points, lines and planes
+Angles in a triangle
+Why triangles are rigid
+Pythagoras on a right triangle
+Proof without words
+Circles and their parts
+Pi is not a fraction
+Area of a circle
+Similar shapes, different sizes
+Congruent triangles
+Parallel lines and transversals
+Polygons with many sides
+Interior angles add up
+Volume of a cube
+Surface area unfolded
+Compass and straightedge
+Bisecting an angle
+Coordinates on a grid
+Distance between two points
+Symmetry in nature
+Reflections and rotations
+Tiling the plane
+Shapes that fill space
+Euclid's five postulates
+Curved space, curved lines
+A ratio called golden
+A sphere has no edges
+Cones, cylinders and spheres
+Sine, cosine and tangent
+Remembering soh cah toa
+The unit circle
+Angles in radians
+Why radians are natural
+Waves from a circle
+Measuring a tree with shadows
+The law of sines
+Cosines for any triangle
+Identities you can trust
+Sine squared plus cosine squared
+Heights from angles
+Periodic functions
+Amplitude and frequency
+Phase shifts a wave
+Inverse trig functions
+Triangles in the sky
+Surveying a field
+Tangent lines on a circle
+Degrees or radians?
+Adding two angles
+Double angle formulas
+Polar coordinates
+Spirals in polar form
+How a sundial works
+Trig without a calculator
+Where tangent blows up
+Mapping the earth with triangles
+Change at an instant
+What a limit means
+Approaching but never touching
+Derivatives as slopes
+Speed is a derivative
+Rules for derivatives
+The chain rule
+Product and quotient rules
+Finding the maximum
+Optimisation in practice
+Curves that bend
+Second derivatives
+Area under a curve
+Integrals add up slices
+Calculus has one big theorem
+Integration by parts
+Substitution in integrals
+Infinite series
+Does the series converge?
+Taylor series up close
+Approximating with polynomials
+Euler's number
+Exponential growth and decay
+Differential equations
+Newton and Leibniz
+Related rates
+Volumes of revolution
+Vectors have direction
+Adding two vectors
+Scaling a vector
+The dot product
+Angles between vectors
+Matrices transform space
+A matrix as a function
+Multiplying matrices
+Order matters here
+Identity does nothing
+Inverse matrices
+When there is no inverse
+Determinants measure area
+Solving with matrices
+Gaussian elimination
+Rows, columns and rank
+Span of a set
+Linear independence
+Basis and dimension
+Changing the basis
+Eigenvectors stay on their line
+What eigenvalues tell us
+Projections onto a line
+Orthogonal vectors
+Cross products point sideways
+Rotations in three dimensions
+Least squares fitting
+Matrices in computer graphics
+Flipping a fair coin
+Rolling two dice
+Chance as a fraction
+Listing every outcome
+Independent events
+Dependent events
+Conditional probability
+Bayes' theorem
+Updating a belief
+The birthday problem
+Monty Hall and three doors
+Expected value
+Why the house always wins
+Random walks
+Permutations and combinations
+Counting the outcomes
+How many ways?
+The law of large numbers
+Luck evens out slowly
+Gambler's fallacy
+Bernoulli trials
+Binomial counts
+Waiting for a rare event
+Poisson and rare events
+Drawing cards without replacement
+Odds versus probability
+Simulating with random numbers
+Unlikely is not impossible
+Mean, median and mode
+Which average to use?
+Spread of the data
+Standard deviation explained
+The bell curve
+Normal distribution in practice
+Samples and populations
+Bias in a survey
+Correlation is not causation
+Scatter plots reveal trends
+Fitting a straight line
+Outliers change everything
+Hypothesis testing
+What a p-value means
+Confidence intervals
+Margins of error
+Reading a histogram
+Box plots at a glance
+The central limit theorem
+Averages of averages
+Lies with graphs
+Small samples mislead
+Controlled experiments
+Randomised trials
+Data needs context
+Percentiles and quartiles
+Regression to the mean
+Simpson's paradox
+Newton's first law
+Forces in balance
+Mass is not weight
+Gravity pulls everything
+Falling at the same speed
+Velocity and acceleration
+Momentum is conserved
+Energy changes form
+Work and power
+Friction slows things down
+Simple machines
+Levers and pulleys
+Pendulums keep time
+Waves carry energy
+Sound needs a medium
+Light bends in water
+Mirrors and lenses
+Nothing beats light
+Electric charge
+Current, voltage and resistance
+Ohm's law
+Magnets and fields
+How a motor spins
+Heat flows downhill
+Temperature and entropy
+Einstein's relativity
+Moving clocks run slow
+Quantum jumps
+Atoms and their parts
+Protons, neutrons, electrons
+The periodic table
+Why elements form groups
+Electron shells
+Ionic bonds
+Covalent bonds share
+Molecules have shapes
+Water is a strange liquid
+Balancing an equation
+Counting atoms by the mole
+Acids and bases
+Measuring pH
+Reactions need energy
+Catalysts speed things up
+Burning is oxidation
+Rust is slow fire
+Salts dissolve in water
+Solids, liquids and gases
+Gas laws in action
+Carbon makes chains
+Organic chemistry basics
+Isotopes and half-lives
+Noble gases stay alone
+Metals conduct heat
+Crystals grow in patterns
+Mixtures and compounds
+Chemistry in the kitchen
+Cells are the unit of life
+Inside a cell
+A nucleus holds the plan
+DNA is a code
+Genes make proteins
+From gene to protein
+Mitosis splits a cell
+Meiosis and variation
+Mendel's peas
+Dominant and recessive traits
+Evolution by natural selection
+Darwin's finches
+Species change over time
+Photosynthesis captures light
+Cells burn sugar
+Enzymes do the work
+Your heart is a pump
+Blood carries oxygen
+How lungs breathe
+Neurons send signals
+The immune system remembers
+Viruses need a host
+Bacteria are everywhere
+Food chains and food webs
+Ecosystems in balance
+Plants grow toward light
+Classifying living things
+The tree of life
+Layers of the Earth
+Plates move slowly
+Earthquakes and faults
+How volcanoes erupt
+Rocks tell time
+The rock cycle
+Fossils in stone
+Erosion shapes valleys
+Rivers carve canyons
+Glaciers move mountains
+Water goes round
+Clouds and rain
+Why the wind blows
+Weather versus climate
+Ocean currents
+Tides follow the Moon
+Air in layers
+Seasons and the tilt
+Greenhouse gases trap heat
+Ice cores remember
+Soil is alive
+Minerals and crystals
+Deserts and dunes
+Hurricanes form at sea
+Measuring an earthquake
+Continents drift apart
+A planet of water
+Deep time
+Looking up at night
+Why stars twinkle
+Phases of the Moon
+Eclipses of the Sun
+Our solar system
+Planets and dwarf planets
+Orbits are ellipses
+Kepler's three laws
+How far is a star?
+Light-years explained
+Stars are born in clouds
+The life of a star
+Red giants and white dwarfs
+Supernovae seed the elements
+Black holes bend light
+Galaxies by the billion
+Our home galaxy
+The Big Bang
+An expanding universe
+Redshift and distance
+Telescopes collect light
+Space telescopes above the air
+Comets and asteroids
+Mars, the red planet
+Jupiter's many moons
+Rings of Saturn
+Searching for exoplanets
+Dark matter and dark energy
+Supply and demand
+Prices find a balance
+What money is
+Interest on a loan
+Compound interest grows
+The rule of seventy-two
+Saving versus spending
+Inflation eats savings
+Stocks and bonds
+Risk and return
+Diversify your bets
+Opportunity cost
+Scarcity forces choices
+Markets and incentives
+Trade benefits both sides
+Comparative advantage
+Banks create money
+Central banks and rates
+Gross domestic product
+Taxes and public goods
+Budgets that balance
+Present and future value
+Discounting future cash
+A simple balance sheet
+Profit and loss
+Debt has a price
+Bubbles and crashes
+Why index funds work
+Counting with pebbles
+Beads on an abacus
+Babylonian clay tablets
+Greek geometers
+Al-Khwarizmi and algebra
+Printing spreads ideas
+Galileo's telescope
+Newton's Principia
+Lavoisier weighs the air
+Steam powers industry
+Babbage's engine
+Ada Lovelace's notes
+Turing's machine
+Codebreakers at Bletchley Park
+Early electronic computers
+Vacuum tubes to transistors
+Chips on silicon
+Moore's law
+Punch cards and batch jobs
+Unix and the C language
+How the internet began
+Pages linked worldwide
+Personal computers arrive
+Open source grows up
+Marie Curie and radium
+Darwin's voyage
+The double helix
+Moon landing computers

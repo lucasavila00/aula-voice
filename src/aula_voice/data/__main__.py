@@ -54,7 +54,7 @@ def main():
     build.add_argument("--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files (downloaded)")
     build.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     build.add_argument("--shard-size", type=int, default=256, help="texts per shard")
-    build.add_argument("--min-seconds", type=float, default=2.0)
+    build.add_argument("--min-seconds", type=float, default=1.0)
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
     build.add_argument("--workers", type=int, help="processes for the pitch tracker (default: CPUs - 2)")
