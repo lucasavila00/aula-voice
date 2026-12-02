@@ -285,3 +285,30 @@ def test_pitch_tracker_in_a_spawned_process():
     with concurrent.futures.ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
         labels, _ = pool.submit(timed_prosody, wave, 40).result(timeout=300)
     assert labels.shape == (40, 3) and labels[10:30, 1].min() == 1.0
+
+
+def test_pack_round_trip(tmp_path):
+    import tarfile
+
+    from aula_voice.data.pack import pack
+
+    built = tmp_path / "set"
+    (built / "shards" / "00000").mkdir(parents=True)
+    (built / "shards" / "00000" / "audio.npy").write_bytes(b"pcm")
+    (built / "shards" / "00000" / "rows.jsonl.tmp").write_text("half")
+    # Not finished: no manifest.json.
+    with pytest.raises(SystemExit, match="not finished"):
+        pack(built, tmp_path / "set.tar")
+    assert not (tmp_path / "set.tar").exists()
+    (built / "manifest.json").write_text("{}")
+    digest = pack(built, tmp_path / "set.tar")
+    assert (tmp_path / "set.tar.sha256").read_text() == f"{digest}  set.tar\n"
+    import hashlib
+
+    assert hashlib.sha256((tmp_path / "set.tar").read_bytes()).hexdigest() == digest
+    with tarfile.open(tmp_path / "set.tar") as tar:
+        assert tar.getnames() == ["manifest.json", "shards/00000/audio.npy"]
+        tar.extractall(tmp_path / "out", filter="data")
+    assert (tmp_path / "out" / "shards" / "00000" / "audio.npy").read_bytes() == b"pcm"
+    # The same set gives the same tar.
+    assert pack(built, tmp_path / "again.tar") == digest

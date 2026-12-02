@@ -256,6 +256,8 @@ FAKE_RCLONE = """#!/bin/bash
 # rclone copy between folders; the remote "drive:" is the folder DRIVE.
 echo "rclone $*" >>"$DRIVE.log"
 cmd=$1; src=${2/drive:/$DRIVE/}; dst=${3/drive:/$DRIVE/}; shift 3
+if [ "$cmd" = lsf ]; then [ -e "$src" ] || exit 3; exit 0; fi
+if [ "$cmd" = copyto ]; then mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; exit $?; fi
 [ "$cmd" = copy ] || exit 0
 if [ ! -d "$src" ]; then echo "ERROR : error reading source root directory: directory not found" >&2; exit 3; fi
 mkdir -p "$dst"
@@ -319,6 +321,31 @@ def test_task_runs_copies_and_resumes(tmp_path, monkeypatch):
     script.write_text(cj.task_script(job2, cj.Task("run1", "cat $RUN_DIR/last.pt", every=3600)))
     subprocess.run(["bash", str(script)], check=True, timeout=60, env=env)
     assert "step-1" in (root2 / "logs" / "run1" / "log.txt").read_text()
+
+
+def test_pull_unpacks_a_set_tar(tmp_path, monkeypatch):
+    """A set with a tar on Drive comes down as the tar; a wrong SHA-256 stops the pull."""
+    from aula_voice.data.pack import pack
+
+    env = vm(tmp_path, monkeypatch)
+    built = tmp_path / "built"
+    (built / "shards" / "0").mkdir(parents=True)
+    (built / "shards" / "0" / "audio.npy").write_text("pcm")
+    (built / "manifest.json").write_text("{}")
+    (tmp_path / "drive" / "data").mkdir(parents=True)
+    pack(built, tmp_path / "drive" / "data" / "s.tar")
+    job = cj.Job("j", "av-j", None, "main", root=str(tmp_path / "vm"), remote="drive:")
+    t = cj.Task("run1", "cat $AULA_ROOT/data/s/shards/0/audio.npy", pull=["data/s"], every=3600)
+    subprocess.run(["bash", "-c", cj.task_script(job, t)], check=True, timeout=60, env=env)
+    assert "pcm" in (tmp_path / "vm" / "logs" / "run1" / "log.txt").read_text()
+    assert sorted(p.name for p in (tmp_path / "vm" / "data").iterdir()) == ["s"]
+    # A tar with another SHA-256.
+    (tmp_path / "drive" / "data" / "s.tar.sha256").write_text("0" * 64 + "  s.tar\n")
+    job = cj.Job("j", "av-j", None, "main", root=str(tmp_path / "vm2"), remote="drive:")
+    subprocess.run(["bash", "-c", cj.task_script(job, t)], timeout=60, env=env)
+    assert (tmp_path / "jobs" / "j" / "run1" / "exit_code").read_text().strip() == "90"
+    assert not (tmp_path / "vm2" / "data" / "s").exists()
+    assert "the SHA-256 of data/s.tar is wrong" in (tmp_path / "vm2" / "logs" / "run1" / "log.txt").read_text()
 
 
 def test_done_markers_go_up_last(tmp_path, monkeypatch):

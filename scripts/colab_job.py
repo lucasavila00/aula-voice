@@ -9,7 +9,9 @@ run 0 and run 1 side by side on one L4). The script:
 
 Storage: the work is on the VM's disk under AULA_ROOT (/content/av). Google Drive
 (`aula-drive:aula-voice`) keeps the copy that lasts. A task first copies down its run folder
-(runs/<task>) and the folders of `--pull` (for example the data), then runs its command. Every
+(runs/<task>) and the folders of `--pull` (for example the data), then runs its command. When Drive
+has `<folder>.tar` and `<folder>.tar.sha256` (a finished set, from `python -m aula_voice.data pack`),
+the pull downloads the tar, checks the SHA-256 and unpacks it into the folder. Every
 `--every` seconds (default 300), at the end and when it is stopped, it copies up its run folder, its
 log (logs/<task>) and the folders of `--push`. In each upload, the `done.json` and `manifest.json`
 files go last, and only the ones that were there before the upload started: so Drive never shows a
@@ -460,9 +462,25 @@ push_one() {{
   if [ -s "$markers" ]; then rc copy "$src" "$REMOTE/$1" --files-from "$markers"; fi
 }}
 push() {{ [ -z "$REMOTE" ] && return 0; for p in {push}; do push_one "$p"; done; say "copied up"; }}
+pull_tar() {{
+  # A finished data set can be one tar on Drive (<set>.tar and <set>.tar.sha256, issue #39):
+  # one file comes down much faster than many. Return 2 when there is no tar.
+  local dst="$AULA_ROOT/$1"
+  flock {VM_JOBS}/rclone.lock rclone lsf "$REMOTE/$1.tar" >/dev/null 2>&1 || return 2
+  [ -f "$dst/manifest.json" ] && return 0
+  rc copyto "$REMOTE/$1.tar" "$dst.tar" && rc copyto "$REMOTE/$1.tar.sha256" "$dst.tar.sha256" || return 1
+  if [ "$(cut -d' ' -f1 "$dst.tar.sha256")" != "$(sha256sum "$dst.tar" | cut -d' ' -f1)" ]; then
+    say "the SHA-256 of $1.tar is wrong"; return 1
+  fi
+  mkdir -p "$dst" && tar -xf "$dst.tar" -C "$dst" && rm -f "$dst.tar" "$dst.tar.sha256"
+}}
 pull() {{
   [ -z "$REMOTE" ] && return 0
-  for p in runs/$TASK {pull}; do rc copy "$REMOTE/$p" "$AULA_ROOT/$p" --exclude '*.tmp' || return 1; done
+  for p in runs/$TASK {pull}; do
+    pull_tar "$p"; code=$?
+    [ $code = 2 ] && {{ rc copy "$REMOTE/$p" "$AULA_ROOT/$p" --exclude '*.tmp'; code=$?; }}
+    [ $code = 0 ] || return 1
+  done
   say "copied down"
 }}
 pull || {{ say "the copy down failed"; echo 90 >"$STATE/exit_code"; exit 90; }}

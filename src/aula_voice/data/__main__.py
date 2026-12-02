@@ -3,9 +3,11 @@
     uv run python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
         --hours 25 --kokoro /content/kokoro
     uv run python -m aula_voice.data verify --out <set> --count 50 --device cpu
+    uv run python -m aula_voice.data pack --set data/full --out data/full.tar
 
 `build` calls `ensure`: it makes only the shards that are missing or incomplete. `verify` makes the
 first clips again and compares their hashes: the labels (token ids and durations) and the audio.
+`pack` writes one plain tar of a finished set and its SHA-256 (see pack.py).
 """
 
 import argparse
@@ -68,8 +70,15 @@ def main():
     check.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
     check.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     check.add_argument("--count", type=int, default=50)
+    tar = commands.add_parser("pack", help="write one plain tar of a finished set, and its SHA-256")
+    tar.add_argument("--set", type=Path, required=True, help="the set folder (it must have manifest.json)")
+    tar.add_argument("--out", type=Path, required=True, help="the tar file; its SHA-256 goes to <out>.sha256")
     args = parser.parse_args()
-    if args.command == "build":
+    if args.command == "pack":
+        from .pack import pack
+
+        print(pack(args.set, args.out))
+    elif args.command == "build":
         from .build import ensure
 
         ensure(
