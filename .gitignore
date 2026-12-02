@@ -34,3 +34,6 @@ node_modules/
 *.log
 /results/
 *.egg-info/
+
+# The engine build
+/packages/engine/build/

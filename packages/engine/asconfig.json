@@ -1,0 +1,15 @@
+{
+  "options": {
+    "outFile": "build/engine.wasm",
+    "textFile": "build/engine.wat",
+    "runtime": "stub",
+    "optimizeLevel": 3,
+    "shrinkLevel": 0,
+    "noAssert": true,
+    "converge": true,
+    "enable": ["simd"],
+    "initialMemory": 1,
+    "exportRuntime": false,
+    "bindings": false
+  }
+}
