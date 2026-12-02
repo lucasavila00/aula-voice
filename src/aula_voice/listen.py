@@ -134,9 +134,14 @@ figure {{ margin: 0; width: 330px; }}
 figcaption {{ font-size: 12px; color: #333; }}
 </style></head><body>
 <h1>aula-voice: listen to the training runs</h1>
+<p><a href="https://github.com/lucasavila00/aula-voice">aula-voice</a> trains a small text-to-speech model for
+<a href="https://github.com/lucasavila00/aula">aula</a>. The models are in the
+<a href="https://github.com/lucasavila00/aula-voice/releases">releases</a>.</p>
+<p><b>Run 0</b> is tiny-voca's own recipe, trained on our data (the baseline). <b>Run 1</b> is our model:
+Kokoro bf_emma distilled into a model of about 8.4M parameters. <b>Kokoro</b> is the teacher.</p>
 <p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
 the CPU from the same text: run 1 and Kokoro from aula's token ids, run 0 from tiny-voca's own front end.
-To see new steps, run <code>python -m aula_voice.listen build</code> again and reload this page.</p>
+The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>
 <p class=help hidden>Play loops the probe. Click a cell to hear it from the same point of the speech.</p>
 {chr(10).join(blocks)}
 {losses}
