@@ -1,0 +1,180 @@
+{"adversarial": 0.286231, "discriminator": 0.489064, "duration": 0.023588, "loss": 13.827349, "mel": 0.250294, "step": 8500, "stft": 0.955026}
+{"adversarial": 0.281767, "discriminator": 0.475987, "duration": 0.023569, "loss": 27.499373, "mel": 0.271169, "step": 9000, "stft": 0.979924}
+{"adversarial": 0.285189, "discriminator": 0.473254, "duration": 0.024034, "loss": 40.920079, "mel": 0.281588, "step": 9500, "stft": 0.978538}
+{"adversarial": 0.290774, "discriminator": 0.468771, "duration": 0.023357, "loss": 18.550252, "mel": 0.263381, "step": 10000, "stft": 0.941431, "validation_duration": 0.01819015061482787, "validation_predicted_mel": 0.26200950145721436, "validation_predicted_stft": 0.937792181968689}
+{"adversarial": 0.295655, "discriminator": 0.46541, "duration": 0.022971, "loss": 15.37889, "mel": 0.256166, "step": 10500, "stft": 0.922638}
+{"adversarial": 0.293911, "discriminator": 0.467696, "duration": 0.023062, "loss": 22.450328, "mel": 0.25793, "step": 11000, "stft": 0.922444}
+{"adversarial": 0.290572, "discriminator": 0.470222, "duration": 0.022809, "loss": 27.915489, "mel": 0.262745, "step": 11500, "stft": 0.924465}
+{"adversarial": 0.290092, "discriminator": 0.47037, "duration": 0.02308, "loss": 30.604104, "mel": 0.264799, "step": 12000, "stft": 0.922353, "validation_duration": 0.017648886889219284, "validation_predicted_mel": 0.26964152604341507, "validation_predicted_stft": 0.9540836662054062}
+{"adversarial": 0.289495, "discriminator": 0.471387, "duration": 0.022549, "loss": 30.242056, "mel": 0.263611, "step": 12500, "stft": 0.916394}
+{"adversarial": 0.288662, "discriminator": 0.471524, "duration": 0.022657, "loss": 35.238794, "mel": 0.265114, "step": 13000, "stft": 0.913507}
+{"adversarial": 0.288514, "discriminator": 0.471812, "duration": 0.022924, "loss": 46.691562, "mel": 0.270734, "step": 13500, "stft": 0.917122}
+{"adversarial": 0.288968, "discriminator": 0.471553, "duration": 0.022613, "loss": 47.080267, "mel": 0.270296, "step": 14000, "stft": 0.912811, "validation_duration": 0.017338665667921305, "validation_predicted_mel": 0.26758889853954315, "validation_predicted_stft": 0.9076560586690903}
+{"adversarial": 0.288443, "discriminator": 0.472104, "duration": 0.022489, "loss": 52.148902, "mel": 0.271275, "step": 14500, "stft": 0.908512}
+{"adversarial": 0.287499, "discriminator": 0.472447, "duration": 0.022508, "loss": 49.136438, "mel": 0.271426, "step": 15000, "stft": 0.906376}
+{"adversarial": 0.288764, "discriminator": 0.471988, "duration": 0.022756, "loss": 51.095575, "mel": 0.271406, "step": 15500, "stft": 0.901269}
+{"adversarial": 0.288825, "discriminator": 0.471756, "duration": 0.022361, "loss": 50.447321, "mel": 0.269169, "step": 16000, "stft": 0.895578, "validation_duration": 0.01813462981954217, "validation_predicted_mel": 0.26324524730443954, "validation_predicted_stft": 0.8955300152301788}
+{"adversarial": 0.288773, "discriminator": 0.471941, "duration": 0.022524, "loss": 53.639098, "mel": 0.27171, "step": 16500, "stft": 0.897933}
+{"adversarial": 0.28846, "discriminator": 0.472183, "duration": 0.022499, "loss": 55.86041, "mel": 0.273496, "step": 17000, "stft": 0.899212}
+{"adversarial": 0.288402, "discriminator": 0.472395, "duration": 0.022293, "loss": 55.435782, "mel": 0.27183, "step": 17500, "stft": 0.89091}
+{"adversarial": 0.288404, "discriminator": 0.47257, "duration": 0.02259, "loss": 55.855541, "mel": 0.272152, "step": 18000, "stft": 0.891201, "validation_duration": 0.01741878129541874, "validation_predicted_mel": 0.2576962113380432, "validation_predicted_stft": 0.8757758438587189}
+{"adversarial": 0.288305, "discriminator": 0.472544, "duration": 0.022361, "loss": 61.480004, "mel": 0.271487, "step": 18500, "stft": 0.890112}
+{"adversarial": 0.288138, "discriminator": 0.472757, "duration": 0.022097, "loss": 52.799216, "mel": 0.269053, "step": 19000, "stft": 0.882124}
+{"adversarial": 0.288494, "discriminator": 0.472336, "duration": 0.021973, "loss": 47.534022, "mel": 0.266313, "step": 19500, "stft": 0.878614}
+{"adversarial": 0.288639, "discriminator": 0.472521, "duration": 0.022116, "loss": 53.729575, "mel": 0.266821, "step": 20000, "stft": 0.877119, "validation_duration": 0.017859322484582663, "validation_predicted_mel": 0.2693200036883354, "validation_predicted_stft": 0.881296843290329}
+{"adversarial": 0.288739, "discriminator": 0.472447, "duration": 0.022074, "loss": 49.608593, "mel": 0.264939, "step": 20500, "stft": 0.873639}
+{"adversarial": 0.287932, "discriminator": 0.472838, "duration": 0.021806, "loss": 51.147554, "mel": 0.264788, "step": 21000, "stft": 0.869352}
+{"adversarial": 0.28768, "discriminator": 0.473174, "duration": 0.021939, "loss": 46.452427, "mel": 0.261685, "step": 21500, "stft": 0.864908}
+{"adversarial": 0.288493, "discriminator": 0.472678, "duration": 0.021535, "loss": 50.009606, "mel": 0.26212, "step": 22000, "stft": 0.865271, "validation_duration": 0.018604368437081575, "validation_predicted_mel": 0.2640724703669548, "validation_predicted_stft": 0.8793406188488007}
+{"adversarial": 0.288276, "discriminator": 0.472827, "duration": 0.021506, "loss": 49.344131, "mel": 0.26343, "step": 22500, "stft": 0.867271}
+{"adversarial": 0.288583, "discriminator": 0.472811, "duration": 0.021595, "loss": 48.141055, "mel": 0.259315, "step": 23000, "stft": 0.854989}
+{"adversarial": 0.288669, "discriminator": 0.472614, "duration": 0.021312, "loss": 45.043588, "mel": 0.258269, "step": 23500, "stft": 0.852172}
+{"adversarial": 0.288649, "discriminator": 0.472685, "duration": 0.021474, "loss": 43.11274, "mel": 0.255629, "step": 24000, "stft": 0.848553, "validation_duration": 0.01723586581647396, "validation_predicted_mel": 0.2465646155178547, "validation_predicted_stft": 0.8334115892648697}
+{"adversarial": 0.288497, "discriminator": 0.472941, "duration": 0.021479, "loss": 44.405907, "mel": 0.256489, "step": 24500, "stft": 0.853447}
+{"adversarial": 0.28843, "discriminator": 0.472902, "duration": 0.021282, "loss": 47.091512, "mel": 0.257582, "step": 25000, "stft": 0.849491}
+{"adversarial": 0.288199, "discriminator": 0.473209, "duration": 0.021061, "loss": 42.496631, "mel": 0.255303, "step": 25500, "stft": 0.8447}
+{"adversarial": 0.287509, "discriminator": 0.473811, "duration": 0.021362, "loss": 40.406358, "mel": 0.251056, "step": 26000, "stft": 0.836564, "validation_duration": 0.017729485407471657, "validation_predicted_mel": 0.2477409392595291, "validation_predicted_stft": 0.845857247710228}
+{"adversarial": 0.287283, "discriminator": 0.473669, "duration": 0.021164, "loss": 41.446337, "mel": 0.252075, "step": 26500, "stft": 0.840297}
+{"adversarial": 0.287313, "discriminator": 0.474009, "duration": 0.02101, "loss": 41.514637, "mel": 0.250962, "step": 27000, "stft": 0.833981}
+{"adversarial": 0.287729, "discriminator": 0.473536, "duration": 0.021251, "loss": 39.812382, "mel": 0.251164, "step": 27500, "stft": 0.835031}
+{"adversarial": 0.288427, "discriminator": 0.473245, "duration": 0.020823, "loss": 38.503373, "mel": 0.248617, "step": 28000, "stft": 0.831848, "validation_duration": 0.017684722784906626, "validation_predicted_mel": 0.24350710585713387, "validation_predicted_stft": 0.814341127872467}
+{"adversarial": 0.287421, "discriminator": 0.474058, "duration": 0.021089, "loss": 39.483589, "mel": 0.24879, "step": 28500, "stft": 0.830064}
+{"adversarial": 0.287808, "discriminator": 0.473639, "duration": 0.021161, "loss": 38.371806, "mel": 0.247109, "step": 29000, "stft": 0.826223}
+{"adversarial": 0.287573, "discriminator": 0.473858, "duration": 0.020858, "loss": 37.29965, "mel": 0.246335, "step": 29500, "stft": 0.82368}
+{"adversarial": 0.287952, "discriminator": 0.473691, "duration": 0.020654, "loss": 38.519226, "mel": 0.245508, "step": 30000, "stft": 0.820835, "validation_duration": 0.018186268396675587, "validation_predicted_mel": 0.24749429151415825, "validation_predicted_stft": 0.8321138918399811}
+{"adversarial": 0.288039, "discriminator": 0.473747, "duration": 0.020506, "loss": 37.385415, "mel": 0.244553, "step": 30500, "stft": 0.819588}
+{"adversarial": 0.287203, "discriminator": 0.473939, "duration": 0.020871, "loss": 35.217054, "mel": 0.24277, "step": 31000, "stft": 0.815002}
+{"adversarial": 0.288095, "discriminator": 0.473691, "duration": 0.020663, "loss": 36.301549, "mel": 0.244375, "step": 31500, "stft": 0.818984}
+{"adversarial": 0.287285, "discriminator": 0.474036, "duration": 0.020574, "loss": 35.127802, "mel": 0.241555, "step": 32000, "stft": 0.813181, "validation_duration": 0.017631620168685913, "validation_predicted_mel": 0.23971203714609146, "validation_predicted_stft": 0.8101295530796051}
+{"adversarial": 0.28735, "discriminator": 0.474079, "duration": 0.020426, "loss": 35.388311, "mel": 0.241208, "step": 32500, "stft": 0.810889}
+{"adversarial": 0.287269, "discriminator": 0.47405, "duration": 0.020528, "loss": 36.103006, "mel": 0.24008, "step": 33000, "stft": 0.806736}
+{"adversarial": 0.287272, "discriminator": 0.474277, "duration": 0.020363, "loss": 39.334099, "mel": 0.2423, "step": 33500, "stft": 0.810714}
+{"adversarial": 0.287157, "discriminator": 0.47425, "duration": 0.020403, "loss": 37.540388, "mel": 0.24067, "step": 34000, "stft": 0.807112, "validation_duration": 0.01735601993277669, "validation_predicted_mel": 0.2371593602001667, "validation_predicted_stft": 0.7931713312864304}
+{"adversarial": 0.287589, "discriminator": 0.474031, "duration": 0.020282, "loss": 40.057919, "mel": 0.241711, "step": 34500, "stft": 0.809482}
+{"adversarial": 0.286983, "discriminator": 0.474467, "duration": 0.020316, "loss": 37.333507, "mel": 0.241101, "step": 35000, "stft": 0.808807}
+{"adversarial": 0.286503, "discriminator": 0.474608, "duration": 0.020202, "loss": 38.588395, "mel": 0.239046, "step": 35500, "stft": 0.802992}
+{"adversarial": 0.286752, "discriminator": 0.474564, "duration": 0.020234, "loss": 34.862556, "mel": 0.237219, "step": 36000, "stft": 0.799403, "validation_duration": 0.01736841443926096, "validation_predicted_mel": 0.23179469630122185, "validation_predicted_stft": 0.781595915555954}
+{"adversarial": 0.286662, "discriminator": 0.474726, "duration": 0.020142, "loss": 38.712335, "mel": 0.238311, "step": 36500, "stft": 0.799146}
+{"adversarial": 0.286972, "discriminator": 0.474572, "duration": 0.020254, "loss": 37.626412, "mel": 0.238936, "step": 37000, "stft": 0.802294}
+{"adversarial": 0.287655, "discriminator": 0.474032, "duration": 0.02012, "loss": 35.19732, "mel": 0.236815, "step": 37500, "stft": 0.795672}
+{"adversarial": 0.286191, "discriminator": 0.474895, "duration": 0.020053, "loss": 36.63497, "mel": 0.236745, "step": 38000, "stft": 0.794256, "validation_duration": 0.017195160500705242, "validation_predicted_mel": 0.232718326151371, "validation_predicted_stft": 0.7993708550930023}
+{"adversarial": 0.286594, "discriminator": 0.475046, "duration": 0.020167, "loss": 37.237329, "mel": 0.237329, "step": 38500, "stft": 0.794757}
+{"adversarial": 0.286539, "discriminator": 0.474729, "duration": 0.020251, "loss": 35.331863, "mel": 0.235714, "step": 39000, "stft": 0.793971}
+{"adversarial": 0.28659, "discriminator": 0.474916, "duration": 0.020039, "loss": 36.917482, "mel": 0.235102, "step": 39500, "stft": 0.790057}
+{"adversarial": 0.286229, "discriminator": 0.475071, "duration": 0.020055, "loss": 35.812159, "mel": 0.234928, "step": 40000, "stft": 0.791029, "validation_duration": 0.01739098271355033, "validation_predicted_mel": 0.23191333189606667, "validation_predicted_stft": 0.7803269177675247}
+{"adversarial": 0.287035, "discriminator": 0.474289, "duration": 0.020251, "loss": 34.29112, "mel": 0.23438, "step": 40500, "stft": 0.791427}
+{"adversarial": 0.286411, "discriminator": 0.474921, "duration": 0.019833, "loss": 37.003482, "mel": 0.23507, "step": 41000, "stft": 0.790173}
+{"adversarial": 0.286165, "discriminator": 0.47534, "duration": 0.019746, "loss": 37.059071, "mel": 0.233807, "step": 41500, "stft": 0.7868}
+{"adversarial": 0.286333, "discriminator": 0.474859, "duration": 0.019751, "loss": 34.720691, "mel": 0.233018, "step": 42000, "stft": 0.784315, "validation_duration": 0.01761888386681676, "validation_predicted_mel": 0.2292281575500965, "validation_predicted_stft": 0.7711989283561707}
+{"adversarial": 0.287061, "discriminator": 0.474383, "duration": 0.01987, "loss": 34.484305, "mel": 0.233109, "step": 42500, "stft": 0.787304}
+{"adversarial": 0.286631, "discriminator": 0.474741, "duration": 0.01952, "loss": 34.508254, "mel": 0.231096, "step": 43000, "stft": 0.781269}
+{"adversarial": 0.286317, "discriminator": 0.47495, "duration": 0.019727, "loss": 36.147205, "mel": 0.23163, "step": 43500, "stft": 0.781741}
+{"adversarial": 0.28663, "discriminator": 0.474935, "duration": 0.0196, "loss": 35.211256, "mel": 0.232643, "step": 44000, "stft": 0.786637, "validation_duration": 0.017122498247772455, "validation_predicted_mel": 0.23228615522384644, "validation_predicted_stft": 0.7973179072141647}
+{"adversarial": 0.286949, "discriminator": 0.474565, "duration": 0.019779, "loss": 34.028636, "mel": 0.231358, "step": 44500, "stft": 0.783513}
+{"adversarial": 0.287132, "discriminator": 0.474475, "duration": 0.019434, "loss": 34.372664, "mel": 0.23094, "step": 45000, "stft": 0.781917}
+{"adversarial": 0.286037, "discriminator": 0.475117, "duration": 0.019359, "loss": 35.30254, "mel": 0.22909, "step": 45500, "stft": 0.774481}
+{"adversarial": 0.286102, "discriminator": 0.475127, "duration": 0.019667, "loss": 33.374393, "mel": 0.229784, "step": 46000, "stft": 0.77694, "validation_duration": 0.01793317054398358, "validation_predicted_mel": 0.22437556833028793, "validation_predicted_stft": 0.7726096510887146}
+{"adversarial": 0.286503, "discriminator": 0.47474, "duration": 0.019459, "loss": 33.60081, "mel": 0.228516, "step": 46500, "stft": 0.774344}
+{"adversarial": 0.286786, "discriminator": 0.474593, "duration": 0.01945, "loss": 32.709557, "mel": 0.227585, "step": 47000, "stft": 0.77013}
+{"adversarial": 0.285903, "discriminator": 0.475264, "duration": 0.019283, "loss": 33.695402, "mel": 0.22751, "step": 47500, "stft": 0.768345}
+{"adversarial": 0.286363, "discriminator": 0.474858, "duration": 0.019387, "loss": 33.843316, "mel": 0.227321, "step": 48000, "stft": 0.771644, "validation_duration": 0.017451983876526356, "validation_predicted_mel": 0.23108096420764923, "validation_predicted_stft": 0.7858207374811172}
+{"adversarial": 0.286313, "discriminator": 0.475061, "duration": 0.019278, "loss": 32.721697, "mel": 0.22648, "step": 48500, "stft": 0.769478}
+{"adversarial": 0.286718, "discriminator": 0.474759, "duration": 0.01918, "loss": 32.603597, "mel": 0.225927, "step": 49000, "stft": 0.768048}
+{"adversarial": 0.287008, "discriminator": 0.474403, "duration": 0.019403, "loss": 31.579133, "mel": 0.224751, "step": 49500, "stft": 0.765246}
+{"adversarial": 0.286053, "discriminator": 0.475203, "duration": 0.019289, "loss": 32.590238, "mel": 0.225383, "step": 50000, "stft": 0.763949, "validation_duration": 0.016578328795731068, "validation_predicted_mel": 0.21755576878786087, "validation_predicted_stft": 0.7517391890287399}
+{"adversarial": 0.287486, "discriminator": 0.474126, "duration": 0.019067, "loss": 32.535999, "mel": 0.225479, "step": 50500, "stft": 0.766109}
+{"adversarial": 0.287701, "discriminator": 0.473844, "duration": 0.019389, "loss": 31.142338, "mel": 0.223651, "step": 51000, "stft": 0.762581}
+{"adversarial": 0.286667, "discriminator": 0.474751, "duration": 0.019303, "loss": 32.131134, "mel": 0.223129, "step": 51500, "stft": 0.758214}
+{"adversarial": 0.286967, "discriminator": 0.474502, "duration": 0.019219, "loss": 31.298511, "mel": 0.222232, "step": 52000, "stft": 0.757568, "validation_duration": 0.016753288451582193, "validation_predicted_mel": 0.23520588129758835, "validation_predicted_stft": 0.7644401341676712}
+{"adversarial": 0.286415, "discriminator": 0.475038, "duration": 0.01912, "loss": 31.386149, "mel": 0.222897, "step": 52500, "stft": 0.757562}
+{"adversarial": 0.286778, "discriminator": 0.474592, "duration": 0.019171, "loss": 30.649082, "mel": 0.221731, "step": 53000, "stft": 0.754982}
+{"adversarial": 0.287522, "discriminator": 0.474166, "duration": 0.019243, "loss": 30.77558, "mel": 0.222019, "step": 53500, "stft": 0.755553}
+{"adversarial": 0.288141, "discriminator": 0.473731, "duration": 0.019169, "loss": 30.265201, "mel": 0.221611, "step": 54000, "stft": 0.757304, "validation_duration": 0.017336117569357157, "validation_predicted_mel": 0.2186439074575901, "validation_predicted_stft": 0.7515009641647339}
+{"adversarial": 0.287183, "discriminator": 0.474323, "duration": 0.019075, "loss": 30.0369, "mel": 0.220744, "step": 54500, "stft": 0.752015}
+{"adversarial": 0.28759, "discriminator": 0.474106, "duration": 0.018897, "loss": 31.262498, "mel": 0.220012, "step": 55000, "stft": 0.749686}
+{"adversarial": 0.287973, "discriminator": 0.473761, "duration": 0.018969, "loss": 30.89129, "mel": 0.22145, "step": 55500, "stft": 0.754789}
+{"adversarial": 0.288342, "discriminator": 0.473531, "duration": 0.018947, "loss": 30.705033, "mel": 0.222048, "step": 56000, "stft": 0.756357, "validation_duration": 0.01726399641484022, "validation_predicted_mel": 0.21886003389954567, "validation_predicted_stft": 0.7427948266267776}
+{"adversarial": 0.288372, "discriminator": 0.473425, "duration": 0.018951, "loss": 31.175892, "mel": 0.220649, "step": 56500, "stft": 0.751575}
+{"adversarial": 0.287619, "discriminator": 0.473943, "duration": 0.019145, "loss": 30.447497, "mel": 0.219786, "step": 57000, "stft": 0.74906}
+{"adversarial": 0.288578, "discriminator": 0.473398, "duration": 0.019052, "loss": 29.988959, "mel": 0.220647, "step": 57500, "stft": 0.752173}
+{"adversarial": 0.289182, "discriminator": 0.472851, "duration": 0.018867, "loss": 28.880205, "mel": 0.219386, "step": 58000, "stft": 0.748868, "validation_duration": 0.017021641368046403, "validation_predicted_mel": 0.21453189849853516, "validation_predicted_stft": 0.7452479600906372}
+{"adversarial": 0.288343, "discriminator": 0.473599, "duration": 0.01891, "loss": 28.983793, "mel": 0.21876, "step": 58500, "stft": 0.744935}
+{"adversarial": 0.288424, "discriminator": 0.473457, "duration": 0.018671, "loss": 29.406387, "mel": 0.216637, "step": 59000, "stft": 0.742292}
+{"adversarial": 0.288429, "discriminator": 0.47338, "duration": 0.018801, "loss": 29.334982, "mel": 0.217555, "step": 59500, "stft": 0.743951}
+{"adversarial": 0.289659, "discriminator": 0.4726, "duration": 0.018793, "loss": 30.407382, "mel": 0.218045, "step": 60000, "stft": 0.745325, "validation_duration": 0.016796807060018182, "validation_predicted_mel": 0.21743537858128548, "validation_predicted_stft": 0.7458026111125946}
+{"adversarial": 0.289671, "discriminator": 0.472491, "duration": 0.018789, "loss": 30.916569, "mel": 0.21892, "step": 60500, "stft": 0.745083}
+{"adversarial": 0.289471, "discriminator": 0.472794, "duration": 0.018734, "loss": 30.115096, "mel": 0.218639, "step": 61000, "stft": 0.745212}
+{"adversarial": 0.28921, "discriminator": 0.472809, "duration": 0.018687, "loss": 28.499106, "mel": 0.216575, "step": 61500, "stft": 0.740427}
+{"adversarial": 0.289539, "discriminator": 0.47275, "duration": 0.018661, "loss": 28.744862, "mel": 0.216674, "step": 62000, "stft": 0.741332, "validation_duration": 0.017614826560020447, "validation_predicted_mel": 0.21508977562189102, "validation_predicted_stft": 0.7492758482694626}
+{"adversarial": 0.289207, "discriminator": 0.473002, "duration": 0.018529, "loss": 29.289773, "mel": 0.216006, "step": 62500, "stft": 0.736412}
+{"adversarial": 0.289804, "discriminator": 0.47242, "duration": 0.018555, "loss": 28.388954, "mel": 0.214678, "step": 63000, "stft": 0.734431}
+{"adversarial": 0.290484, "discriminator": 0.47199, "duration": 0.018571, "loss": 27.422275, "mel": 0.213903, "step": 63500, "stft": 0.733459}
+{"adversarial": 0.290381, "discriminator": 0.471999, "duration": 0.018447, "loss": 27.351703, "mel": 0.212851, "step": 64000, "stft": 0.731576, "validation_duration": 0.01674637501128018, "validation_predicted_mel": 0.20928556099534035, "validation_predicted_stft": 0.7247553914785385}
+{"adversarial": 0.290166, "discriminator": 0.472239, "duration": 0.018696, "loss": 27.263126, "mel": 0.213971, "step": 64500, "stft": 0.733876}
+{"adversarial": 0.291487, "discriminator": 0.471337, "duration": 0.018502, "loss": 27.377362, "mel": 0.215592, "step": 65000, "stft": 0.739811}
+{"adversarial": 0.290905, "discriminator": 0.471829, "duration": 0.018322, "loss": 27.634421, "mel": 0.214278, "step": 65500, "stft": 0.734062}
+{"adversarial": 0.291729, "discriminator": 0.47111, "duration": 0.018521, "loss": 26.803005, "mel": 0.213875, "step": 66000, "stft": 0.733841, "validation_duration": 0.017181497998535633, "validation_predicted_mel": 0.21246334165334702, "validation_predicted_stft": 0.7229760885238647}
+{"adversarial": 0.291004, "discriminator": 0.471609, "duration": 0.018362, "loss": 26.528632, "mel": 0.213046, "step": 66500, "stft": 0.731973}
+{"adversarial": 0.291674, "discriminator": 0.471255, "duration": 0.018251, "loss": 26.768144, "mel": 0.213695, "step": 67000, "stft": 0.73264}
+{"adversarial": 0.290985, "discriminator": 0.471738, "duration": 0.01828, "loss": 27.229951, "mel": 0.213005, "step": 67500, "stft": 0.731283}
+{"adversarial": 0.292301, "discriminator": 0.470705, "duration": 0.018277, "loss": 26.593973, "mel": 0.212702, "step": 68000, "stft": 0.733861, "validation_duration": 0.017090133158490062, "validation_predicted_mel": 0.21056991070508957, "validation_predicted_stft": 0.7321682721376419}
+{"adversarial": 0.291733, "discriminator": 0.471256, "duration": 0.018515, "loss": 26.107088, "mel": 0.211928, "step": 68500, "stft": 0.729162}
+{"adversarial": 0.291898, "discriminator": 0.47104, "duration": 0.018292, "loss": 25.70342, "mel": 0.210895, "step": 69000, "stft": 0.726197}
+{"adversarial": 0.29271, "discriminator": 0.470495, "duration": 0.01834, "loss": 25.749494, "mel": 0.212305, "step": 69500, "stft": 0.731205}
+{"adversarial": 0.29283, "discriminator": 0.4703, "duration": 0.018329, "loss": 25.770248, "mel": 0.212449, "step": 70000, "stft": 0.731392, "validation_duration": 0.016784843988716602, "validation_predicted_mel": 0.214104276150465, "validation_predicted_stft": 0.7334544807672501}
+{"adversarial": 0.292072, "discriminator": 0.470938, "duration": 0.018188, "loss": 25.576046, "mel": 0.210832, "step": 70500, "stft": 0.72504}
+{"adversarial": 0.292591, "discriminator": 0.470591, "duration": 0.018308, "loss": 25.312144, "mel": 0.210616, "step": 71000, "stft": 0.725098}
+{"adversarial": 0.292162, "discriminator": 0.470813, "duration": 0.018074, "loss": 25.232604, "mel": 0.210535, "step": 71500, "stft": 0.724314}
+{"adversarial": 0.292785, "discriminator": 0.470407, "duration": 0.018295, "loss": 25.766818, "mel": 0.210601, "step": 72000, "stft": 0.726231, "validation_duration": 0.017128936015069485, "validation_predicted_mel": 0.20997554436326027, "validation_predicted_stft": 0.73390032351017}
+{"adversarial": 0.292738, "discriminator": 0.470439, "duration": 0.018331, "loss": 23.951363, "mel": 0.209416, "step": 72500, "stft": 0.720956}
+{"adversarial": 0.292326, "discriminator": 0.470838, "duration": 0.018222, "loss": 25.630384, "mel": 0.210628, "step": 73000, "stft": 0.722482}
+{"adversarial": 0.293518, "discriminator": 0.469967, "duration": 0.018113, "loss": 24.981176, "mel": 0.210084, "step": 73500, "stft": 0.723572}
+{"adversarial": 0.292987, "discriminator": 0.470194, "duration": 0.018138, "loss": 24.883308, "mel": 0.210434, "step": 74000, "stft": 0.722815, "validation_duration": 0.017150080297142267, "validation_predicted_mel": 0.21739991009235382, "validation_predicted_stft": 0.7678676396608353}
+{"adversarial": 0.29388, "discriminator": 0.469655, "duration": 0.018225, "loss": 24.518978, "mel": 0.209353, "step": 74500, "stft": 0.722093}
+{"adversarial": 0.293912, "discriminator": 0.469758, "duration": 0.018325, "loss": 24.652057, "mel": 0.209394, "step": 75000, "stft": 0.720872}
+{"adversarial": 0.294917, "discriminator": 0.469018, "duration": 0.017935, "loss": 25.034886, "mel": 0.21095, "step": 75500, "stft": 0.727424}
+{"adversarial": 0.294133, "discriminator": 0.469574, "duration": 0.018287, "loss": 24.272111, "mel": 0.209183, "step": 76000, "stft": 0.721238, "validation_duration": 0.017159805167466402, "validation_predicted_mel": 0.2068699114024639, "validation_predicted_stft": 0.7142774164676666}
+{"adversarial": 0.293809, "discriminator": 0.469649, "duration": 0.018136, "loss": 24.208079, "mel": 0.20861, "step": 76500, "stft": 0.719498}
+{"adversarial": 0.294873, "discriminator": 0.468996, "duration": 0.018138, "loss": 24.760263, "mel": 0.209156, "step": 77000, "stft": 0.720308}
+{"adversarial": 0.294116, "discriminator": 0.469471, "duration": 0.018118, "loss": 23.280612, "mel": 0.207666, "step": 77500, "stft": 0.717117}
+{"adversarial": 0.29496, "discriminator": 0.46893, "duration": 0.01805, "loss": 23.367659, "mel": 0.208024, "step": 78000, "stft": 0.717126, "validation_duration": 0.018050333485007286, "validation_predicted_mel": 0.20609762892127037, "validation_predicted_stft": 0.7245356142520905}
+{"adversarial": 0.295324, "discriminator": 0.468691, "duration": 0.018077, "loss": 23.387572, "mel": 0.208853, "step": 78500, "stft": 0.719782}
+{"adversarial": 0.296123, "discriminator": 0.468202, "duration": 0.01811, "loss": 22.634717, "mel": 0.208285, "step": 79000, "stft": 0.718352}
+{"adversarial": 0.294843, "discriminator": 0.469053, "duration": 0.017979, "loss": 23.422147, "mel": 0.207475, "step": 79500, "stft": 0.715987}
+{"adversarial": 0.295723, "discriminator": 0.468525, "duration": 0.018143, "loss": 22.916889, "mel": 0.207969, "step": 80000, "stft": 0.718106, "validation_duration": 0.01707364385947585, "validation_predicted_mel": 0.2047843523323536, "validation_predicted_stft": 0.713867798447609}
+{"adversarial": 0.295726, "discriminator": 0.468344, "duration": 0.017975, "loss": 22.498038, "mel": 0.206936, "step": 80500, "stft": 0.715201}
+{"adversarial": 0.295927, "discriminator": 0.468113, "duration": 0.018024, "loss": 22.409618, "mel": 0.206145, "step": 81000, "stft": 0.712681}
+{"adversarial": 0.295728, "discriminator": 0.468501, "duration": 0.01783, "loss": 24.977929, "mel": 0.208623, "step": 81500, "stft": 0.717986}
+{"adversarial": 0.296244, "discriminator": 0.468013, "duration": 0.018048, "loss": 22.033777, "mel": 0.206916, "step": 82000, "stft": 0.714271, "validation_duration": 0.017499233596026897, "validation_predicted_mel": 0.2042398639023304, "validation_predicted_stft": 0.7116547077894211}
+{"adversarial": 0.297298, "discriminator": 0.467363, "duration": 0.017995, "loss": 22.147962, "mel": 0.206645, "step": 82500, "stft": 0.713952}
+{"adversarial": 0.296036, "discriminator": 0.46829, "duration": 0.017961, "loss": 22.482396, "mel": 0.20649, "step": 83000, "stft": 0.713198}
+{"adversarial": 0.296996, "discriminator": 0.467617, "duration": 0.018017, "loss": 22.235727, "mel": 0.207485, "step": 83500, "stft": 0.715236}
+{"adversarial": 0.297032, "discriminator": 0.467548, "duration": 0.017999, "loss": 21.550904, "mel": 0.206664, "step": 84000, "stft": 0.713221, "validation_duration": 0.01703726826235652, "validation_predicted_mel": 0.20698097348213196, "validation_predicted_stft": 0.7088813632726669}
+{"adversarial": 0.296164, "discriminator": 0.46816, "duration": 0.017757, "loss": 22.437474, "mel": 0.206691, "step": 84500, "stft": 0.711435}
+{"adversarial": 0.297146, "discriminator": 0.467348, "duration": 0.017988, "loss": 21.905005, "mel": 0.206818, "step": 85000, "stft": 0.713458}
+{"adversarial": 0.297217, "discriminator": 0.467437, "duration": 0.017928, "loss": 21.947281, "mel": 0.205812, "step": 85500, "stft": 0.710114}
+{"adversarial": 0.297544, "discriminator": 0.467242, "duration": 0.017955, "loss": 21.899757, "mel": 0.205932, "step": 86000, "stft": 0.709243, "validation_duration": 0.01703210547566414, "validation_predicted_mel": 0.20500047132372856, "validation_predicted_stft": 0.7066202014684677}
+{"adversarial": 0.29642, "discriminator": 0.468039, "duration": 0.017773, "loss": 21.828921, "mel": 0.205149, "step": 86500, "stft": 0.708933}
+{"adversarial": 0.297461, "discriminator": 0.467233, "duration": 0.017899, "loss": 22.196507, "mel": 0.205603, "step": 87000, "stft": 0.710093}
+{"adversarial": 0.29799, "discriminator": 0.466831, "duration": 0.017915, "loss": 20.910232, "mel": 0.205737, "step": 87500, "stft": 0.709138}
+{"adversarial": 0.29749, "discriminator": 0.467252, "duration": 0.017658, "loss": 21.721872, "mel": 0.204948, "step": 88000, "stft": 0.707192, "validation_duration": 0.017008759547024965, "validation_predicted_mel": 0.20237448439002037, "validation_predicted_stft": 0.6986963003873825}
+{"adversarial": 0.298477, "discriminator": 0.466555, "duration": 0.017631, "loss": 20.879586, "mel": 0.205449, "step": 88500, "stft": 0.709059}
+{"adversarial": 0.298441, "discriminator": 0.466534, "duration": 0.017758, "loss": 21.163099, "mel": 0.205099, "step": 89000, "stft": 0.70762}
+{"adversarial": 0.298213, "discriminator": 0.466701, "duration": 0.01781, "loss": 20.597485, "mel": 0.204821, "step": 89500, "stft": 0.706357}
+{"adversarial": 0.297509, "discriminator": 0.467299, "duration": 0.017736, "loss": 20.864794, "mel": 0.204299, "step": 90000, "stft": 0.705355, "validation_duration": 0.017265474889427423, "validation_predicted_mel": 0.20334822311997414, "validation_predicted_stft": 0.7080003321170807}
+{"adversarial": 0.297637, "discriminator": 0.467054, "duration": 0.017606, "loss": 21.499733, "mel": 0.204545, "step": 90500, "stft": 0.705485}
+{"adversarial": 0.297687, "discriminator": 0.467168, "duration": 0.017597, "loss": 21.276299, "mel": 0.204093, "step": 91000, "stft": 0.703124}
+{"adversarial": 0.297887, "discriminator": 0.466867, "duration": 0.01782, "loss": 20.696729, "mel": 0.203754, "step": 91500, "stft": 0.70285}
+{"adversarial": 0.296971, "discriminator": 0.467618, "duration": 0.017643, "loss": 20.589544, "mel": 0.203408, "step": 92000, "stft": 0.702145, "validation_duration": 0.017322778701782227, "validation_predicted_mel": 0.20037521049380302, "validation_predicted_stft": 0.6959717869758606}
+{"adversarial": 0.298625, "discriminator": 0.466472, "duration": 0.017692, "loss": 20.977575, "mel": 0.204333, "step": 92500, "stft": 0.705085}
+{"adversarial": 0.296765, "discriminator": 0.467781, "duration": 0.017604, "loss": 20.676978, "mel": 0.203513, "step": 93000, "stft": 0.702066}
+{"adversarial": 0.297503, "discriminator": 0.467217, "duration": 0.017522, "loss": 20.588223, "mel": 0.202924, "step": 93500, "stft": 0.700558}
+{"adversarial": 0.298585, "discriminator": 0.466416, "duration": 0.017619, "loss": 20.610205, "mel": 0.203588, "step": 94000, "stft": 0.702568, "validation_duration": 0.017019040882587433, "validation_predicted_mel": 0.19757113605737686, "validation_predicted_stft": 0.6880735158920288}
+{"adversarial": 0.298164, "discriminator": 0.466768, "duration": 0.017689, "loss": 20.623977, "mel": 0.202579, "step": 94500, "stft": 0.698471}
+{"adversarial": 0.298052, "discriminator": 0.466808, "duration": 0.017563, "loss": 20.839959, "mel": 0.202624, "step": 95000, "stft": 0.698401}
+{"adversarial": 0.297944, "discriminator": 0.466854, "duration": 0.01769, "loss": 20.44173, "mel": 0.202696, "step": 95500, "stft": 0.699829}
+{"adversarial": 0.297563, "discriminator": 0.467164, "duration": 0.017585, "loss": 20.654145, "mel": 0.202686, "step": 96000, "stft": 0.699894, "validation_duration": 0.016982989152893424, "validation_predicted_mel": 0.20008481293916702, "validation_predicted_stft": 0.6968273669481277}
+{"adversarial": 0.298079, "discriminator": 0.466773, "duration": 0.017681, "loss": 20.358338, "mel": 0.202591, "step": 96500, "stft": 0.699805}
+{"adversarial": 0.297509, "discriminator": 0.467235, "duration": 0.017632, "loss": 20.220457, "mel": 0.202108, "step": 97000, "stft": 0.697631}
+{"adversarial": 0.297719, "discriminator": 0.46699, "duration": 0.017587, "loss": 19.852602, "mel": 0.201363, "step": 97500, "stft": 0.696197}
+{"adversarial": 0.297643, "discriminator": 0.467094, "duration": 0.017585, "loss": 19.62937, "mel": 0.201082, "step": 98000, "stft": 0.693803}
