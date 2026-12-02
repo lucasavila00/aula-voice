@@ -1,12 +1,12 @@
 # Repository instructions
 
-[README.md](./README.md) says what this repository is. [Issue #1](https://github.com/lucasavila00/aula-voice/issues/1) is the plan: read it before any work. [docs/model.md](./docs/model.md) is the model.
+[README.md](./README.md) says what this repository is. [Issue #1](https://github.com/lucasavila00/aula-voice/issues/1) is the plan (closed: it keeps the goal and the decisions). The work is in one open issue for each part; read the issue of your part before any work. [docs/model.md](./docs/model.md) is the model.
 
 This repository trains a narrator for [aula](https://github.com/lucasavila00/aula). aula's own rules are in its `AGENTS.md`; the ones that matter here are repeated below.
 
 ## Work
 
-- Follow the plan's steps in order. Each step ends with a short report as a comment on issue #1: what was done, the numbers, the cost, and what is next.
+- Follow the plan's steps in order. Each step ends with a short report as a comment on the issue of that part: what was done, the numbers, the cost, and what is next.
 - A gate in the plan is a stop: report, and wait for the owner's decision before the next step.
 - Write issues, PRs, commits and docs in STE100: short sentences, plain words, for a reader who does not know the conversation.
 - Push over SSH: `git push git@github.com:lucasavila00/aula-voice.git HEAD:<branch>`.
@@ -20,10 +20,10 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 
 ## Compute
 
-- **Google Colab (the owner's credits):** all GPU work: the data, the smoke runs, run 0 and run 1. Drive it from the terminal with the [Colab CLI](https://github.com/googlecolab/google-colab-cli), through `scripts/colab_job.py` (it makes the session, installs the repository, runs the job detached, copies its files to and from Google Drive with rclone (remote `aula-drive:aula-voice`), and writes the compute units of each job to `runs/colab/ledger.jsonl`). The job status goes to issue #10 (`status --post`). If a session stops, `start <job>` resumes it in a new session from Drive. The default GPU is the L4 (the owner's pick: bf16, about 2.3 units an hour); `--gpu` picks another. The data and the checkpoints live on Google Drive, and training resumes from its checkpoints. Write each job's cost in compute units in its report.
+- **Google Colab (the owner's credits):** the training: the smoke runs, run 0 and run 1. The owner's desktop makes the data. Drive it from the terminal with the [Colab CLI](https://github.com/googlecolab/google-colab-cli), through `scripts/colab_job.py` (it makes the session, installs the repository, runs the job detached, copies its files to and from Google Drive with rclone (remote `aula-drive:aula-voice`), and writes the compute units of each job to `runs/colab/ledger.jsonl`). The job status goes to issue #10 (`status --post`). If a session stops, `start <job>` resumes it in a new session from Drive. The default GPU is the L4 (the owner's pick: bf16, about 2.3 units an hour); `--gpu` picks another. The data and the checkpoints live on Google Drive, and training resumes from its checkpoints. Write each job's cost in compute units in its report.
 - **The owner's go for each run:** start no paid Colab session (data, smoke run, run 0, run 1) without it. Never stop or change a Colab session that you did not make.
 - **The owner's RTX 2070 (8 GB):** development, tests and short local checks only. Use fp16 mixed precision there (no bf16 on this card).
-- **A rented RTX 4090 (RunPod) is the fallback** if Colab does not work. The budget is $50 (issue #1). Stop and report before it runs out.
+- **A rented RTX 4090 (RunPod) is the fallback** if Colab does not work. The budget is $50. Stop and report before it runs out.
 - Never rent hardware or spend money without the owner's go for that step.
 
 ## Files
