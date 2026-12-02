@@ -172,7 +172,8 @@ export class Engine {
     if (this.kind === "tiny-voca" && options.noise) {
       const noise = options.noise(frames);
       if (noise.length !== frames * this.hop) throw new Error(`the noise needs ${frames * this.hop} samples`);
-      new Float32Array(w.memory.buffer, w.noise(), noise.length).set(noise);
+      const at = w.noise();     // may grow the memory: read the buffer after it
+      new Float32Array(w.memory.buffer, at, noise.length).set(noise);
       noiseGiven = 1;
     }
     const voice = options.voice ?? (this.kind === "tiny-voca" ? 1 : 0);
