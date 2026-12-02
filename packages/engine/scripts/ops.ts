@@ -12,7 +12,10 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import * as ort from "onnxruntime-web";
-import { difference, random, wasmBytes } from "../test/parity/fixtures.ts";
+import { readFileSync } from "node:fs";
+import { difference, random } from "../../engine-tests/src/fixtures.ts";
+
+const wasmBytes = readFileSync(resolve(import.meta.dirname, "../build/engine.wasm"));
 
 ort.env.wasm.numThreads = 1;
 const [folder, outPath] = process.argv.slice(2);

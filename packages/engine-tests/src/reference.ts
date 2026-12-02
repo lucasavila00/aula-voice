@@ -17,7 +17,8 @@
 //   Erf, Exp                 MLAS's polynomials; Sin, Cos: musl (the same as AssemblyScript's Mathf)
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { readHeader } from "../../src/engine.ts";
+import { readHeader } from "./format.ts";
+import { cosf, sinf } from "./musl.ts";
 
 const f = Math.fround;
 const scratch = new ArrayBuffer(4);
@@ -259,8 +260,11 @@ export function weightsFrom(file: ArrayBuffer): Weights {
   return { kind: header.kind, vocab: header.config.vocab, get: (name) => tensors.get(name)! };
 }
 
-/** musl's sinf and cosf (AssemblyScript's Mathf.sin and Mathf.cos are ports of them). */
+/** sinf and cosf of arrays. */
 export interface Trig { sin(x: Float32Array): Float32Array; cos(x: Float32Array): Float32Array }
+
+/** musl's sinf and cosf (ONNX Runtime's Sin and Cos in WebAssembly are the same code). */
+export const musl: Trig = { sin: (x) => x.map(sinf), cos: (x) => x.map(cosf) };
 
 const C = 192, HEADS = 4, WIDTH = 48;
 

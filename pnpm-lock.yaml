@@ -35,6 +35,22 @@ importers:
         specifier: 131.0.0-nightly.20260721
         version: 131.0.0-nightly.20260721
 
+  packages/engine-tests:
+    dependencies:
+      '@aula-voice/engine':
+        specifier: workspace:*
+        version: link:../engine
+      '@aula-voice/engine-rs':
+        specifier: workspace:*
+        version: link:../engine-rs
+    devDependencies:
+      binaryen:
+        specifier: 131.0.0-nightly.20260721
+        version: 131.0.0-nightly.20260721
+      onnxruntime-web:
+        specifier: 1.31.1
+        version: 1.31.1
+
 packages:
 
   '@protobufjs/aspromise@1.1.2':

@@ -1,0 +1,19 @@
+{
+  "name": "@aula-voice/engine-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tests of the aula-voice engines that do not depend on one engine: adversarial inputs, golden hashes, parity with ONNX Runtime.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@aula-voice/engine": "workspace:*",
+    "@aula-voice/engine-rs": "workspace:*"
+  },
+  "devDependencies": {
+    "binaryen": "131.0.0-nightly.20260721",
+    "onnxruntime-web": "1.31.1"
+  }
+}

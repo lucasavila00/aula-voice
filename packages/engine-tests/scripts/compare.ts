@@ -2,24 +2,29 @@
 // same inputs. Prints, for each model call, whether the durations are equal, and the audio's largest
 // error and signal-to-noise ratio.
 //
-//   node packages/engine/scripts/compare.ts <model.onnx> <weights.avw> <cues.json> [out.json]
+//   ENGINES=rust node packages/engine-tests/scripts/compare.ts <model.onnx> <weights.avw> <cues.json> [out.json]
+//
+// ENGINES picks the engine (src/engines.ts; default: the first that is built). PARITY=1 uses its parity
+// build; ORT_LEVEL sets ONNX Runtime's graph optimization level (default "all").
 //
 // tiny-voca: <model.onnx> is the graph with the noise as an input (engine_weights --noise-input), and
 // <cues.json> is results/tiny-voca.json (scripts/tiny_voca_cues.py). Both get the same noise.
 // student: <cues.json> is results/kokoro.json. Each cue is run twice: with the predicted durations,
 // and with Kokoro's durations (`student_durations`) as given durations, if the graph takes them.
 import { readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import * as ort from "onnxruntime-web";
-import { createEngine } from "../src/engine.ts";
+import { engines } from "../src/engines.ts";
 
 ort.env.wasm.numThreads = 1;
 
 const [onnxPath, weightsPath, cuesPath, outPath] = process.argv.slice(2);
-const wasm = await readFile(resolve(import.meta.dirname, "../build/engine.wasm"));
+const build = engines[0];
 const weights = await readFile(weightsPath);
-const engine = await createEngine(wasm, weights.buffer.slice(weights.byteOffset, weights.byteOffset + weights.byteLength));
-const session = await ort.InferenceSession.create(onnxPath, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+const engine = await build.create(process.env.PARITY === "1" ? build.parityWasm : build.wasm,
+  weights.buffer.slice(weights.byteOffset, weights.byteOffset + weights.byteLength));
+const level = (process.env.ORT_LEVEL ?? "all") as "all" | "disabled";
+const session = await ort.InferenceSession.create(onnxPath, { executionProviders: ["wasm"], graphOptimizationLevel: level });
+console.log(`engine ${build.name}${process.env.PARITY === "1" ? " (parity build)" : ""} against ONNX Runtime Web (${level})`);
 const cues = JSON.parse(await readFile(cuesPath, "utf8"));
 
 const i64 = (xs: ArrayLike<number>) => new ort.Tensor("int64", BigInt64Array.from(Array.from(xs), BigInt), [1, xs.length]);

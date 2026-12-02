@@ -1,13 +1,10 @@
-// Shared parts of the parity and adversarial tests: random weight files, seeded random numbers,
+// Shared parts of the engine tests: random weight files, seeded random numbers,
 // and byte comparisons of float32 arrays.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { tensorNames, type Kind } from "../../src/engine.ts";
-
-export const wasmPath = resolve(import.meta.dirname, "../../build/engine.wasm");
-export const wasmBytes = await readFile(wasmPath);
+import { tensorNames, type Kind } from "./format.ts";
 
 /** A seeded generator of floats in [-0.5, 0.5) (a linear congruential generator). */
 export function random(seed: number): () => number {

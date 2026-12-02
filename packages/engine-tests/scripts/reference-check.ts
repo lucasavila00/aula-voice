@@ -1,18 +1,16 @@
-// Is byte parity with ONNX Runtime Web reachable? test/parity/reference.ts follows ONNX Runtime's
-// arithmetic op by op (the recipes of scripts/ops.ts). This script compares its encoder output, duration
+// Is byte parity with ONNX Runtime Web reachable? src/reference.ts follows ONNX Runtime's
+// arithmetic op by op (the recipes of packages/engine/scripts/ops.ts). This script compares its encoder output, duration
 // logits and durations with ONNX Runtime Web (one thread) on the cues and on random inputs, bit for bit.
 //
-//   node packages/engine/scripts/reference-check.ts <graphs> [count]
+//   node packages/engine-tests/scripts/reference-check.ts <graphs> [count]
 //
-// <graphs> holds the *.durations.onnx graphs of scripts/stages.py. AULA_VOICE_EXPORTS and
-// AULA_VOICE_RESULTS name the model files (test/parity/fixtures.ts).
-import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+// <graphs> holds the *.durations.onnx graphs of packages/engine/scripts/stages.py. AULA_VOICE_EXPORTS and
+// AULA_VOICE_RESULTS name the model files (src/fixtures.ts).
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import * as ort from "onnxruntime-web";
-import { difference, integers, modelFiles } from "../test/parity/fixtures.ts";
-import { durations, encoderAndLogits, loadWeights, type Trig } from "../test/parity/reference.ts";
+import { difference, integers, modelFiles } from "../src/fixtures.ts";
+import { durations, encoderAndLogits, loadWeights, musl as trig } from "../src/reference.ts";
 
 ort.env.wasm.numThreads = 1;
 const [graphs, countArg] = process.argv.slice(2);
@@ -20,19 +18,7 @@ const count = Number(countArg ?? 20);
 const files = modelFiles();
 if (!files || !graphs) throw new Error("set AULA_VOICE_EXPORTS and AULA_VOICE_RESULTS, and give the graphs folder");
 
-const mathfPath = resolve(import.meta.dirname, "../build/mathf.wasm");
-if (!existsSync(mathfPath)) {
-  execFileSync("npx", ["asc", resolve(import.meta.dirname, "../test/parity/mathf.ts"), "-o", mathfPath, "-O3", "--runtime", "stub"],
-    { cwd: resolve(import.meta.dirname, ".."), stdio: "inherit" });
-}
-const mathf = (await WebAssembly.instantiate(await readFile(mathfPath), { env: { abort: () => {} } })).instance.exports as any;
-const apply = (op: number) => (x: Float32Array) => {
-  const at = mathf.buffer(x.length);
-  new Float32Array(mathf.memory.buffer, at, x.length).set(x);
-  mathf.apply(op, at, x.length);
-  return new Float32Array(mathf.memory.buffer, at, x.length).slice();
-};
-const trig: Trig = { sin: apply(1), cos: apply(2) };
+
 
 const i64 = (xs: number[]) => new ort.Tensor("int64", BigInt64Array.from(xs, (x) => BigInt(x)), [1, xs.length]);
 const ENCODER = "/encoder/norm/LayerNormalization_output_0", LOGITS = "/duration/out/Add_output_0";

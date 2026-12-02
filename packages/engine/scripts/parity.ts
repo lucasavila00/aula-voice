@@ -15,8 +15,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import * as ort from "onnxruntime-web";
-import { bufferOf, difference, integers, modelFiles, random, sha256, wasmBytes, type Difference } from "../test/parity/fixtures.ts";
+import { readFileSync } from "node:fs";
+import { bufferOf, difference, integers, modelFiles, random, sha256, type Difference } from "../../engine-tests/src/fixtures.ts";
 import { layout, probedEngine, readStages } from "../test/parity/probe.ts";
+
+const wasmBytes = readFileSync(resolve(import.meta.dirname, "../build/engine.wasm"));
 
 ort.env.wasm.numThreads = 1;
 ort.env.wasm.simd = true;
