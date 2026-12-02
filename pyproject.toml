@@ -7,7 +7,8 @@ license = { text = "Apache-2.0" }
 requires-python = ">=3.11,<3.13"
 dependencies = [
     "torch>=2.6,<3",
-    "numpy>=1.26,<3",
+    # numpy 2.5 with numba 0.67 crashes (segmentation fault) in librosa's pYIN; 2.4 works.
+    "numpy>=1.26,<2.5",
     "soundfile>=0.12",
     "onnx>=1.17",
     "onnxscript>=0.2",
