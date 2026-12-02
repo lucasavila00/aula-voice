@@ -448,7 +448,7 @@ rc() {{
   # copy loop (on 2 December one upload hung for 33 minutes and no checkpoint reached Drive).
   # --local-no-check-updated: a log that grows during the copy (metrics.jsonl) is copied as it
   # was read, and does not fail the copy.
-  if ! out=$(flock {VM_JOBS}/rclone.lock rclone --timeout 2m --contimeout 30s --local-no-check-updated "$@" 2>&1); then
+  if ! out=$(flock {VM_JOBS}/rclone.lock rclone "$@" --timeout 2m --contimeout 30s --local-no-check-updated 2>&1); then
     # A folder that is not on Drive yet (a new run) is an empty folder.
     if echo "$out" | grep -q "directory not found"; then return 0; fi
     echo "$out" | tail -n 5 >>"$LOG"
