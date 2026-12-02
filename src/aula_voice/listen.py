@@ -66,7 +66,9 @@ def step_label(step):
 
 def page(manifest, texts):
     """One block for each sentence: a table with a column for each step and a row
-    for each run (the same step is in the same column), then Kokoro. No script."""
+    for each run (the same step is in the same column), and a last row for Kokoro.
+    Each cell has a plain <audio controls> player. The small script (SCRIPT) makes
+    the cells "speakers" to switch between while one sentence loops."""
     e = html.escape
     steps = sorted({s["step"] for run in manifest["runs"] for s in run["steps"]})
     head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
@@ -77,16 +79,15 @@ def page(manifest, texts):
             files = {s["step"]: s["files"].get(sentence) for s in run["steps"]}
             cells = "".join(cell(files.get(step), f'{run["run"]} {step_label(step)}') for step in steps)
             rows.append(f'<tr><th class=run>{e(run["label"])}</th>{cells}</tr>')
-        kokoro = manifest["kokoro"].get(sentence)
-        teacher = f'<audio controls preload=none src="{e(kokoro)}"></audio>' if kokoro else "(no file)"
+        teacher = cell(manifest["kokoro"].get(sentence), "Kokoro", f" colspan={max(len(steps), 1)}")
+        rows.append(f"<tr><th class=run>Kokoro (teacher)</th>{teacher}</tr>")
         blocks.append(f"""<section>
 <h2>{e(texts[sentence])}</h2>
-<p><code>{e(sentence)}</code></p>
+<p><code>{e(sentence)}</code> <button class=play hidden>Play</button></p>
 <table>
 <tr>{head}</tr>
 {chr(10).join(rows)}
 </table>
-<p>Kokoro (teacher): {teacher}</p>
 </section>""")
     return f"""<!DOCTYPE html>
 <html lang=en><head><meta charset=utf-8><title>aula-voice: listen</title>
@@ -99,19 +100,91 @@ th, td {{ border: 1px solid #ccc; padding: 4px; vertical-align: top; font-size: 
 th.run {{ text-align: left; background: #eef; white-space: nowrap; }}
 td small {{ color: #555; }}
 audio {{ width: 150px; }}
+.js audio {{ display: none; }}
+.js td.cell {{ cursor: pointer; }}
+.js td.cell:hover {{ background: #f4f4ff; }}
+td.selected {{ background: #ffe9a8 !important; outline: 2px solid #c80; }}
+section.playing h2 {{ color: #a50; }}
 </style></head><body>
 <h1>aula-voice: listen to the training samples</h1>
-<p>One block for each validation sentence. Columns: training steps. Rows: runs. To see new steps, run
+<p>One block for each validation sentence. Columns: training steps. Rows: runs, then Kokoro. To see new steps, run
 <code>python -m aula_voice.listen build</code> again and reload this page.</p>
+<p class=help hidden>Play loops the sentence. Click a cell to hear it from the same point of the speech.</p>
 {chr(10).join(blocks)}
+<script>{SCRIPT}</script>
 </body></html>
 """
 
 
-def cell(path, label):
+def cell(path, label, span=""):
     if path is None:
-        return f"<td><small>{html.escape(label)}<br>(no file)</small></td>"
-    return f'<td><small>{html.escape(label)}</small><br><audio controls preload=none src="{html.escape(path)}"></audio></td>'
+        return f"<td{span}><small>{html.escape(label)}<br>(no file)</small></td>"
+    return (f'<td class=cell{span}><small>{html.escape(label)}</small><br>'
+            f'<audio controls loop preload=none src="{html.escape(path)}"></audio></td>')
+
+
+# One sound at a time. Play loops the selected cell of a sentence. A click on another
+# cell of the playing sentence goes on at the same fraction of the speech.
+SCRIPT = """
+document.body.classList.add('js');
+document.querySelector('.help').hidden = false;
+let current = null;  // the <audio> that plays
+
+function grid(section) {
+  return [...section.querySelectorAll('tr')].map(tr => [...tr.querySelectorAll('td.cell')]).filter(r => r.length);
+}
+function selected(section) {
+  return section.querySelector('td.selected') || section.querySelector('td.cell');
+}
+function select(td) {
+  const section = td.closest('section');
+  section.querySelectorAll('td.selected').forEach(c => c.classList.remove('selected'));
+  td.classList.add('selected');
+}
+function stop() {
+  if (!current) return;
+  current.pause();
+  const section = current.closest('section');
+  section.classList.remove('playing');
+  section.querySelector('.play').textContent = 'Play';
+  current = null;
+}
+function play(td) {
+  const section = td.closest('section'), audio = td.querySelector('audio');
+  let fraction = 0;
+  if (current && current.closest('section') === section && current.duration) {
+    fraction = current.currentTime / current.duration;
+  }
+  if (current !== audio) stop();
+  select(td);
+  section.querySelectorAll('audio').forEach(a => { if (a.preload !== 'auto') { a.preload = 'auto'; a.load(); } });
+  current = audio;
+  section.classList.add('playing');
+  section.querySelector('.play').textContent = 'Stop';
+  const start = () => {
+    if (current !== audio) return;
+    audio.currentTime = fraction * audio.duration || 0;
+    audio.play();
+  };
+  if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, {once: true});
+}
+function toggle(section) {
+  if (current && current.closest('section') === section) stop();
+  else if (selected(section)) play(selected(section));
+}
+document.querySelectorAll('section').forEach(section => {
+  const button = section.querySelector('.play');
+  button.hidden = false;
+  button.addEventListener('click', () => toggle(section));
+  const run1 = grid(section)[1] || grid(section)[0];
+  if (run1) run1[run1.length - 1].classList.add('selected');  // start at the newest step of run 1
+});
+document.querySelectorAll('td.cell').forEach(td => td.addEventListener('click', () => {
+  const section = td.closest('section');
+  if (current && current.closest('section') === section && current === td.querySelector('audio')) stop();
+  else play(td);
+}));
+"""
 
 
 def read_texts(path, sentences=SENTENCES):

@@ -46,11 +46,17 @@ def test_write_site_gives_one_player_for_each_file(tmp_path):
     manifest = json.loads((tmp_path / "manifest.json").read_text())
     assert manifest["sentences"] == [{"id": "a", "text": "Hello <world>."}, {"id": "b", "text": "Two."}]
     index = (tmp_path / "index.html").read_text()
-    assert index.count("<audio controls") == 3
+    # Each file is a selectable cell with a plain looping player, also for Kokoro.
+    assert index.count("<td class=cell") == 3
+    assert index.count("<audio controls loop preload=none") == 3
     assert index.count("(no file)") == 3
     assert "Hello &lt;world&gt;." in index
     assert 'src="run1/step-00010000/a.wav"' in index
+    assert 'src="kokoro/a.wav"' in index
     assert "run0 10k" in index
+    # One Play button for each sentence (shown by the script) and one inline script.
+    assert index.count("<button class=play hidden>Play</button>") == 2
+    assert index.count("<script>") == 1
 
 
 def test_read_texts(tmp_path):
