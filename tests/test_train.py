@@ -243,3 +243,22 @@ def test_duration_loss_targets_speed_one(data, tmp_path):
     assert terms["duration"].item() == pytest.approx(masked_mean((output - target).square(), mask).item(), rel=1e-5)
     wrong = torch.log1p(batch["durations"].float())
     assert terms["duration"].item() != pytest.approx(masked_mean((output - wrong).square(), mask).item(), rel=1e-5)
+
+
+def test_latest_is_written_over_and_resumes_when_newest(data, tmp_path):
+    out = tmp_path / "run"
+    plan = ["--log-every", "1", "--eval-every", "0", "--sample-every", "0", "--latest-every", "2"]
+    args = arguments(data, out, *plan)
+    args.steps = 5
+    trainer = Trainer(args, log=lambda _: None)
+    assert trainer.run() == 0
+    assert (out / "latest.pt").exists() and not list(out.glob("*.tmp"))
+    assert torch.load(out / "latest.pt", weights_only=True)["step"] == 4
+    # A newer latest.pt than the numbered checkpoints wins; an older one does not.
+    for path in out.glob("checkpoint-*.pt"):
+        path.unlink()
+    assert Trainer(arguments(data, out, *plan), log=lambda _: None).resumed_from == "latest.pt"
+    trainer = Trainer(arguments(data, out, *plan), log=lambda _: None)
+    trainer.step = 5
+    trainer.save()
+    assert Trainer(arguments(data, out, *plan), log=lambda _: None).resumed_from == "checkpoint-00000005.pt"

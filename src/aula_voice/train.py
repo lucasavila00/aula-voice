@@ -59,7 +59,9 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
-        "no_preload", "init_from", "export_check", "milestone_every")
+        "no_preload", "init_from", "export_check", "milestone_every", "latest_every")
+# Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
+LATEST = "latest.pt"
 
 
 def masked_std(value, mask):
@@ -247,6 +249,8 @@ class Trainer:
         self.out.mkdir(parents=True, exist_ok=True)
         self.resumed_from = None
         found = checkpoints(self.out)
+        if (self.out / LATEST).is_file():
+            found.append(self.out / LATEST)  # resume() reads them all and takes the newest step
         if found:
             self.resume(found)
         elif args.init_from:
@@ -296,8 +300,21 @@ class Trainer:
         self.step, self.nonfinite = state["step"], state["nonfinite"]
 
     def resume(self, found):
-        # The newest first; an older one if the newest cannot be read.
-        for path in reversed(found):
+        # The newest first (by name, and `latest.pt` by its step); an older one if the newest cannot be read.
+        latest = [p for p in found if p.name == LATEST]
+        ordered = [p for p in reversed(found) if p.name != LATEST]
+        if latest:
+            try:
+                state = torch.load(latest[0], map_location="cpu", weights_only=True)
+            except Exception as error:  # noqa: BLE001 - a cut or broken file
+                self.log(json.dumps({"warning": f"cannot read {LATEST}: {error}"}))
+            else:
+                newest = int(ordered[0].stem.split("-")[1]) if ordered else -1
+                if state["step"] >= newest:
+                    self.load(state)
+                    self.resumed_from = LATEST
+                    return
+        for path in ordered:
             try:
                 state = torch.load(path, map_location="cpu", weights_only=True)
             except Exception as error:  # noqa: BLE001 - a cut or broken file
@@ -547,6 +564,10 @@ class Trainer:
                 timed_out = args.max_minutes and elapsed >= args.max_minutes * 60
                 # A milestone: the start of the adversarial phase, and every --milestone-every steps.
                 boundary = step == args.gan_start or bool(args.milestone_every and step % args.milestone_every == 0)
+                if args.latest_every and step % args.latest_every == 0:
+                    began_latest = time.monotonic()
+                    atomic_save(self.state(), self.out / LATEST)
+                    window_start += time.monotonic() - began_latest
                 if (stop["signal"] or timed_out or boundary or step == args.steps
                         or time.monotonic() - last_save >= args.save_minutes * 60):
                     seconds = self.save(keep_copy=boundary)
@@ -606,6 +627,8 @@ def parser():
     # Saving and logs.
     p.add_argument("--save-minutes", type=float, default=10.0)
     p.add_argument("--keep", type=int, default=2, help="Checkpoints to keep")
+    p.add_argument("--latest-every", type=int, default=0,
+                   help="Also write latest.pt (over the same file) every N steps (0: off)")
     p.add_argument("--milestone-every", type=int, default=10000,
                    help="Also keep a permanent checkpoint every N steps (0: none)")
     p.add_argument("--max-minutes", type=float, default=0, help="Save and stop after this time (0: no limit)")
