@@ -1,0 +1,45 @@
+# The listening page on GitHub Pages: https://lucasavila00.github.io/aula-voice/
+# It is made from listen/ only (no Drive, no extra packages): `aula_voice.listen site`.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "listen/**"
+      - "src/aula_voice/listen.py"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the page from listen/
+        run: PYTHONPATH=src python -m aula_voice.listen site --root . --site _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
