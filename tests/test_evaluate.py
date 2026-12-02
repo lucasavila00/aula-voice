@@ -144,3 +144,20 @@ def test_wer_rates_raw_and_fixed():
     assert rows["b"]["errors"] == 0 and rows["b"]["raw_words"] == 3  # the raw rate loses the bracketed words
     result = rates(rows)
     assert result["normalization"] == NORMALIZATION and result["wer"] == 0 and result["wer_raw"] > 0
+
+
+def test_batches_follow_aula(tmp_path):
+    from aula_voice import aula_text
+    from aula_voice.evaluate.systems import KokoroLabels, pause_after
+
+    assert [pause_after(p) for p in ("ab.", "ab, ", "ab", "ab?")] == [0.25, 0.1, 0.0, 0.25]
+    cache = tmp_path / "labels.json"
+    batches = [{"phonemes": "ab.", "ids": [1, 2, 4]}]
+    cache.write_text(json.dumps({"aula": aula_text.AULA_COMMIT, "cues": {"c1": batches}}))
+    labels = KokoroLabels(tmp_path, cache)
+    assert labels.batches({"id": "c1", "text": "x"}) == batches  # from the cache: no Node call
+    labels.save()
+    assert json.loads(cache.read_text())["cues"] == {"c1": batches}
+    # Another aula pin: the cache is not used.
+    cache.write_text(json.dumps({"aula": "other", "cues": {"c1": batches}}))
+    assert KokoroLabels(tmp_path, cache).cache == {}

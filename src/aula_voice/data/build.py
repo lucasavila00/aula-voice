@@ -13,7 +13,9 @@ smaller `hours` gives a prefix of a larger one, and a later call with more hours
 For each text of a shard, in order:
 1. refuse it if it is a repeat of a text before it in the list, or too close to the test set
    (the cues of aula's `projects/`);
-2. phonemize it as aula does, and tokenize it with Kokoro's table (at most 510 tokens);
+2. get its Kokoro token ids from aula's own text code (`aula tokens` at the pinned aula commit,
+   aula_text.py; one Node process for the shard); refuse it if aula would speak it in more than
+   one Kokoro run (above 510 tokens);
 3. run Kokoro: the audio and each token's duration; refuse clips outside 1-15 s;
 4. screen it with Whisper: refuse it above 15% word error rate, after the fixed comparison of
    screen.py (one error is allowed in a text of fewer than 7 words);
@@ -62,7 +64,7 @@ from pathlib import Path
 import numpy as np
 
 from ..config import Config
-from ..text import phonemize, tokenize
+from .. import aula_text
 from . import pins
 from .screen import MAX_WER, NORMALIZATION, SHORT_WORDS, refused
 from .testset import TestSet, normalize
@@ -167,6 +169,7 @@ def settings(min_seconds: float, max_seconds: float, shard_size: int) -> dict:
         },
         "whisper": {"repo": pins.WHISPER_REPO, "revision": pins.WHISPER_REVISION},
         "audio": AUDIO,
+        "text": {"aula": aula_text.AULA_COMMIT},
     }
 
 
@@ -174,11 +177,22 @@ class Tools:
     """Kokoro, Whisper and the pitch tracker, loaded on first use: a call to `ensure` that finds
     every shard done loads none of them and needs no GPU."""
 
-    def __init__(self, kokoro_dir: Path, device: str = "cuda", workers: int | None = None, batch: int = 32):
-        self.kokoro_dir, self.device, self.batch = kokoro_dir, device, batch
+    def __init__(
+        self,
+        kokoro_dir: Path,
+        device: str = "cuda",
+        workers: int | None = None,
+        batch: int = 32,
+        text_dir: Path = aula_text.DEFAULT_ROOT,
+    ):
+        self.kokoro_dir, self.device, self.batch, self.text_dir = kokoro_dir, device, batch, text_dir
         self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
         self._kokoro = self._whisper = self._pool = None
         self.gpu = None
+
+    def tokens(self, texts: list[str]) -> list[list[dict]]:
+        """aula's Kokoro batches of each text (aula_text.py)."""
+        return aula_text.token_batches(texts, aula_text.checkout(self.text_dir))
 
     def speak(self, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray]:
         if self._kokoro is None:
@@ -267,7 +281,6 @@ def make_shard(
                 item[4].cancel()
         waiting.clear()
 
-    pending = []
     for row in rows:
         record = {"id": row["id"], "source": row.get("source"), "text": row["text"], "kept": False, "seconds": 0.0}
         records.append(record)
@@ -279,11 +292,19 @@ def make_shard(
         why = testset.match(row["text"])
         if why:
             record["reason"] = "test set: " + why
+    speakable = [(row, record) for row, record in zip(rows, records) if "reason" not in record]
+    t = time.time()
+    batches = tools.tokens([row["text"] for row, _ in speakable])
+    stats["tokens_s"] += time.time() - t
+
+    pending = []
+    for (row, record), runs in zip(speakable, batches):
+        if len(runs) != 1:
+            record["reason"] = f"kokoro runs: {len(runs)}"
             continue
-        phonemes = phonemize(row["text"])
-        ids = tokenize(phonemes)
-        if not ids or len(ids) > 510:
-            record["reason"] = f"tokens: {len(ids)}"
+        phonemes, ids = runs[0]["phonemes"], runs[0]["ids"]
+        if not ids:
+            record["reason"] = "tokens: 0"
             continue
         speed = speed_of(row)
         t = time.time()
@@ -398,6 +419,7 @@ def ensure(
     tools: Tools | None = None,
     testset: TestSet | None = None,
     log=print,
+    text_dir: Path = aula_text.DEFAULT_ROOT,
 ) -> dict:
     """Make sure `out` holds the first `hours` of kept clips of `texts`; return the manifest."""
     out = Path(out)
@@ -405,7 +427,7 @@ def ensure(
     testset = testset or TestSet.from_aula(Path(aula))
     made = settings(min_seconds, max_seconds, shard_size)
     own_tools = tools is None
-    tools = tools or Tools(Path(kokoro_dir), device, workers, batch)
+    tools = tools or Tools(Path(kokoro_dir), device, workers, batch, Path(text_dir))
     goal = hours * 3600
     shards, total, made_now = [], 0.0, 0
     try:

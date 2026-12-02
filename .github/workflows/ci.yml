@@ -38,3 +38,18 @@ jobs:
 
       - name: Test
         run: uv run --no-sync pytest -q -m "not network and not slow and not gpu"
+
+  js:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      # The pnpm workspace: the lock must match the package files.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --if-present build
+      - run: pnpm -r --if-present test

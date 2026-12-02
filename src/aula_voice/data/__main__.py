@@ -16,7 +16,6 @@ import numpy as np
 
 
 def verify(args):
-    from ..text import tokenize
     from .build import from_pcm, iter_clips, labels_sha256, sha256, to_pcm
 
     if args.device == "cuda":
@@ -30,7 +29,7 @@ def verify(args):
         if clips == args.count:
             break
         clips += 1
-        ids = tokenize(row["phonemes"])
+        ids = [int(i) for i in arrays["ids"][1:-1]]  # the stored ids, without the pads
         audio, frames = kokoro(ids, row["speed"])
         same_labels += labels_sha256([0, *ids, 0], 2 * frames) == row["labels_sha256"]
         same_audio += sha256(to_pcm(audio).tobytes()) == row["audio_sha256"]
@@ -58,6 +57,12 @@ def main():
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
     build.add_argument("--workers", type=int, help="processes for the pitch tracker (default: CPUs - 2)")
+    build.add_argument(
+        "--aula-text",
+        type=Path,
+        default=Path("data/aula-text"),
+        help="where aula's text code is installed at the pinned commit (made on first use; needs Node 24)",
+    )
     check = commands.add_parser("verify", help="make the first clips again and compare their hashes")
     check.add_argument("--out", type=Path, required=True)
     check.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
@@ -79,6 +84,7 @@ def main():
             args.max_seconds,
             args.workers,
             args.batch,
+            text_dir=args.aula_text,
         )
     else:
         verify(args)

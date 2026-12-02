@@ -24,10 +24,14 @@ def tokenize(phonemes: str) -> list[int]:
     return [VOCAB[p] for p in phonemes if p in VOCAB]
 
 
-# English text to Kokoro phonemes, as aula reads it at run time: a port of aula's
+# English text to Kokoro phonemes, near to how aula reads it at run time: a port of aula's
 # `packages/aula-narration/src/phonemize.ts` (`readNumbers` and `britishPhonemizer`). It follows
 # kokoro-onnx's `Tokenizer.phonemize(text, "en-gb")`: eSpeak NG with stress marks, the punctuation
 # kept in place, and only the phonemes in the table. Numbers are read whole first.
+#
+# The data pipeline does not use this port: it gets its token ids from aula's own code
+# (aula_text.py). The port's eSpeak NG build stresses some short words before a mark differently
+# (2% of the training texts, issue #15). Use it only for estimates and tests.
 
 _MARKS = ';:,!?¡¿—…"«»“”(){}[]'
 # A full stop is punctuation, but not a decimal point between digits.

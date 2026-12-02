@@ -163,6 +163,8 @@ def main():
     parser.add_argument("--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files")
     parser.add_argument("--tiny-voca", type=Path, default=os.environ.get("TINY_VOCA") and Path(os.environ["TINY_VOCA"]),
                         help="a clone of tiny-voca with its .venv and weights/phonemizer (its front end)")
+    parser.add_argument("--aula-text", type=Path, default=Path("data/aula-text"),
+                        help="where aula's text code is installed at the pinned commit (made on first use; needs Node 24)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="for Whisper")
     parser.add_argument("--listen-cues", type=int, default=12, help="cues in the blind test (0: no page)")
     parser.add_argument("--listen-systems", nargs="*", help="systems in the blind test (default: all)")
@@ -195,7 +197,9 @@ def main():
     cues = spread(all_cues, args.cues)
     print(f"test set: {len(cues)} of {len(all_cues)} cues", flush=True)
 
-    labels = KokoroLabels(args.kokoro, out / "cache" / "kokoro-labels.json")
+    labels = KokoroLabels(args.kokoro, out / "cache" / "kokoro-labels.json", args.aula_text)
+    if any(s.kind != "tiny-voca" for s in systems):
+        labels.prepare(cues)
     tiny = TinyVocaFrontend(args.tiny_voca, out / "cache" / "tiny-voca-frontend.json")
     if any(s.kind == "tiny-voca" for s in systems):
         tiny.prepare(cues)
