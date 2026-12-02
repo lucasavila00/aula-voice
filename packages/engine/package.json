@@ -9,13 +9,17 @@
     ".": "./src/engine.ts",
     "./engine.wasm": "./build/engine.wasm"
   },
-  "files": ["src", "build/engine.wasm"],
+  "files": [
+    "src",
+    "build/engine.wasm"
+  ],
   "scripts": {
     "build": "asc assembly/index.ts --config asconfig.json",
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
     "assemblyscript": "0.28.21",
+    "binaryen": "131.0.0-nightly.20260721",
     "onnxruntime-web": "1.31.1"
   }
 }
