@@ -10,7 +10,7 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 
 - **Audio:** 24 kHz, Kokoro's rate. The hop is 300 samples and the window is 1,200. One Kokoro duration frame (600 samples) is exactly two student frames, so Kokoro's durations are whole-number labels.
 - **Voice:** one, `bf_emma`. The voice input stays, so another Kokoro voice can be added later.
-- **Front end:** eSpeak NG `en-gb` through phonemizer.js, then Kokoro's token table. Stress marks and punctuation are tokens with durations.
+- **Front end:** Kokoro's own: misaki's British G2P with eSpeak NG `en-gb` for unknown words (in aula's engine, byte-equal to Python misaki 0.9.4), then Kokoro's token table. Stress marks and punctuation are tokens with durations.
 - **No noise input:** the same text gives the same audio.
 - **Size:** about 34 MB at fp32 and about 17 MB at fp16. aula ships fp16.
 - **Export:** one ONNX graph (opset 17) with tiny-voca's inputs and outputs: token ids, voice and speed in; `audio` and `durations` out. ONNX has no inverse STFT operator, so the graph does it as a transposed convolution with fixed weights, divided by the window sum.

@@ -27,14 +27,16 @@ pipeline's own rule.
 
 The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The list
 (aula at the pinned commit) has 14,659 texts, about 27.5 h, and SHA-256
-70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The length estimate uses eSpeak NG
-through the locked `espeakng-loader`, so another eSpeak NG version can change the clips.
+70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The length estimate uses the old eSpeak NG
+front end (`frozen_phonemes`) through the locked `espeakng-loader`: it is frozen, so that the list
+stays the same. Another eSpeak NG version can change the clips.
 """
 
 import argparse
 import json
 import random
 import re
+import threading
 import subprocess
 import sys
 from collections import Counter
@@ -44,7 +46,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from aula_voice.data.pins import fetch  # noqa: E402
 from aula_voice.data.testset import TestSet, chapter_cues, normalize  # noqa: E402
-from aula_voice.text import phonemize, tokenize  # noqa: E402
+from aula_voice.text import VOCAB, tokenize  # noqa: E402
 from text_templates import templates  # noqa: E402
 
 SEED = 3
@@ -95,6 +97,68 @@ LIBRITTS_SHARDS = [
     "data/train.clean.360/train.clean.360-00060-of-00062.parquet",
 ]
 
+# FROZEN: used only to pack the frozen text list; not a front end.
+#
+# The length estimate of the list counts the tokens of the old eSpeak NG front end (a port of
+# aula's old `phonemize.ts`, before misaki). The list and its SHA-256 come from these counts, so
+# they stay. The data pipeline and everything else take their tokens from aula (`aula tokens`).
+
+_MARKS = ';:,!?¡¿—…"«»“”(){}[]'
+# A full stop is punctuation, but not a decimal point between digits.
+_PUNCTUATION = re.compile(r"(?:\s*(?:[" + re.escape(_MARKS) + r"]|\.(?!\d)|(?<!\d)\.)+\s*)+")
+_CURRENCIES = {"$": ("dollar", "dollars"), "€": ("euro", "euros"), "£": ("pound", "pounds")}
+_AMOUNT = re.compile(r"([$€£])?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(\.\d+)?(\s+(?:thousand|million|billion|trillion)\b)?")
+
+
+def read_numbers(text: str) -> str:
+    """`text` with each number read as one: no thousands separators, and the currency after the
+    number ("$250,000" is "250000 dollars"), as eSpeak NG reads it."""
+
+    def replace(match: re.Match) -> str:
+        sign, whole, decimals, scale = match.group(1), match.group(2), match.group(3) or "", match.group(4) or ""
+        number = whole.replace(",", "") + decimals + scale
+        names = _CURRENCIES.get(sign) if sign else None
+        if not names:
+            return number
+        return f"{number} {names[0] if number == '1' else names[1]}"
+
+    return _AMOUNT.sub(replace, text)
+
+
+_espeak_lock = threading.Lock()
+_backend = None
+
+
+def _espeak(text: str) -> str:
+    """eSpeak NG `en-gb` phonemes of `text` (a piece with no punctuation), with stress marks."""
+    global _backend
+    with _espeak_lock:
+        if _backend is None:
+            import espeakng_loader
+            from phonemizer.backend import EspeakBackend
+            from phonemizer.backend.espeak.wrapper import EspeakWrapper
+
+            EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
+            EspeakWrapper.set_library(espeakng_loader.get_library_path())
+            _backend = EspeakBackend("en-gb", with_stress=True, preserve_punctuation=False)
+        return " ".join(_backend.phonemize([text], strip=True)[0].split())
+
+
+def frozen_phonemes(text: str) -> str:
+    """The old eSpeak NG phonemes of `text`: only for the length estimate of the frozen list."""
+    pieces: list[str] = []
+    at = 0
+    trimmed = read_numbers(text.strip())
+    for match in _PUNCTUATION.finditer(trimmed):
+        if match.start() > at:
+            pieces.append(_espeak(trimmed[at : match.start()]))
+        pieces.append(match.group(0))
+        at = match.end()
+    if at < len(trimmed):
+        pieces.append(_espeak(trimmed[at:]))
+    return "".join(p for p in "".join(pieces) if p in VOCAB).strip()
+
+
 # Kokoro `bf_emma` at speed 1, on the CPU: seconds = A + tokens / B (tokens: Kokoro's ids of the
 # text, with stress marks, spaces and punctuation; no pads). Fitted by scripts/text_report.py --fit.
 A_SECONDS = 0.96
@@ -110,7 +174,7 @@ _seconds_cache: dict[str, float] = {}
 
 def seconds(text: str) -> float:
     if text not in _seconds_cache:
-        _seconds_cache[text] = estimate_seconds(len(tokenize(phonemize(text))))
+        _seconds_cache[text] = estimate_seconds(len(tokenize(frozen_phonemes(text))))
     return _seconds_cache[text]
 
 
