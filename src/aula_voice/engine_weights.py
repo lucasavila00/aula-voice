@@ -15,6 +15,7 @@ layouts are those of the engine's kernels:
     linear weights  [in, out]           (as the ONNX MatMul)
     convolutions    [kernel, in, out]   (a depthwise convolution: [kernel, channels])
     token tables    1.0 or 0.0 for each token id
+    vocoder tables  tiny-voca's constant DFT tables, as the graph has them (see `vocoder_tables`)
 
 `--noise-input` also writes a copy of tiny-voca's graph where the noise of the source (the graph's one
 RandomNormalLike) is a graph input `noise` [1, samples]. The engine and ONNX Runtime can then get the
@@ -82,6 +83,39 @@ def token_tables(model):
     return tables
 
 
+VOCODER_TABLES = ["vocoder.harmonic.cepstrum_real", "vocoder.harmonic.cepstrum_imag", "vocoder.noise.cepstrum_real",
+                  "vocoder.noise.cepstrum_imag", "vocoder.harmonic.frame_real", "vocoder.harmonic.frame_imag",
+                  "vocoder.noise.frame_real", "vocoder.noise.frame_imag"]
+
+
+def vocoder_tables(model):
+    """tiny-voca's constant DFT tables. The exporter computed them in PyTorch, so no formula gives the
+    same bits. The engine's parity build needs the same bits to give the same audio as ONNX Runtime.
+        cepstrum_*  [taps, bins]   the MatMuls from the cepstrum to the log magnitude and the phase
+        frame_*     [bins, size]   the Convs that take the windowed DFT of the source
+    The ConvTranspose tables (the inverse DFT) are the frame tables times 1 / size (2 / size inside),
+    and the envelope is the window squared. This function checks that, so the engine makes them."""
+    graph = model.graph
+    constants = {n.output[0]: numpy_helper.to_array(n.attribute[0].t) for n in graph.node
+                 if n.op_type == "Constant" and n.attribute[0].name == "value"}
+    matmuls = [constants[n.input[1]] for n in graph.node if n.op_type == "MatMul" and n.input[1] in constants]
+    convs = [n for n in graph.node if n.op_type in ("Conv", "ConvTranspose") and n.input[1] in constants]
+    frames = [constants[n.input[1]][:, 0, :] for n in convs if n.op_type == "Conv"]
+    inverse = [constants[n.input[1]] for n in convs if n.op_type == "ConvTranspose"]
+    if len(matmuls) != 4 or len(frames) != 4 or len(inverse) != 4:
+        raise ValueError(f"not tiny-voca's vocoder: {len(matmuls)} MatMul and {len(convs)} Conv tables")
+    for real, imag, table, envelope in [(frames[0], frames[1], inverse[0], inverse[1]),
+                                        (frames[2], frames[3], inverse[2], inverse[3])]:
+        bins, size = real.shape
+        scale = np.full((bins, 1), 2 / size, np.float32)
+        scale[[0, -1]] = 1 / size
+        made = np.concatenate([real * scale, imag * scale])[:, None, :]
+        window = real[0]
+        if not (np.array_equal(table, made) and np.array_equal(envelope.ravel(), window * window)):
+            raise ValueError("the inverse DFT of tiny-voca's vocoder is not the frame tables, scaled")
+    return dict(zip(VOCODER_TABLES, [*matmuls, *frames]))
+
+
 def _stack(prefix, layers):
     names = []
     for b in range(layers):
@@ -113,7 +147,7 @@ def order(kind, head_blocks=8):
         return (["model.tokens.weight", "model.stress.weight", "model.voices.weight"] + _stack("model.encoder", 4)
                 + _predictor() + _frames(5)
                 + ["model.vocoder.harmonic.weight", "model.vocoder.harmonic.bias", "model.vocoder.noise.weight",
-                   "model.vocoder.noise.bias", "phone_tokens", "vowel_tokens"])
+                   "model.vocoder.noise.bias", "phone_tokens", "vowel_tokens", *VOCODER_TABLES])
     head = ["model.head.embed.weight", "model.head.embed.bias", "model.head.norm_in.weight", "model.head.norm_in.bias"]
     for b in range(head_blocks):
         p = f"model.head.blocks.{b}"
@@ -126,6 +160,8 @@ def order(kind, head_blocks=8):
 
 def _layout(name, value):
     """The engine's layout of a tensor: convolutions as [kernel, in, out] or [kernel, channels]."""
+    if name.startswith("vocoder."):
+        return value
     if value.ndim == 3:   # Conv1d weight [out, in / groups, kernel]
         if value.shape[1] == 1 and "depthwise" in name:
             return value[:, 0, :].T
@@ -146,6 +182,8 @@ def convert(source, target, fp16=False):
     model = onnx.load(str(source))
     kind = kind_of(model)
     params = {**parameters(model), **token_tables(model)}
+    if kind == "tiny-voca":
+        params.update(vocoder_tables(model))
     head_blocks = len({n.split(".")[3] for n in params if n.startswith("model.head.blocks.")})
     names = order(kind, head_blocks)
     missing = [n for n in names if n not in params]
