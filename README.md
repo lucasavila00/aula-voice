@@ -6,6 +6,7 @@ aula narrates its videos in the browser. Kokoro (82M parameters, about 330 MB) s
 
 - [The plan](https://github.com/lucasavila00/aula-voice/issues/1) (issue #1): the goal, the data, the compute, and the decisions. Each part of the work has its own open issue.
 - [Agents](./AGENTS.md): the rules for the agents that work here.
+- [Listen to the training runs](https://lucasavila00.github.io/aula-voice/): probe texts spoken by run 0, run 1 and Kokoro at each 10k steps, and the loss charts (made by `aula_voice.listen` from `listen/`).
 - The research and the decision: [aula#405](https://github.com/lucasavila00/aula/issues/405) and [aula#413](https://github.com/lucasavila00/aula/issues/413).
 
 ## Status
