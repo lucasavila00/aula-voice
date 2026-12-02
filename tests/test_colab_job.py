@@ -460,4 +460,4 @@ def test_rclone_on_the_vm_cannot_hang():
     """Each rclone call on the VM has a network timeout, and a growing log does not fail a copy."""
     job = cj.Job("j", "av-j", "L4", "main", remote="aula-drive:aula-voice", root=cj.DRIVE_ROOT, aula_ref=None)
     script = cj.task_script(job, task())
-    assert "rclone --timeout 2m --contimeout 30s --local-no-check-updated" in script
+    assert 'rclone "$@" --timeout 2m --contimeout 30s --local-no-check-updated' in script
