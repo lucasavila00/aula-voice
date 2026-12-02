@@ -9,7 +9,8 @@ The list is the same on each run: it comes only from pinned inputs and fixed see
 | aula-style prose | 40% | `texts/aula_style.txt` and `texts/headings.txt` (written for this repository by an LLM, Claude) and the text of aula's `docs/` and `examples/`, at the pinned aula commit | Apache-2.0 (this repository); aula is MIT |
 | LibriTTS-R transcripts | 30% | `mythicinfinity/libritts_r` at a pinned revision, some shards, only the text columns | CC BY 4.0 |
 | Common Voice sentences | 20% | the English `sentence-collector.txt` at a pinned commit, sentences joined into clips | CC0 |
-| Templates | 10% | `scripts/text_templates.py`, with a seed | Apache-2.0 (this repository) |
+| Narration in the style of aula's examples | 9% | `texts/aula_examples_style.txt` (written for this repository by an LLM, Claude): numbers, units, dates, versions, code and file names and math in words, inside sentences | Apache-2.0 (this repository) |
+| Templates | 1% | `scripts/text_templates.py`, with a seed: a few rare readings | Apache-2.0 (this repository) |
 
 The shares are of the estimated speech time, not of the clip count. A clip's length is estimated from
 its Kokoro token count (`estimate_seconds`, fitted on Kokoro `bf_emma` on the CPU). Each clip is
@@ -25,8 +26,8 @@ Texts too close to the cues of aula's `projects/` (the test set) are left out he
 pipeline's own rule.
 
 The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The list
-(aula at the pinned commit) has 14,848 texts, about 27.5 h, and SHA-256
-ee6cc9462341d7f0c0adeb87a2ed5611ffda8419a27d11e8faccd556b204d382. The length estimate uses eSpeak NG
+(aula at the pinned commit) has 14,659 texts, about 27.5 h, and SHA-256
+70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The length estimate uses eSpeak NG
 through the locked `espeakng-loader`, so another eSpeak NG version can change the clips.
 """
 
@@ -48,7 +49,15 @@ from text_templates import templates  # noqa: E402
 
 SEED = 3
 HOURS = 27.5
-SHARES = {"aula-style": 0.40, "libritts-r": 0.30, "common-voice": 0.20, "template": 0.10}
+# The examples-style narration took most of the template share: the Whisper screen refused many
+# template clips, and the narration has the same technical words inside real sentences.
+SHARES = {
+    "aula-style": 0.40,
+    "libritts-r": 0.30,
+    "common-voice": 0.20,
+    "aula-examples-style": 0.09,
+    "template": 0.01,
+}
 MIN_SECONDS = 2.5
 MAX_SECONDS = 14.0
 SPLIT_SHARE = 0.5
@@ -61,6 +70,7 @@ HEADING_COUNT = 700
 
 ROOT = Path(__file__).resolve().parent.parent
 PROSE = ROOT / "texts" / "aula_style.txt"
+EXAMPLES_STYLE = ROOT / "texts" / "aula_examples_style.txt"
 HEADINGS = ROOT / "texts" / "headings.txt"
 
 # aula: its docs and examples are the owner's own text (MIT). Its `projects/` are the test set.
@@ -137,8 +147,9 @@ def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SEC
 # --- aula-style prose -------------------------------------------------------------------------------
 
 
-def llm_prose(rng: random.Random) -> list[str]:
-    """`texts/aula_style.txt`: one paragraph per line; `#` lines are batch names. A paragraph is one
+def llm_prose(rng: random.Random, path: Path = PROSE) -> list[str]:
+    """`texts/aula_style.txt` or `texts/aula_examples_style.txt`: one paragraph per line; `#` lines
+    are batch (or chapter) names. A paragraph is one
     clip if its length fits, else it is cut at sentences. Short paragraphs join the next one.
 
     aula's paragraph cues are mostly 10-16 s, so at `LONG_SHARE` of the lines a long clip starts: that
@@ -146,7 +157,7 @@ def llm_prose(rng: random.Random) -> list[str]:
     `LONG_TARGET`. Of the other paragraphs with more than one sentence, `SPLIT_SHARE` are cut into
     short clips, so the clips are of many lengths."""
     batches: list[list[str]] = [[]]
-    for line in PROSE.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if line.startswith("#"):
             batches.append([])
@@ -398,12 +409,15 @@ def main():
     sources = (
         ("libritts-r", lambda: libritts(cache, random.Random(SEED + 3))),
         ("common-voice", lambda: common_voice(cache, random.Random(SEED + 4))),
+        ("aula-examples-style", lambda: llm_prose(random.Random(SEED + 9), EXAMPLES_STYLE)),
         ("template", lambda: templates(random.Random(SEED + 5))),
     )
     for source, make in sources:
         clips = make()
         if source == "libritts-r":
             random.Random(SEED + 6).shuffle(clips)
+        if source == "aula-examples-style":
+            random.Random(SEED + 10).shuffle(clips)
         kept, total = take(clips, SHARES[source] * goal, seen, testset, refused, source)
         totals[source] = total
         rows += [(source, t, 1.0) for t in kept]
