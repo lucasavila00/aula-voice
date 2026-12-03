@@ -17,7 +17,9 @@ ids, durations and byte-equal audio, also equal in `full-rmvpe` and `full-011-ko
 
 The numbers of a row, for one checkpoint, in float32 and eval mode:
 - mel and stft, as train.py's validation, on Kokoro's durations, with the labels of the run's own set
-  (runs 1 and 3: full; run 2: full-rmvpe; run 4: full-011-kokoro-f0; run 5: the phonevoice set).
+  (runs 1 and 3: full; run 2: full-rmvpe; run 4: full-011-kokoro-f0; run 5: the phonevoice set;
+  dur-smoke: full-012-kokoro-f0-phonevoice-durfix, the phonevoice set with corrected durations, issue
+  #81: the same frames, so the same audio frames are compared).
   teacher_*: the acoustic stack gets the labels; predicted_*: it gets the model's own prosody, but the
   head still gets the labels (as in train.py); free_*: the stack and the head both get the model's own
   prosody, as Student.synthesize (no labels at all).
@@ -53,7 +55,9 @@ MIN_FRAMES = 3
 PHONEVOICE = "full-011-kokoro-f0-phonevoice"
 KOKORO_F0 = "full-011-kokoro-f0"
 SETS = ("full", "full-rmvpe", KOKORO_F0, PHONEVOICE)
-OWN_SET = {"run1": "full", "run2": "full-rmvpe", "run3": "full", "run4": KOKORO_F0, "run5": PHONEVOICE}
+DURFIX = "full-012-kokoro-f0-phonevoice-durfix"
+OWN_SET = {"run1": "full", "run2": "full-rmvpe", "run3": "full", "run4": KOKORO_F0, "run5": PHONEVOICE,
+           "dur-smoke": DURFIX}
 MOVEMENT = ("glide", "smooth_glide", "jitter", "glide_median", "jitter_median")
 KEYS = ("teacher_mel", "predicted_mel", "free_mel", "teacher_stft", "predicted_stft", "free_stft", "length_ratio",
         "pitch_error_cents", "voicing_accuracy", "voicing_accuracy_raw", *MOVEMENT, *(f"{k}_f0" for k in MOVEMENT))
@@ -83,8 +87,10 @@ def raw(clips, i):
             np.asarray(a["audio"][slice(*row["audio"])]), np.asarray(a["prosody"][slice(*row["frames"])], np.float32))
 
 
-def shared_clips(sets):
-    """({set: Clips}, {set: {clip id: index}}, [shared clip ids in the order of `full`])."""
+def shared_clips(sets, extra=()):
+    """({set: Clips}, {set: {clip id: index}}, [shared clip ids in the order of `full`]). `extra`: more
+    sets to open, such as a set with corrected durations (issue #81); they do not change the shared
+    clips, but each shared clip must be in them with the same text, ids and audio."""
     from aula_voice.config import Config
     from aula_voice.dataset import Clips
 
@@ -110,6 +116,15 @@ def shared_clips(sets):
                 break
         if same:
             shared.append(clip_id)
+    for name in extra:
+        opened[name] = Clips(sets / name, "validation", Config(voiced_vowels=False, duration_labels="own-sound"),
+                             preload=False, pitch_labels="kokoro")
+        index[name] = {r["id"]: i for i, r in enumerate(opened[name].rows)}
+        for clip_id in shared:
+            t, i2, d2, a2, _ = raw(opened[name], index[name][clip_id])
+            text, ids, durations, audio, _ = raw(opened["full"], index["full"][clip_id])
+            if t != text or not np.array_equal(i2, ids) or a2.tobytes() != audio.tobytes() or d2.sum() != durations.sum():
+                raise ValueError(f"{name}: clip {clip_id} is not the clip of the shared set")
     return opened, index, shared
 
 
@@ -210,7 +225,7 @@ def main(argv=None):
             if args.force or int(p.stem.split("-")[-1]) not in rows]
     if not todo:
         return
-    opened, index, shared = shared_clips(args.sets)
+    opened, index, shared = shared_clips(args.sets, [OWN_SET[args.run]] if OWN_SET[args.run] not in SETS else [])
     digest = hashlib.sha256(json.dumps(shared).encode()).hexdigest()[:16]
     print(f"shared set: {len(shared)} clips ({digest})", file=sys.stderr)
     for path in todo:
