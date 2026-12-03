@@ -54,7 +54,7 @@ def diphones(phonemes: str) -> list[str]:
 
 def tokens_of(texts: list[str]) -> list[tuple[str, int]]:
     """For each text, its phonemes and its token count, from aula's own text code (`aula tokens`)."""
-    batches = aula_text.token_batches(texts, aula_text.checkout())
+    batches = aula_text.token_batches(texts)
     return [(" ".join(b["phonemes"] for b in bs), sum(len(b["ids"]) for b in bs)) for bs in batches]
 
 
@@ -75,7 +75,7 @@ def fit(rows, cues, count, kokoro_dir):
     sample = random.Random(0).sample(rows, count)
     points = []
     texts = [r["text"] for r in sample] + cues
-    for batches in aula_text.token_batches(texts, aula_text.checkout()):
+    for batches in aula_text.token_batches(texts):
         if len(batches) != 1:
             continue
         ids = batches[0]["ids"]

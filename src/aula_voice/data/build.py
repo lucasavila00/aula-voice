@@ -13,7 +13,7 @@ smaller `hours` gives a prefix of a larger one, and a later call with more hours
 For each text of a shard, in order:
 1. refuse it if it is a repeat of a text before it in the list, or too close to the test set
    (the cues of aula's `projects/`);
-2. get its Kokoro token ids from aula's own text code (`aula tokens` at the pinned aula commit,
+2. get its Kokoro token ids from aula's own text code (`aula tokens` of the pinned npm package,
    aula_text.py; one Node process for the shard); refuse it if aula would speak it in more than
    one Kokoro run (above 510 tokens);
 3. run Kokoro: the audio and each token's duration; refuse clips outside 1-15 s;
@@ -192,7 +192,7 @@ def settings(min_seconds: float, max_seconds: float, shard_size: int, pitch_trac
         },
         "whisper": {"repo": pins.WHISPER_REPO, "revision": pins.WHISPER_REVISION},
         "audio": AUDIO,
-        "text": {"aula": aula_text.AULA_COMMIT},
+        "text": {"aula": aula_text.PIN},
         **({"pitch": pitch} if pitch else {}),
     }
 
@@ -207,11 +207,10 @@ class Tools:
         device: str = "cuda",
         workers: int | None = None,
         batch: int = 32,
-        text_dir: Path = aula_text.DEFAULT_ROOT,
         pitch_tracker: str = "pyin",
         rmvpe_dir: Path = Path("data/rmvpe"),
     ):
-        self.kokoro_dir, self.device, self.batch, self.text_dir = kokoro_dir, device, batch, text_dir
+        self.kokoro_dir, self.device, self.batch = kokoro_dir, device, batch
         self.pitch_tracker, self.rmvpe_dir = pitch_tracker, rmvpe_dir
         self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
         self._kokoro = self._whisper = self._pool = self._rmvpe = None
@@ -219,7 +218,7 @@ class Tools:
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
         """aula's Kokoro batches of each text (aula_text.py)."""
-        return aula_text.token_batches(texts, aula_text.checkout(self.text_dir))
+        return aula_text.token_batches(texts)
 
     def speak(self, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray]:
         if self._kokoro is None:
@@ -462,7 +461,6 @@ def ensure(
     tools: Tools | None = None,
     testset: TestSet | None = None,
     log=print,
-    text_dir: Path = aula_text.DEFAULT_ROOT,
     pitch_tracker: str = "pyin",
     rmvpe_dir: Path = Path("data/rmvpe"),
 ) -> dict:
@@ -472,7 +470,7 @@ def ensure(
     testset = testset or TestSet.from_aula(Path(aula))
     made = settings(min_seconds, max_seconds, shard_size, pitch_tracker)
     own_tools = tools is None
-    tools = tools or Tools(Path(kokoro_dir), device, workers, batch, Path(text_dir), pitch_tracker, Path(rmvpe_dir))
+    tools = tools or Tools(Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir))
     goal = hours * 3600
     shards, total, made_now = [], 0.0, 0
     try:

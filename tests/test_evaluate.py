@@ -153,7 +153,7 @@ def test_batches_follow_aula(tmp_path):
     assert [pause_after(p) for p in ("ab.", "ab, ", "ab", "ab?")] == [0.25, 0.1, 0.0, 0.25]
     cache = tmp_path / "labels.json"
     batches = [{"phonemes": "ab.", "ids": [1, 2, 4]}]
-    cache.write_text(json.dumps({"aula": aula_text.AULA_COMMIT, "cues": {"c1": batches}}))
+    cache.write_text(json.dumps({"aula": aula_text.PIN, "cues": {"c1": batches}}))
     labels = KokoroLabels(tmp_path, cache)
     assert labels.batches({"id": "c1", "text": "x"}) == batches  # from the cache: no Node call
     labels.save()

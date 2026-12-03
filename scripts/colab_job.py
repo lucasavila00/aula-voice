@@ -50,8 +50,10 @@ Rules (the owner's):
 - The rclone config holds a Google token. It goes to the VM over `colab ssh` stdin, with mode 600,
   and `stop` deletes it. The script never prints it.
 
-CUDA: the lock has torch and onnxruntime-gpu for CUDA 13 (driver 580 or newer; Colab's L4 has
-580.82). `--cuda 12` (or `auto` on an older driver) installs CUDA 12 builds over the lock.
+CUDA: uv.lock has torch and onnxruntime-gpu for CUDA 13 in the group `gpu` (driver 580 or newer;
+Colab's L4 has 580.82), and for CUDA 12 in the group `gpu-cu12`. `--cuda 12` (or `auto` on an older
+driver) installs `gpu-cu12`. aula's text code is the npm package of package.json and
+pnpm-lock.yaml (`pnpm install --frozen-lockfile`).
 """
 
 from __future__ import annotations
@@ -82,7 +84,7 @@ REMOTE = "aula-drive:aula-voice"
 RCLONE_CONF = Path.home() / ".config" / "rclone" / "rclone.conf"
 RCLONE_VERSION = "v1.76.0"
 RCLONE_SHA256 = "b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"  # linux-amd64.zip
-# Node for aula's text code (aula_text.py), when the VM has no Node 24.
+# Node for aula's text code (aula_text.py), when the VM has no Node 24. Its corepack runs pnpm.
 NODE_VERSION = "v24.18.0"
 NODE_SHA256 = "55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742"  # linux-x64.tar.xz
 VM_REPO = "/content/aula-voice"
@@ -96,8 +98,6 @@ DRIVE_WARN_GB = 40.0
 DRIVE_LIMIT_GB = 50.0
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 CUDA13_MIN_DRIVER = 580
-CUDA12_TORCH_INDEX = "https://download.pytorch.org/whl/cu128"
-CUDA12_ORT = "onnxruntime-gpu[cuda,cudnn]>=1.22,<1.24"
 AUTH_ERRORS = re.compile(r"invalid_grant|oauth2|token.*expired|unauthorized|401|403", re.I)
 
 
@@ -398,17 +398,9 @@ def setup_script(job: Job) -> str:
         '  BUILD="$CUDA_MODE"',
         "fi",
         'echo "build $BUILD"',
-        'if [ "$BUILD" = cpu ]; then',
-        "  uv sync -q --frozen --python 3.12 --no-default-groups --group cpu --group dev",
-        "else",
-        "  uv sync -q --frozen --python 3.12 --no-default-groups --group gpu --group dev",
-        "fi",
-        'if [ "$BUILD" = 12 ]; then',
-        "  TORCH=$(uv run --no-sync python -c 'import torch; print(torch.__version__.split(\"+\")[0])')",
-        f'  uv pip install -q --reinstall-package torch "torch==$TORCH" --index-url {CUDA12_TORCH_INDEX} '
-        "--extra-index-url https://pypi.org/simple",
-        f"  uv pip install -q --reinstall-package onnxruntime-gpu {q(CUDA12_ORT)}",
-        "fi",
+        'case "$BUILD" in cpu) GROUP=cpu ;; 12) GROUP=gpu-cu12 ;; *) GROUP=gpu ;; esac',
+        'uv sync -q --frozen --python 3.12 --no-default-groups --group "$GROUP" --group dev',
+        "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --silent --frozen-lockfile",
         "uv run --no-sync python -c 'import torch, onnxruntime as o; "
         'print("torch", torch.__version__, "cuda", torch.cuda.is_available(), "ort", o.__version__, o.get_available_providers())\'',
     ]

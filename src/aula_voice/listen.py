@@ -18,7 +18,7 @@ audio in git: the checkpoints on Drive will be deleted):
 `pull` adds what is new, on the CPU, under `nice`. A file that is there is not made
 again (to change a probe text, delete the audio of that probe).
 1. Gets the token ids of each probe from aula's own text code (`aula tokens`
-   at the pinned commit, aula_voice.aula_text), and speaks each probe with
+   of the pinned npm package, aula_voice.aula_text), and speaks each probe with
    Kokoro bf_emma, as aula calls it.
 2. For each run 1 milestone (every 10k steps) on Google Drive: downloads it,
    speaks the probes from the same token ids (voice 0, speed 1), deletes it.
@@ -388,7 +388,7 @@ def render_kokoro_and_run1(audio, cache, root, probes):
     from .model import Student
 
     cues = [{"id": p["id"], "text": p["text"]} for p in probes]
-    labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json", root / "data/aula-text")
+    labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json")
     labels.prepare(cues)
     config = Config()
     for cue in cues:

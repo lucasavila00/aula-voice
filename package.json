@@ -4,5 +4,8 @@
   "scripts": {
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test"
+  },
+  "dependencies": {
+    "@beff/aula-cli": "0.1.0"
   }
 }

@@ -70,12 +70,6 @@ def main():
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
     build.add_argument("--workers", type=int, help="processes for the pitch tracker (default: CPUs - 2)")
-    build.add_argument(
-        "--aula-text",
-        type=Path,
-        default=Path("data/aula-text"),
-        help="where aula's text code is installed at the pinned commit (made on first use; needs Node 24)",
-    )
     add_tracker(build)
     again = commands.add_parser("relabel", help="copy a finished set with labels from another pitch tracker")
     again.add_argument("--set", type=Path, required=True, help="the finished set (it must have manifest.json)")
@@ -116,7 +110,6 @@ def main():
             args.max_seconds,
             args.workers,
             args.batch,
-            text_dir=args.aula_text,
             pitch_tracker=args.pitch_tracker,
             rmvpe_dir=args.rmvpe,
         )

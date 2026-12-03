@@ -10,7 +10,7 @@ A system is given as `NAME=KIND[:PATH][:voice=N]`, or only `KIND`:
   graph also has a `given_durations` input (the speed-check export), it gets Kokoro's durations.
 
 Each system is called as aula calls it: Kokoro and the student get the token ids of aula's own text
-code (`aula tokens` at the pinned aula commit, aula_voice.aula_text): one call per batch of the cue,
+code (`aula tokens` of the pinned npm package, aula_voice.aula_text): one call per batch of the cue,
 with aula's cut above 510 tokens (`splitPhonemes`). The silence at both ends of each batch is cut
 (aula's `trimSpan`), and the pause that the last mark of a batch calls for follows it (aula's
 `pauseAfter`). tiny-voca gets one call per sentence, joined as aula joins them.
@@ -137,14 +137,13 @@ def session(path: Path):
 class KokoroLabels:
     """Kokoro's phonemes, token ids (no pads) and durations (Kokoro frames, with pads) for each
     batch of a cue, as aula makes them (`aula tokens`). The durations are made only when they are
-    asked for (they need a Kokoro run). The cache holds the aula commit: another pin empties it."""
+    asked for (they need a Kokoro run). The cache holds the aula pin: another pin empties it."""
 
-    def __init__(self, kokoro_dir: Path, cache: Path, text_dir: Path = aula_text.DEFAULT_ROOT):
+    def __init__(self, kokoro_dir: Path, cache: Path):
         self.kokoro_dir = kokoro_dir
         self.cache_path = cache
-        self.text_dir = text_dir
         saved = json.loads(cache.read_text()) if cache.exists() else {}
-        self.cache = saved.get("cues", {}) if saved.get("aula") == aula_text.AULA_COMMIT else {}
+        self.cache = saved.get("cues", {}) if saved.get("aula") == aula_text.PIN else {}
         self._kokoro = None
 
     def prepare(self, cues: list[dict]):
@@ -152,7 +151,7 @@ class KokoroLabels:
         missing = [c for c in cues if c["id"] not in self.cache]
         if not missing:
             return
-        found = aula_text.token_batches([c["text"] for c in missing], aula_text.checkout(self.text_dir))
+        found = aula_text.token_batches([c["text"] for c in missing])
         for cue, batches in zip(missing, found):
             if not batches:
                 raise ValueError(f"cue {cue['id']} has no phonemes")
@@ -179,7 +178,7 @@ class KokoroLabels:
         return [b["durations"] for b in batches]
 
     def save(self):
-        write_atomic(self.cache_path, json.dumps({"aula": aula_text.AULA_COMMIT, "cues": self.cache}, ensure_ascii=False))
+        write_atomic(self.cache_path, json.dumps({"aula": aula_text.PIN, "cues": self.cache}, ensure_ascii=False))
 
 
 class TinyVocaFrontend:
@@ -276,7 +275,7 @@ def synthesize(system: System, cues: list[dict], folder: Path, labels: KokoroLab
     index_path = folder / "index.json"
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     # tiny-voca has its own front end: aula's pin does not change its audio.
-    text = aula_text.AULA_COMMIT if system.kind != "tiny-voca" else None
+    text = aula_text.PIN if system.kind != "tiny-voca" else None
     if index.get("model_sha256") != model_sha or index.get("spec") != system.spec or index.get("aula") != text:
         index = {"spec": system.spec, "model_sha256": model_sha, "model_bytes": synthesizer.path.stat().st_size,
                  "aula": text, "cues": {}}

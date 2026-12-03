@@ -5,7 +5,7 @@ Run 0 trains tiny-voca unchanged (see issue #1, step 3). It uses its own hop (25
 from our data it takes only the audio and the text of each kept clip. Kokoro's token ids and
 durations, and our prosody at hop 300, are not used.
 
-    uv run python scripts/run0_inputs.py --set $AULA_ROOT/data/full --out $AULA_ROOT/run0/inputs
+    uv run --frozen python scripts/run0_inputs.py --set $AULA_ROOT/data/full --out $AULA_ROOT/run0/inputs
 
 writes in `--out`:
     <split>-NNNNN.parquet  train, validation and test: `id`, `text`, `voice_id` (bf_emma),
@@ -51,8 +51,8 @@ from aula_voice.data.testset import normalize  # noqa: E402
 SPEAKER = "bf_emma"
 TEACHER = "Kokoro-82M v1.0 (onnx-community/Kokoro-82M-v1.0-ONNX-timestamped), voice bf_emma"
 SPLITS = ("train", "validation", "test")
-# tiny-voca at the commit that run 0 trains, its phonemizer data, and dizione (the front end).
-TINY_VOCA_URL = "https://github.com/n4ze3m/tiny-voca.git"
+# tiny-voca at the commit that run 0 trains, and dizione (the front end): the group `run0` of
+# pyproject.toml pins them (uv.lock). Here: their commits for inputs.json, and the phonemizer data.
 TINY_VOCA_COMMIT = "789f433e70ec782006f86a43f4b91a4a986dde3b"
 TINY_VOCA_HF = "n4ze3m/tiny-voca"
 TINY_VOCA_HF_REVISION = "5fe06641d0afecb3c04bc9faca2cf64d9b2b1600"
@@ -60,7 +60,7 @@ TINY_VOCA_HF_REVISION = "5fe06641d0afecb3c04bc9faca2cf64d9b2b1600"
 # from the Hugging Face cache only, so `install` downloads it and points the cache's `main` at it.
 ALIGNER = "facebook/wav2vec2-lv-60-espeak-cv-ft"
 ALIGNER_REVISION = "ae45363bf3413b374fecd9dc8bc1df0e24c3b7f4"
-DIZIONE = "git+https://github.com/n4ze3m/dizione@8cd889e4de7be6bd1dd2e6891344a0729fa14dd4"
+DIZIONE = "8cd889e4de7be6bd1dd2e6891344a0729fa14dd4"
 # The settings of tiny-voca's README ("Training").
 TRAIN = {"steps": 104000, "gan-start": 8000, "gan-ratio": 0.7, "teacher-final": 0}
 
@@ -167,15 +167,16 @@ def run0_script(revision: str) -> str:
 # Variables (with their defaults):
 #   INPUTS  the folder of this script (the parquet files and config.json)
 #   WORK    $INPUTS/..          features/, annotations/, runs/, tiny-voca-weights/
-#   TINY_VOCA_DIR /content/tiny-voca   PY python3 (Colab's own Python: its torch fits the driver)
+#   REPO /content/aula-voice (this repository: `install` makes its .venv with the group run0 of uv.lock)
+#   PY $REPO/.venv/bin/python
 #   DEVICE cuda   STEPS {TRAIN["steps"]}   RUN run0   MAX_SECONDS 360000   JOBS $(nproc)
 # `prepare` runs one process per parquet file, JOBS at a time, and needs no GPU. `annotate` and `train` need a GPU.
 # `annotate` and `train` keep the absolute path of features/: do not move it after `prepare`.
 set -euo pipefail
 INPUTS=${{INPUTS:-$(cd "$(dirname "$0")" && pwd)}}
 WORK=${{WORK:-$(dirname "$INPUTS")}}
-TINY_VOCA_DIR=${{TINY_VOCA_DIR:-/content/tiny-voca}}
-PY=${{PY:-python3}}
+REPO=${{REPO:-/content/aula-voice}}
+PY=${{PY:-$REPO/.venv/bin/python}}
 DEVICE=${{DEVICE:-cuda}}
 STEPS=${{STEPS:-{TRAIN["steps"]}}}
 RUN=${{RUN:-run0}}
@@ -191,10 +192,7 @@ for STAGE in $STAGES; do
   echo "== run0: $STAGE $(date -u +%FT%TZ)"
   case $STAGE in
   install)
-    [ -d "$TINY_VOCA_DIR/.git" ] || git clone -q {TINY_VOCA_URL} "$TINY_VOCA_DIR"
-    git -C "$TINY_VOCA_DIR" checkout -q {TINY_VOCA_COMMIT}
-    "$PY" -m pip install -q "dizione @ {DIZIONE}"
-    "$PY" -m pip install -q -e "$TINY_VOCA_DIR[own,prepare,annotate]"
+    uv sync --frozen --project "$REPO" --no-default-groups --group run0
     "$PY" -c 'import sys; from huggingface_hub import snapshot_download as d; d(sys.argv[1], revision=sys.argv[2], allow_patterns=["phonemizer/*"], local_dir=sys.argv[3])' \\
       {TINY_VOCA_HF} {TINY_VOCA_HF_REVISION} "$WORK/tiny-voca-weights"
     "$PY" -c 'import sys, pathlib; from huggingface_hub import snapshot_download as d
