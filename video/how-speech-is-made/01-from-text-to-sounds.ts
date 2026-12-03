@@ -4,17 +4,18 @@ import { paragraph } from "./kit.ts";
 
 export default defineChapter({
   heading: "From text to sounds",
-  metaphor: "a stack of tracks on one time line, built one track at a time.",
+  metaphor: "a stack of rows on one time axis, built one row at a time.",
   rows: () => [
-    paragraph`The video asks how a small model makes speech, and shows the object that it follows: five rows of one sentence on one time axis, from the tokens to the wave.`({
-      sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
+    paragraph`The video asks how a small model makes speech. This model narrates aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
+      sources: ["how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
     }),
     say`How does a small model make speech?`,
     show`The stack of "main-plain" draws in from the left, five rows on one time axis, from top to bottom: the token strip, the pitch curve, the voicing bar, the energy curve and the wave, with no labels yet.``100%`,
-    say`Here is one sentence, in five rows. All five rows share one time line.`,
-    show`An arrow along the bottom of the stack, pointing right, is the time axis.``25%`,
+    say`This small model narrates aula videos. Here is one sentence that it makes, in five rows.`,
+    say`All five rows share one time axis.`,
+    show`An arrow along the bottom of the stack, pointing right, is the time axis. It has the label "time".``25%`,
 
-    paragraph`The text becomes tokens: the sounds of the words, with stress marks, spaces and punctuation, from Kokoro's token table, and a pad at each end.`({
+    paragraph`The text becomes tokens before the model starts. The front end of Kokoro makes them, from its token table: one token for each sound, mark or space, and a pad at each end.`({
       sources: [
         "how-speech-is-made/notes.md",
         "../docs/model.md",
@@ -24,31 +25,31 @@ export default defineChapter({
     }),
     say`Let us build it again, in order. First, the text.`,
     show`The five rows fade out, and the time axis stays. The sentence of the sample appears above the empty stack.``25%`,
-    say`The model turns the text into tokens. A token is one sound, or a mark such as a stress mark or a space.`,
-    show`The sentence fades into a strip of violet boxes, one for each token and all of the same width (schematic). Two boxes show their symbol. The label "tokens" appears at the left of the strip.``50%`,
-    say`Each token comes from a fixed table, Kokoro's token table. A pad token marks each end.`,
+    say`The text becomes tokens before the model starts. The front end of Kokoro, a larger model, makes them.`,
+    show`The sentence changes into sound symbols, then into a strip of violet boxes: one box for each token, all of the same width (schematic). Two boxes keep their symbol, ɛ and l. The label "tokens" appears at the left of the strip.``50%`,
+    say`There is one token for each sound, mark or space. A pad token marks each end.`,
     show`Two faint boxes fade in at the start and at the end of the strip. They are the pads.``25%`,
 
     paragraph`The model gives each token a length in frames. A frame is twelve and a half milliseconds, eighty in each second.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
     }),
-    say`Next, the model gives each token a length. Each length is a number of frames.`,
+    say`Now the model starts. It gives each token a length. Each length is a number of frames.`,
     show`The boxes stretch and shrink from the same width to their real lengths. The strip now fills the time axis, and the pad boxes keep their place at each end.``75%`,
     say`A frame is twelve and a half milliseconds. There are eighty frames in each second.`,
     show`A tick on the time axis marks the first second, with the label "1 s".``25%`,
 
-    paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them. The next chapters take these steps in this order.`({
+    paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
     }),
-    say`For each frame, the model makes three values. The first is pitch.`,
-    show`The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where no pitch is made.``75%`,
-    say`The second is voicing.`,
+    say`For each frame, the model makes three values. The first is pitch, how high the voice is.`,
+    show`The two symbols fade out. The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where no pitch is made.``75%`,
+    say`The second is voicing: a frame is voiced or not.`,
     show`The teal voicing bar draws in under the pitch curve, with the label "voicing".``75%`,
-    say`The third is energy.`,
+    say`The third is energy, how loud the frame is.`,
     show`The blue energy curve draws in under the voicing bar, with the label "energy".``75%`,
-    say`Last, a head turns these values into the wave.`,
-    show`The green wave draws in at the bottom of the stack, with the label "wave". The full stack is on screen again.``100%`,
-    say`The next chapters follow this chain in order. Durations, pitch, voicing, energy and the head. Then where the training comes from. Then how small and how steady the model is.`,
-    say`In each chapter, we change one part, and we see what moves.`,
+    say`Last, a head takes these three values and makes the wave.`,
+    show`A green box with the label "head" appears at the left of the bottom row. Three thin arrows, amber, teal and blue, run from the three curves into it, and the green wave draws out of it, with the label "wave". The full stack is on screen again.``100%`,
+    say`The next chapters take this chain one step at a time.`,
+    say`In each of the next four chapters, we change one part of one sample, and we see what moves.`,
   ],
 });
