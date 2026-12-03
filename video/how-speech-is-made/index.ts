@@ -20,12 +20,12 @@ export default defineProject({
 Recurring objects (the kit draws each one, from \`curves.json\`):
 - The token strip: a row of violet boxes, one for each token of the sentence, as wide as the length that the model gives it. A token is one sound, mark or space of the text, written in Kokoro's symbols. A box with a faint fill is a pad at the start or at the end. In chapter 1 the boxes start at equal width (schematic) and grow to their real lengths.
 - The time axis: left to right. All plots of one sample share it. A frame is 12.5 milliseconds.
-- The pitch curve: an amber line. Its height is the pitch on an axis in octaves (an octave is a double frequency). It has a gap where no pitch is made (the frame is not voiced).
+- The pitch curve: an amber line. Its height is the pitch on an axis in octaves (an octave is a double frequency). It is drawn only where the frame is voiced, so it has gaps (the model has a pitch value for every frame).
 - The voicing bar: a teal bar in each stretch of voiced frames.
 - The energy curve: a blue line. Its height is how loud each frame is.
 - The wave: a green outline, mirrored around a middle line. Its height is the peak of the wave in each frame.
 - An edit is drawn on the plain sample: the plain curve stays in grey, and the edited curve is on it in its own colour.
-- The head: one grey box (structure). The three curves go into it from the left, and the wave comes out on the right. Only chapter 6 draws the head. In that chapter a schematic sine and schematic pieces of wave show how the wave is built (they are not data; the chapter says so by their form: thin, dashed or faint).
+- The head: one grey box (structure). The three curves go into it from the left, and the wave comes out on the right. Chapter 1 shows the head as a labelled box; chapter 6 draws it inside. In chapter 6 a schematic sine and schematic pieces of wave show how the wave is built (they are not data; the chapter says so by their form: thin, dashed or faint).
 - The teacher: Kokoro's own pitch is an amber line. The pitch trackers' labels are red lines, because a label can be wrong.
 
 Colours: amber is pitch, teal is voicing, blue is energy, green is the wave (what the head makes), violet is tokens and their lengths, red is a teacher label that is wrong, grey is the plain sample and the structure, white is text.
