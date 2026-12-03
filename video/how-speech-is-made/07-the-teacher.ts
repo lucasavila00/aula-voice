@@ -32,9 +32,9 @@ export default defineChapter({
       ],
     }),
     say`Take the word got. Each token has a window of frames.`,
-    show`The brace, the arrow, the wave row, the two row names and the two small labels under the Kokoro box leave. The token strip stays and grows until five tokens fill the width: the tokens of the word got and the spaces around it, five violet boxes as wide as their windows. Each box has a letter of the word inside: a dot, g, o, t and a dot (a dot for each space). A letter stands for the sound because the engine cannot draw some Kokoro symbols (aula#551); revert to the real symbols when that is fixed. Texts on screen: 8.``40%`,
+    show`The brace, the arrow, the wave row, the two row names and the two small labels under the Kokoro box leave. The token strip stays and grows until five tokens fill the width: the tokens of the word got and the spaces around it, five violet boxes as wide as their windows. Each box has the symbol of its token inside, as the kit's token strip draws it: a dot for a space, ɡ, ɒ, t and a dot for a space. The symbols are real IPA text; until the aula fix of #551 is built into the project they show as empty boxes in previews. Texts on screen: 8.``40%`,
     say`But aula voice measured that Kokoro is one token late: each window holds the sound of the next token.`,
-    show`Each letter slides one box to the left, so each box now holds the letter of the next token. The first dot leaves at the left edge and the letter d enters at the right edge. Texts on screen: 8.``50%`,
+    show`Each symbol slides one box to the left, so each box now holds the symbol of the next token. The first dot leaves at the left edge and the symbol d enters at the right edge. Texts on screen: 8.``50%`,
 
     paragraph`In run 1 a pitch tracker, pYIN, measured a pitch curve on Kokoro's audio; against Kokoro's own pitch curve, pYIN has gaps and its last stretch ends before Kokoro's, and RMVPE, the tracker of run 2, jumps above it at its last frame and then stops; run 4 learns from Kokoro's own curve and uses no tracker.`({
       sources: [
