@@ -18,13 +18,15 @@ FOLDER is shown above the grid.
 On the page: a click on a button plays the file, and a second click stops it. Only one file plays at a time.
 The keys 1 to 9 play variant 1 to 9 of the row that played last. Space plays and pauses. Escape stops.
 
-Below the grid are the views of the last played file, or of the selected files (tick a box, or click a row or
-column name to select all of it). Each file gets a waveform and a spectrogram (30 Hz to 12 kHz, log axis, one
-fixed dB range for all files), with a pitch (F0) curve and a level (RMS) curve that you can turn on and off.
-With 2 files selected, a difference spectrogram shows B minus A in dB, and the keys A and B switch between
-them at the same time position. The views share one time axis from time 0: zoom with the wheel, and click or
-drag to play from a time. The browser computes the views (play_dsp.js) from the decoded audio. The page gets
-and decodes each file only when you play or select it, and only once.
+The player panel (aula_voice.panel) on the right half of the page shows the views of the last played file, or
+of the selected files (tick a box, or click a row or column name to select all of it). Each file gets a waveform
+and a spectrogram (30 Hz to 12 kHz, log axis, one fixed dB range for all files), with a pitch (F0) curve and a
+level (RMS) curve that you can turn on and off. With 2 files selected, a difference spectrogram shows B minus A
+in dB, and the keys A and B switch between them at the same time position. The views share one time axis from
+time 0 and always show the whole of the longest file. Click to play from a time. Drag a box on a spectrogram:
+the sound loops over its time span and plays only its band; Escape clears it. The browser computes the views
+(web/dsp.js) from the decoded audio. The page gets and decodes each file only when you play or select it, and
+only once.
 """
 
 import argparse
@@ -38,12 +40,12 @@ from functools import partial
 from pathlib import Path
 from urllib.parse import quote
 
+from aula_voice import panel
+
 EXTENSIONS = (".wav", ".mp3", ".flac", ".ogg")
 NOTES = ("README.md", "notes.txt")
 SEP = "--"
 SINGLE = ""  # the variant of a file at the top with no "--"
-# The scales of the views, for the text of the page. They must be the same as in play_dsp.js (a test checks it).
-DB_MIN, DB_MAX, F0_MIN, F0_MAX = -100, -20, 28, 600
 
 
 def natural(text):
@@ -128,10 +130,6 @@ def cell(folder, rel, n):
             f'aria-label="Play {e(name)}">&#9654;</button><small>{e(length)}</small></td>')
 
 
-def asset(name):
-    return (Path(__file__).parent / name).read_text()
-
-
 def page(folder, title=None):
     """The HTML page for folder."""
     folder = Path(folder)
@@ -152,73 +150,44 @@ def page(folder, title=None):
     title = title or folder.resolve().name
     legend = notes(folder)
     legend = f"<pre class=notes>{e(legend)}</pre>" if legend else ""
-    return f"""<!DOCTYPE html>
-<html lang=en><head><meta charset=utf-8><title>{e(title)}</title><link rel=icon href="data:,">
-<style>
-body {{ font-family: sans-serif; margin: 1em; }}
-h1 {{ font-size: 18px; margin: 0 0 4px; }}
-p.help {{ color: #666; font-size: 13px; margin: 2px 0 8px; max-width: 1100px; }}
-pre.notes {{ font-size: 13px; white-space: pre-wrap; max-width: 1000px; background: #f8f8f8; padding: 6px; margin: 0 0 8px; }}
-table {{ border-collapse: collapse; }}
-th, td {{ border: 1px solid #ddd; padding: 2px 6px; font-size: 12px; text-align: center; }}
-th {{ font-weight: normal; color: #555; }}
-th.item, th.variant {{ cursor: pointer; }}
-th.item {{ text-align: left; color: #000; background: #eef; white-space: nowrap; }}
-th.item:hover, th.variant:hover {{ background: #dde; }}
-th small, td small {{ color: #999; font-size: 10px; margin-left: 3px; }}
-td.selected {{ background: #e3f0ff; }}
-input.sel {{ margin: 0 2px 0 0; vertical-align: -2px; }}
-button {{ font-size: 12px; width: 26px; height: 22px; padding: 0; cursor: pointer;
-  border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }}
-button.on {{ background: #ffe9a8; border-color: #c80; }}
-button.loading {{ background: #eee; color: #999; }}
-button.bad {{ background: #fcc; }}
-tr.current th.item {{ color: #a50; }}
-#views {{ margin-top: 12px; }}
-#controls {{ font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }}
-#controls button {{ width: auto; padding: 0 6px; }}
-#readout {{ font: 12px monospace; min-height: 16px; margin: 4px 0; color: #036; }}
-.entry {{ margin-bottom: 6px; }}
-.entry .label {{ font-size: 12px; margin-bottom: 1px; }}
-.entry .label .at {{ font-family: monospace; color: #036; }}
-.entry .tag {{ background: #036; color: #fff; padding: 0 4px; border-radius: 3px; }}
-.box {{ position: relative; line-height: 0; }}
-.box canvas {{ display: block; }}
-.box canvas.over {{ position: absolute; left: 0; top: 0; cursor: crosshair; }}
-</style></head><body>
-<h1>{e(title)}</h1>
+    style = """
+body { font-family: sans-serif; }
+h1 { font-size: 18px; margin: 0 0 4px; }
+p.help { color: #666; font-size: 13px; margin: 2px 0 8px; }
+pre.notes { font-size: 13px; white-space: pre-wrap; background: #f8f8f8; padding: 6px; margin: 0 0 8px; }
+main table { border-collapse: collapse; }
+main th, main td { border: 1px solid #ddd; padding: 2px 6px; font-size: 12px; text-align: center; }
+main th { font-weight: normal; color: #555; }
+th.item, th.variant { cursor: pointer; }
+th.item { text-align: left; color: #000; background: #eef; white-space: nowrap; }
+th.item:hover, th.variant:hover { background: #dde; }
+th small, td small { color: #999; font-size: 10px; margin-left: 3px; }
+td.selected { background: #e3f0ff; }
+input.sel { margin: 0 2px 0 0; vertical-align: -2px; }
+main button { font-size: 12px; width: 26px; height: 22px; padding: 0; cursor: pointer;
+  border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }
+main button#clear { width: auto; padding: 0 6px; }
+button.on { background: #ffe9a8; border-color: #c80; }
+button.loading { background: #eee; color: #999; }
+button.bad { background: #fcc; }
+tr.current th.item { color: #a50; }
+"""
+    main = f"""<h1>{e(title)}</h1>
 <p class=help>{len(cells)} files, {len(items)} rows, {len(variants)} variants. Click &#9654; to play, click again to stop.
 Keys 1-9 play that variant of the last row you played. Space plays and pauses. Escape stops.
 Tick a box to select a file for the views, or click a row or column name to select the whole row or column.
-With 2 or more selected, A and B play the first and the second at the same time position.</p>
+With 2 or more selected, A and B play the first and the second at the same time position.
+<button id=clear>Clear selection</button></p>
 {legend}
 <table>
 <tr><th></th>{head}</tr>
 {chr(10).join(rows)}
-</table>
-<div id=views>
-<div id=controls>
-<label><input type=checkbox id=opt-f0> pitch (F0, cyan)</label>
-<label><input type=checkbox id=opt-level> level (RMS, orange)</label>
-<label><input type=checkbox id=opt-diff> difference B &minus; A</label>
-<label>zoom <input type=range id=zoom min=0 max=99 value=0></label>
-<span id=range></span>
-<button id=reset>Reset zoom</button>
-<button id=clear>Clear selection</button>
-</div>
-<p class=help>Each file: the waveform, then the spectrogram (30 Hz to 12 kHz on a log axis; color from
-{DB_MIN} to {DB_MAX} dB re full scale, the same for all files). Pitch: YIN, {F0_MIN} to {F0_MAX} Hz. All views
-share one time axis and start at time 0: the files are aligned at their start, not by their content. The difference
-is B &minus; A in dB at the same time and frequency (red: B is louder, blue: A is louder, grey: both quiet).
-Click or drag on a view to play from that time. Wheel: zoom; shift+wheel: move.</p>
-<div id=readout></div>
-<p id=empty class=help>Play a file or select files to see their views.</p>
-<div id=stack></div>
-</div>
-<script>{asset("play_dsp.js")}</script>
-<script>{asset("play_ui.js")}</script>
-</body></html>
-"""
+</table>"""
+    help_text = (panel.VIEWS_HELP + " All views share one time axis and start at time 0: the files are aligned at "
+                 "their start, not by their content. The difference is B &minus; A in dB at the same time and frequency "
+                 "(red: B is louder, blue: A is louder, grey: both quiet).")
+    aside = panel.panel("Play a file or select files to see their views.", help_text, diff=True)
+    return panel.page(title, style, main, aside, panel.asset("folder.js"))
 
 
 def write(folder, title=None):

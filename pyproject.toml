@@ -70,7 +70,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-aula_voice = ["*.json", "*.js", "evaluate/*.html"]
+aula_voice = ["*.json", "web/*.js", "web/*.css", "evaluate/*.html"]
 
 [tool.ruff]
 target-version = "py311"

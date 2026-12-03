@@ -1,5 +1,5 @@
-// The math of the play page (aula_voice.play): spectrogram (STFT), pitch (YIN) and level (RMS).
-// Plain JavaScript with no dependencies. The page inlines this file; tests/test_play_dsp.py runs it in Node.
+// The math of the player panel (web/panel.js): spectrogram (STFT), pitch (YIN) and level (RMS).
+// Plain JavaScript with no dependencies. The pages inline this file; tests/test_play_dsp.py runs it in Node.
 const DSP = (() => {
   const FMIN = 30, FMAX = 12000;        // the frequency axis of the spectrogram (log scale)
   const DB_MIN = -100, DB_MAX = -20;    // the color range of the spectrogram, in dB re full scale
@@ -147,7 +147,35 @@ const DSP = (() => {
   function freqToY(f) { return 1 - Math.log(f / FMIN) / Math.log(FMAX / FMIN); }
   function yToFreq(y) { return FMIN * Math.pow(FMAX / FMIN, 1 - y); }
 
-  return { FMIN, FMAX, DB_MIN, DB_MAX, F0_MIN, F0_MAX, F0_GATE, fft, stft, stftAt, rms, pitch, downsample,
-    seriesAt, freqToY, yToFreq };
+  // A box on the spectrogram: from two corners in pixels (x right, y down, in a view of W x H pixels that shows
+  // the times start to end) to { t0, t1, f0, f1 }: the time span in seconds and the band in Hz, each in order
+  // and inside the view.
+  function boxFromPixels(xa, ya, xb, yb, W, H, start, end) {
+    const cx = x => Math.max(0, Math.min(W, x)), cy = y => Math.max(0, Math.min(H, y));
+    const t = x => start + cx(x) / W * (end - start), f = y => yToFreq(cy(y) / H);
+    return { t0: Math.min(t(xa), t(xb)), t1: Math.max(t(xa), t(xb)), f0: Math.min(f(ya), f(yb)), f1: Math.max(f(ya), f(yb)) };
+  }
+
+  // The filters of a band f0 to f1 Hz: a list of paths in parallel (their outputs are mixed), each path a list
+  // of biquads in series. 'keep' plays only the band: high-pass at f0, then low-pass at f1. 'remove' cuts the
+  // band: a low-pass at f0 in one path and a high-pass at f1 in the other. A biquad falls by 12 dB/octave, so
+  // FILTER_ORDER of them in series fall by 36 dB/octave. A band edge at the edge of the axis (or above the
+  // Nyquist frequency) gets no filter, so a box of the full height has no filter: an empty list.
+  const FILTER_ORDER = 3, EDGE = 1.03;
+  function bandFilters(f0, f1, mode, sr) {
+    const low = f0 > FMIN * EDGE, high = f1 < Math.min(FMAX, sr / 2) / EDGE;
+    if (!low && !high) return [];
+    const chain = (type, frequency) => Array.from({ length: FILTER_ORDER }, () => ({ type, frequency }));
+    if (mode === 'remove') {
+      const paths = [];
+      if (low) paths.push(chain('lowpass', f0));
+      if (high) paths.push(chain('highpass', f1));
+      return paths;
+    }
+    return [[...(low ? chain('highpass', f0) : []), ...(high ? chain('lowpass', f1) : [])]];
+  }
+
+  return { FMIN, FMAX, DB_MIN, DB_MAX, F0_MIN, F0_MAX, F0_GATE, FILTER_ORDER, fft, stft, stftAt, rms, pitch,
+    downsample, seriesAt, freqToY, yToFreq, boxFromPixels, bandFilters };
 })();
 if (typeof module !== 'undefined') module.exports = DSP;

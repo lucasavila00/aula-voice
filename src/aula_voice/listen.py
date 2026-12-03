@@ -2,9 +2,10 @@
 
 One block for each probe text. In it, a table: the columns are the training
 steps (every 10k), the rows are the runs (RUNS) and Kokoro (the teacher). Each
-cell is a link to its audio file. One shared player of the page plays the cell
-that you click: the page gets an audio file only when you play it. Under the
-blocks, charts of the losses.
+cell is a link to its audio file. The player panel on the right half of the page
+(aula_voice.panel) plays the cell that you click and shows its spectrogram,
+waveform, pitch and level: the page gets an audio file only when you play it.
+Under the blocks, charts of the losses.
 
 The inputs of the page are in git, in `listen/` (an exception to the rule of no
 audio in git: the checkpoints on Drive will be deleted):
@@ -65,6 +66,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from aula_voice import panel
 
 # The rows of the page, in order: run -> label. To add a run, add one line here and put its audio in
 # listen/audio/<run>/step-XXXXXXXX/ and its chart rows in listen/metrics/<run>.jsonl. A run shows on the
@@ -167,8 +170,9 @@ def page(manifest, probes, losses="", pitch=None):
     """One block for each probe: a table with a column for each step and a row
     for each run (the same step is in the same column), and a last row for Kokoro.
     Each cell is a link to its audio file. The page has no <audio> element: the
-    small script (SCRIPT) plays the cells with one shared player, so the browser gets
-    and decodes only the file that you play. Without the script, a link opens the file."""
+    script (web/listen.js) plays the cell that you click in the player panel on the
+    right half (aula_voice.panel), and the panel shows its views. The browser gets and
+    decodes only the file that you play. Without the script, a link opens the file."""
     e = html.escape
     pitch = pitch or {}
     steps = sorted({s["step"] for run in manifest["runs"] for s in run["steps"]})
@@ -187,9 +191,8 @@ def page(manifest, probes, losses="", pitch=None):
             rows.append(f'<tr data-run={e(run["run"])}><th class=run title="{e(run["label"])}">{e(short)}</th>{cells}</tr>')
         teacher = cell(manifest["kokoro"].get(sentence), "Kokoro", f" colspan={max(len(steps), 1)}")
         rows.append(f'<tr data-run=kokoro><th class=run title="Kokoro (teacher)">Kokoro</th>{teacher}</tr>')
-        blocks.append(f"""<section>
-<h2><button class=play hidden aria-label=Play title="Play (loops the probe)">&#9654;</button>
-{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
+        blocks.append(f"""<section data-title="{e(f'probe {number}: {probe["text"]}')}">
+<h2>{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
 <p class=why>Why: {e(probe["why"])}{source}</p>
 <table>
 <tr>{head}</tr>
@@ -197,39 +200,35 @@ def page(manifest, probes, losses="", pitch=None):
 </table>
 {pitch.get(sentence, "")}</section>""")
     runs = "".join(f"<li>{e(run['label'])}</li>" for run in manifest["runs"])
-    return f"""<!DOCTYPE html>
-<html lang=en><head><meta charset=utf-8><title>aula-voice: listen</title>
-<style>
-body {{ font-family: sans-serif; margin: 1em; }}
-section {{ margin-bottom: 1.2em; }}
-h2 {{ font-size: 15px; margin: 0; }}
-p.why {{ color: #666; margin: 1px 0 3px; font-size: 13px; }}
-button.play {{ font-size: 11px; width: 22px; height: 20px; padding: 0; margin-right: 4px; vertical-align: 1px;
-  cursor: pointer; border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }}
-section.playing button.play {{ background: #ffe9a8; border-color: #c80; }}
-table {{ border-collapse: collapse; }}
-th, td {{ border: 1px solid #ddd; padding: 1px 2px; font-size: 11px; line-height: 14px; }}
-th {{ font-weight: normal; color: #555; }}
-th.run {{ text-align: left; background: #eef; white-space: nowrap; color: #000; }}
-td {{ text-align: center; min-width: 22px; }}
-td.cell a {{ color: #79a; text-decoration: none; }}
-.js td.cell {{ cursor: pointer; }}
-.js td.cell:hover {{ background: #f4f4ff; }}
-td.selected {{ background: #ffe9a8 !important; outline: 2px solid #c80; }}
-td.loading {{ background: #f0f0f0 !important; }}
-section.playing h2 {{ color: #a50; }}
-.charts {{ display: flex; flex-wrap: wrap; gap: 8px; }}
-figure {{ margin: 0; width: 330px; }}
-figcaption {{ font-size: 12px; color: #333; }}
-.pitch {{ margin-top: 6px; }}
-.shared p {{ font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }}
-.pitch p {{ font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }}
-.pitch table td {{ min-width: 30px; }}
-.legend {{ font-size: 11px; color: #333; }}
-.legend span {{ margin-right: 10px; white-space: nowrap; }}
-.legend i {{ display: inline-block; width: 14px; height: 2px; vertical-align: 3px; margin-right: 3px; }}
-</style></head><body>
-<h1>aula-voice: listen to the training runs</h1>
+    style = """
+body { font-family: sans-serif; }
+section { margin-bottom: 1.2em; }
+h2 { font-size: 15px; margin: 0; }
+p.why { color: #666; margin: 1px 0 3px; font-size: 13px; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid #ddd; padding: 1px 2px; font-size: 11px; line-height: 14px; }
+th { font-weight: normal; color: #555; }
+th.run { text-align: left; background: #eef; white-space: nowrap; color: #000; }
+td { text-align: center; min-width: 22px; }
+td.cell a { color: #79a; text-decoration: none; }
+.js td.cell { cursor: pointer; }
+.js td.cell:hover { background: #f4f4ff; }
+td.selected { background: #ffe9a8 !important; outline: 2px solid #c80; }
+td.loading { background: #f0f0f0 !important; }
+section.playing h2 { color: #a50; }
+.charts { display: flex; flex-wrap: wrap; gap: 8px; }
+figure { margin: 0; width: 330px; }
+figcaption { font-size: 12px; color: #333; }
+.pitch { margin-top: 6px; }
+.shared p { font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }
+.pitch p { font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }
+.pitch table td { min-width: 30px; }
+.legend { font-size: 11px; color: #333; }
+.legend span { margin-right: 10px; white-space: nowrap; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: 3px; margin-right: 3px; }
+main svg { max-width: 100%; height: auto; }
+"""
+    main = f"""<h1>aula-voice: listen to the training runs</h1>
 <p><a href="https://github.com/lucasavila00/aula-voice">aula-voice</a> trains a small text-to-speech model for
 <a href="https://github.com/lucasavila00/aula">aula</a>. The models are in the
 <a href="https://github.com/lucasavila00/aula-voice/releases">releases</a>.</p>
@@ -240,13 +239,12 @@ Kokoro bf_emma distilled into a model of about 8.4M parameters. The other runs c
 <p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
 the CPU from the same text: the runs of our model and Kokoro from aula's token ids, run 0 from tiny-voca's own
 front end. The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>
-<p class=help hidden>Play loops the probe. Click a cell to hear it from the same point of the speech.
-The page gets each audio file only when you play it.</p>
+<p class=help hidden>Click a cell to play it in the player on the right; it loops. A click on another cell of the
+same probe goes on from the same point of the speech. Space plays and pauses. The page gets each audio file only
+when you play it.</p>
 {chr(10).join(blocks)}
-{losses}
-<script>{SCRIPT}</script>
-</body></html>
-"""
+{losses}"""
+    return panel.page("aula-voice: listen", style, main, panel.panel("Click a sample."), panel.asset("listen.js"))
 
 
 def cell(path, label, span=""):
@@ -255,102 +253,6 @@ def cell(path, label, span=""):
         return f"<td{span}></td>"
     e = html.escape
     return f'<td class=cell{span} title="{e(label)}"><a class=clip href="{e(path)}" aria-label="{e(label)}">&#9656;</a></td>'
-
-
-# One sound at a time, from one shared player. Play loops the selected cell of a sentence. A click on
-# another cell of the playing sentence goes on at the same fraction of the speech. The player gets a
-# file only when it is played. While the new file loads, the old one plays on (two <audio> objects that
-# change places), so the switch has no gap of silence.
-SCRIPT = """
-document.body.classList.add('js');
-document.querySelector('.help').hidden = false;
-const players = [new Audio(), new Audio()];
-players.forEach(a => { a.loop = true; a.preload = 'auto'; a.clip = null; });
-let current = null;   // the player that sounds
-let section = null;   // the section that plays
-let wanted = 0;       // the number of the last request; an older request does not start
-
-function selected(s) {
-  return s.querySelector('td.selected') || s.querySelector('td.cell');
-}
-function select(td) {
-  td.closest('section').querySelectorAll('td.selected').forEach(c => c.classList.remove('selected'));
-  td.classList.add('selected');
-}
-function button(s, playing) {
-  const b = s.querySelector('.play');
-  b.textContent = playing ? '\u25A0' : '\u25B6';
-  b.setAttribute('aria-label', playing ? 'Stop' : 'Play');
-  b.title = playing ? 'Stop' : 'Play (loops the probe)';
-}
-function stop() {
-  wanted++;
-  players.forEach(a => a.pause());
-  document.querySelectorAll('td.loading').forEach(c => c.classList.remove('loading'));
-  if (section) {
-    section.classList.remove('playing');
-    button(section, false);
-  }
-  current = section = null;
-}
-// The page gets each file once, whole, when it is first played (so a seek works on any server, also
-// one with no range requests), and keeps it for the next play.
-const files = new Map();  // file URL -> promise of an object URL
-function file(url) {
-  if (!files.has(url)) {
-    files.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(blob => URL.createObjectURL(blob)));
-    files.get(url).catch(() => files.delete(url));
-  }
-  return files.get(url);
-}
-function play(td) {
-  const s = td.closest('section'), url = td.querySelector('a').href;
-  if (section !== s) stop();
-  select(td);
-  section = s;
-  s.classList.add('playing');
-  button(s, true);
-  const id = ++wanted;
-  td.classList.add('loading');
-  file(url).then(blob => {
-    if (id !== wanted) return;
-    const audio = players.find(a => a.clip === url) || players.find(a => a !== current);
-    if (audio.clip !== url) { audio.clip = url; audio.src = blob; }
-    const start = () => {
-      if (id !== wanted) return;
-      td.classList.remove('loading');
-      const old = current;
-      let fraction = 0;
-      if (old && old !== audio && old.duration) fraction = old.currentTime / old.duration;
-      if (old !== audio) audio.currentTime = fraction * audio.duration || 0;
-      const p = audio.play();
-      if (p) p.catch(() => {});
-      if (old && old !== audio) old.pause();
-      current = audio;
-    };
-    if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, {once: true});
-  }).catch(() => td.classList.remove('loading'));
-}
-function toggle(s) {
-  if (section === s) stop();
-  else if (selected(s)) play(selected(s));
-}
-document.querySelectorAll('section').forEach(s => {
-  const button = s.querySelector('.play');
-  button.hidden = false;
-  button.addEventListener('click', () => toggle(s));
-  const run1 = s.querySelectorAll('tr[data-run=run1] td.cell');
-  const first = run1.length ? run1[run1.length - 1] : s.querySelector('td.cell');  // the newest step of run 1
-  if (first) first.classList.add('selected');
-});
-document.querySelectorAll('td.cell').forEach(td => td.addEventListener('click', event => {
-  event.preventDefault();
-  const s = td.closest('section');
-  if (section === s && td.classList.contains('selected')) stop();
-  else play(td);
-}));
-"""
 
 
 # The loss charts. Both runs write the same keys to metrics.jsonl (run 0's tiny-voca
@@ -591,15 +493,15 @@ def legend(entries):
     return f'<div class=legend>{"".join(keys)}</div>'
 
 
-# The runs of the curve chart of probe 0, each against Kokoro: the first run and the newest.
-COMPARE = ("run1", "run5")
+# The runs of the curve chart of probe 0, each against Kokoro: the first run, and runs 4 and 5 (siblings).
+COMPARE = ("run1", "run4", "run5")
 CURVE_BOX = (52, 10, 22, 30)  # left, right, top, bottom
 
 
 def curve_compare(reference, rows, width=1100, height=210):
     """The pitch curves of COMPARE against Kokoro's on probe 0, with a step selector. The curves of every
     step are in the page (JSON, whole cents); a small script draws the chosen step, so a change of step
-    needs no fetch. The default is the newest step that both runs have."""
+    needs no fetch. The default is the newest step that all runs have, or else the newest step of any run."""
     runs = [run for run in COMPARE if run in rows]
     if not runs:
         return ""
@@ -641,7 +543,8 @@ def curve_compare(reference, rows, width=1100, height=210):
     parts.append(f'<text class=missing x={left + 8} y={top + 14} fill="#a00"></text>')
     parts.append(f'<text x={left + w / 2} y={height - 3} text-anchor=middle fill="#666">frame (12.5 ms)</text>')
     short = {run: RUNS[run].split(" (")[0] for run in runs}
-    names = " and ".join(short[run] for run in runs)
+    labels = [short[run] for run in runs]
+    names = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
     options = "".join(f'<option value={step}{" selected" if step == default else ""}>{step_label(step)}</option>'
                       for step in steps)
     keys = legend([(short[run], COLORS.get(run, "#666"), False) for run in runs] + [("Kokoro", KOKORO_COLOR, True)])
