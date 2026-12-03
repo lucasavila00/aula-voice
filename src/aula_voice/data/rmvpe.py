@@ -195,16 +195,18 @@ def cents_to_hz(cents: np.ndarray) -> np.ndarray:
     return 10.0 * 2.0 ** (np.asarray(cents) / 1200.0)
 
 
-def to_frames(cents: np.ndarray, voiced: np.ndarray, frames: int, config: Config = Config()):
+def to_frames(cents: np.ndarray, voiced: np.ndarray, frames: int, config: Config = Config(), shift: float = 0.0):
     """The 10 ms track read at the centre of each student frame: `(f0 Hz [frames], voiced [frames])`.
 
     Frame t's centre is (t * hop + hop / 2) / sample_rate seconds; RMVPE frame j is at j * 10 ms.
     Between two voiced RMVPE frames the pitch is interpolated in cents; otherwise the nearer one
-    is taken. Beyond the last RMVPE frame, the last one is taken.
+    is taken. Beyond the last RMVPE frame, the last one is taken. `shift` (seconds) moves the read
+    points (for the comparison only). Any 10 ms track works, for example CREPE's.
     """
     c = config
-    position = (np.arange(frames) * c.hop + c.hop / 2) / c.sample_rate * SAMPLE_RATE / HOP
+    position = ((np.arange(frames) * c.hop + c.hop / 2) / c.sample_rate + shift) * SAMPLE_RATE / HOP
     last = len(cents) - 1
+    position = np.maximum(position, 0.0)
     left = np.clip(np.floor(position).astype(np.int64), 0, last)
     right = np.clip(left + 1, 0, last)
     weight = np.clip(position - left, 0.0, 1.0)
@@ -260,6 +262,6 @@ class Rmvpe:
         mel = nn.functional.pad(mel, (0, -length % 32))
         return self.model(mel[None])[0, :length].float().cpu().numpy()
 
-    def f0(self, wave: np.ndarray, frames: int) -> tuple[np.ndarray, np.ndarray]:
+    def f0(self, wave: np.ndarray, frames: int, shift: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
         cents, voiced = salience_to_cents(self.salience(wave), self.threshold)
-        return to_frames(cents, voiced, frames, self.config)
+        return to_frames(cents, voiced, frames, self.config, shift)
