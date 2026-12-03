@@ -38,8 +38,8 @@ const ENERGY_BOX: Box = { left: -6.6, right: -3.5, bottom: -1.9, top: -1.15 };
 const AXIS: Box = { left: 2.1, right: 6.9, bottom: -1.1, top: 1.1 };
 const FRAME_W = (AXIS.right - AXIS.left) / N;
 
-/** The enlarged strip: a stretch of ZOOM_FRAMES frames from the middle of the axis. */
-const ZOOM_START = 100;
+/** The enlarged strip: the first ZOOM_FRAMES frames of the axis. */
+const ZOOM_START = 0;
 const ZOOM_FRAMES = 10;
 const STRIP: Box = { left: 0.9, right: 6.9, bottom: -3.55, top: -1.65 };
 const STRIP_PER_FRAME = (STRIP.right - STRIP.left) / ZOOM_FRAMES;
@@ -82,11 +82,13 @@ function piece(
     const u = -1 + (2 * i) / n;
     const x = cx + halfWidth * u;
     if (clip !== null && (x < clip[0] || x > clip[1])) continue;
+    if (hann(u) < 0.02) continue;
     points.push(point(x, y + amp * hann(u) * Math.sin(Math.PI * cycles * u + phase)));
   }
   return m.Polyline(...points).setStroke(color, { width, opacity });
 }
 
+const BIG_CENTER = HEAD.right + 0.92;
 const COPY_HEIGHTS = [0.95, 0.5, -0.5, -0.95];
 const COPY_SPEEDS = [1.5, 2, 4.5, 6];
 const COPY_OPACITY = [0.35, 0.7, 0.7, 0.35];
@@ -156,7 +158,7 @@ const stripPiece = (j: number): m.Mobject | null => {
 };
 const STRIP_PIECES = (() => {
   const out: number[] = [];
-  for (let j = ZOOM_START - 4; j <= ZOOM_START + ZOOM_FRAMES + 3; j++) if (stripPiece(j) !== null) out.push(j);
+  for (let j = Math.max(0, ZOOM_START - 4); j <= ZOOM_START + ZOOM_FRAMES + 3; j++) if (stripPiece(j) !== null) out.push(j);
   return out;
 })();
 
@@ -318,8 +320,8 @@ export default defineChapter({
         "../docs/model.md",
       ],
     }),
-    say`At its end, the head runs an inverse short-time Fourier transform, or inverse STFT. For each frame, it adds the sines up into one piece of wave.`,
-    show`To the right of the head box, the axis of the wave appears: a faint ruler over the whole axis, with no tick for each frame. The addition happens at the output end of the head: the faint sines slide onto the dashed one there and add up into a single solid grey piece of wave with fading edges, which are the window. The piece is held next to the head. Then a grey arrow is drawn from the output end of the head to the first frame of the axis, and the piece slides along it, centred on that first frame. It is a schematic piece, not data.``75%`((s) => {
+    say`At its end, the head runs an inverse short-time Fourier transform, or inverse STFT.`,
+    show`To the right of the head box, the axis of the wave appears: a faint ruler over the whole axis, with no tick for each frame.``25%`((s) => {
         const axisLine = m.Line([AXIS.left, 0], [AXIS.right, 0]).setStroke(FAINT, { width: 2, opacity: 1 });
         const ruler = m.VGroup(
           ...Array.from({ length: Math.floor(N / 20) + 1 }, (_, i) =>
@@ -327,20 +329,23 @@ export default defineChapter({
           ),
         );
         axis = m.VGroup(axisLine, ruler);
+        s.play(m.FadeIn(axis));
+    }),
+    say`For each frame, it adds the sines up into one piece of wave.`,
+    show`The addition happens at the output end of the head: the faint sines slide onto the dashed one there and add up into a single solid grey piece of wave with fading edges, which are the window. The piece is held next to the head. Then a grey arrow is drawn from the output end of the head to the first frame of the axis, and the piece slides along it, centred on that first frame. The arrow fades when the piece has arrived. It is a schematic piece, not data.``100%`((s) => {
         guide = arrow([HEAD.right + 0.05, 0], [AXIS.left - 0.05, 0]);
-        const bigCenter = HEAD.right + 0.92;
-        const bigPiece = piece(bigCenter, 0.8, 0, 0.8, 3.5, 0, null, 120, DIM, 3, 1);
+        const bigPiece = piece(BIG_CENTER, 0.8, 0, 0.8, 3.5, 0, null, 120, DIM, 3, 1);
         firstPiece = m.VGroup(sine, ...copies);
-        s.play(m.FadeIn(axis), { runTime: 0.6 });
-        s.play(...copies.map((c, i) => c.animate.shift([0, -COPY_HEIGHTS[i]!])), m.FadeOut(count), { runTime: 1.5 });
-        s.play(m.Transform(firstPiece, bigPiece), { runTime: 1.5 });
+        s.play(...copies.map((c, i) => c.animate.shift([0, -COPY_HEIGHTS[i]!])), m.FadeOut(count), { runTime: 0.8 });
+        s.play(m.Transform(firstPiece, bigPiece), { runTime: 1.2 });
         s.wait(1.5);
-        s.play(m.Create(guide), { runTime: 0.8 });
-        s.play(firstPiece.animate.shift([frameX(AXIS, N, 0.5) - bigCenter, 0]), { runTime: 1.5 });
+        s.play(m.Create(guide), { runTime: 0.5 });
+        s.play(firstPiece.animate.shift([frameX(AXIS, N, 0.5) - BIG_CENTER, 0]), { runTime: 1.2 });
+        s.play(m.FadeOut(guide), { runTime: 0.4 });
     }),
     say`The head has no noise input, so it adds no random part.`,
     say`Each piece is four frames long, and the next starts one frame later. They overlap, like roof tiles. Here is an enlarged stretch of the axis. The pieces are schematic.`,
-    show`The piece on the axis shrinks to its real width, four frames, and is a thin sliver, and the arrow fades. A bracket over about ten frames from the middle of the axis opens into an enlarged strip of that stretch: a schematic zoom, with a tick for each frame, drawn only inside the strip. The sliver is copied into the strip, enlarged, and the copy slides one frame to the right. Each new piece comes from the first one in the same way, thin and solid, a little different in height and phase, and each one a step higher than the one before in a cycle of four steps, like roof tiles, so that the overlap can be read. The pieces at both ends of the strip clipped, so that up to four pieces overlap in each place.``75%`((s) => {
+    show`The piece on the axis shrinks to its real width, four frames, and is a thin sliver. A bracket over the first ten frames of the axis, where the sliver is, opens into an enlarged strip of that stretch: a schematic zoom, with a tick for each frame, drawn only inside the strip. The sliver is copied into the strip, enlarged, and the copy slides one frame to the right. Each new piece comes from the first one in the same way, thin and solid, a little different in height and phase, and each one a step higher than the one before in a cycle of four steps, like roof tiles, so that the overlap can be read. The pieces at both ends of the strip are clipped (the first piece begins before the first frame), so that up to four pieces overlap in each place.``75%`((s) => {
         const x0 = frameX(AXIS, N, ZOOM_START);
         const x1 = frameX(AXIS, N, ZOOM_START + ZOOM_FRAMES);
         bracket = m.Polyline([x0, 0.15], [x0, 0.3], [x1, 0.3], [x1, 0.15]).setStroke(DIM, { width: 2, opacity: 1 });
@@ -355,10 +360,10 @@ export default defineChapter({
         );
         const stripLine = m.Line([STRIP.left, STRIP.top], [STRIP.right, STRIP.top]).setStroke(FAINT, { width: 2, opacity: 1 });
         strip = m.VGroup(stripLine, ticks);
-        s.play(m.Transform(firstPiece, bandPiece(0)), m.FadeOut(guide), { runTime: 1 });
+        s.play(m.Transform(firstPiece, bandPiece(0)), { runTime: 1 });
         s.play(m.Create(bracket));
         s.play(m.Create(connectors), m.FadeIn(strip));
-        const middle = STRIP_PIECES[Math.floor(STRIP_PIECES.length / 2)]!;
+        const middle = STRIP_PIECES[0]!;
         const seed = firstPiece.copy();
         stripPieces = [];
         const first = stripPiece(middle)!;
