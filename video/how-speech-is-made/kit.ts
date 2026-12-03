@@ -34,7 +34,7 @@ export const ENERGY = "#5C8DDA";
 export const WAVE = "#A8DB7D";
 /** Violet: tokens and their lengths (durations). */
 export const TOKEN = "#AA8DE2";
-/** Red: the teacher's labels that are wrong, and an error. */
+/** Red: where a pitch tracker's label differs from Kokoro's own curve (a difference, not a proven error). */
 export const LABEL = "#E4635D";
 
 export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
