@@ -29,6 +29,12 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 
 `scripts/band_periodicity.py` measures how periodic the audio is in each band (0–1, 1–2, 2–4 and 4–8 kHz). On the 426 validation clips of `full-011-kokoro-f0-phonevoice`, Kokoro is 0.299 at 4–8 kHz, and audio with random phase in each frame is 0.277.
 
+## The pitch labels
+
+Runs 0 to 3 learn pitch and voicing from a pitch tracker (pYIN or RMVPE) on Kokoro's audio. Training corrects the tracker's errors in three ways: an outlier test with interpolation (`continuous_pitch`), a weight of 0.1 on the voiced frames that fail the test, and the rule "a vowel is voiced".
+
+Run 4 ([issue #63](https://github.com/lucasavila00/aula-voice/issues/63)) learns them from Kokoro's own F0 curve. This curve is an extra output of the pinned Kokoro graph (`src/aula_voice/data/kokoro.py`). The weights do not change, and the audio stays the same bytes. The curve has one value for each 300 samples, so it is on the student's frames. A frame is voiced when its F0 is above 10 Hz, the threshold of Kokoro's sine source. With this threshold, only pauses are unvoiced: Kokoro keeps its sine source on in unvoiced consonants, and its decoder makes them noisy. Make such a set with `python -m aula_voice.data build --pitch-tracker kokoro`, and train on it with `aula_voice.train --pitch-labels kokoro`. That option has none of the three corrections. Every voiced frame counts fully, at its own value. The unvoiced frames (the pauses) keep the interpolated fill at a weight of 0.1, as in all runs. The model has no vowel rule (`Config.voiced_vowels` is off), so its release `config.json` has an empty `vowel_ids`.
+
 ## Expected quality
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.

@@ -18,6 +18,7 @@ from .data.build import from_pcm
 from .text import VOWEL_IDS
 
 ARRAYS = ("audio", "ids", "durations", "prosody")
+PITCH_LABELS = ("tracker", "kokoro")
 _VOWEL = np.zeros(1 << 16, dtype=bool)
 _VOWEL[VOWEL_IDS] = True
 
@@ -28,11 +29,12 @@ def continuous_pitch(pitch, voiced, default=0.0, window=5, tolerance=0.45):
     ``pitch`` is log(F0/reference) on voiced frames. Values further than ``tolerance`` (about 0.65
     octave) from the local median are tracker errors (octave jumps); they stay voiced but their
     value is not trusted. Untrusted and unvoiced frames are filled by linear interpolation. Returns
-    ``(curve, trusted)``.
+    ``(curve, trusted)``. With ``tolerance=None`` (Kokoro's own F0, issue #63) every voiced frame is
+    trusted and keeps its value; only the unvoiced frames are filled.
     """
     voiced = voiced > 0.5
     trusted = voiced.clone()
-    if int(voiced.sum()) >= 3:
+    if tolerance is not None and int(voiced.sum()) >= 3:
         values = pitch[voiced]
         padded = torch.nn.functional.pad(values[None, None], (window // 2, window // 2), mode="replicate")[0, 0]
         median = padded.unfold(0, window, 1).median(dim=1).values
@@ -65,9 +67,20 @@ class Clips:
     are memory-mapped, which is slow on a network mount such as Google Drive.
     """
 
-    def __init__(self, root, split, config: Config = Config(), preload=True, voiced_vowels=True):
-        self.root, self.split, self.config, self.voiced_vowels = Path(root), split, config, voiced_vowels
+    def __init__(self, root, split, config: Config = Config(), preload=True, pitch_labels="tracker"):
+        """`pitch_labels`: "tracker" (runs 0 to 3: pYIN or RMVPE, with tiny-voca's corrections of tracker
+        errors) or "kokoro" (run 4, issue #63: Kokoro's own F0 curve, used as it is; the set must be made
+        with `--pitch-tracker kokoro`). Kokoro labels need `config.voiced_vowels` off."""
+        if pitch_labels not in PITCH_LABELS:
+            raise ValueError(f"pitch_labels must be one of {PITCH_LABELS}")
+        self.root, self.split, self.config, self.pitch_labels = Path(root), split, config, pitch_labels
         manifest = json.loads((self.root / "manifest.json").read_text())
+        tracker = (manifest["settings"].get("pitch") or {}).get("tracker", "pyin")
+        if (tracker == "kokoro") != (pitch_labels == "kokoro"):
+            raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels="
+                             f"{'kokoro' if tracker == 'kokoro' else 'tracker'} (train.py --pitch-labels)")
+        if pitch_labels == "kokoro" and config.voiced_vowels:
+            raise ValueError("Kokoro's voicing needs no vowel rule: use a Config with voiced_vowels=False")
         audio = manifest["settings"]["audio"]
         for key, value in audio.items():
             if getattr(config, key) != value:
@@ -113,9 +126,11 @@ class Clips:
             raise ValueError(f"{row['id']}: the durations do not cover the frames")
         if max(ids) >= c.vocab_size or min(ids) < 0:
             raise ValueError(f"{row['id']}: a token is outside the table")
-        pitch, trusted = continuous_pitch(labels[:, 0], labels[:, 1])
+        exact = self.pitch_labels == "kokoro"
+        # Kokoro's F0: no outlier test, every voiced frame counts fully; only unvoiced frames are filled.
+        pitch, trusted = continuous_pitch(labels[:, 0], labels[:, 1], tolerance=None if exact else 0.45)
         voiced = labels[:, 1]
-        if self.voiced_vowels:
+        if c.voiced_vowels:
             # tiny-voca: the pitch tracker misses low, creaky vowels; a vowel is voiced. Its pitch
             # stays interpolated and untrusted.
             vowel = torch.from_numpy(np.repeat(_VOWEL[ids], durations))

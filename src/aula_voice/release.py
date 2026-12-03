@@ -58,7 +58,8 @@ def release_config(config, state, checkpoint_sha256, step=None):
             "pad_id": PAD,
             "pad": "at both ends",
             # The model keeps the frames of these tokens voiced. It is not a weight, so it is here.
-            "vowel_ids": list(VOWEL_IDS),
+            # Empty when the model has no such rule (Config.voiced_vowels off, run 4).
+            "vowel_ids": list(VOWEL_IDS) if config.voiced_vowels else [],
         },
         "inputs": {
             INPUTS[0]: {"dtype": "int64", "shape": [1, "N"], "note": "Kokoro token ids, with the pad id at both ends"},

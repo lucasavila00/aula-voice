@@ -11,6 +11,12 @@ first clips again and compares their hashes: the labels (token ids and durations
 `pack` writes one plain tar of a finished set and its SHA-256 (see pack.py). `relabel` copies a
 finished set with new pitch, voicing and energy labels from another pitch tracker (issue #33); the
 audio stays the same.
+
+    uv run --frozen python -m aula_voice.data build --texts data/texts/train.jsonl --aula <aula clone> \
+        --out data/sets/full-kokoro-f0 --hours 25 --pitch-tracker kokoro
+
+makes the set with the pitch and voicing of Kokoro's own F0 curve (issue #63). It needs Kokoro, so it
+is a build, not a relabel.
 """
 
 import argparse
@@ -49,7 +55,8 @@ def add_tracker(parser):
     from .prosody import TRACKERS
 
     parser.add_argument("--pitch-tracker", choices=TRACKERS, default="pyin",
-                        help="pyin (CPU, the default) or rmvpe (neural, on --device; issue #33)")
+                        help="pyin (CPU, the default), rmvpe (neural, on --device; issue #33), or kokoro "
+                        "(Kokoro's own F0 curve, from the same Kokoro run; build only; issue #63)")
     parser.add_argument("--rmvpe", type=Path, default=Path("data/rmvpe"), help="the pinned RMVPE weights (downloaded)")
 
 

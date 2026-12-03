@@ -48,6 +48,10 @@ class Config:
     cep_anti: int = 16
     noise_cep: int = 32
     harmonic_limit: float = 0.47   # also the highest harmonic of the harmonic head's source
+    # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
+    # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
+    # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
+    voiced_vowels: bool = True
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -78,11 +82,14 @@ class Config:
     def to_dict(self):
         """The settings. With the default head, the head choice and the settings of the other heads are not
         written, so the dict (and the checkpoints and config.json) stay as they were before the choice.
-        Each other head writes only its own settings."""
+        Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
+        it is off."""
         value = asdict(self)
         keep = {"convnext": (), "source-filter": SOURCE_FILTER_FIELDS, "harmonic": HARMONIC_FIELDS}[self.head]
         for name in {*SOURCE_FILTER_FIELDS, *HARMONIC_FIELDS} - set(keep):
             del value[name]
+        if self.voiced_vowels:
+            del value["voiced_vowels"]
         return value
 
     @classmethod
