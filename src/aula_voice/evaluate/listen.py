@@ -1,8 +1,8 @@
 """The blind A/B listening test.
 
-    uv run python -m aula_voice.evaluate.listen make --audio runs/eval/audio --systems tiny-voca-m2 run0 run1 kokoro \\
+    uv run --frozen python -m aula_voice.evaluate.listen make --audio runs/eval/audio --systems tiny-voca-m2 run0 run1 kokoro \\
         --testset runs/eval/testset.jsonl --cues 12 --page runs/eval/listen --key runs/eval/listen-key.json
-    uv run python -m aula_voice.evaluate.listen score --key runs/eval/listen-key.json answers.json
+    uv run --frozen python -m aula_voice.evaluate.listen score --key runs/eval/listen-key.json answers.json
 
 `make` picks cues at random and makes a trial for each pair of systems on each cue. The two sides of
 a trial and the order of the trials are random. The page folder has `index.html` and the audio files,

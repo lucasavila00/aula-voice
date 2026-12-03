@@ -1,10 +1,10 @@
 """The data pipeline. See build.py.
 
-    uv run python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
+    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
         --hours 25 --kokoro /content/kokoro
-    uv run python -m aula_voice.data verify --out <set> --count 50 --device cpu
-    uv run python -m aula_voice.data pack --set data/full --out data/full.tar
-    uv run python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe
+    uv run --frozen python -m aula_voice.data verify --out <set> --count 50 --device cpu
+    uv run --frozen python -m aula_voice.data pack --set data/full --out data/full.tar
+    uv run --frozen python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe
 
 `build` calls `ensure`: it makes only the shards that are missing or incomplete. `verify` makes the
 first clips again and compares their hashes: the labels (token ids and durations) and the audio.

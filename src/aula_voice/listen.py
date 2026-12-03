@@ -11,8 +11,8 @@ audio in git: the checkpoints on Drive will be deleted):
     listen/audio/kokoro/<probe>.flac
     listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
 
-    uv run python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
-    uv run python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
+    uv run --frozen python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
+    uv run --frozen python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
     python -m http.server --bind 127.0.0.1 --directory runs/listen/site 8765
 
 `pull` adds what is new, on the CPU, under `nice`. A file that is there is not made

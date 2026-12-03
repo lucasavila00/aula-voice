@@ -1,6 +1,6 @@
 """The training text list (issue #3): the input of the data pipeline (`python -m aula_voice.data build`).
 
-    uv run python scripts/training_texts.py --aula ../aula --out data/texts/train.jsonl
+    uv run --frozen python scripts/training_texts.py --aula ../aula --out data/texts/train.jsonl
 
 The list is the same on each run: it comes only from pinned inputs and fixed seeds.
 

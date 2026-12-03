@@ -1,5 +1,5 @@
 # The listening page on GitHub Pages: https://lucasavila00.github.io/aula-voice/
-# It is made from listen/ only (no Drive, no extra packages): `aula_voice.listen site`.
+# It is made from listen/ only (no Drive): `aula_voice.listen site`. The Python comes from uv.lock.
 name: Pages
 
 on:
@@ -28,18 +28,23 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
+          version: "0.9.26"
           python-version: "3.12"
 
-      - name: Build the page from listen/
-        run: PYTHONPATH=src python -m aula_voice.listen site --root . --site _site
+      # The site needs the standard library only: no dependency groups (no torch).
+      - name: Install dependencies
+        run: uv sync --locked --no-default-groups
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Build the page from listen/
+        run: uv run --frozen --no-default-groups python -m aula_voice.listen site --root . --site _site
+
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           path: _site
 
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5

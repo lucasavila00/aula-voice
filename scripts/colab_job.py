@@ -19,14 +19,14 @@ and when it is stopped, it copies up its run folder, its log (logs/<task>) and t
 never shows a half shard as done. (`--drive-mount` uses a Drive mount instead, with one click in the
 browser per new session.)
 
-    uv run python scripts/colab_job.py start runs --ref main --task data \\
+    uv run --frozen python scripts/colab_job.py start runs --ref main --task data \\
         --push data/sets/full \\
-        --cmd 'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/sets/full ...'
-    uv run python scripts/colab_job.py launch runs --task run1 --pull data/sets/full \\
-        --cmd 'uv run python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25 && \\
-               uv run python -m aula_voice.train --data $AULA_ROOT/data/sets/full --out $RUN_DIR ...'
-    uv run python scripts/colab_job.py status runs --post     # also a comment on issue #10
-    uv run python scripts/colab_job.py stop runs
+        --cmd 'uv run --frozen python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/sets/full ...'
+    uv run --frozen python scripts/colab_job.py launch runs --task run1 --pull data/sets/full \\
+        --cmd 'uv run --frozen python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25 && \\
+               uv run --frozen python -m aula_voice.train --data $AULA_ROOT/data/sets/full --out $RUN_DIR ...'
+    uv run --frozen python scripts/colab_job.py status runs --post     # also a comment on issue #10
+    uv run --frozen python scripts/colab_job.py stop runs
 
 In a task: AULA_ROOT, JOB, TASK, RUN_DIR ($AULA_ROOT/runs/<task>), UV_NO_SYNC=1. Only one task of a
 session may make a data folder; the other tasks wait for it with scripts/wait_data.py.
@@ -368,7 +368,7 @@ def setup_script(job: Job) -> str:
         "fi",
         'echo "node $(node --version)"',
         f"mkdir -p {q(job.root)} {VM_JOBS}",
-        "command -v uv >/dev/null || python3 -m pip install -q uv",
+        "command -v uv >/dev/null || python3 -m pip install -q uv==0.9.26",
         # The VM's Python can be newer than pyproject allows (3.11-3.12): uv installs its own.
         "export UV_PYTHON_DOWNLOADS=automatic",
         "uv python install -q 3.12",
@@ -401,7 +401,7 @@ def setup_script(job: Job) -> str:
         'case "$BUILD" in cpu) GROUP=cpu ;; 12) GROUP=gpu-cu12 ;; *) GROUP=gpu ;; esac',
         'uv sync -q --frozen --python 3.12 --no-default-groups --group "$GROUP" --group dev',
         "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --silent --frozen-lockfile",
-        "uv run --no-sync python -c 'import torch, onnxruntime as o; "
+        "uv run --frozen --no-sync python -c 'import torch, onnxruntime as o; "
         'print("torch", torch.__version__, "cuda", torch.cuda.is_available(), "ort", o.__version__, o.get_available_providers())\'',
     ]
     return "\n".join(lines) + "\n"
@@ -938,7 +938,7 @@ class Harness:
 def resume_command(job: Job) -> str:
     gpu = f"--gpu {job.gpu}" if job.gpu else "--cpu"
     mount = " --drive-mount" if job.remote is None else ""
-    return f"uv run python scripts/colab_job.py start {job.name} {gpu} --ref {job.ref}{mount}"
+    return f"uv run --frozen python scripts/colab_job.py start {job.name} {gpu} --ref {job.ref}{mount}"
 
 
 def main(argv=None):

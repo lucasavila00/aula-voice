@@ -141,7 +141,7 @@ def test_start_two_tasks_and_stop(tmp_path):
     assert any("kill -TERM" in s for s in scripts) and any("rm -f ~/.config/rclone/rclone.conf" in s for s in scripts)
     events = [json.loads(line)["event"] for line in (tmp_path / "ledger.jsonl").read_text().splitlines()]
     assert events == ["new", "setup", "launch", "launch", "stop"]
-    assert len(h.posts) == 3 and all("Resume: `uv run python scripts/colab_job.py start runs" in p for p in h.posts)
+    assert len(h.posts) == 3 and all("Resume: `uv run --frozen python scripts/colab_job.py start runs" in p for p in h.posts)
     with pytest.raises(SystemExit):
         h.stop("runs")
 

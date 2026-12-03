@@ -1,8 +1,8 @@
 """Checks of a training text list (issue #3): the share per source, the length histogram, and the
 diphone coverage of the training phonemes against the phonemes of the cues of aula's `projects/`.
 
-    uv run python scripts/text_report.py --texts data/texts/train.jsonl --aula ../aula
-    uv run python scripts/text_report.py --texts data/texts/train.jsonl --aula ../aula --fit 120
+    uv run --frozen python scripts/text_report.py --texts data/texts/train.jsonl --aula ../aula
+    uv run --frozen python scripts/text_report.py --texts data/texts/train.jsonl --aula ../aula --fit 120
 
 The phonemes and token counts come from aula's own text code (`aula tokens`, aula_text.py).
 

@@ -1,6 +1,6 @@
 """A placeholder text list for the data pipeline, to test it before issue #3 picks the real text.
 
-    uv run python scripts/placeholder_texts.py data/texts/placeholder.jsonl
+    uv run --frozen python scripts/placeholder_texts.py data/texts/placeholder.jsonl
 
 Common Voice sentences (CC0; pairs of them, so a clip lasts more than 2 s) and LibriTTS-R
 transcripts (CC BY 4.0; one Parquet shard, only its text column), from pinned revisions, mixed

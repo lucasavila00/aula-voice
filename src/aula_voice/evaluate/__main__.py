@@ -1,6 +1,6 @@
 """The evaluation of the gate (step 5): speech, word error rate, the blind listening test, speed and size.
 
-    uv run python -m aula_voice.evaluate --aula ../aula --out runs/gate \\
+    uv run --frozen python -m aula_voice.evaluate --aula ../aula --out runs/gate \\
         --systems kokoro tiny-voca-m2=tiny-voca:../tiny-voca/weights/model.onnx \\
                   run0=tiny-voca:runs/run0/model.onnx:voice=0 run1=student:exports/run1.onnx \\
         --tiny-voca ../tiny-voca
@@ -126,7 +126,7 @@ def report(r: dict) -> str:
                   "answer, and save the answers. On a phone, copy the folder to it, or serve the folder on the "
                   f"local network: `python3 -m http.server 8000 -d {Path(li['page']).parent}`.",
                   f"- The key: `{li['key']}`. Keep it away from the listener.",
-                  f"- Score: `uv run python -m aula_voice.evaluate.listen score --key {li['key']} answers-*.json`"]
+                  f"- Score: `uv run --frozen python -m aula_voice.evaluate.listen score --key {li['key']} answers-*.json`"]
     gate = r.get("gate")
     if gate:
         w = gate["wer"]

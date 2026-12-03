@@ -1,6 +1,6 @@
 """Compare pYIN and RMVPE on the first hour of a data set (issue #33), with CREPE as a third opinion.
 
-    uv run --with torchcrepe --with matplotlib python scripts/pitch_compare.py \\
+    uv run --frozen --group pitch python scripts/pitch_compare.py \\
         --set data/sets/full --out runs/pitch-compare --hours 1 --crepe
 
 The pYIN track is the stored label of the set (data/prosody.py). RMVPE (data/rmvpe.py) runs on the
