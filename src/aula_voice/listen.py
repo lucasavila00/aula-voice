@@ -155,13 +155,14 @@ def page(manifest, probes, losses=""):
         for run in manifest["runs"]:
             files = {s["step"]: s["files"].get(sentence) for s in run["steps"]}
             cells = "".join(cell(files.get(step), f'{run["run"]} {step_label(step)}') for step in steps)
-            rows.append(f'<tr data-run={e(run["run"])}><th class=run>{e(run["label"])}</th>{cells}</tr>')
+            short = run["label"].split(" (")[0]  # "run 4"; the full label is in the title and in the list above
+            rows.append(f'<tr data-run={e(run["run"])}><th class=run title="{e(run["label"])}">{e(short)}</th>{cells}</tr>')
         teacher = cell(manifest["kokoro"].get(sentence), "Kokoro", f" colspan={max(len(steps), 1)}")
-        rows.append(f"<tr data-run=kokoro><th class=run>Kokoro (teacher)</th>{teacher}</tr>")
+        rows.append(f'<tr data-run=kokoro><th class=run title="Kokoro (teacher)">Kokoro</th>{teacher}</tr>')
         blocks.append(f"""<section>
-<h2>{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
+<h2><button class=play hidden aria-label=Play title="Play (loops the probe)">&#9654;</button>
+{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
 <p class=why>Why: {e(probe["why"])}{source}</p>
-<p><button class=play hidden>Play</button></p>
 <table>
 <tr>{head}</tr>
 {chr(10).join(rows)}
@@ -172,15 +173,18 @@ def page(manifest, probes, losses=""):
 <html lang=en><head><meta charset=utf-8><title>aula-voice: listen</title>
 <style>
 body {{ font-family: sans-serif; margin: 1em; }}
-section {{ margin-bottom: 2em; }}
-h2 {{ font-size: 18px; margin-bottom: 0; }}
-p.why {{ color: #666; margin: 2px 0; }}
+section {{ margin-bottom: 1.2em; }}
+h2 {{ font-size: 15px; margin: 0; }}
+p.why {{ color: #666; margin: 1px 0 3px; font-size: 13px; }}
+button.play {{ font-size: 11px; width: 22px; height: 20px; padding: 0; margin-right: 4px; vertical-align: 1px;
+  cursor: pointer; border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }}
+section.playing button.play {{ background: #ffe9a8; border-color: #c80; }}
 table {{ border-collapse: collapse; }}
-th, td {{ border: 1px solid #ccc; padding: 4px; vertical-align: top; font-size: 13px; }}
-th.run {{ text-align: left; background: #eef; white-space: nowrap; }}
-td small {{ color: #555; }}
-td.cell a {{ color: #555; font-size: 11px; white-space: nowrap; }}
-.js td.cell a {{ text-decoration: none; }}
+th, td {{ border: 1px solid #ddd; padding: 1px 2px; font-size: 11px; line-height: 14px; }}
+th {{ font-weight: normal; color: #555; }}
+th.run {{ text-align: left; background: #eef; white-space: nowrap; color: #000; }}
+td {{ text-align: center; min-width: 22px; }}
+td.cell a {{ color: #79a; text-decoration: none; }}
 .js td.cell {{ cursor: pointer; }}
 .js td.cell:hover {{ background: #f4f4ff; }}
 td.selected {{ background: #ffe9a8 !important; outline: 2px solid #c80; }}
@@ -211,9 +215,11 @@ The page gets each audio file only when you play it.</p>
 
 
 def cell(path, label, span=""):
+    """A cell with a link to its file (the label is in its title), or an empty cell when there is no file."""
     if path is None:
-        return f"<td{span}><small>{html.escape(label)}<br>not yet</small></td>"
-    return f'<td class=cell{span}><a class=clip href="{html.escape(path)}">{html.escape(label)}</a></td>'
+        return f"<td{span}></td>"
+    e = html.escape
+    return f'<td class=cell{span} title="{e(label)}"><a class=clip href="{e(path)}" aria-label="{e(label)}">&#9656;</a></td>'
 
 
 # One sound at a time, from one shared player. Play loops the selected cell of a sentence. A click on
@@ -236,13 +242,19 @@ function select(td) {
   td.closest('section').querySelectorAll('td.selected').forEach(c => c.classList.remove('selected'));
   td.classList.add('selected');
 }
+function button(s, playing) {
+  const b = s.querySelector('.play');
+  b.textContent = playing ? '\u25A0' : '\u25B6';
+  b.setAttribute('aria-label', playing ? 'Stop' : 'Play');
+  b.title = playing ? 'Stop' : 'Play (loops the probe)';
+}
 function stop() {
   wanted++;
   players.forEach(a => a.pause());
   document.querySelectorAll('td.loading').forEach(c => c.classList.remove('loading'));
   if (section) {
     section.classList.remove('playing');
-    section.querySelector('.play').textContent = 'Play';
+    button(section, false);
   }
   current = section = null;
 }
@@ -263,7 +275,7 @@ function play(td) {
   select(td);
   section = s;
   s.classList.add('playing');
-  s.querySelector('.play').textContent = 'Stop';
+  button(s, true);
   const id = ++wanted;
   td.classList.add('loading');
   file(url).then(blob => {

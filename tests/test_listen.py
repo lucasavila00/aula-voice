@@ -1,4 +1,5 @@
 import json
+import re
 
 from aula_voice import listen
 
@@ -66,17 +67,18 @@ def test_write_site_gives_one_cell_for_each_file(tmp_path):
     assert index.count("<td class=cell") == 3
     assert index.count("<a class=clip href=") == 3
     assert "<audio" not in index
-    assert index.count("not yet") == 3
+    assert "not yet" not in index  # a step that a run does not have is an empty cell
+    assert len(re.findall(r"<td( colspan=\d+)?></td>", index)) == 3
     assert 'href="audio/run1/step-00010000/a.flac"' in index
     assert 'href="audio/kokoro/a.flac"' in index
     assert "<tr data-run=run1>" in index
     assert "run0 10k" in index
     # The heading has the number, the kind and the text; then why, and the cue id of an aula cue.
-    assert "<h2>1. Question: Hello &lt;world&gt;?</h2>" in index
+    assert "1. Question: Hello &lt;world&gt;?</h2>" in index
     assert "Why: the pitch should rise." in index
     assert "project/chapter/01" in index
     # One Play button for each probe (shown by the script) and one inline script.
-    assert index.count("<button class=play hidden>Play</button>") == 2
+    assert index.count('<button class=play hidden aria-label=Play title="Play (loops the probe)">') == 2
     assert index.count("<script>") == 1
 
 
