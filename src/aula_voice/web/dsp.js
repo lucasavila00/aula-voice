@@ -148,11 +148,11 @@ const DSP = (() => {
   function yToFreq(y) { return FMIN * Math.pow(FMAX / FMIN, 1 - y); }
 
   // A box on the spectrogram: from two corners in pixels (x right, y down, in a view of W x H pixels that shows
-  // the times 0 to dur) to { t0, t1, f0, f1 }: the time span in seconds and the band in Hz, each in order and
-  // inside the view.
-  function boxFromPixels(xa, ya, xb, yb, W, H, dur) {
+  // the times start to end) to { t0, t1, f0, f1 }: the time span in seconds and the band in Hz, each in order
+  // and inside the view.
+  function boxFromPixels(xa, ya, xb, yb, W, H, start, end) {
     const cx = x => Math.max(0, Math.min(W, x)), cy = y => Math.max(0, Math.min(H, y));
-    const t = x => cx(x) / W * dur, f = y => yToFreq(cy(y) / H);
+    const t = x => start + cx(x) / W * (end - start), f = y => yToFreq(cy(y) / H);
     return { t0: Math.min(t(xa), t(xb)), t1: Math.max(t(xa), t(xb)), f0: Math.min(f(ya), f(yb)), f1: Math.max(f(ya), f(yb)) };
   }
 

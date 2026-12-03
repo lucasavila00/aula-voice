@@ -61,12 +61,13 @@ def test_the_shared_code_is_in_the_page_once(page):
     assert page.count("fetch(") == 1
 
 
-def test_the_panel_has_the_transport_the_views_and_no_zoom(page):
+def test_the_panel_has_the_transport_the_views_and_the_zoom_bar(page):
     for part in ("class=play-pause", "class=stop", "class=time", "class=panel-title", "class=opt-f0",
                  "class=opt-level", "class=opt-remove", "class=reset-box", "class=selection", "class=readout",
-                 "class=stack"):
+                 "class=stack", "class=overview", "class=fit"):
         assert page.count(part) == 1, part
-    assert "zoom" not in page.lower()
+    # The zoom bar is the only zoom control: no wheel zoom.
+    assert "'wheel'" not in page
 
 
 def test_the_empty_state_of_each_page(tmp_path):

@@ -23,5 +23,7 @@ aside.panel .entry .tag { background: #036; color: #fff; padding: 0 4px; border-
 aside.panel .hit { padding: 32px; margin: -24px 0; touch-action: none; cursor: crosshair; }
 aside.panel .entry .label { position: relative; z-index: 1; pointer-events: none; }
 aside.panel .box { position: relative; line-height: 0; }
+aside.panel .bar-hit { padding: 0 32px 8px; line-height: 0; touch-action: none; cursor: grab; }
+aside.panel .bar-hit canvas { display: block; }
 aside.panel .box canvas { display: block; }
 aside.panel .box canvas.over { position: absolute; left: 0; top: 0; cursor: crosshair; }

@@ -126,7 +126,7 @@ const Panel = (() => {
     // start false: get the file and show it at the kept position, and do not play (see open).
     let carry = null;                   // { src, keep } of the play that waits for its file
     async function play(src, from = 0, keep = null, start = true) {
-      carry = keep && box && box.src !== src ? { src, keep } : null;
+      carry = keep && st.src && st.src !== src ? { src, keep, from: st.src } : null;
       if (start) {
         ctx = ctx || new AudioContext();
         if (ctx.state === 'suspended') ctx.resume();
@@ -137,6 +137,14 @@ const Panel = (() => {
       const f = await load(src).finally(() => { if (play.want === want) play.busy = false; });
       if (play.want !== want) return;   // a later click won
       if (box && box.src !== src) setBox(carry && carry.src === src ? moved(box, carry.keep, f) : null);
+      // The zoom of the view carries over by the same rule; another sample without the rule shows all of it.
+      if (st.src !== src && view) {
+        const old = carry && carry.src === src && done.get(carry.from);
+        if (old) {
+          const clamp = t => Math.max(0, Math.min(f.dur, t)), a = clamp(carry.keep(view.t0, old, f));
+          setView(a, Math.max(a + MIN_VIEW, clamp(carry.keep(view.t1, old, f))), f.dur);
+        } else setView(0, Infinity);
+      }
       carry = null;
       if (!start) {
         let t = typeof from === 'function' ? from(f) : from;
@@ -184,8 +192,16 @@ const Panel = (() => {
       overAll();
     }
     function tick() {
+      page();
       overAll();
       if (st.playing) requestAnimationFrame(tick);
+    }
+    // When the playhead leaves a zoomed view, the view goes to the page that has it (not while the bar is dragged).
+    function page() {
+      if (!st.playing || !view || bar.drag || !entries.some(e => e.srcs.includes(st.src))) return;
+      const p = pos(), [a, b] = range();
+      if (p >= a && p <= b) return;
+      setView(p, p + (b - a));
     }
 
     // ---- The box: a time span that loops and a band that plays (or is cut). ----
@@ -232,8 +248,21 @@ const Panel = (() => {
       const durs = entries.map(e => e.files.map(f => f.dur)).flat();
       return durs.length ? Math.max(...durs) : 1;
     }
-    // The views always show the whole of the longest file.
-    const range = () => [0, tMax()];
+    // ---- The time range that the views show: all of the longest file, or the part that the zoom bar gives. ----
+    const MIN_VIEW = 0.05;              // the shortest range, in seconds
+    let view = null;                    // null: all; else { t0, t1 } in seconds
+    function range() {
+      const end = tMax();
+      if (!view) return [0, end];
+      const t1 = Math.min(view.t1, end);
+      return [Math.max(0, Math.min(view.t0, t1 - MIN_VIEW)), t1];
+    }
+    // Show t0 to t1 (moved inside 0 to end, the width kept); all of it means no zoom.
+    function setView(t0, t1, end = tMax()) {
+      const w = Math.max(MIN_VIEW, Math.min(end, t1 - t0)), a = Math.max(0, Math.min(end - w, t0));
+      view = a <= 1e-9 && a + w >= end - 1e-9 ? null : { t0: a, t1: a + w };
+      drawAll();
+    }
 
     // items: [{ src, name, rate }] in order (A, B, ...); title: the text above the views.
     function show(items, title) {
@@ -375,6 +404,7 @@ const Panel = (() => {
     }
     function overAll() {
       entries.forEach(drawOver);
+      drawBar();
       readout();
       const s = state();
       $('.time', root).textContent = `${s.pos.toFixed(2)} / ${(s.dur || 0).toFixed(2)} s`;
@@ -491,13 +521,15 @@ const Panel = (() => {
     const handleAt = (e, p) => (hasBox(e)
       ? corners(e).find(([x, y]) => Math.abs(p.x - x) <= HANDLE_HIT && Math.abs(p.y - y) <= HANDLE_HIT) : undefined);
     function boxFrom(e, x0, y0, x1, y1) {
-      const b = DSP.boxFromPixels(x0, y0 - e.top, x1, y1 - e.top, e.over.width, SH, tMax());
+      const [t0, t1] = range();
+      const b = DSP.boxFromPixels(x0, y0 - e.top, x1, y1 - e.top, e.over.width, SH, t0, t1);
       b.t1 = Math.min(b.t1, e.files[0].dur);
       return { src: e.srcs[0], ...b };
     }
     function seek(e, t) {
       const src = e.kind === 'diff' ? e.srcs[1] : e.srcs[0];
-      play(src, box && box.src === src ? Math.max(box.t0, Math.min(t, box.t1 - 0.001)) : t);
+      // The views share one time axis: a seek on another view keeps the seconds (and the box and the zoom).
+      play(src, box && box.src === src ? Math.max(box.t0, Math.min(t, box.t1 - 0.001)) : t, t => t);
     }
     function grab(e, p) {
       if (e.kind !== 'file' || p.y < e.top || !e.files.length) return { kind: 'seek' };
@@ -558,6 +590,84 @@ const Panel = (() => {
       if (d.kind === 'new') applyBox();
     }
 
+    // ---- The zoom bar: all of the file in small, and a box on it for the range that the views show. Drag the
+    // middle of the box to move it, and its left or right edge to move only that edge. A click outside the box
+    // centers the view there. A double click, or Fit, shows all. It has the margin of the views, and capture.
+    const bar = { canvas: $('canvas.overview', root), hit: $('.bar-hit', root), drag: null, env: null };
+    const BAR_H = 28, BAR_EDGE = 8;
+    function drawBar() {
+      const c = bar.canvas;
+      if (!c) return;
+      const W = width(), end = tMax(), e = entries.find(x => x.kind === 'file' && x.files.length);
+      if (c.width !== W) c.width = W;
+      if (c.height !== BAR_H) c.height = BAR_H;
+      const g = c.getContext('2d');
+      g.clearRect(0, 0, W, BAR_H);
+      if (!e) return;
+      const f = e.files[0], key = `${f.src} ${W} ${end}`;
+      if (!bar.env || bar.env.key !== key) {
+        // The level of each column: the largest sample.
+        const img = new Float32Array(W);
+        for (let x = 0; x < W; x++) {
+          const a = Math.floor(x / W * end * f.sr), b = Math.min(f.x.length, Math.floor((x + 1) / W * end * f.sr));
+          let m = 0;
+          for (let i = a; i < b; i++) { const v = Math.abs(f.x[i]); if (v > m) m = v; }
+          img[x] = m;
+        }
+        bar.env = { key, img };
+      }
+      g.fillStyle = '#e8ecf4';
+      g.fillRect(0, 0, W, BAR_H);
+      g.fillStyle = '#579';
+      bar.env.img.forEach((m, x) => { const h = Math.max(1, m * BAR_H); g.fillRect(x, (BAR_H - h) / 2, 1, h); });
+      const [t0, t1] = range(), X = t => t / end * W, a = X(t0), b = X(t1);
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.fillRect(0, 0, a, BAR_H);
+      g.fillRect(b, 0, W - b, BAR_H);
+      g.strokeStyle = '#036';
+      g.lineWidth = 2;
+      g.strokeRect(a + 1, 1, Math.max(2, b - a - 2), BAR_H - 2);
+      g.fillStyle = '#036';
+      g.fillRect(a, 0, 4, BAR_H);
+      g.fillRect(b - 4, 0, 4, BAR_H);
+      if (st.src && e.srcs.includes(st.src)) { g.fillStyle = '#f00'; g.fillRect(Math.round(X(pos())), 0, 1, BAR_H); }
+    }
+    function barAt(ev) {
+      const r = bar.canvas.getBoundingClientRect();
+      return Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * bar.canvas.width;
+    }
+    if (bar.hit) {
+      bar.hit.addEventListener('pointerdown', ev => {
+        if (ev.button !== 0 || !entries.some(e => e.files.length)) return;
+        ev.preventDefault();
+        bar.hit.setPointerCapture(ev.pointerId);
+        const x = barAt(ev), W = bar.canvas.width, end = tMax(), [t0, t1] = range();
+        const a = t0 / end * W, b = t1 / end * W, da = Math.abs(x - a), db = Math.abs(x - b);
+        let kind = da <= BAR_EDGE || db <= BAR_EDGE ? (da < db ? 'left' : 'right') : x > a && x < b ? 'pan' : 'center';
+        if (kind === 'center') { const u = x / W * end; setView(u - (t1 - t0) / 2, u + (t1 - t0) / 2); kind = 'pan'; }
+        bar.drag = { kind, x, view: range() };
+      });
+      bar.hit.addEventListener('pointermove', ev => {
+        const d = bar.drag;
+        if (!d) {
+          const x = barAt(ev), W = bar.canvas.width, end = tMax(), [t0, t1] = range();
+          const near = Math.min(Math.abs(x - t0 / end * W), Math.abs(x - t1 / end * W)) <= BAR_EDGE;
+          bar.hit.style.cursor = near ? 'ew-resize' : 'grab';
+          return;
+        }
+        const W = bar.canvas.width, end = tMax(), u = barAt(ev) / W * end, [a, b] = d.view;
+        if (d.kind === 'left') setView(Math.min(u, b - MIN_VIEW), b);
+        else if (d.kind === 'right') setView(a, Math.max(u, a + MIN_VIEW));
+        else { const m = (barAt(ev) - d.x) / W * end; setView(a + m, b + m); }
+      });
+      const drop = () => { bar.drag = null; };
+      bar.hit.addEventListener('pointerup', drop);
+      bar.hit.addEventListener('pointercancel', drop);
+      bar.hit.addEventListener('dblclick', () => setView(0, Infinity));
+    }
+    const fit = $('.fit', root);
+    if (fit) fit.onclick = () => setView(0, Infinity);
+
     // ---- Controls. ----
     for (const k of ['f0', 'level', 'diff']) {
       const el = $(`.opt-${k}`, root);
@@ -584,7 +694,7 @@ const Panel = (() => {
 
     // For tests and for the console: the box, the loop and the filters that play now.
     const debug = () => ({
-      box: box && { ...box }, state: state(),
+      box: box && { ...box }, state: state(), view: range(), zoomed: !!view,
       loop: st.node ? { on: st.node.loop, start: st.node.loopStart, end: st.node.loopEnd } : null,
       filters: st.filters.map(path => path.map(n => ({ type: n.type, frequency: n.frequency.value }))),
     });

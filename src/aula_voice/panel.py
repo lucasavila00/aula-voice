@@ -18,7 +18,8 @@ VIEWS_HELP = (f"The waveform, then the spectrogram (30 Hz to 12 kHz on a log axi
               f"re full scale, the same for all files). Pitch: YIN, {F0_MIN} to {F0_MAX} Hz. Click or drag on the "
               "waveform, or click on the spectrogram, to play from that time. Drag on the spectrogram to draw a box: "
               "the sound loops over its time span and plays only its band (or, with \"cut band\", all but its band). "
-              "Drag a corner of the box to move that corner; any other drag draws a new box. Escape clears the box.")
+              "Drag a corner of the box to move that corner; any other drag draws a new box. Escape clears the box. The bar under the views zooms: drag its box to move, "
+              "or an edge of it to zoom; a double click or Fit shows all.")
 
 
 def asset(name):
@@ -40,13 +41,16 @@ def panel(empty, help_text=VIEWS_HELP, diff=False, extra=""):
 <label><input type=checkbox class=opt-f0> pitch (F0, cyan)</label>
 <label><input type=checkbox class=opt-level> level (RMS, orange)</label>
 {toggle}<label><input type=checkbox class=opt-remove> cut band</label>
-<button class=reset-box disabled>Reset selection</button>{extra}
+<button class=reset-box disabled>Reset selection</button>
+<button class=fit title="Show all of the file">Fit</button>{extra}
 <span class=selection></span>
 </div>
 <p class=help>{help_text}</p>
 <div class=readout></div>
 <p class=empty>{e(empty)}</p>
 <div class=stack></div>
+<div class=bar-hit title="Zoom: drag the box to move, its edges to zoom; double click to show all">
+<canvas class=overview></canvas></div>
 </aside>"""
 
 

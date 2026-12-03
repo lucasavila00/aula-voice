@@ -35,10 +35,12 @@ out.rms = DSP.rms(sine(100, 24000, 1, 1), 24000).db[50];
 out.silence = [...DSP.pitch(new Float32Array(24000), 24000).f0].filter(x => x > 0).length;
 out.axis = [DSP.freqToY(DSP.FMIN), DSP.freqToY(DSP.FMAX), DSP.yToFreq(DSP.freqToY(440))];
 out.consts = [DSP.DB_MIN, DSP.DB_MAX, DSP.F0_MIN, DSP.F0_MAX];
-// The box: a 400 x 240 view of 0 to 2 s. Corners in any order; points outside the view are clamped.
+// The box: a 400 x 240 view of 0 to 2 s, and of 1 to 1.5 s (zoomed). Corners in any order; points outside the
+// view are clamped.
 const y = f => DSP.freqToY(f) * 240;
-out.box = DSP.boxFromPixels(300, y(80), 100, y(450), 400, 240, 2);
-out.boxOut = DSP.boxFromPixels(-50, -10, 500, 300, 400, 240, 2);
+out.box = DSP.boxFromPixels(300, y(80), 100, y(450), 400, 240, 0, 2);
+out.boxOut = DSP.boxFromPixels(-50, -10, 500, 300, 400, 240, 0, 2);
+out.boxZoom = DSP.boxFromPixels(100, y(80), 300, y(450), 400, 240, 1, 1.5);
 out.filters = {
   keep: DSP.bandFilters(80, 450, 'keep', 24000),
   remove: DSP.bandFilters(80, 450, 'remove', 24000),
@@ -107,6 +109,10 @@ def test_box_from_pixels_on_the_log_axis(result):
     out = result["boxOut"]
     assert (out["t0"], out["t1"]) == (0, 2)
     assert out["f0"] == pytest.approx(30) and out["f1"] == pytest.approx(12000)
+    # Zoomed to 1 to 1.5 s: the same pixels are other seconds; the band does not change.
+    zoom = result["boxZoom"]
+    assert zoom["t0"] == pytest.approx(1.125) and zoom["t1"] == pytest.approx(1.375)
+    assert zoom["f0"] == pytest.approx(80) and zoom["f1"] == pytest.approx(450)
 
 
 def test_band_filters_of_a_box(result):
