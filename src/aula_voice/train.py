@@ -24,6 +24,8 @@ permanent milestone every `--milestone-every` steps; the run resumes by itself f
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
 check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
+`--head source-filter` trains tiny-voca's source-filter head in place of the ConvNeXt head, with all else
+the same (run 3, issue #45). That head has no ONNX export, so the export check is skipped for it.
 """
 
 import argparse
@@ -45,7 +47,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import Config
+from .config import HEADS, Config
 from .dataset import BucketSampler, Clips, collate
 from .losses import Discriminators, FrameMel, SpectralLoss, discriminator_loss, generator_gan_loss, masked_mean
 from .model import Student
@@ -59,7 +61,9 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
-        "no_preload", "init_from", "export_check", "milestone_every", "latest_every")
+        "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head")
+# `head` is in the model configuration, which a resume also checks; out of the recipe, a run with the
+# default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
 # The export check: equal durations, and the ONNX audio at least this far above its difference from PyTorch.
@@ -224,7 +228,7 @@ def write_wav(path, audio, sample_rate):
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
-        self.config = c = Config()
+        self.config = c = Config(head=args.head)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -487,7 +491,7 @@ class Trainer:
 
     def export_check(self):
         """Export to ONNX with `aula_voice.export` and compare with PyTorch on the CPU."""
-        if self.system.head_only:
+        if self.system.head_only or self.config.head != "convnext":
             return {}
         import onnxruntime as ort
 
@@ -635,6 +639,8 @@ def parser():
     p.add_argument("--teacher-ramp", type=int, default=7000)
     p.add_argument("--teacher-final", type=float, default=0.0)
     p.add_argument("--seed", type=int, default=20261201)
+    p.add_argument("--head", default="convnext", choices=HEADS,
+                   help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45)")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")

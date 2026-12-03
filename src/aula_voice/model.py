@@ -8,6 +8,7 @@ and every token has at least one frame, as in Kokoro, so the duration predictor 
 The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over frame transformer
 B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
 inverse STFT (window 1,200, hop 300). It has no noise input: the same tokens give the same audio.
+`Config.head = "source-filter"` puts tiny-voca's own head there instead (source_filter.py, issue #45).
 
 Tensors: hidden [B,T,C], frame features [B,T], waveform [B,S]. Frame t covers samples
 [t*hop, (t+1)*hop) of the output.
@@ -20,6 +21,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
+from .source_filter import SourceFilterHead
 from .text import VOWEL_IDS
 
 
@@ -224,7 +226,8 @@ class Student(nn.Module):
         self.prosody_head = nn.Linear(c.channels, 3)
         self.prosody_projection = nn.Linear(3, c.channels)
         self.acoustic_stack = Stack(c, c.acoustic_layers)
-        self.head = Head(c)
+        # The head choice (Config.head): the ConvNeXt head, or tiny-voca's source-filter head (issue #45).
+        self.head = SourceFilterHead(c) if c.head == "source-filter" else Head(c)
         vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
         vowels[VOWEL_IDS] = True
         self.register_buffer("vowel_tokens", vowels, persistent=False)

@@ -7,7 +7,7 @@ cell is a plain <audio controls> player. Under them, charts of the losses.
 The inputs of the page are in git, in `listen/` (an exception to the rule of no
 audio in git: the checkpoints on Drive will be deleted):
     listen/probes.json                            the probe texts and why each one is there
-    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1
+    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1, run3
     listen/audio/kokoro/<probe>.flac
     listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
 
@@ -20,7 +20,7 @@ again (to change a probe text, delete the audio of that probe).
 1. Gets the token ids of each probe from aula's own text code (`aula tokens`
    at the pinned commit, aula_voice.aula_text), and speaks each probe with
    Kokoro bf_emma, as aula calls it.
-2. For each run 1 milestone (every 10k steps) on Google Drive: downloads it,
+2. For each run 1 and run 3 milestone (every 10k steps) on Google Drive: downloads it,
    speaks the probes from the same token ids (voice 0, speed 1), deletes it.
 3. For each run 0 checkpoint (every 10k steps) on Drive: the same, with
    tiny-voca and its own front end (scripts/render_run0.py, tiny-voca's Python).
@@ -46,9 +46,14 @@ from pathlib import Path
 RUNS = {
     "run0": "run 0 (tiny-voca)",
     "run1": "run 1 (ours, run1-bf16)",
+    "run3": "run 3 (tiny-voca's head, run 1's data)",
 }
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
+DRIVE_RUN3 = "aula-drive:aula-voice/runs/run3"
+# The runs of our trainer (aula_voice.train): each milestone is spoken by aula_voice.model.Student, with the
+# head of its checkpoint's configuration.
+STUDENT_RUNS = {"run1": DRIVE_RUN1, "run3": DRIVE_RUN3}
 STEP = re.compile(r"^step-(\d{8})$")
 LISTEN = Path(__file__).resolve().parents[2] / "listen"
 BIN = 500  # the steps of one bin of a train series in listen/metrics
@@ -75,6 +80,8 @@ def scan(audio, probes):
             if any(files.values()):
                 steps.append({"step": int(match.group(1)), "files": files})
         steps.sort(key=lambda step: step["step"])
+        if not steps and run not in ("run0", "run1"):
+            continue  # a newer run shows once it has audio
         runs.append({"run": run, "label": label, "steps": steps})
     kokoro = {p: f"audio/kokoro/{p}.flac" if (audio / "kokoro" / f"{p}.flac").is_file() else None for p in probes}
     return {"runs": runs, "kokoro": kokoro}
@@ -378,14 +385,24 @@ def join_batches(batches, speak):
     return np.concatenate(pieces).astype(np.float32)
 
 
+def student_from_checkpoint(state):
+    """The Student of a checkpoint of aula_voice.train, in eval mode. It is made from the checkpoint's own
+    configuration, which says which head the run has (run 3: the source-filter head)."""
+    from .config import Config
+    from .model import Student
+
+    model = Student(Config.from_dict(state["config"]))
+    model.load_state_dict(state["model"])
+    return model.eval()
+
+
 def render_kokoro_and_run1(audio, cache, root, probes):
-    """Kokoro once for each probe; run 1 for each milestone on Drive that has no audio.
+    """Kokoro once for each probe; run 1 and run 3 for each milestone on Drive that has no audio.
     Both get the token ids of aula's text code, cached in cache/probe-tokens.json."""
     import torch
 
     from .config import Config
     from .evaluate.systems import KokoroLabels
-    from .model import Student
 
     cues = [{"id": p["id"], "text": p["text"]} for p in probes]
     labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json", root / "data/aula-text")
@@ -397,18 +414,21 @@ def render_kokoro_and_run1(audio, cache, root, probes):
             write_flac(target, join_batches(labels.batches(cue), lambda ids: labels.kokoro()(ids, 1.0)[0]),
                        config.sample_rate)
             print(f"kokoro: {cue['id']}", file=sys.stderr)
-    for step, name in drive_steps(DRIVE_RUN1, "milestone-*.pt", "milestone-").items():
-        out = audio / "run1" / f"step-{step:08d}"
+    milestones = []
+    for run, remote in STUDENT_RUNS.items():
+        try:
+            found = drive_steps(remote, "milestone-*.pt", "milestone-")
+        except subprocess.CalledProcessError:
+            print(f"{run}: no milestones on Drive ({remote})", file=sys.stderr)
+            continue
+        milestones += [(run, remote, step, name) for step, name in found.items()]
+    for run, remote, step, name in milestones:
+        out = audio / run / f"step-{step:08d}"
         if done(out, probes):
             continue
-        checkpoint = cache / "run1" / name
-        rclone("copyto", f"{DRIVE_RUN1}/{name}", str(checkpoint))
-        state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-        if state["config"] != config.to_dict():
-            raise ValueError(f"{name} has another model configuration")
-        model = Student(config)
-        model.load_state_dict(state["model"])
-        model.eval()
+        checkpoint = cache / run / name
+        rclone("copyto", f"{remote}/{name}", str(checkpoint))
+        model = student_from_checkpoint(torch.load(checkpoint, map_location="cpu", weights_only=True))
 
         def speak(ids):
             tokens = torch.tensor([[0, *ids, 0]])
@@ -417,7 +437,7 @@ def render_kokoro_and_run1(audio, cache, root, probes):
 
         for cue in cues:
             write_flac(out / f"{cue['id']}.flac", join_batches(labels.batches(cue), speak), config.sample_rate)
-        print(f"run1 step {step}: {len(cues)} probes", file=sys.stderr)
+        print(f"{run} step {step}: {len(cues)} probes", file=sys.stderr)
         checkpoint.unlink()
 
 
@@ -474,7 +494,7 @@ def read_metrics_rows(rows, keys):
 def pull_metrics(metrics, cache):
     """Copy each run's metrics.jsonl from Drive, and write its chart rows into
     listen/metrics/<run>.jsonl. The steps that are only in the old file stay."""
-    for run, remote in (("run0", DRIVE_RUN0), ("run1", DRIVE_RUN1)):
+    for run, remote in (("run0", DRIVE_RUN0), *STUDENT_RUNS.items()):
         source = cache / "metrics" / f"{run}.jsonl"
         copied = subprocess.run(["rclone", "copyto", f"{remote}/metrics.jsonl", str(source)], capture_output=True)
         if copied.returncode or not source.is_file():
