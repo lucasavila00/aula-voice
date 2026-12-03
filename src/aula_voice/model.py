@@ -227,6 +227,49 @@ def held(values, mask):
     return values.gather(1, torch.minimum(torch.arange(values.shape[1], device=values.device)[None], last))
 
 
+SEED = 20261203
+MAX_HARMONICS = 256
+
+
+def hash32(value):
+    """A 32-bit integer hash (lowbias32, by Chris Wellons): easy to write the same in the engine."""
+    value &= 0xFFFFFFFF
+    value ^= value >> 16
+    value = (value * 0x7FEB352D) & 0xFFFFFFFF
+    value ^= value >> 15
+    value = (value * 0x846CA68B) & 0xFFFFFFFF
+    return value ^ (value >> 16)
+
+
+# The fixed start phase of harmonic k (k = 1, 2, ...): 2 pi x hash32(SEED + k) / 2^32. Index 0 is unused.
+SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MAX_HARMONICS + 1))
+
+
+def harmonic_train(f0, sample_rate, hop, limit, phases):
+    """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
+    the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
+    limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
+    faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase is in float64;
+    each harmonic's phase is reduced to [0, 2 pi) before its cosine, which is in float32."""
+    frames = f0.shape[1]
+    knots = torch.log(f0.double().clamp_min(1.0))
+    knots = torch.cat((knots, knots[:, -1:]), dim=1)
+    position = torch.arange(frames * hop, device=f0.device, dtype=torch.float64) / hop
+    low = position.floor().long()
+    weight = position - low
+    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
+    theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1), 2 * math.pi)
+    harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
+    top = int(math.ceil(float(harmonics.max()))) if harmonics.numel() else 0
+    if top >= len(phases):
+        raise ValueError("F0 too low for the table of start phases")
+    wave = torch.zeros(theta.shape, device=f0.device, dtype=torch.float32)
+    for k in range(1, top + 1):
+        level = (harmonics - (k - 1)).clamp(0.0, 1.0).float()
+        wave += level * torch.cos(torch.remainder(k * theta + phases[k], 2 * math.pi).float())
+    return wave * torch.sqrt(2.0 / harmonics).float()
+
+
 class HarmonicHead(Head):
     """The ConvNeXt head with a harmonic source (issue #78).
 
@@ -257,11 +300,16 @@ class HarmonicHead(Head):
         return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
 
     def source(self, condition, mask):
-        """The pulse train [B, T*hop]: zero after each row's end, and the pitch of the last real frame
+        """The source [B, T*hop] (Config.source_phase: the pulse train, or the harmonics with seeded start
+        phases): zero after each row's end, and the pitch of the last real frame
         held through the padding, so a row in a batch gives the same source as alone."""
         c = self.config
         f0 = held(self.frequency(condition[..., 0]), mask)
-        wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
+        if c.source_phase == "seeded":
+            with torch.no_grad():   # a function of the condition only, which needs no gradient
+                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES)
+        else:
+            wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
         return wave

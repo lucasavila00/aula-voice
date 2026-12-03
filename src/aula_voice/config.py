@@ -44,6 +44,10 @@ class Config:
     # part in each bin is at most this x the gain of the source x the RMS magnitude of the source's bins,
     # so the voiced sound must come from the source. 0: no limit (the head of PR #80).
     aperiodic_cap: float = 0.0
+    # The start phases of the harmonics of the harmonic head's source (issue #85): "pulse" (all at 0: a
+    # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
+    # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run).
+    source_phase: str = "pulse"
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -66,6 +70,8 @@ class Config:
             raise ValueError(f"head must be one of {HEADS}")
         if self.aperiodic_cap < 0 or (self.aperiodic_cap and self.head != "harmonic"):
             raise ValueError("aperiodic_cap is for the harmonic head, and not negative")
+        if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head != "harmonic"):
+            raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the harmonic head")
         if self.head == "source-filter":
             for hop in (self.synth_hop, self.noise_hop):
                 if self.hop % hop:
@@ -91,6 +97,8 @@ class Config:
             del value[name]
         if not self.aperiodic_cap:   # written only when on: the checkpoints of PR #80 stay as they were
             value.pop("aperiodic_cap", None)
+        if self.source_phase == "pulse":   # the same
+            value.pop("source_phase", None)
         return value
 
     @classmethod
@@ -100,4 +108,5 @@ class Config:
 
 HEADS = ("convnext", "source-filter", "harmonic")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
-HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap")
+HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
+SOURCE_PHASES = ("pulse", "seeded")
