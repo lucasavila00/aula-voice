@@ -9,35 +9,33 @@ export default defineChapter({
     paragraph`The model gives each frame one number, its energy, and the energy is limited to a range.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
     }),
-    say`The third curve is energy.`,
+    say`The third curve is energy: one number for each frame, how loud the frame is, on a log scale.`,
     show`Axes for one sample appear, with the time axis from the start of the sentence. The blue energy curve of the plain sample is drawn from left to right and keeps its place. The word energy labels it.``100%`,
-    say`Each frame has one number, a normalised log energy. It says how loud the frame is. The model keeps it between minus four and a half, and three.`,
+    say`The model keeps it between minus four and a half, and three.`,
 
-    paragraph`The energy curve and the peak of the wave go up and down together, and both fall to nothing at the end.`({
+    paragraph`The energy curve and the peak of the wave mostly go up and down together, and both fall low at the end.`({
       sources: ["how-speech-is-made/notes.md", "how-speech-is-made/curves.json"],
     }),
     say`Under it is the wave, the sound that comes out.`,
-    show`Under the energy curve and on the same time axis, the green wave of the plain sample grows from left to right, mirrored around a middle line.``100%`,
-    say`Its height is the peak of the wave in each frame. The two go up and down together. At the end, the blue line falls, and the green shape shrinks to a line.`,
+    show`A thin baseline grows under the energy plot, on the same time axis. The green wave of the plain sample opens from it, left to right, mirrored around the baseline.``100%`,
+    say`Its height is the peak of the wave in each frame. The two mostly go up and down together. At the end, the blue line falls low, and the green shape shrinks to a line.`,
 
-    paragraph`One edit makes every voiced frame use one energy, and the wave changes where the energy changed.`({
+    paragraph`One edit makes every voiced frame use one energy. The head makes a new wave from that curve, and the wave changes most where the energy changed most.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "how-speech-is-made/curves.json"],
     }),
     say`Now one change. Take the voiced frames.`,
     show`A teal voicing bar grows from the left under the energy plot, one bar for each voiced stretch.``50%`,
     say`Give them all one energy, the median, the middle value. The other frames keep theirs.`,
     show`The blue energy curve turns grey and stays as the plain curve. A new blue curve forms from it: in each teal stretch it moves to one level, and everywhere else it follows the grey curve.``75%`,
-    say`Now the wave of the edited sample.`,
-    show`The green wave turns grey. The wave of the edited sample grows in green in a row under it, on the same time axis.``100%`,
-    say`In the voiced frames, the tallest parts are lower, and the thinnest parts are taller. The frames that are not voiced change much less.`,
+    say`The head makes a new wave from the three curves, and this one is changed.`,
+    show`The green wave turns grey. An arrow runs from the new blue curve down into a new row under the grey wave, and the wave of the edited sample opens in green from the end of the arrow, left to right, on the same time axis.``100%`,
+    say`In the voiced frames, where the energy was above the median, the wave is mostly lower. Where it was below, the wave is mostly taller. The frames that are not voiced change much less.`,
 
-    paragraph`The distance between spectrograms measures how far an edit moves the result, and the energy edit moves it the most.`({
+    paragraph`The distance from the plain sample is larger for the flat energy edit than for the flat pitch and the voiced-everywhere edits, in this sentence.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "how-speech-is-made/curves.json"],
     }),
-    say`One number measures the change: a distance between spectrograms. A spectrogram is a picture of the sound's frequencies over time. The number measures the spectrograms, not the sound.`,
-    say`For flat energy it is zero point five seven.`,
-    show`The plots leave. A baseline appears and a blue bar grows from it to the height of the distance of the flat energy sample, with its number.``75%`,
-    say`Flat pitch gives zero point three seven, and all frames voiced gives zero point zero eight. Flat energy is larger than any pitch or voicing edit.`,
-    show`Next to the blue bar, an amber bar grows for the flat pitch sample and a teal bar for the voiced everywhere sample, each with its number and each as high as its distance.``50%`,
+    say`Here is the same measure as before: the distance from the plain sample, for three edits of this sentence. It compares spectrograms, not the sound itself.`,
+    show`The plots leave. A baseline appears and three bars grow from it together: a blue bar for flat energy, an amber bar for flat pitch and a teal bar for all frames voiced, each as high as its distance and each with its number.``75%`,
+    say`Flat energy has the largest of the three, zero point five seven. Flat pitch has zero point three seven, and all frames voiced has zero point zero eight.`,
   ],
 });
