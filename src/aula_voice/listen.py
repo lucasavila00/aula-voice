@@ -1,14 +1,16 @@
 """Build a static page to listen to the training runs on a set of probe texts.
 
 One block for each probe text. In it, a table: the columns are the training
-steps (every 10k), the rows are run 0, run 1 and Kokoro (the teacher). Each
-cell is a plain <audio controls> player. Under them, charts of the losses.
+steps (every 10k), the rows are the runs (RUNS) and Kokoro (the teacher). Each
+cell is a link to its audio file. One shared player of the page plays the cell
+that you click: the page gets an audio file only when you play it. Under the
+blocks, charts of the losses.
 
 The inputs of the page are in git, in `listen/` (an exception to the rule of no
 audio in git: the checkpoints on Drive will be deleted):
     listen/probes.json                            the probe texts and why each one is there
     listen/probe-tokens.json                      the token ids of each probe, fixed (see below)
-    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1, run2, run3
+    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  one folder for each run of RUNS
     listen/audio/kokoro/<probe>.flac
     listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
 
@@ -51,18 +53,23 @@ import sys
 import tempfile
 from pathlib import Path
 
+# The rows of the page, in order: run -> label. To add a run, add one line here and put its audio in
+# listen/audio/<run>/step-XXXXXXXX/ and its chart rows in listen/metrics/<run>.jsonl. A run shows on the
+# page once it has audio. `pull` gets a run from Drive only when it is in STUDENT_RUNS (below).
 RUNS = {
     "run0": "run 0 (tiny-voca)",
     "run1": "run 1 (ours, run1-bf16)",
     "run2": "run 2 (run 1's recipe, RMVPE pitch)",
     "run3": "run 3 (tiny-voca's head, run 1's data)",
+    "run4": "run 4 (run 1's recipe, aula 0.1.1 tokens, Kokoro F0 pitch)",
 }
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
 DRIVE_RUN2 = "aula-drive:aula-voice/runs/run2"
 DRIVE_RUN3 = "aula-drive:aula-voice/runs/run3"
 # The runs of our trainer (aula_voice.train): each milestone is spoken by aula_voice.model.Student, with the
-# head of its checkpoint's configuration.
+# head of its checkpoint's configuration. Run 4 is not here: it is not on Drive, and its checkpoints need the
+# code of its branch (Config.voiced_vowels, PR #68). Its audio is spoken from the local checkpoints with that code.
 STUDENT_RUNS = {"run1": DRIVE_RUN1, "run2": DRIVE_RUN2, "run3": DRIVE_RUN3}
 STEP = re.compile(r"^step-(\d{8})$")
 LISTEN = Path(__file__).resolve().parents[2] / "listen"
@@ -134,8 +141,9 @@ def step_label(step):
 def page(manifest, probes, losses=""):
     """One block for each probe: a table with a column for each step and a row
     for each run (the same step is in the same column), and a last row for Kokoro.
-    Each cell has a plain <audio controls> player. The small script (SCRIPT) makes
-    the cells "speakers" to switch between while one probe loops."""
+    Each cell is a link to its audio file. The page has no <audio> element: the
+    small script (SCRIPT) plays the cells with one shared player, so the browser gets
+    and decodes only the file that you play. Without the script, a link opens the file."""
     e = html.escape
     steps = sorted({s["step"] for run in manifest["runs"] for s in run["steps"]})
     head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
@@ -147,34 +155,40 @@ def page(manifest, probes, losses=""):
         for run in manifest["runs"]:
             files = {s["step"]: s["files"].get(sentence) for s in run["steps"]}
             cells = "".join(cell(files.get(step), f'{run["run"]} {step_label(step)}') for step in steps)
-            rows.append(f'<tr><th class=run>{e(run["label"])}</th>{cells}</tr>')
+            short = run["label"].split(" (")[0]  # "run 4"; the full label is in the title and in the list above
+            rows.append(f'<tr data-run={e(run["run"])}><th class=run title="{e(run["label"])}">{e(short)}</th>{cells}</tr>')
         teacher = cell(manifest["kokoro"].get(sentence), "Kokoro", f" colspan={max(len(steps), 1)}")
-        rows.append(f"<tr><th class=run>Kokoro (teacher)</th>{teacher}</tr>")
+        rows.append(f'<tr data-run=kokoro><th class=run title="Kokoro (teacher)">Kokoro</th>{teacher}</tr>')
         blocks.append(f"""<section>
-<h2>{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
+<h2><button class=play hidden aria-label=Play title="Play (loops the probe)">&#9654;</button>
+{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
 <p class=why>Why: {e(probe["why"])}{source}</p>
-<p><button class=play hidden>Play</button></p>
 <table>
 <tr>{head}</tr>
 {chr(10).join(rows)}
 </table>
 </section>""")
+    runs = "".join(f"<li>{e(run['label'])}</li>" for run in manifest["runs"])
     return f"""<!DOCTYPE html>
 <html lang=en><head><meta charset=utf-8><title>aula-voice: listen</title>
 <style>
 body {{ font-family: sans-serif; margin: 1em; }}
-section {{ margin-bottom: 2em; }}
-h2 {{ font-size: 18px; margin-bottom: 0; }}
-p.why {{ color: #666; margin: 2px 0; }}
+section {{ margin-bottom: 1.2em; }}
+h2 {{ font-size: 15px; margin: 0; }}
+p.why {{ color: #666; margin: 1px 0 3px; font-size: 13px; }}
+button.play {{ font-size: 11px; width: 22px; height: 20px; padding: 0; margin-right: 4px; vertical-align: 1px;
+  cursor: pointer; border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }}
+section.playing button.play {{ background: #ffe9a8; border-color: #c80; }}
 table {{ border-collapse: collapse; }}
-th, td {{ border: 1px solid #ccc; padding: 4px; vertical-align: top; font-size: 13px; }}
-th.run {{ text-align: left; background: #eef; white-space: nowrap; }}
-td small {{ color: #555; }}
-audio {{ width: 150px; }}
-.js audio {{ display: none; }}
+th, td {{ border: 1px solid #ddd; padding: 1px 2px; font-size: 11px; line-height: 14px; }}
+th {{ font-weight: normal; color: #555; }}
+th.run {{ text-align: left; background: #eef; white-space: nowrap; color: #000; }}
+td {{ text-align: center; min-width: 22px; }}
+td.cell a {{ color: #79a; text-decoration: none; }}
 .js td.cell {{ cursor: pointer; }}
 .js td.cell:hover {{ background: #f4f4ff; }}
 td.selected {{ background: #ffe9a8 !important; outline: 2px solid #c80; }}
+td.loading {{ background: #f0f0f0 !important; }}
 section.playing h2 {{ color: #a50; }}
 .charts {{ display: flex; flex-wrap: wrap; gap: 8px; }}
 figure {{ margin: 0; width: 330px; }}
@@ -185,11 +199,14 @@ figcaption {{ font-size: 12px; color: #333; }}
 <a href="https://github.com/lucasavila00/aula">aula</a>. The models are in the
 <a href="https://github.com/lucasavila00/aula-voice/releases">releases</a>.</p>
 <p><b>Run 0</b> is tiny-voca's own recipe, trained on our data (the baseline). <b>Run 1</b> is our model:
-Kokoro bf_emma distilled into a model of about 8.4M parameters. <b>Kokoro</b> is the teacher.</p>
+Kokoro bf_emma distilled into a model of about 8.4M parameters. The other runs change one part of run 1.
+<b>Kokoro</b> is the teacher. The rows:</p>
+<ul>{runs}<li>Kokoro (teacher)</li></ul>
 <p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
-the CPU from the same text: run 1 and Kokoro from aula's token ids, run 0 from tiny-voca's own front end.
-The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>
-<p class=help hidden>Play loops the probe. Click a cell to hear it from the same point of the speech.</p>
+the CPU from the same text: the runs of our model and Kokoro from aula's token ids, run 0 from tiny-voca's own
+front end. The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>
+<p class=help hidden>Play loops the probe. Click a cell to hear it from the same point of the speech.
+The page gets each audio file only when you play it.</p>
 {chr(10).join(blocks)}
 {losses}
 <script>{SCRIPT}</script>
@@ -198,71 +215,104 @@ The page is built by <code>python -m aula_voice.listen site</code> from the file
 
 
 def cell(path, label, span=""):
+    """A cell with a link to its file (the label is in its title), or an empty cell when there is no file."""
     if path is None:
-        return f"<td{span}><small>{html.escape(label)}<br>not yet</small></td>"
-    return (f'<td class=cell{span}><small>{html.escape(label)}</small><br>'
-            f'<audio controls loop preload=none src="{html.escape(path)}"></audio></td>')
+        return f"<td{span}></td>"
+    e = html.escape
+    return f'<td class=cell{span} title="{e(label)}"><a class=clip href="{e(path)}" aria-label="{e(label)}">&#9656;</a></td>'
 
 
-# One sound at a time. Play loops the selected cell of a sentence. A click on another
-# cell of the playing sentence goes on at the same fraction of the speech.
+# One sound at a time, from one shared player. Play loops the selected cell of a sentence. A click on
+# another cell of the playing sentence goes on at the same fraction of the speech. The player gets a
+# file only when it is played. While the new file loads, the old one plays on (two <audio> objects that
+# change places), so the switch has no gap of silence.
 SCRIPT = """
 document.body.classList.add('js');
 document.querySelector('.help').hidden = false;
-let current = null;  // the <audio> that plays
+const players = [new Audio(), new Audio()];
+players.forEach(a => { a.loop = true; a.preload = 'auto'; a.clip = null; });
+let current = null;   // the player that sounds
+let section = null;   // the section that plays
+let wanted = 0;       // the number of the last request; an older request does not start
 
-function grid(section) {
-  return [...section.querySelectorAll('tr')].map(tr => [...tr.querySelectorAll('td.cell')]).filter(r => r.length);
-}
-function selected(section) {
-  return section.querySelector('td.selected') || section.querySelector('td.cell');
+function selected(s) {
+  return s.querySelector('td.selected') || s.querySelector('td.cell');
 }
 function select(td) {
-  const section = td.closest('section');
-  section.querySelectorAll('td.selected').forEach(c => c.classList.remove('selected'));
+  td.closest('section').querySelectorAll('td.selected').forEach(c => c.classList.remove('selected'));
   td.classList.add('selected');
 }
+function button(s, playing) {
+  const b = s.querySelector('.play');
+  b.textContent = playing ? '\u25A0' : '\u25B6';
+  b.setAttribute('aria-label', playing ? 'Stop' : 'Play');
+  b.title = playing ? 'Stop' : 'Play (loops the probe)';
+}
 function stop() {
-  if (!current) return;
-  current.pause();
-  const section = current.closest('section');
-  section.classList.remove('playing');
-  section.querySelector('.play').textContent = 'Play';
-  current = null;
+  wanted++;
+  players.forEach(a => a.pause());
+  document.querySelectorAll('td.loading').forEach(c => c.classList.remove('loading'));
+  if (section) {
+    section.classList.remove('playing');
+    button(section, false);
+  }
+  current = section = null;
+}
+// The page gets each file once, whole, when it is first played (so a seek works on any server, also
+// one with no range requests), and keeps it for the next play.
+const files = new Map();  // file URL -> promise of an object URL
+function file(url) {
+  if (!files.has(url)) {
+    files.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(blob => URL.createObjectURL(blob)));
+    files.get(url).catch(() => files.delete(url));
+  }
+  return files.get(url);
 }
 function play(td) {
-  const section = td.closest('section'), audio = td.querySelector('audio');
-  let fraction = 0;
-  if (current && current.closest('section') === section && current.duration) {
-    fraction = current.currentTime / current.duration;
-  }
-  if (current !== audio) stop();
+  const s = td.closest('section'), url = td.querySelector('a').href;
+  if (section !== s) stop();
   select(td);
-  section.querySelectorAll('audio').forEach(a => { if (a.preload !== 'auto') { a.preload = 'auto'; a.load(); } });
-  current = audio;
-  section.classList.add('playing');
-  section.querySelector('.play').textContent = 'Stop';
-  const start = () => {
-    if (current !== audio) return;
-    audio.currentTime = fraction * audio.duration || 0;
-    audio.play();
-  };
-  if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, {once: true});
+  section = s;
+  s.classList.add('playing');
+  button(s, true);
+  const id = ++wanted;
+  td.classList.add('loading');
+  file(url).then(blob => {
+    if (id !== wanted) return;
+    const audio = players.find(a => a.clip === url) || players.find(a => a !== current);
+    if (audio.clip !== url) { audio.clip = url; audio.src = blob; }
+    const start = () => {
+      if (id !== wanted) return;
+      td.classList.remove('loading');
+      const old = current;
+      let fraction = 0;
+      if (old && old !== audio && old.duration) fraction = old.currentTime / old.duration;
+      if (old !== audio) audio.currentTime = fraction * audio.duration || 0;
+      const p = audio.play();
+      if (p) p.catch(() => {});
+      if (old && old !== audio) old.pause();
+      current = audio;
+    };
+    if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, {once: true});
+  }).catch(() => td.classList.remove('loading'));
 }
-function toggle(section) {
-  if (current && current.closest('section') === section) stop();
-  else if (selected(section)) play(selected(section));
+function toggle(s) {
+  if (section === s) stop();
+  else if (selected(s)) play(selected(s));
 }
-document.querySelectorAll('section').forEach(section => {
-  const button = section.querySelector('.play');
+document.querySelectorAll('section').forEach(s => {
+  const button = s.querySelector('.play');
   button.hidden = false;
-  button.addEventListener('click', () => toggle(section));
-  const run1 = grid(section)[1] || grid(section)[0];
-  if (run1) run1[run1.length - 1].classList.add('selected');  // start at the newest step of run 1
+  button.addEventListener('click', () => toggle(s));
+  const run1 = s.querySelectorAll('tr[data-run=run1] td.cell');
+  const first = run1.length ? run1[run1.length - 1] : s.querySelector('td.cell');  // the newest step of run 1
+  if (first) first.classList.add('selected');
 });
-document.querySelectorAll('td.cell').forEach(td => td.addEventListener('click', () => {
-  const section = td.closest('section');
-  if (current && current.closest('section') === section && current === td.querySelector('audio')) stop();
+document.querySelectorAll('td.cell').forEach(td => td.addEventListener('click', event => {
+  event.preventDefault();
+  const s = td.closest('section');
+  if (section === s && td.classList.contains('selected')) stop();
   else play(td);
 }));
 """
