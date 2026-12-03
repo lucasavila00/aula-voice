@@ -14,6 +14,10 @@ aula narrates its videos in the browser. Kokoro (82M parameters, about 330 MB) s
 
 Nothing is trained yet. The work is tracked in this repository's issues.
 
+## Compare samples by ear
+
+`uv run python -m aula_voice.play FOLDER` makes a page that plays the audio files (.wav, .mp3, .flac, .ogg) of a folder and its subfolders. It writes `FOLDER/index.html`, serves the folder on 127.0.0.1 from port 8771 (or the next free port), and prints the URL. Use `--port` to start at another port, and `--write-only` to write the page and not serve it. The page has one row for each item and one ▶ button for each variant. Name the files `ITEM--VARIANT.wav`, or put them in subfolders as `VARIANT/ITEM.wav`. A file at the top with no `--` gets a row of its own. A click plays a file, and a second click stops it. The keys 1 to 9 play variant 1 to 9 of the last row. If the folder has a `README.md` or `notes.txt`, the page shows its text above the grid. `--help` gives all the rules.
+
 ## Dependencies
 
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
