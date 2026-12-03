@@ -226,8 +226,8 @@ export function voicingBar(voiced: readonly number[], box: Box, total: number, c
 export function waveShape(peak: readonly number[], box: Box, total: number, color: m.Color = WAVE): m.Mobject {
   const mid = (box.top + box.bottom) / 2;
   const half = (box.top - box.bottom) / 2;
-  const upper = peak.map((p, frame): m.Point => [frameX(box, total, frame + 0.5), mid + half * Math.min(p * 2, 1)]);
-  const lower = peak.map((p, frame): m.Point => [frameX(box, total, frame + 0.5), mid - half * Math.min(p * 2, 1)]).reverse();
+  const upper = peak.map((p, frame): m.Point => [frameX(box, total, frame + 0.5), mid + half * Math.min(p * 1.2, 1)]);
+  const lower = peak.map((p, frame): m.Point => [frameX(box, total, frame + 0.5), mid - half * Math.min(p * 1.2, 1)]).reverse();
   return m.VGroup(m.Polygon(...upper, ...lower).setStroke(color, { width: 1.5, opacity: 1 }).setFill(color, { opacity: 0.55 }));
 }
 
