@@ -1,4 +1,4 @@
-import { defineChapter, m, pronounce, say, show } from "@beff/aula";
+import { defineChapter, m, say, show } from "@beff/aula";
 
 import { DIM, INK, WAVE, frames, paragraph, sample, tokenStrip, waveShape } from "./kit.ts";
 
@@ -65,13 +65,12 @@ export default defineChapter({
     const modelY = 1.1;
     const partY = (index: number) => 0.15 - index * 0.75;
 
-    // The Kokoro bar is 10 times the model bar (82M against 8.4M), too long for the frame: it is drawn cut in
-    // the middle. The gap and its two slashes say that the bar goes on, then it ends inside the frame.
-    const kokoroGap = [0.0, 1.0] as const;
+    // The Kokoro bar is 10 times the model bar (82M against 8.4M), too long for the frame: it is drawn cut after
+    // the end of the model bar. The gap and its two slashes say that the bar goes on, then it ends inside the frame.
+    const kokoroGap = [2.0, 2.8] as const;
     const kokoroEnd = 6.5;
     const kokoroNear = m.Rectangle({ width: kokoroGap[0] - BAR_LEFT, height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(BAR_LEFT + kokoroGap[0]) / 2, kokoroY]);
     const kokoroFar = m.Rectangle({ width: kokoroEnd - kokoroGap[1], height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(kokoroGap[1] + kokoroEnd) / 2, kokoroY]);
-    const kokoroBars = m.VGroup(kokoroNear, kokoroFar);
     const breakMarks = m.VGroup(
       ...kokoroGap.map((x) => m.Line([x - 0.12, kokoroY - 0.4], [x + 0.12, kokoroY + 0.4]).setStroke(INK, { width: 4, opacity: 1 })),
     );
@@ -122,7 +121,7 @@ export default defineChapter({
     const file2 = labelledBox("main-plain.wav", [2.15, rowBottom], 2.4);
     const toManifest1 = arrow([3.4, rowTop], [4.5, rowTop]);
     const toManifest2 = arrow([3.4, rowBottom], [4.5, rowBottom]);
-    const hashName = m.Text("SHA-256", { fontSize: 20, color: INK }).moveTo([3.95, rowTop + 0.3]);
+    const hashName = m.Text("SHA-256", { fontSize: 18, color: INK }).moveTo([3.95, rowTop + 0.3]);
     const manifest1 = labelledBox("manifest.json", [5.7, rowTop], 2.3);
     const manifest2 = labelledBox("manifest.json", [5.7, rowBottom], 2.3);
     const equals = m.Text("=", { fontSize: 44, color: INK }).moveTo([5.7, middle]);
@@ -132,8 +131,9 @@ export default defineChapter({
         sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../README.md"],
       }),
       say`Kokoro, the larger model, has eighty-two million parameters. This model is small: about eight point four million.`,
-      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, ten times the model, drawn cut in the middle (a gap with two slashes across it, then the bar goes on and ends with a square end inside the frame); below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
-        s.play(m.GrowFromEdge(kokoroBars, m.LEFT), m.FadeIn(kokoroName), { runTime: 1.8 });
+      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, ten times the model, drawn cut after the end of the model bar: it runs past the whole model, then a gap with two slashes across it, then the bar goes on and ends with a square end inside the frame; below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
+        s.play(m.GrowFromEdge(kokoroNear, m.LEFT), m.FadeIn(kokoroName), { runTime: 1.5 });
+        s.play(m.GrowFromEdge(kokoroFar, m.LEFT), { runTime: 0.8 });
         s.play(m.FadeIn(breakMarks), { runTime: 0.8 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.8 });
       }),
@@ -167,7 +167,7 @@ export default defineChapter({
       say`In fp32, each number takes four bytes. The weights come to thirty-three and a half megabytes.`,
       show`Kokoro and the five part bars leave. The model bar moves down a little and stays, now as the weights in fp32: its name changes to fp32, and its label is 33.5 MB at its right end. The few small tables, 35,328 parameters, are not drawn.``100%`((s) => {
         s.play(
-          m.FadeOut(kokoroBars, breakMarks, kokoroName, modelName, ...partBars, ...partNames),
+          m.FadeOut(kokoroNear, kokoroFar, breakMarks, kokoroName, modelName, ...partBars, ...partNames),
           modelBar.animate.shift([0, weightsY - modelY]),
           m.FadeIn(fp32Name),
         );
@@ -218,7 +218,7 @@ export default defineChapter({
         s.play(m.GrowArrow(toManifest1), m.FadeIn(hashName), { runTime: 2.5 });
         s.play(m.FadeIn(manifest1));
       }),
-      say`Two runs on the same machine, with the same checkpoint and ${pronounce("PyTorch", { say: "pie torch" })}, give the same wave and the same hash.`,
+      say`Two runs on the same machine, with the same checkpoint and PyTorch, give the same wave and the same hash.`,
       show`the same chain is drawn again in the second row, from the second wave: a file box main-plain.wav, an arrow, a box manifest.json. An equals sign appears between the two manifest boxes. No hash value is drawn.``100%`((s) => {
         s.play(m.GrowArrow(toFile2), m.FadeIn(file2));
         s.play(m.GrowArrow(toManifest2), m.FadeIn(manifest2));
