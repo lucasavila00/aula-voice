@@ -32,6 +32,16 @@ class Config:
     head_inner: int = 768
     head_blocks: int = 8
     head_kernel: int = 7
+    # The head choice: "convnext" (the head above) or "source-filter" (tiny-voca's head, issue #45).
+    head: str = "convnext"
+    # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
+    # two harmonic and four noise sub-frames in each frame, each window four of its hops.
+    synth_hop: int = 150
+    noise_hop: int = 75
+    cep_causal: int = 80
+    cep_anti: int = 16
+    noise_cep: int = 32
+    harmonic_limit: float = 0.47
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -42,10 +52,36 @@ class Config:
             raise ValueError("the inverse STFT overlap-add assumes a window of four hops")
         if self.channels % self.heads or (self.channels // self.heads) % 2:
             raise ValueError("channels must be divisible by heads with an even head width")
+        if self.head not in HEADS:
+            raise ValueError(f"head must be one of {HEADS}")
+        if self.head == "source-filter":
+            for hop in (self.synth_hop, self.noise_hop):
+                if self.hop % hop:
+                    raise ValueError("the source-filter hops must divide the hop")
+            if self.cep_causal + self.cep_anti >= 2 * self.synth_hop or self.noise_cep >= 2 * self.noise_hop:
+                raise ValueError("cepstrum orders must be below half the synthesis FFT size")
+
+    @property
+    def synth_fft(self):
+        return 4 * self.synth_hop
+
+    @property
+    def noise_fft(self):
+        return 4 * self.noise_hop
 
     def to_dict(self):
-        return asdict(self)
+        """The settings. With the default head, the head choice and the source-filter settings are not
+        written, so the dict (and the checkpoints and config.json) stay as they were before the choice."""
+        value = asdict(self)
+        if self.head == "convnext":
+            for name in SOURCE_FILTER_FIELDS:
+                del value[name]
+        return value
 
     @classmethod
     def from_dict(cls, value):
         return cls(**{**value, "speakers": tuple(value["speakers"])})
+
+
+HEADS = ("convnext", "source-filter")
+SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
