@@ -21,7 +21,7 @@ export default defineChapter({
     say`It also gets a pitch, a voicing and an energy for every frame.`,
     show`The three curves of main-plain slide in from where chapter 5 drew them, and stack on the left under the state block, on one time axis: the amber pitch curve, the teal voicing bar and the blue energy curve, each with its one word name. An arrow goes from each into the head box.``25%`,
 
-    paragraph`For each frame, the head gives a magnitude and a phase for each of 601 frequencies.`({
+    paragraph`For each frame, the head gives a magnitude and a phase for each of 601 sine waves, its frequencies.`({
       sources: [
         "how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
@@ -29,17 +29,19 @@ export default defineChapter({
         "../docs/model.md",
       ],
     }),
-    say`Inside, the head has eight blocks. Each one looks at a frame and its neighbours.`,
+    say`Inside, the head has eight blocks.`,
     show`The head box splits into three parts: a small input end where the arrows go in, a row of eight thin blocks, and a small output end on the right. The arrows stay.``25%`,
     say`The whole head holds about three point eight million parameters.`,
-    say`For each frame, it gives two numbers for each of six hundred and one frequencies. Here is one frequency, as a schematic sine wave.`,
-    show`A thin dashed grey sine wave comes out of the right edge of the head box, the output end of the head. It is one frequency, a schematic drawing and not data. A few faint copies of the sine, of other frequencies, are stacked behind it, and the text "601 frequencies" is written beside the stack.``25%`,
-    say`The first number is the magnitude. It says how strong the frequency is.`,
+    say`A sine wave is a smooth wave that repeats.`,
+    show`A thin dashed grey sine wave comes out of the right edge of the head box, the output end of the head. It is a schematic drawing and not data.``25%`,
+    say`For each frame, the head gives six hundred and one of them, from slow to fast.`,
+    show`A few faint dashed copies of the sine, of other speeds, appear stacked behind it, and the text "601 frequencies" is written beside the stack.``25%`,
+    say`Each one has a magnitude. It says how strong the sine is.`,
     show`The dashed sine wave grows taller, around its middle line.``25%`,
-    say`The second is the phase. It says where the cycle of the frequency starts.`,
+    say`Each one has a phase. It says where its cycle starts.`,
     show`The dashed sine wave slides to the side, and keeps its height.``25%`,
 
-    paragraph`An inverse STFT lays one piece of wave for each frame, and the overlapping pieces add up to the wave, with no random part added.`({
+    paragraph`An inverse STFT adds the sines of each frame into one piece of wave, and the overlapping pieces add up to the wave, with no random part added.`({
       sources: [
         "how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
@@ -47,14 +49,16 @@ export default defineChapter({
         "../docs/model.md",
       ],
     }),
-    say`At its end, the head runs an inverse short-time Fourier transform, or inverse STFT. It turns these numbers back into wave.`,
-    show`To the right of the head box, the axis of the wave appears: a thin baseline with a tick for each frame. The dashed sine wave travels there and becomes one thin solid grey piece of wave with soft edges, centred on the first frame of the axis. It is a schematic piece, not data.``25%`,
+    say`At its end, the head runs an inverse short-time Fourier transform, or inverse STFT. For each frame, it adds the sines up into one piece of wave.`,
+    show`To the right of the head box, the axis of the wave appears: a faint ruler over the whole axis, with no tick for each frame. The faint sines slide onto the dashed one and add up into a single thin solid grey piece of wave with soft edges, which are the window. The piece is centred on the first frame of the axis. It is a schematic piece, not data.``25%`,
     say`The head has no noise input, so it adds no random part.`,
-    say`Each frame gives one piece, four frames long. The next starts one frame later, so they overlap, like roof tiles. Here is a magnified stretch of the axis.`,
-    show`A bracket over about ten frames of the axis opens into a magnified strip of that stretch: a schematic zoom. The first piece is copied, and the copy slides one frame to the right. Each new piece comes from the first one in the same way, thin and solid, so that four pieces overlap in each place and the overlap can be read.``25%`,
-    say`There is one piece for each frame. These pieces are schematic, and taller than real, to be seen.`,
-    show`The zoom closes. The row of pieces runs across the whole axis of the wave as a dense band, each piece still four frames wide. Only the height of a piece is larger than real.``25%`,
+    say`Each piece is four frames long, and the next starts one frame later. They overlap, like roof tiles. Here is an enlarged stretch of the axis. The pieces are schematic.`,
+    show`A bracket over about ten frames from the middle of the axis opens into an enlarged strip of that stretch: a schematic zoom, with a tick for each frame, drawn only inside the strip. The first piece is copied, and the copy slides one frame to the right. Each new piece comes from the first one in the same way, thin and solid, with the pieces at both ends of the strip clipped, so that up to four pieces overlap in each place and the overlap can be read.``25%`,
+    say`The green line is their sum.`,
+    show`A thin green line is drawn under the overlapping pieces, left to right across the strip. It is the sum of the pieces.``25%`,
+    say`There is one piece for each frame. Their height is schematic.`,
+    show`The zoom closes. The row of pieces runs across the whole axis of the wave as a dense band, each piece still four frames wide. Only the height of a piece is schematic.``25%`,
     say`The pieces add up to the wave.`,
-    show`The pieces shrink toward the middle line and merge into the green outline of the wave of main-plain, which is drawn from left to right as the pieces pass. Then no piece is left.``100%`,
+    show`The dense band collapses into the green outline of the wave of main-plain: the outline is the sum of the pieces, drawn from left to right as the band passes. Then no piece is left.``100%`,
   ],
 });
