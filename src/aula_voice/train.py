@@ -25,7 +25,8 @@ checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; v
 check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
 `--head source-filter` trains tiny-voca's source-filter head in place of the ConvNeXt head, with all else
-the same (run 3, issue #45). That head has no ONNX export, so the export check is skipped for it.
+the same (run 3, issue #45). `--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
+(issue #78). These two heads have no ONNX export, so the export check is skipped for them.
 """
 
 import argparse
@@ -640,7 +641,8 @@ def parser():
     p.add_argument("--teacher-final", type=float, default=0.0)
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
-                   help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45)")
+                   help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
+                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78)")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")

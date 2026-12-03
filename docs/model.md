@@ -19,6 +19,16 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 
 `aula_voice.train --head source-filter` puts tiny-voca's own head (about 26,000 parameters, `src/aula_voice/source_filter.py`) in place of the ConvNeXt head. All else stays the same. It is for run 3 ([issue #45](https://github.com/lucasavila00/aula-voice/issues/45)): a test of whether the ConvNeXt head is better. That head has a noise branch. In training, the noise is random, as in tiny-voca. In eval mode, the noise is a fixed signal (a generator with seed 0), so the same tokens give the same audio. It has no ONNX export.
 
+`aula_voice.train --head harmonic` keeps the ConvNeXt head and adds a harmonic source ([issue #78](https://github.com/lucasavila00/aula-voice/issues/78), `HarmonicHead` in `src/aula_voice/model.py`). The ConvNeXt head must make the phase of each bin in each frame, and above about 4 kHz its harmonics are not coherent. The harmonic head gets that phase from a source:
+
+- **The source** is a band-limited pulse train at the pitch that the head gets (`pulse_train` in `src/aula_voice/source_filter.py`). All harmonics have the same level, up to 0.47 × 24 kHz. The start phase is 0 and there is no noise, so the same tokens give the same audio, in training and at inference.
+- **Its STFT** has the window (1,200) and the hop (300) of the inverse STFT, and frame t covers the same samples.
+- **The trunk** gives three values for each bin: the log of a real gain for the source (no phase of its own), and the log magnitude and the phase of an aperiodic part (the consonants, the breath, the noise between harmonics). The gain starts at about −22 dB (the source has unit power) and the aperiodic part starts quiet.
+- **The spectrum** is gain × STFT(source) + aperiodic part, then the inverse STFT. The source, its STFT and the inverse STFT are in float32 (float64 for the phase), outside autocast.
+- The output layer has about 154,000 more parameters. It has no ONNX export yet.
+
+`scripts/band_periodicity.py` measures how periodic the audio is in each band (0–1, 1–2, 2–4 and 4–8 kHz). On the 426 validation clips of `full-011-kokoro-f0-phonevoice`, Kokoro is 0.299 at 4–8 kHz, and audio with random phase in each frame is 0.277.
+
 ## Expected quality
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.
