@@ -13,6 +13,17 @@ aula narrates its videos in the browser. Kokoro (82M parameters, about 330 MB) s
 
 Nothing is trained yet. The work is tracked in this repository's issues.
 
+## Dependencies
+
+Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
+
+- Python: `pyproject.toml` and `uv.lock`. Install with `uv sync --locked`, and run with `uv run --frozen`. The groups `cpu` (the default), `gpu` (CUDA 13) and `gpu-cu12` (CUDA 12) hold torch and ONNX Runtime. Use one of them, for example `uv sync --locked --no-default-groups --group gpu --group dev`. The groups `pitch` and `run0` hold the tools of one script each.
+- Node: `package.json` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 24 or newer). This also installs aula's text code, the npm package `@beff/aula-cli`, for `aula tokens`.
+- The test set comes from a clone of aula at a commit SHA (`--aula`).
+- GitHub Actions: each `uses:` names a commit SHA, with the version in a comment.
+
+To change a version, edit `pyproject.toml` or `package.json`, then run `uv lock` or `pnpm install`, and commit the lock file.
+
 ## License
 
 The code is Apache-2.0 ([LICENSE](./LICENSE)). The training code starts from [tiny-voca](https://github.com/n4ze3m/tiny-voca) (Apache-2.0), and its notice will be kept in `NOTICE`. The model is trained on speech from [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).

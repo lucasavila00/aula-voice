@@ -1,7 +1,7 @@
 // The speed check: each graph of exports/speed on one WebAssembly thread in headless Chrome, on
 // the cues of results/kokoro.json and results/tiny-voca.json. Writes results/speed.json.
 //
-//   pnpm install (at the repository root), then: node bench/run.mjs [chrome path]
+//   pnpm install --frozen-lockfile (at the repository root), then: node bench/run.mjs [chrome path]
 import { createServer } from "node:http";
 import { readFile, writeFile } from "node:fs/promises";
 import { extname, join, resolve } from "node:path";

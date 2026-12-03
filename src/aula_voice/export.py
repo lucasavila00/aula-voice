@@ -1,6 +1,6 @@
 """ONNX export of the student: one utterance, Kokoro's token ids in, audio and durations out.
 
-    uv run python -m aula_voice.export --output exports/student.onnx [--checkpoint ckpt.pt] [--fp16]
+    uv run --frozen python -m aula_voice.export --output exports/student.onnx [--checkpoint ckpt.pt] [--fp16]
 
 Inputs
     input_ids  int64 [1, N]    Kokoro token ids, with the pad token 0 at both ends (as Kokoro)

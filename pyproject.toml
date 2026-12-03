@@ -6,7 +6,6 @@ readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11,<3.13"
 dependencies = [
-    "torch>=2.6,<3",
     # numpy 2.5 with numba 0.67 crashes (segmentation fault) in librosa's pYIN; 2.4 works.
     "numpy>=1.26,<2.5",
     "soundfile>=0.12",
@@ -24,17 +23,44 @@ dependencies = [
     "safetensors>=0.4",
 ]
 
-# ONNX Runtime comes in two packages that install the same `onnxruntime` module, so only one
-# of them can be in an environment. `cpu` is the default. For Kokoro on a GPU:
-#     uv sync --no-default-groups --group gpu --group dev
+# torch and ONNX Runtime come in one build for each device, so each build is a group, and only
+# one of them can be in an environment. uv.lock pins all three.
+#   cpu      (the default) torch from PyTorch's CPU index, onnxruntime
+#   gpu      CUDA 13 (driver 580 or newer): torch and onnxruntime-gpu from PyPI
+#   gpu-cu12 CUDA 12 (an older driver): torch from PyTorch's cu126 index, onnxruntime-gpu < 1.24
+# For Kokoro on a GPU:
+#     uv sync --locked --no-default-groups --group gpu --group dev
 [dependency-groups]
 dev = ["ruff>=0.14,<0.15", "pytest>=8"]
-cpu = ["onnxruntime>=1.20"]
-gpu = ["onnxruntime-gpu[cuda,cudnn]>=1.22"]
+cpu = ["torch>=2.6,<3", "onnxruntime>=1.20"]
+gpu = ["torch>=2.6,<3", "onnxruntime-gpu[cuda,cudnn]>=1.22"]
+gpu-cu12 = ["torch>=2.6,<3", "onnxruntime-gpu[cuda,cudnn]>=1.22,<1.24"]
+# The tools of single scripts (each script names its group in its usage line).
+pitch = ["torchcrepe>=0.0.23", "matplotlib>=3.9"]
+# Run 0 (scripts/run0_inputs.py): tiny-voca and its front end dizione, at the commits of run 0.
+run0 = ["tiny-voca[own,prepare,annotate]", "dizione"]
 
 [tool.uv]
 default-groups = ["dev", "cpu"]
-conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
+conflicts = [[{ group = "cpu" }, { group = "gpu" }, { group = "gpu-cu12" }, { group = "run0" }]]
+
+[tool.uv.sources]
+tiny-voca = { git = "https://github.com/n4ze3m/tiny-voca.git", rev = "789f433e70ec782006f86a43f4b91a4a986dde3b" }
+dizione = { git = "https://github.com/n4ze3m/dizione", rev = "8cd889e4de7be6bd1dd2e6891344a0729fa14dd4" }
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cu126", group = "gpu-cu12" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
 
 [build-system]
 requires = ["setuptools>=68"]

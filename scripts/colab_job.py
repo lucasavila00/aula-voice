@@ -19,14 +19,14 @@ and when it is stopped, it copies up its run folder, its log (logs/<task>) and t
 never shows a half shard as done. (`--drive-mount` uses a Drive mount instead, with one click in the
 browser per new session.)
 
-    uv run python scripts/colab_job.py start runs --ref main --task data \\
+    uv run --frozen python scripts/colab_job.py start runs --ref main --task data \\
         --push data/sets/full \\
-        --cmd 'uv run python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/sets/full ...'
-    uv run python scripts/colab_job.py launch runs --task run1 --pull data/sets/full \\
-        --cmd 'uv run python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25 && \\
-               uv run python -m aula_voice.train --data $AULA_ROOT/data/sets/full --out $RUN_DIR ...'
-    uv run python scripts/colab_job.py status runs --post     # also a comment on issue #10
-    uv run python scripts/colab_job.py stop runs
+        --cmd 'uv run --frozen python -m aula_voice.data build --texts ... --aula /content/aula --out $AULA_ROOT/data/sets/full ...'
+    uv run --frozen python scripts/colab_job.py launch runs --task run1 --pull data/sets/full \\
+        --cmd 'uv run --frozen python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25 && \\
+               uv run --frozen python -m aula_voice.train --data $AULA_ROOT/data/sets/full --out $RUN_DIR ...'
+    uv run --frozen python scripts/colab_job.py status runs --post     # also a comment on issue #10
+    uv run --frozen python scripts/colab_job.py stop runs
 
 In a task: AULA_ROOT, JOB, TASK, RUN_DIR ($AULA_ROOT/runs/<task>), UV_NO_SYNC=1. Only one task of a
 session may make a data folder; the other tasks wait for it with scripts/wait_data.py.
@@ -50,8 +50,10 @@ Rules (the owner's):
 - The rclone config holds a Google token. It goes to the VM over `colab ssh` stdin, with mode 600,
   and `stop` deletes it. The script never prints it.
 
-CUDA: the lock has torch and onnxruntime-gpu for CUDA 13 (driver 580 or newer; Colab's L4 has
-580.82). `--cuda 12` (or `auto` on an older driver) installs CUDA 12 builds over the lock.
+CUDA: uv.lock has torch and onnxruntime-gpu for CUDA 13 in the group `gpu` (driver 580 or newer;
+Colab's L4 has 580.82), and for CUDA 12 in the group `gpu-cu12`. `--cuda 12` (or `auto` on an older
+driver) installs `gpu-cu12`. aula's text code is the npm package of package.json and
+pnpm-lock.yaml (`pnpm install --frozen-lockfile`).
 """
 
 from __future__ import annotations
@@ -82,7 +84,7 @@ REMOTE = "aula-drive:aula-voice"
 RCLONE_CONF = Path.home() / ".config" / "rclone" / "rclone.conf"
 RCLONE_VERSION = "v1.76.0"
 RCLONE_SHA256 = "b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7"  # linux-amd64.zip
-# Node for aula's text code (aula_text.py), when the VM has no Node 24.
+# Node for aula's text code (aula_text.py), when the VM has no Node 24. Its corepack runs pnpm.
 NODE_VERSION = "v24.18.0"
 NODE_SHA256 = "55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742"  # linux-x64.tar.xz
 VM_REPO = "/content/aula-voice"
@@ -96,8 +98,6 @@ DRIVE_WARN_GB = 40.0
 DRIVE_LIMIT_GB = 50.0
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
 CUDA13_MIN_DRIVER = 580
-CUDA12_TORCH_INDEX = "https://download.pytorch.org/whl/cu128"
-CUDA12_ORT = "onnxruntime-gpu[cuda,cudnn]>=1.22,<1.24"
 AUTH_ERRORS = re.compile(r"invalid_grant|oauth2|token.*expired|unauthorized|401|403", re.I)
 
 
@@ -368,7 +368,7 @@ def setup_script(job: Job) -> str:
         "fi",
         'echo "node $(node --version)"',
         f"mkdir -p {q(job.root)} {VM_JOBS}",
-        "command -v uv >/dev/null || python3 -m pip install -q uv",
+        "command -v uv >/dev/null || python3 -m pip install -q uv==0.9.26",
         # The VM's Python can be newer than pyproject allows (3.11-3.12): uv installs its own.
         "export UV_PYTHON_DOWNLOADS=automatic",
         "uv python install -q 3.12",
@@ -398,18 +398,10 @@ def setup_script(job: Job) -> str:
         '  BUILD="$CUDA_MODE"',
         "fi",
         'echo "build $BUILD"',
-        'if [ "$BUILD" = cpu ]; then',
-        "  uv sync -q --frozen --python 3.12 --no-default-groups --group cpu --group dev",
-        "else",
-        "  uv sync -q --frozen --python 3.12 --no-default-groups --group gpu --group dev",
-        "fi",
-        'if [ "$BUILD" = 12 ]; then',
-        "  TORCH=$(uv run --no-sync python -c 'import torch; print(torch.__version__.split(\"+\")[0])')",
-        f'  uv pip install -q --reinstall-package torch "torch==$TORCH" --index-url {CUDA12_TORCH_INDEX} '
-        "--extra-index-url https://pypi.org/simple",
-        f"  uv pip install -q --reinstall-package onnxruntime-gpu {q(CUDA12_ORT)}",
-        "fi",
-        "uv run --no-sync python -c 'import torch, onnxruntime as o; "
+        'case "$BUILD" in cpu) GROUP=cpu ;; 12) GROUP=gpu-cu12 ;; *) GROUP=gpu ;; esac',
+        'uv sync -q --frozen --python 3.12 --no-default-groups --group "$GROUP" --group dev',
+        "COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --silent --frozen-lockfile",
+        "uv run --frozen --no-sync python -c 'import torch, onnxruntime as o; "
         'print("torch", torch.__version__, "cuda", torch.cuda.is_available(), "ort", o.__version__, o.get_available_providers())\'',
     ]
     return "\n".join(lines) + "\n"
@@ -946,7 +938,7 @@ class Harness:
 def resume_command(job: Job) -> str:
     gpu = f"--gpu {job.gpu}" if job.gpu else "--cpu"
     mount = " --drive-mount" if job.remote is None else ""
-    return f"uv run python scripts/colab_job.py start {job.name} {gpu} --ref {job.ref}{mount}"
+    return f"uv run --frozen python scripts/colab_job.py start {job.name} {gpu} --ref {job.ref}{mount}"
 
 
 def main(argv=None):

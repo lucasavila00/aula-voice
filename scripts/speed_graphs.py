@@ -1,6 +1,6 @@
 """The ONNX graphs of the speed check, with random weights, in exports/speed/.
 
-    uv run python scripts/speed_graphs.py
+    uv run --frozen python scripts/speed_graphs.py
 
 - student.onnx: the whole model, durations given (Kokoro's), so a random model speaks for a real time.
 - student-head.onnx: the head alone. Smaller heads too, in case the full head is too slow.

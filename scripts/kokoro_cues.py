@@ -2,7 +2,7 @@
 calls the model (one call per cue here: every cue of a chapter is below 510 phonemes). The token
 ids come from aula's own text code (`aula tokens`, aula_text.py).
 
-    uv run python scripts/kokoro_cues.py cues.json out.json [--audio-dir data/kokoro-cues]
+    uv run --frozen python scripts/kokoro_cues.py cues.json out.json [--audio-dir data/kokoro-cues]
 
 Kokoro's durations are frames of 600 samples. `student_durations` doubles them for the student's
 frame of 300 samples.
@@ -31,7 +31,7 @@ def main():
     styles = np.fromfile(KOKORO / "bf_emma.bin", dtype="<f4").reshape(-1, 256)
     session = ort.InferenceSession(str(KOKORO / "model.onnx"), providers=["CPUExecutionProvider"])
     out = []
-    batches = aula_text.token_batches(cues, aula_text.checkout())
+    batches = aula_text.token_batches(cues)
     for i, text in enumerate(cues):
         if len(batches[i]) != 1:
             raise ValueError(f"cue {i} is {len(batches[i])} Kokoro runs; split it")

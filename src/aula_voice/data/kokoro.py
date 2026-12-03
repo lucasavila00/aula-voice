@@ -43,7 +43,7 @@ class Kokoro:
         self.session = ort.InferenceSession(str(files["model.onnx"]), options, providers=providers)
         if device == "cuda" and self.session.get_providers()[0] != "CUDAExecutionProvider":
             raise RuntimeError(
-                "CUDA is not available to ONNX Runtime: uv sync --no-default-groups --group gpu --group dev"
+                "CUDA is not available to ONNX Runtime: uv sync --locked --no-default-groups --group gpu --group dev"
             )
         self.device = device
         self.version = ort.__version__

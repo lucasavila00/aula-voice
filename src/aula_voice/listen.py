@@ -11,14 +11,14 @@ audio in git: the checkpoints on Drive will be deleted):
     listen/audio/kokoro/<probe>.flac
     listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
 
-    uv run python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
-    uv run python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
+    uv run --frozen python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
+    uv run --frozen python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
     python -m http.server --bind 127.0.0.1 --directory runs/listen/site 8765
 
 `pull` adds what is new, on the CPU, under `nice`. A file that is there is not made
 again (to change a probe text, delete the audio of that probe).
 1. Gets the token ids of each probe from aula's own text code (`aula tokens`
-   at the pinned commit, aula_voice.aula_text), and speaks each probe with
+   of the pinned npm package, aula_voice.aula_text), and speaks each probe with
    Kokoro bf_emma, as aula calls it.
 2. For each run 1 and run 3 milestone (every 10k steps) on Google Drive: downloads it,
    speaks the probes from the same token ids (voice 0, speed 1), deletes it.
@@ -405,7 +405,7 @@ def render_kokoro_and_run1(audio, cache, root, probes):
     from .evaluate.systems import KokoroLabels
 
     cues = [{"id": p["id"], "text": p["text"]} for p in probes]
-    labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json", root / "data/aula-text")
+    labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json")
     labels.prepare(cues)
     config = Config()
     for cue in cues:

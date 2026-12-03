@@ -1,6 +1,6 @@
 """The test set of the gate: every cue of every chapter in aula's `projects/`, as JSONL.
 
-    uv run python -m aula_voice.evaluate.cues --aula ../aula --out data/eval/testset.jsonl
+    uv run --frozen python -m aula_voice.evaluate.cues --aula ../aula --out data/eval/testset.jsonl
 
 One line for each cue: `id`, `project`, `chapter`, `cue` (its index in the chapter) and `text`. The
 cues come from the same reading of the chapter modules as the training filter

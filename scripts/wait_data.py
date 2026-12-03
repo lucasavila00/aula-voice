@@ -4,7 +4,7 @@ Only one job may run `ensure` (python -m aula_voice.data build) on a data folder
 no file locks. When two jobs run side by side (for example run 0 and run 1), one job makes the data
 and the other job calls this script first:
 
-    uv run python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25
+    uv run --frozen python scripts/wait_data.py --out $AULA_ROOT/data/sets/full --hours 25
 
 It waits until `manifest.json` is complete with at least `--hours` of clips, and each shard of the
 manifest has its `done.json` and files with the SHA-256 that `done.json` gives. Two sessions see Drive

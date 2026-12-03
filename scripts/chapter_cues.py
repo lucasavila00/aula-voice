@@ -1,6 +1,6 @@
 """The cues of an aula chapter module: its heading, then one cue per paragraph (its `say` texts joined).
 
-    uv run python scripts/chapter_cues.py ../aula/projects/<project>/<chapter>.ts
+    uv run --frozen python scripts/chapter_cues.py ../aula/projects/<project>/<chapter>.ts
 
 A plain-text reading of the TypeScript source, good enough to get the spoken text.
 """

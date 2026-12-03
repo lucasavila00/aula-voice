@@ -1,10 +1,10 @@
 """The data pipeline. See build.py.
 
-    uv run python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
+    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
         --hours 25 --kokoro /content/kokoro
-    uv run python -m aula_voice.data verify --out <set> --count 50 --device cpu
-    uv run python -m aula_voice.data pack --set data/full --out data/full.tar
-    uv run python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe
+    uv run --frozen python -m aula_voice.data verify --out <set> --count 50 --device cpu
+    uv run --frozen python -m aula_voice.data pack --set data/full --out data/full.tar
+    uv run --frozen python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe
 
 `build` calls `ensure`: it makes only the shards that are missing or incomplete. `verify` makes the
 first clips again and compares their hashes: the labels (token ids and durations) and the audio.
@@ -70,12 +70,6 @@ def main():
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
     build.add_argument("--workers", type=int, help="processes for the pitch tracker (default: CPUs - 2)")
-    build.add_argument(
-        "--aula-text",
-        type=Path,
-        default=Path("data/aula-text"),
-        help="where aula's text code is installed at the pinned commit (made on first use; needs Node 24)",
-    )
     add_tracker(build)
     again = commands.add_parser("relabel", help="copy a finished set with labels from another pitch tracker")
     again.add_argument("--set", type=Path, required=True, help="the finished set (it must have manifest.json)")
@@ -116,7 +110,6 @@ def main():
             args.max_seconds,
             args.workers,
             args.batch,
-            text_dir=args.aula_text,
             pitch_tracker=args.pitch_tracker,
             rmvpe_dir=args.rmvpe,
         )

@@ -141,7 +141,7 @@ def test_start_two_tasks_and_stop(tmp_path):
     assert any("kill -TERM" in s for s in scripts) and any("rm -f ~/.config/rclone/rclone.conf" in s for s in scripts)
     events = [json.loads(line)["event"] for line in (tmp_path / "ledger.jsonl").read_text().splitlines()]
     assert events == ["new", "setup", "launch", "launch", "stop"]
-    assert len(h.posts) == 3 and all("Resume: `uv run python scripts/colab_job.py start runs" in p for p in h.posts)
+    assert len(h.posts) == 3 and all("Resume: `uv run --frozen python scripts/colab_job.py start runs" in p for p in h.posts)
     with pytest.raises(SystemExit):
         h.stop("runs")
 
@@ -424,7 +424,7 @@ def test_cuda_switch(tmp_path, monkeypatch):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "calls"
-    for name in ("uv", "git"):
+    for name in ("uv", "git", "corepack"):
         (bin_dir / name).write_text(f'#!/bin/bash\necho "{name} $*" >>{log}\n')
         (bin_dir / name).chmod(0o755)
     (bin_dir / "node").write_text("#!/bin/bash\necho v24.18.0\n")  # Node 24 is there: no download
@@ -450,9 +450,9 @@ def test_cuda_switch(tmp_path, monkeypatch):
     out, calls = build(None, "auto")
     assert "build cpu" in out and "--group cpu" in calls
     out, calls = build("580.65.06", "auto")
-    assert "build 13" in out and "--group gpu" in calls and "cu128" not in calls
+    assert "build 13" in out and "--group gpu " in calls and "pnpm install --silent --frozen-lockfile" in calls
     out, calls = build("550.54.15", "auto")
-    assert "build 12" in out and cj.CUDA12_TORCH_INDEX in calls and "onnxruntime-gpu" in calls
+    assert "build 12" in out and "--group gpu-cu12" in calls and "uv pip" not in calls
     out, calls = build("590.1", "12")
     assert "build 12" in out
 

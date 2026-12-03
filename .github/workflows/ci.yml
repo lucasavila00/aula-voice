@@ -14,38 +14,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: astral-sh/setup-uv@v10.4.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           version: "0.9.26"
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: uv.lock
 
-      # The lock pins the PyPI torch wheel. On Linux it pulls the CUDA libraries (several GB).
-      # CI has no GPU. So install the locked environment without torch and the CUDA packages,
-      # then install the CPU wheel of the same torch version. The lock does not change.
+      # The default groups: dev and cpu (torch from PyTorch's CPU index), all from uv.lock.
       - name: Install dependencies (CPU)
-        run: |
-          skip=$(grep -oP '^name = "\K(torch|triton|cuda-[^"]+|nvidia-[^"]+)(?=")' uv.lock | sed 's/^/--no-install-package /' | tr '\n' ' ')
-          uv sync --locked $skip
-          version=$(grep -A1 '^name = "torch"$' uv.lock | grep -oP 'version = "\K[^"]+')
-          uv pip install --no-deps "torch==${version}+cpu" --index-url https://download.pytorch.org/whl/cpu
+        run: uv sync --locked
+
+      # aula's text code (`aula tokens`) for tests/test_aula_text.py: the npm package of pnpm-lock.yaml.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: uv run --no-sync ruff check
+        run: uv run --frozen ruff check
 
       - name: Test
-        run: uv run --no-sync pytest -q -m "not network and not slow and not gpu"
+        run: uv run --frozen pytest -q -m "not network and not slow and not gpu"
 
   js:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: pnpm

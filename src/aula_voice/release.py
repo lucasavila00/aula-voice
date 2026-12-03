@@ -1,6 +1,6 @@
 """The release files: the raw fp32 master weights, the settings to run them, and the ONNX reference graph.
 
-    uv run python -m aula_voice.release CHECKPOINT OUT_DIR [--no-onnx]
+    uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR [--no-onnx]
 
 It writes three files to OUT_DIR:
 

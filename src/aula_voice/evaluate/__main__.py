@@ -1,6 +1,6 @@
 """The evaluation of the gate (step 5): speech, word error rate, the blind listening test, speed and size.
 
-    uv run python -m aula_voice.evaluate --aula ../aula --out runs/gate \\
+    uv run --frozen python -m aula_voice.evaluate --aula ../aula --out runs/gate \\
         --systems kokoro tiny-voca-m2=tiny-voca:../tiny-voca/weights/model.onnx \\
                   run0=tiny-voca:runs/run0/model.onnx:voice=0 run1=student:exports/run1.onnx \\
         --tiny-voca ../tiny-voca
@@ -126,7 +126,7 @@ def report(r: dict) -> str:
                   "answer, and save the answers. On a phone, copy the folder to it, or serve the folder on the "
                   f"local network: `python3 -m http.server 8000 -d {Path(li['page']).parent}`.",
                   f"- The key: `{li['key']}`. Keep it away from the listener.",
-                  f"- Score: `uv run python -m aula_voice.evaluate.listen score --key {li['key']} answers-*.json`"]
+                  f"- Score: `uv run --frozen python -m aula_voice.evaluate.listen score --key {li['key']} answers-*.json`"]
     gate = r.get("gate")
     if gate:
         w = gate["wer"]
@@ -163,8 +163,6 @@ def main():
     parser.add_argument("--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files")
     parser.add_argument("--tiny-voca", type=Path, default=os.environ.get("TINY_VOCA") and Path(os.environ["TINY_VOCA"]),
                         help="a clone of tiny-voca with its .venv and weights/phonemizer (its front end)")
-    parser.add_argument("--aula-text", type=Path, default=Path("data/aula-text"),
-                        help="where aula's text code is installed at the pinned commit (made on first use; needs Node 24)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="for Whisper")
     parser.add_argument("--listen-cues", type=int, default=12, help="cues in the blind test (0: no page)")
     parser.add_argument("--listen-systems", nargs="*", help="systems in the blind test (default: all)")
@@ -197,7 +195,7 @@ def main():
     cues = spread(all_cues, args.cues)
     print(f"test set: {len(cues)} of {len(all_cues)} cues", flush=True)
 
-    labels = KokoroLabels(args.kokoro, out / "cache" / "kokoro-labels.json", args.aula_text)
+    labels = KokoroLabels(args.kokoro, out / "cache" / "kokoro-labels.json")
     if any(s.kind != "tiny-voca" for s in systems):
         labels.prepare(cues)
     tiny = TinyVocaFrontend(args.tiny_voca, out / "cache" / "tiny-voca-frontend.json")
