@@ -26,9 +26,9 @@ Recurring objects (the kit draws each one, from \`curves.json\`):
 - The wave: a green outline, mirrored around a middle line. Its height is the peak of the wave in each frame.
 - An edit is drawn on the plain sample: the plain curve stays in grey, and the edited curve is on it in its own colour.
 - The head: one grey box (structure). The three curves go into it from the left, and the wave comes out on the right. Chapter 1 shows the head as a labelled box; chapter 6 draws it inside. In chapter 6 a schematic sine and schematic pieces of wave show how the wave is built (they are not data; the chapter says so by their form: thin, dashed or faint).
-- The teacher: Kokoro's own pitch is an amber line. The pitch trackers' labels are red lines, because a label can be wrong.
+- The teacher: Kokoro's own pitch is an amber line. The pitch trackers' labels are red lines, where they differ from Kokoro's own curve (a difference, not a proven error).
 
-Colours: amber is pitch, teal is voicing, blue is energy, green is the wave (what the head makes), violet is tokens and their lengths, red is a teacher label that is wrong, grey is the plain sample and the structure, white is text.
+Colours: amber is pitch, teal is voicing, blue is energy, green is the wave (what the head makes), violet is tokens and their lengths, red is a pitch tracker's label, grey is the plain sample and the structure, white is text.
 
 Sizes: the curves are real data. The token widths and the time axis are real (80 frames in a second). The pitch axis is real, in octaves. The heights of the energy curve (a fixed axis, -4.2 to 1.6) and of the wave (the peak of each frame) are real values. Boxes of the head, arrows, the sine and the pieces of wave are schematic. Chapter 8 draws sizes as grey bars to scale (parameters, then bytes) and the model as one grey box.`,
   chapters: [
