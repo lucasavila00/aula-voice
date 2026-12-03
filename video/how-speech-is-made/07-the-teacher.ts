@@ -207,12 +207,12 @@ export default defineChapter({
         s.play(...gotSymbols.map((symbol) => m.FadeIn(symbol)));
       }),
       say`But aula voice measured that Kokoro is one token late: each window holds the sound of the next token.`,
-      show`Each symbol slides one box to the left, so each box now holds the symbol of the next token. The first dot fades out as the symbol d fades in at the right edge. Texts on screen: 8.``50%`((s) => {
+      show`Each symbol slides one box to the left, so each box now holds the symbol of the next token. The first dot fades out to the left as the others slide, and only then does the symbol d fade in at the right edge, so the dot and d are never on screen together. Texts on screen: 8, then 8.``50%`((s) => {
         s.play(
           m.FadeOut(gotSymbols[0]!, { shift: [-1, 0] }),
-          m.FadeIn(dEnters, { shift: [-1, 0] }),
           ...gotSymbols.slice(1).map((symbol, k) => symbol.animate.moveTo(centers[k]!)),
         );
+        s.play(m.FadeIn(dEnters, { shift: [-1, 0] }));
       }),
 
       paragraph`In run 1 a pitch tracker, pYIN, measured a pitch curve on Kokoro's audio; against Kokoro's own pitch curve, pYIN has gaps and its last stretch ends before Kokoro's, and RMVPE, the tracker of run 2, jumps above it at its last frame and then stops; run 4 learns from Kokoro's own curve and uses no tracker.`({
@@ -239,8 +239,9 @@ export default defineChapter({
       show`In the same plot, behind the red curve, Kokoro's own pitch curve draws in amber, with the name Kokoro beside it. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(amber1), m.FadeIn(kokoroName));
       }),
-      say`The red curve has gaps. Its last stretch ends a tenth of a second before Kokoro's.`,
-      show`A thin grey-white ring, a rounded rectangle with no fill and no text, draws around the end of the plot's amber curve, frames 153 to 160, where the amber curve runs on and the red curve has already ended. Texts on screen: 7.``40%`((s) => {
+      say`The red curve has gaps.`,
+      say`Its last stretch ends a tenth of a second before Kokoro's.`,
+      show`On the second sentence, a thin grey-white ring, a rounded rectangle with no fill and no text, draws around the end of the plot's amber curve, frames 153 to 160, where the amber curve runs on and the red curve has already ended. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(pyinRing));
       }),
       say`RMVPE is another tracker. It jumps above Kokoro's curve, then stops.`,
@@ -267,9 +268,9 @@ export default defineChapter({
         ],
       }),
       say`Here are run 1, from pYIN, and run 2, from RMVPE.`,
-      show`The line and the arrow, the student box with run 4, and the Kokoro box leave. The wave and plot 1 move up into the space the Kokoro box left, and plot 1 shrinks to the top of three pitch rows; the time axis of the wave and the plot moves from 222 to 227 frames, so Kokoro's wave and curve are rebuilt with total = 227 and are about 2% narrower. Rows 2 and 3 grow from baseline() rules in the space the RMVPE plot left. All rows and the wave share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3.``40%`((s) => {
+      show`The line and the arrow, the student box with run 4, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Then the wave and plot 1 move up into the space the Kokoro box left, and plot 1 shrinks to the top of three pitch rows; the time axis of the wave and the plot moves from 222 to 227 frames, so Kokoro's wave and curve are rebuilt with total = 227 and are about 2% narrower. Rows 2 and 3 grow from baseline() rules in the space the RMVPE plot left, and as they grow the names of the two rows come in with them: run 1 with pYIN under it, run 2 with RMVPE under it, so the names are there before the curves draw. All rows and the wave share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3, then 7.``40%`((s) => {
+        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle));
         s.play(
-          m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle),
           m.Transform(wave3, wave4),
           m.Transform(amber1, amber4),
           m.Transform(base1, base4),
@@ -277,15 +278,15 @@ export default defineChapter({
           pitchName.animate.moveTo([NAME_X, 0.9], { alignedEdge: m.LEFT }),
           kokoroName.animate.moveTo([NAME_X, 1.9], { alignedEdge: m.LEFT }),
         );
-        s.play(m.FadeIn(baseRow2, baseRow3));
+        s.play(m.FadeIn(baseRow2, baseRow3, run1Name, run1Source, run2Name, run2Source));
       }),
       say`Run 1 has gaps too, where its voicing is off.`,
-      show`In the second row, the pitch curve of run 1 draws in amber, with the name run 1 and pYIN beside it. Texts on screen: 5.``40%`((s) => {
-        s.play(m.Create(run1Curve), m.FadeIn(run1Name, run1Source));
+      show`In the second row, the pitch curve of run 1 draws in amber, next to its names. Texts on screen: 7.``40%`((s) => {
+        s.play(m.Create(run1Curve));
       }),
       say`So does run 2.`,
-      show`In the third row, the pitch curve of run 2 draws in amber, with the name run 2 and RMVPE beside it. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps (not drawn). Texts on screen: 7.``40%`((s) => {
-        s.play(m.Create(run2Curve), m.FadeIn(run2Name, run2Source));
+      show`In the third row, the pitch curve of run 2 draws in amber, next to its names. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps (not drawn). Texts on screen: 7.``40%`((s) => {
+        s.play(m.Create(run2Curve));
       }),
       say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead.`,
       show`A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Kokoro's dip near frame 29, at the k of walked, is real data: the kit draws the 11 Hz value there on the 60 Hz floor of the axis, so it is a real plunge of the curve and not a mistake of the drawing; it is not marked. Texts on screen: 7.``12%`((s) => {
