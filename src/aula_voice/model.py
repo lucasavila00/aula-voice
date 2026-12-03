@@ -379,8 +379,10 @@ class Student(nn.Module):
         # The head choice (Config.head): the ConvNeXt head, tiny-voca's source-filter head (issue #45), or
         # the ConvNeXt head with a harmonic source (issue #78).
         self.head = {"convnext": Head, "source-filter": SourceFilterHead, "harmonic": HarmonicHead}[c.head](c)
+        # The tokens whose frames are kept voiced (Config.voiced_vowels); none when the rule is off.
         vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
-        vowels[VOWEL_IDS] = True
+        if c.voiced_vowels:
+            vowels[VOWEL_IDS] = True
         self.register_buffer("vowel_tokens", vowels, persistent=False)
 
     def encode(self, tokens, lengths, speakers):

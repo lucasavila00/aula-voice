@@ -20,7 +20,10 @@ For each text of a shard, in order:
 4. screen it with Whisper: refuse it above 15% word error rate, after the fixed comparison of
    screen.py (one error is allowed in a text of fewer than 7 words);
 5. label it: pitch, voicing and energy at hop 300. The pitch tracker is pYIN on the CPU (the
-   default), or RMVPE on the device (`pitch_tracker="rmvpe"`, rmvpe.py, issue #33).
+   default), or RMVPE on the device (`pitch_tracker="rmvpe"`, rmvpe.py, issue #33). With
+   `pitch_tracker="kokoro"` (issue #63) there is no tracker: the pitch is Kokoro's own F0 curve, an
+   extra output of the same Kokoro run (kokoro.py), and a frame is voiced when that F0 is above
+   the 10 Hz threshold of Kokoro's sine source. The audio is the same bytes as without it.
 
 A shard is a folder `shards/<k>` with:
     rows.jsonl      one row per text: kept or refused (with the reason); a kept row has its split,
@@ -167,6 +170,10 @@ def pitch_settings(pitch_tracker: str) -> dict | None:
             "file": pins.RMVPE_FILE[1],
             "voicing_threshold": VOICING_THRESHOLD,
         }
+    if pitch_tracker == "kokoro":
+        from .kokoro import F0_HOP, F0_TENSOR, F0_VOICED_HZ
+
+        return {"tracker": "kokoro", "tensor": F0_TENSOR, "hop": F0_HOP, "voicing_threshold_hz": F0_VOICED_HZ}
     raise ValueError(f"unknown pitch tracker {pitch_tracker!r}")
 
 
@@ -214,6 +221,7 @@ class Tools:
         self.pitch_tracker, self.rmvpe_dir = pitch_tracker, rmvpe_dir
         self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
         self._kokoro = self._whisper = self._pool = self._rmvpe = None
+        self._f0 = None  # Kokoro's F0 curve of the last `speak` (pitch_tracker="kokoro")
         self.gpu = None
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
@@ -228,8 +236,10 @@ class Tools:
                 self.gpu = torch.cuda.get_device_name(0)
             from .kokoro import Kokoro
 
-            self._kokoro = Kokoro(self.kokoro_dir, self.device)
-        return self._kokoro(ids, speed)
+            self._kokoro = Kokoro(self.kokoro_dir, self.device, f0=self.pitch_tracker == "kokoro")
+        audio, frames = self._kokoro(ids, speed)
+        self._f0 = self._kokoro.last_f0
+        return audio, frames
 
     def screen(self, waves: list[np.ndarray], texts: list[str]) -> list[tuple[str, dict]]:
         if self._whisper is None:
@@ -241,6 +251,8 @@ class Tools:
     def prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
         if self.pitch_tracker == "rmvpe":
             return self._rmvpe_prosody(audio, frames)
+        if self.pitch_tracker == "kokoro":
+            return self._kokoro_prosody(audio, frames)
         if self._pool is None:
             # spawn: a forked child of a process with CUDA and ONNX Runtime threads can crash.
             context = multiprocessing.get_context("spawn")
@@ -261,6 +273,19 @@ class Tools:
         started = time.time()
         future = concurrent.futures.Future()
         future.set_result((prosody(audio, frames, tracker=self._rmvpe), time.time() - started))
+        return future
+
+    def _kokoro_prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
+        """The labels from Kokoro's F0 curve of the last `speak` (it must be the run of `audio`),
+        and the RMS energy of `audio`. A done future, as for RMVPE."""
+        from .prosody import KokoroF0, prosody
+
+        if self._f0 is None:
+            raise RuntimeError("no Kokoro F0 curve: call speak first")
+        f0, self._f0 = self._f0, None
+        started = time.process_time()
+        future = concurrent.futures.Future()
+        future.set_result((prosody(audio, frames, tracker=KokoroF0(f0)), time.process_time() - started))
         return future
 
     def close(self):
@@ -643,6 +668,8 @@ def relabel(
     same; `prosody.npy`, the prosody hashes, `done.json` and `manifest.json` change. The result is
     what `ensure(..., pitch_tracker=...)` makes on this machine, so a later `ensure` on `out` finds
     every shard done. Like `ensure`, it makes only the shards that are missing."""
+    if pitch_tracker == "kokoro":
+        raise ValueError("Kokoro's F0 curve comes from a Kokoro run: make the set with `build`, not `relabel`")
     source, out = Path(source), Path(out)
     manifest = json.loads((source / "manifest.json").read_text())
     made = {k: v for k, v in manifest["settings"].items() if k != "pitch"}

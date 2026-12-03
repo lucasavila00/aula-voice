@@ -49,7 +49,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import HEADS, SOURCE_PHASES, Config
-from .dataset import BucketSampler, Clips, collate
+from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import Discriminators, FrameMel, SpectralLoss, discriminator_loss, generator_gan_loss, masked_mean
 from .model import Student
 
@@ -63,7 +63,7 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
-        "source_phase")
+        "pitch_labels", "source_phase")
 # `head`, `aperiodic_cap` and `source_phase` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
@@ -136,7 +136,8 @@ class TrainingSystem(nn.Module):
         voicing = masked_mean(F.binary_cross_entropy_with_logits(prediction[..., 1], target[..., 1], reduction="none"),
                               frame_mask)
         energy = masked_mean((prediction[..., 2] - target[..., 2]).abs(), frame_mask)
-        # What the model gives itself at inference: hard prosody, vowels voiced (Student.synthesize).
+        # What the model gives itself at inference: hard prosody, vowels voiced (Student.synthesize; no
+        # vowel rule when Config.voiced_vowels is off: then `vowel_tokens` is all False).
         vowel = m.vowel_tokens[batch["tokens"]].gather(1, owner) & frame_mask
         own = prediction.detach().clone()
         own[..., 1] = torch.where(vowel, own[..., 1].clamp_min(2.0), own[..., 1])
@@ -230,14 +231,16 @@ def write_wav(path, audio, sample_rate):
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
-        self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase)
+        self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
+                                 voiced_vowels=args.pitch_labels != "kokoro")
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
-        self.train_set = Clips(args.data, "train", c, preload=not args.no_preload)
-        self.validation_set = Clips(args.data, "validation", c, preload=not args.no_preload)
+        self.train_set = Clips(args.data, "train", c, preload=not args.no_preload, pitch_labels=args.pitch_labels)
+        self.validation_set = Clips(args.data, "validation", c, preload=not args.no_preload,
+                                    pitch_labels=args.pitch_labels)
         if not len(self.train_set):
             raise ValueError("the data has no training clips")
         if not len(self.validation_set):
@@ -647,6 +650,12 @@ def parser():
     p.add_argument("--aperiodic-cap", type=float, default=0.0,
                    help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "
                         "level of the source (Config.aperiodic_cap; 0: no limit)")
+    p.add_argument("--pitch-labels", default="tracker", choices=PITCH_LABELS,
+                   help="tracker (runs 0 to 3: pYIN or RMVPE labels, with tiny-voca's corrections of tracker errors: "
+                        "the outlier test and fill of continuous_pitch, the 0.1 weight on untrusted voiced frames, "
+                        "and the rule 'a vowel is voiced') or kokoro (run 4, issue #63: Kokoro's own F0 curve from a "
+                        "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
+                        "keep the interpolated fill at weight 0.1, as in all runs)")
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
                    help="--head harmonic: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")

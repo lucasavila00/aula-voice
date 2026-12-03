@@ -6,7 +6,8 @@ tracker and RMS energy, with the same settings and the same encoding, but at hop
 (sample t * hop + hop / 2) instead of on its first sample.
 
 The pitch tracker is pYIN by default. A neural tracker (rmvpe.py, issue #33) can give the pitch and
-voicing instead: pass it as `tracker`. The energy is always the same RMS.
+voicing instead: pass it as `tracker`. Or Kokoro's own F0 curve (`KokoroF0`, issue #63): no tracker,
+the curve that Kokoro's decoder made the audio from. The energy is always the same RMS.
 """
 
 import time
@@ -16,7 +17,24 @@ import numpy as np
 from ..config import Config
 
 LOG_FLOOR = 1e-5
-TRACKERS = ("pyin", "rmvpe")
+TRACKERS = ("pyin", "rmvpe", "kokoro")
+
+
+class KokoroF0:
+    """Kokoro's F0 curve of one clip as a `tracker`: one value in Hz per frame of 300 samples, the
+    same frames as the student's (kokoro.py). Voiced where F0 > 10 Hz, the threshold of Kokoro's
+    sine source."""
+
+    def __init__(self, f0: np.ndarray):
+        self.curve = np.asarray(f0, np.float32)
+
+    def f0(self, wave: np.ndarray, frames: int) -> tuple[np.ndarray, np.ndarray]:
+        from .kokoro import F0_HOP, F0_VOICED_HZ
+
+        if len(self.curve) != frames or len(wave) > frames * F0_HOP:
+            raise ValueError(f"the F0 curve has {len(self.curve)} values for {frames} frames")
+        voiced = self.curve > F0_VOICED_HZ
+        return np.where(voiced, self.curve, np.nan), voiced
 
 
 def pad_to_frames(wave: np.ndarray, frames: int, c: Config) -> np.ndarray:
