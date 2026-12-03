@@ -6,12 +6,12 @@ export default defineChapter({
   heading: "From text to sounds",
   metaphor: "a stack of rows on one time axis, built one row at a time.",
   rows: () => [
-    paragraph`The video asks how a small model makes speech. This model narrates aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
+    paragraph`The video asks how a small model makes speech. This model is a narrator for aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
       sources: ["how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
     }),
     say`How does a small model make speech?`,
     show`The stack of "main-plain" draws in from the left, five rows on one time axis, from top to bottom: the token strip, the pitch curve, the voicing bar, the energy curve and the wave, with no labels yet.``100%`,
-    say`This small model narrates aula videos. Here is one sentence that it makes, in five rows.`,
+    say`This small model is a narrator for aula videos. Here is one sentence that it makes, in five rows.`,
     say`All five rows share one time axis.`,
     show`An arrow along the bottom of the stack, pointing right, is the time axis. It has the label "time".``25%`,
 
@@ -39,17 +39,17 @@ export default defineChapter({
     say`A frame is twelve and a half milliseconds. There are eighty frames in each second.`,
     show`A tick on the time axis marks the first second, with the label "1 s".``25%`,
 
-    paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them and from the state of each frame.`({
+    paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them and from the sounds of each frame.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
     }),
-    say`For each frame, the model makes three values. The first is pitch, how high the voice is.`,
+    say`For each frame, the model makes three values. The first is pitch, how high the voice is. We draw it only where the frame is voiced.`,
     show`The two symbols fade out. The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``75%`,
     say`The second is voicing: a frame is voiced, as a vowel is, or not.`,
     show`The teal voicing bar draws in under the pitch curve, with the label "voicing".``75%`,
     say`The third is energy, how loud the frame is.`,
     show`The blue energy curve draws in under the voicing bar, with the label "energy".``75%`,
-    say`Last, a head takes these three values, and what each frame says, and makes the wave.`,
-    show`A grey box with the label "head" appears at the left of the bottom row. Three thin arrows, amber, teal and blue, run from the three curves into it, and the green wave draws out of it, with the label "wave". The full stack is on screen again.``100%`,
+    say`Last, a head takes these three values, and the sounds of each frame, and makes the wave.`,
+    show`A grey box with the label "head" appears at the left of the bottom row. Three thin arrows, amber, teal and blue, run from the three curves into it, and a fourth thin grey arrow runs from the token strip into it. Then the green wave draws out of it, with the label "wave". The full stack is on screen again.``100%`,
     say`The next chapters take this chain one step at a time.`,
     say`In each of the next four chapters, we change one part of one sample, and we see what moves.`,
   ],
