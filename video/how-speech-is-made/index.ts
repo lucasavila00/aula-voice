@@ -20,7 +20,7 @@ export default defineProject({
 Recurring objects (the kit draws each one, from \`curves.json\`):
 - The token strip: a row of violet boxes, one for each token of the sentence, as wide as the length that the model gives it. A token is one sound, mark or space of the text, written in Kokoro's symbols. A box with a faint fill is a pad at the start or at the end. In chapter 1 the boxes start at equal width (schematic) and grow to their real lengths.
 - The time axis: left to right. All plots of one sample share it. A frame is 12.5 milliseconds.
-- The pitch curve: an amber line. Its height is the pitch on an axis in octaves (an octave is a double frequency). It has a gap where no pitch is made (the frame is not voiced).
+- The pitch curve: an amber line. Its height is the pitch on an axis in octaves (an octave is a double frequency). It is drawn only where the frame is voiced, so it has gaps (the model has a pitch value for every frame).
 - The voicing bar: a teal bar in each stretch of voiced frames.
 - The energy curve: a blue line. Its height is how loud each frame is.
 - The wave: a green outline, mirrored around a middle line. Its height is the peak of the wave in each frame.
