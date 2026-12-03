@@ -49,7 +49,6 @@ function greyBox(x: number, y: number, width: number, height: number, fill: numb
 /** A dashed line through `points`, with an arrowhead at its last point (it ends going up). */
 function dashedFeed(points: m.Point[]): m.Mobject {
   const last = points[points.length - 1]!;
-  const before = points[points.length - 2]!;
   const tipLength = 0.17;
   const stop: m.Point = [last[0], last[1] - tipLength];
   const path = [...points.slice(0, -1), stop];
@@ -58,7 +57,6 @@ function dashedFeed(points: m.Point[]): m.Mobject {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     return m.DashedLine(a, b, { numDashes: Math.max(4, Math.round(length / 0.2)) }).setStroke(DIM, { width: 3, opacity: 1 });
   });
-  void before;
   const tip = m.Polygon([last[0] - 0.08, last[1] - tipLength], [last[0] + 0.08, last[1] - tipLength], last).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 1 });
   return m.VGroup(...lines, tip);
 }
@@ -109,7 +107,7 @@ export default defineChapter({
 
     // The head, its three inputs, the dashed line of the tokens, and the wave.
     const headBox = greyBox(HEAD.x, headMid, HEAD.width, HEAD.top - HEAD.bottom, 0.25);
-    const headLabel = m.Text("head", { fontSize: NAME_SIZE, color: INK }).moveTo([HEAD.x, headMid]);
+    const headLabel = m.Text("head", { fontSize: 22, color: INK }).moveTo([HEAD.x, headMid]);
     const feeds = m.VGroup(
       arrow([CURVES.right + 0.03, mid(pitchBox)], [headLeft, mid(pitchBox)], PITCH, 3),
       arrow([CURVES.right + 0.03, mid(voiceBox)], [headLeft, mid(voiceBox)], VOICE, 3),
@@ -215,10 +213,17 @@ export default defineChapter({
       ],
     }),
     say`This model is the student, run one.`,
-      show`As in chapter 8, the model becomes one box, in this order. First the three curves slide to the right into the head box, which is at the right of the curve column (centre x about 1.9), and fade out as they enter it. Then the head box moves left to the centre, between the strip and the wave (x = 0), and grows into the model box: a grey outline of 3 px and a faint grey fill, the look of chapter 8's model box (and of chapter 1's head box that it grows from), 1.4 wide and 3.8 tall, with its top above the row and its body under it (room for a second row). Its name head changes to model, at size 26. The names pitch, voicing and energy, the three lines into the head, the dashed line and the baselines leave with the curves. The model box takes in everything before the head: last, the grey arrow of the strip grows longer until it enters the left side of the box, at the height of the strip, and the short arrow of the wave grows longer from the right side of the box to the left end of the wave. Texts on screen: 3.``100%`((s) => {
-        s.play(m.FadeOut(pitch, voicing, energy, pitchName, voicingName, energyName, bases, feeds, dashed, { shift: [1.2, 0] }), { runTime: 1.2 });
-        s.play(m.Transform(headBox, modelBox), m.FadeOut(headLabel), m.FadeIn(modelLabel), { runTime: 1.5 });
-        s.play(m.Transform(arrowIn, arrowInLong), m.Transform(arrowOut, arrowOutLong), { runTime: 1 });
+      show`As in chapter 8, the model becomes one box, in this order. First the three curves slide to the right into the head box, which is at the right of the curve column (centre x about 1.9), and fade out as they enter it. Then the head box moves left to the centre, between the strip and the wave (x = 0), and grows into the model box: a grey outline of 3 px and a faint grey fill, the look of chapter 8's model box (and of chapter 1's head box that it grows from), 1.4 wide and 3.8 tall, with its top above the row and its body under it (room for a second row). Its name head changes to model, at size 26. The names pitch, voicing and energy, the three lines into the head, the dashed line and the baselines leave with the curves. The model box takes in everything before the head. At the same time, the grey arrow of the strip grows longer until it enters the left side of the box, at the height of the strip, and the short arrow of the wave grows longer from the right side of the box to the left end of the wave. The names head and model cross-fade while they travel with the box. Texts on screen: 3.``100%`((s) => {
+        s.play(m.FadeOut(pitch, voicing, energy, pitchName, voicingName, energyName, bases, feeds, dashed, { shift: [0.9, 0] }), { runTime: 1.6 });
+        const travel: m.Point = [MODEL.x - HEAD.x, MODEL.y - headMid];
+        s.play(
+          m.Transform(headBox, modelBox),
+          m.Transform(arrowIn, arrowInLong),
+          m.Transform(arrowOut, arrowOutLong),
+          m.FadeOut(headLabel, { shift: travel }),
+          m.FadeIn(modelLabel, { shift: travel }),
+          { runTime: 2 },
+        );
       }),
     say`It learns from a teacher, Kokoro.`,
       show`A grey box named Kokoro fades in above the model box. An arrow grows from the bottom of the Kokoro box down into the top of the model box, the direction means teacher to student, in training, and not an input at run time: chapter 7's arrow points up into its student box because there the student box is above, and this one points down because the model box is below. It has the look of chapter 7's Kokoro box (grey outline and faint fill), with the name only: chapter 7 also writes bf_emma and Apache-2.0 under its box. Texts on screen: 4.``40%`((s) => {
@@ -227,13 +232,16 @@ export default defineChapter({
       }),
     say`It copies the audio of Kokoro, and the length of each token.`,
     say`It is small, about eight point four million parameters.`,
+    show`The Kokoro box, its name and its arrow fade out, and nothing else changes: the model stands alone, with the token strip at its left and the wave at its right. Texts on screen: 3.``40%`((s) => {
+        s.play(m.FadeOut(kokoroBox, kokoroTitle, kokoroArrow));
+      }),
     say`It adds no random part, so on the same machine,`,
-      show`As in chapter 8: a copy of the token strip lifts from the strip and settles in a second row under it, inside the height of the model box. An arrow grows from the copy into the left side of the model box. Texts on screen: 4. The Kokoro box and its arrow stay.``100%`((s) => {
+      show`As in chapter 8: a copy of the token strip lifts from the strip and settles in a second row under it, inside the height of the model box. An arrow grows from the copy into the left side of the model box. Texts on screen: 3. Kokoro is gone.``100%`((s) => {
         s.play(m.TransformFromCopy(stripEqual, strip2), { runTime: 1.5 });
         s.play(m.GrowArrow(arrowIn2));
       }),
     say`the same tokens give the same wave.`,
-      show`An arrow grows from the right side of the model box, at the height of the copy, and a second wave grows from its end, left to right, under the first wave, on the same scale. Its input is the copy of the strip (the same tokens). It is the same main-plain data drawn twice, to show the idea, as in chapter 8. Texts on screen: 4. The Kokoro box and its arrow stay.``100%`((s) => {
+      show`An arrow grows from the right side of the model box, at the height of the copy, and a second wave grows from its end, left to right, under the first wave, on the same scale. Its input is the copy of the strip (the same tokens). It is the same main-plain data drawn twice, to show the idea, as in chapter 8. Texts on screen: 3. Kokoro is gone.``100%`((s) => {
         s.play(m.GrowArrow(arrowOut2));
         s.play(m.GrowFromEdge(wave2, m.LEFT), { runTime: 1.5 });
       }),
@@ -242,8 +250,8 @@ export default defineChapter({
       sources: ["recap"],
     }),
     say`That is the chain, from the tokens to the wave.`,
-      show`The copy of the strip, its arrow, the second arrow, the second wave, the Kokoro box and its arrow fade out. The whole chain stays, from left to right: the token strip, an arrow, the model box, an arrow, the wave. The model box shrinks to 1.4 wide and 1.6 tall around the row, and its name moves to its centre. The text of the sentence is not on screen in this picture: the strip stands for it. Texts on screen: 3.``25%`((s) => {
-        s.play(m.FadeOut(strip2, arrowIn2, arrowOut2, wave2, kokoroBox, kokoroTitle, kokoroArrow));
+      show`The copy of the strip, its arrow, the second arrow and the second wave fade out. The whole chain stays, from left to right: the token strip, an arrow, the model box, an arrow, the wave. The model box shrinks to 1.4 wide and 1.6 tall around the row, and its name moves to its centre. The text of the sentence is not on screen in this picture: the strip stands for it. Texts on screen: 3.``25%`((s) => {
+        s.play(m.FadeOut(strip2, arrowIn2, arrowOut2, wave2));
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
     ];
