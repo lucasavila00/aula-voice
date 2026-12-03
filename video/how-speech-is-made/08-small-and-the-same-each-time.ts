@@ -3,7 +3,7 @@ import { defineChapter, m, pronounce, say, show } from "@beff/aula";
 import { DIM, INK, WAVE, frames, paragraph, sample, tokenStrip, waveShape } from "./kit.ts";
 
 const NAME_SIZE = 26;
-const BAR_HEIGHT = 0.34;
+const BAR_HEIGHT = 0.42;
 const BAR_LEFT = -4.4;
 /** The length of the whole model (8,366,006 parameters) in frame units: every bar below is on this scale. */
 const MODEL_LENGTH = 6;
@@ -61,18 +61,20 @@ export default defineChapter({
       { name: "frame B", parameters: 1_985_984 },
       { name: "head", parameters: 3_836_082 },
     ];
-    const kokoroY = 2.15;
-    const modelY = 1.35;
-    const partY = (index: number) => 0.35 - index * 0.7;
+    const kokoroY = 1.9;
+    const modelY = 1.1;
+    const partY = (index: number) => 0.15 - index * 0.75;
 
-    // The Kokoro bar runs past the frame edge, so it is cut by a break mark.
-    const kokoroNear = m.Rectangle({ width: 6.0 - BAR_LEFT, height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(BAR_LEFT + 6.0) / 2, kokoroY]);
-    const kokoroFar = m.Rectangle({ width: 7.3 - 6.4, height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(6.4 + 7.3) / 2, kokoroY]);
+    // The Kokoro bar is 10 times the model bar (82M against 8.4M), too long for the frame: it is drawn cut in
+    // the middle. The gap and its two slashes say that the bar goes on, then it ends inside the frame.
+    const kokoroGap = [0.0, 1.0] as const;
+    const kokoroEnd = 6.5;
+    const kokoroNear = m.Rectangle({ width: kokoroGap[0] - BAR_LEFT, height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(BAR_LEFT + kokoroGap[0]) / 2, kokoroY]);
+    const kokoroFar = m.Rectangle({ width: kokoroEnd - kokoroGap[1], height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(kokoroGap[1] + kokoroEnd) / 2, kokoroY]);
+    const kokoroBars = m.VGroup(kokoroNear, kokoroFar);
     const breakMarks = m.VGroup(
-      m.Line([5.9, kokoroY - 0.3], [6.1, kokoroY + 0.3]).setStroke(INK, { width: 4, opacity: 1 }),
-      m.Line([6.3, kokoroY - 0.3], [6.5, kokoroY + 0.3]).setStroke(INK, { width: 4, opacity: 1 }),
+      ...kokoroGap.map((x) => m.Line([x - 0.12, kokoroY - 0.4], [x + 0.12, kokoroY + 0.4]).setStroke(INK, { width: 4, opacity: 1 })),
     );
-    const kokoroBar = m.VGroup(kokoroNear, kokoroFar, breakMarks);
     const kokoroName = name("Kokoro 82M", kokoroY);
     const modelBar = bar(barLength(8_366_006), modelY);
     const modelName = name("model 8.4M", modelY);
@@ -81,10 +83,11 @@ export default defineChapter({
     const partNames = parts.map((part, index) => name(part.name, partY(index)));
 
     // The weights file: the model bar stays, as fp32, and fp16 is about half as long.
-    const fp32Name = name("fp32", modelY);
-    const fp32Value = value("33.5 MB", barLength(8_366_006), modelY);
+    const weightsY = 0.4;
+    const fp32Name = name("fp32", weightsY);
+    const fp32Value = value("33.5 MB", barLength(8_366_006), weightsY);
     const fp16Length = barLength(8_366_006) * (17 / 33.5);
-    const fp16Y = 0.35;
+    const fp16Y = -0.5;
     const fp16Bar = bar(fp16Length, fp16Y);
     const fp16Name = name("fp16", fp16Y);
     const fp16Value = value("17 MB", fp16Length, fp16Y);
@@ -119,7 +122,7 @@ export default defineChapter({
     const file2 = labelledBox("main-plain.wav", [2.15, rowBottom], 2.4);
     const toManifest1 = arrow([3.4, rowTop], [4.5, rowTop]);
     const toManifest2 = arrow([3.4, rowBottom], [4.5, rowBottom]);
-    const hashName = m.Text("SHA-256", { fontSize: 22, color: INK }).moveTo([3.95, rowTop + 0.78]);
+    const hashName = m.Text("SHA-256", { fontSize: 20, color: INK }).moveTo([3.95, rowTop + 0.3]);
     const manifest1 = labelledBox("manifest.json", [5.7, rowTop], 2.3);
     const manifest2 = labelledBox("manifest.json", [5.7, rowBottom], 2.3);
     const equals = m.Text("=", { fontSize: 44, color: INK }).moveTo([5.7, middle]);
@@ -129,8 +132,9 @@ export default defineChapter({
         sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../README.md"],
       }),
       say`Kokoro, the larger model, has eighty-two million parameters. This model is small: about eight point four million.`,
-      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, which runs past the frame edge and is cut by a break mark; below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
-        s.play(m.GrowFromEdge(kokoroBar, m.LEFT), m.FadeIn(kokoroName), { runTime: 1.8 });
+      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, ten times the model, drawn cut in the middle (a gap with two slashes across it, then the bar goes on and ends with a square end inside the frame); below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
+        s.play(m.GrowFromEdge(kokoroBars, m.LEFT), m.FadeIn(kokoroName), { runTime: 1.8 });
+        s.play(m.FadeIn(breakMarks), { runTime: 0.8 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.8 });
       }),
       say`The text encoder reads the tokens. It has about one point six million.`,
@@ -161,10 +165,11 @@ export default defineChapter({
         ],
       }),
       say`In fp32, each number takes four bytes. The weights come to thirty-three and a half megabytes.`,
-      show`Kokoro and the five part bars leave. The model bar stays, now as the weights in fp32: its name changes to fp32, and its label is 33.5 MB at its right end. The few small tables, 35,328 parameters, are not drawn.``100%`((s) => {
+      show`Kokoro and the five part bars leave. The model bar moves down a little and stays, now as the weights in fp32: its name changes to fp32, and its label is 33.5 MB at its right end. The few small tables, 35,328 parameters, are not drawn.``100%`((s) => {
         s.play(
-          m.FadeOut(kokoroBar, kokoroName, ...partBars, ...partNames),
-          m.ReplacementTransform(modelName, fp32Name),
+          m.FadeOut(kokoroBars, breakMarks, kokoroName, modelName, ...partBars, ...partNames),
+          modelBar.animate.shift([0, weightsY - modelY]),
+          m.FadeIn(fp32Name),
         );
         s.play(m.FadeIn(fp32Value));
       }),
@@ -186,7 +191,7 @@ export default defineChapter({
       say`Now the whole model is one box. Its head adds no random part, and the rest does not either.`,
       show`the fp16 bar leaves. The long fp32 bar turns into a grey box named model, in the middle of the picture, and its label leaves with it.``100%`((s) => {
         s.play(m.FadeOut(fp16Bar, fp16Name, fp16Value, fp32Value));
-        s.play(m.Transform(modelBar, modelBox), m.ReplacementTransform(fp32Name, boxName));
+        s.play(m.Transform(modelBar, modelBox), m.FadeOut(fp32Name), m.FadeIn(boxName));
       }),
       say`Give it the tokens of a sentence.`,
       show`the token strip of the sample main-plain, as the kit draws it from curves.json, slides in from the left edge of the picture. An arrow takes it into the box.``100%`((s) => {
