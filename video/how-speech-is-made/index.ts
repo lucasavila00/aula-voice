@@ -30,7 +30,7 @@ Recurring objects (the kit draws each one, from \`curves.json\`):
 
 Colours: amber is pitch, teal is voicing, blue is energy, green is the wave (the sound that comes out), violet is tokens and their lengths, red is a teacher label that is wrong, grey is the plain sample and the structure, white is text.
 
-Sizes: the curves are real data. The token widths and the time axis are real (80 frames in a second). The pitch axis is real, in octaves. The heights of the energy curve and the wave are schematic. Boxes of the head, arrows, the sine and the pieces of wave are schematic.`,
+Sizes: the curves are real data. The token widths and the time axis are real (80 frames in a second). The pitch axis is real, in octaves. The heights of the energy curve (a fixed axis, -4.2 to 1.6) and of the wave (the peak of each frame) are real values. Boxes of the head, arrows, the sine and the pieces of wave are schematic.`,
   chapters: [
     fromTextToSounds,
     durations,
