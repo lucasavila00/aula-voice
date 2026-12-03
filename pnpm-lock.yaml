@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@beff/aula-cli':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
 
   bench:
     dependencies:
@@ -23,13 +23,13 @@ importers:
 
 packages:
 
-  '@beff/aula-cli@0.1.0':
-    resolution: {integrity: sha512-AeqqVRCxGX4jVCTTy3VyoBI/sJWzCkVHqLNPljoDmCTh8sM5UzBU/RqWLbfUn14ySTcszVu7WBN4OUCOkEEsZQ==}
+  '@beff/aula-cli@0.1.1':
+    resolution: {integrity: sha512-RZt3/9yhTHA+WFypK7AyMCR2TP5Gn4Xby9fdY+i7MNseHg/euPY5lhQJo5GyKm0V8Ms2Ri1HxRBrTsWH3VTOVw==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@beff/aula@0.1.0':
-    resolution: {integrity: sha512-NMUwXQIRGtOsTetPY8LozhhrQo3EZPura141RKqIAJArU8SvbodpV4fRZd2NI4nRZFR70b/OOeXKZv1tDHhsiA==}
+  '@beff/aula@0.1.1':
+    resolution: {integrity: sha512-6s+nQdJ7dS58sSVAu09NMCR19qsPtIRYVoOb2DvzMMvY2VLHiYEVPIqYzNIgi60dSn26RfWpPJHBCBDr02+4Ew==}
     engines: {node: '>=24'}
 
   '@protobufjs/aspromise@1.1.2':
@@ -452,12 +452,12 @@ packages:
 
 snapshots:
 
-  '@beff/aula-cli@0.1.0':
+  '@beff/aula-cli@0.1.1':
     dependencies:
-      '@beff/aula': 0.1.0
+      '@beff/aula': 0.1.1
       esbuild-wasm: 0.28.2
 
-  '@beff/aula@0.1.0':
+  '@beff/aula@0.1.1':
     dependencies:
       mathjax-full: 3.2.2
 
