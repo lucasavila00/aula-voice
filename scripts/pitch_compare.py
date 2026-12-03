@@ -183,16 +183,19 @@ def main():
     def voicing(r):
         return (r["pyin_only"] + r["rmvpe_only"]) / r["frames"]
 
+    def missed(r):
+        return (r["pyin_only_long"] + r["rmvpe_only_long"]) / r["frames"]
+
     def jumpy(r):
-        return r["pyin_jumps"] / r["frames"]
+        return r["rmvpe_jumps"] / r["frames"]
 
     order = list(range(len(per_clip)))
     picks = []
-    for label, key in (("pitch", gross), ("voicing", voicing), ("jumps", jumpy)):
-        for i in sorted(order, key=lambda i: -key(per_clip[i]))[: max(1, args.plots // 4)]:
+    for label, key in (("pitch", gross), ("voicing", voicing), ("long-miss", missed), ("rmvpe-jumps", jumpy)):
+        for i in sorted(order, key=lambda i: -key(per_clip[i]))[: max(1, args.plots // 5)]:
             if i not in [j for _, j in picks]:
                 picks.append((label, i))
-    for i in order[: max(1, args.plots // 4)]:
+    for i in order[: max(1, args.plots // 5)]:
         if i not in [j for _, j in picks]:
             picks.append(("first", i))
     by_id = {r["id"]: r for r, _ in kept}

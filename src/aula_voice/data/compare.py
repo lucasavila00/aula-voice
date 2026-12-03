@@ -8,7 +8,9 @@ add up over clips (`add`), and `summary` turns the totals into shares. Each trac
 - octave errors: frames voiced in both whose ratio is near 2 or 1/2 (within 150 cents of an octave);
 - other gross errors: more than 50 cents apart, and not an octave;
 - voicing disagreement: frames voiced in one track only, split by where they are: on a vowel token,
-  near a voicing edge of either track (within one frame), and on a quiet frame;
+  near a voicing edge of either track (within one frame), on a quiet frame, in a long run (at
+  least 4 frames, 50 ms: a whole syllable or more, not an edge), and at a low pitch (the voiced
+  track below 150 Hz);
 - jumps: adjacent frames, both voiced in a track, more than 600 cents apart (half an octave in
   12.5 ms: not speech, a tracker error);
 - untrusted: voiced frames that training's `continuous_pitch` (dataset.py) does not trust (more than
@@ -24,6 +26,8 @@ OCTAVE_CENTS = 1200.0
 OCTAVE_TOLERANCE = 150.0
 JUMP_CENTS = 600.0
 QUIET_LOG_RMS = -5.5  # log RMS below this is a quiet frame (about -48 dB below full scale)
+LONG_RUN = 4  # frames
+LOW_HZ = 150.0
 
 
 def cents(a_hz, b_hz):
@@ -66,6 +70,21 @@ def edges(voiced) -> np.ndarray:
     return near
 
 
+def long_runs(mask, length=LONG_RUN) -> np.ndarray:
+    """The frames of `mask` that are in a run of at least `length` frames."""
+    mask = np.asarray(mask, bool)
+    out = np.zeros(len(mask), bool)
+    start = None
+    for i, value in enumerate([*mask, False]):
+        if value and start is None:
+            start = i
+        elif not value and start is not None:
+            if i - start >= length:
+                out[start:i] = True
+            start = None
+    return out
+
+
 def compare(a, b, vowel=None, log_rms=None, names=("a", "b")) -> Counter:
     """Counts for one clip. `vowel` [frames] marks frames of vowel tokens; `log_rms` [frames] is the
     log RMS energy (the third label)."""
@@ -93,8 +112,10 @@ def compare(a, b, vowel=None, log_rms=None, names=("a", "b")) -> Counter:
         out["gross_other"] = int((~close & ~octave).sum())
         out["abs_cents_sum"] = float(np.abs(d[close]).sum())
     near = edges(va) | edges(vb)
-    for only, mask in ((f"{x}_only", va & ~vb), (f"{y}_only", vb & ~va)):
+    for only, mask, f0 in ((f"{x}_only", va & ~vb, fa), (f"{y}_only", vb & ~va, fb)):
         out[only] = int(mask.sum())
+        out[f"{only}_long"] = int(long_runs(mask).sum())
+        out[f"{only}_low"] = int((mask & (np.nan_to_num(np.asarray(f0, np.float64), nan=np.inf) < LOW_HZ)).sum())
         out[f"{only}_vowel"] = int((mask & vowel).sum())
         out[f"{only}_edge"] = int((mask & near).sum())
         out[f"{only}_quiet"] = int((mask & quiet).sum())
@@ -164,7 +185,10 @@ def summary(t: Counter, names=("a", "b")) -> dict:
             "vowel": share(t[f"{only}_vowel"], t[only]),
             "edge": share(t[f"{only}_edge"], t[only]),
             "quiet": share(t[f"{only}_quiet"], t[only]),
+            "long_run": share(t[f"{only}_long"], t[only]),
+            "low_pitch": share(t[f"{only}_low"], t[only]),
         }
+        out[f"{only}_long_runs"] = share(t[f"{only}_long"], t["frames"])
     for name in (x, y):
         out[f"{name}_vowel_unvoiced"] = share(t[f"vowel_unvoiced_{name}"], t["vowel_frames"])
         out[f"{name}_jumps_per_hour"] = round(t[f"{name}_jumps"] / hours, 1) if hours else None
