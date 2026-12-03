@@ -13,7 +13,7 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 - **Frame transformer B and the head:** frame transformer B takes the state of A and the three values. The head (`Head`, 8 ConvNeXt blocks, 256 channels) gets the state of B and the three values again. It gives a log magnitude and a phase for each of 601 frequency bins, and an inverse STFT makes the wave (window 1,200, hop 300).
 - **No noise:** the model has no noise input. The same tokens and the same values give the same wave.
 - **Size:** `parameter_counts` gives 8,366,006 parameters: about 1.6M in the text encoder, 0.12M in the duration predictor, 0.8M in frame transformer A with the prosody layers, 2.0M in frame transformer B, 3.8M in the head. `exports/v0.1.3/model.safetensors` is 33.5 MB at fp32, so about 17 MB at fp16 (`../src/aula_voice/export.py`, `to_fp16`).
-- `../README.md`: the model runs in a web browser, and aula narrates its videos with it.
+- `../README.md`: the model is a small student of Kokoro that runs in a web browser, and aula narrates its videos in the browser (with Kokoro or tiny-voca today; this repository trains the student for that). The README status line "Nothing is trained yet" is out of date (release v0.1.3 exists): do not quote it.
 
 ## The checkpoint (`../src/aula_voice/samples.py`, `RELEASE`)
 
