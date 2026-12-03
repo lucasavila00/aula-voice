@@ -16,8 +16,15 @@ Rows and columns are in natural order ("2-x" comes before "10-x"). An optional R
 FOLDER is shown above the grid.
 
 On the page: a click on a button plays the file, and a second click stops it. Only one file plays at a time.
-The keys 1 to 9 play variant 1 to 9 of the row that played last. Escape stops. The page gets each file only
-when you play it.
+The keys 1 to 9 play variant 1 to 9 of the row that played last. Space plays and pauses. Escape stops.
+
+Below the grid are the views of the last played file, or of the selected files (tick a box, or click a row or
+column name to select all of it). Each file gets a waveform and a spectrogram (30 Hz to 12 kHz, log axis, one
+fixed dB range for all files), with a pitch (F0) curve and a level (RMS) curve that you can turn on and off.
+With 2 files selected, a difference spectrogram shows B minus A in dB, and the keys A and B switch between
+them at the same time position. The views share one time axis from time 0: zoom with the wheel, and click or
+drag to play from a time. The browser computes the views (play_dsp.js) from the decoded audio. The page gets
+and decodes each file only when you play or select it, and only once.
 """
 
 import argparse
@@ -35,6 +42,8 @@ EXTENSIONS = (".wav", ".mp3", ".flac", ".ogg")
 NOTES = ("README.md", "notes.txt")
 SEP = "--"
 SINGLE = ""  # the variant of a file at the top with no "--"
+# The scales of the views, for the text of the page. They must be the same as in play_dsp.js (a test checks it).
+DB_MIN, DB_MAX, F0_MIN, F0_MAX = -100, -20, 28, 600
 
 
 def natural(text):
@@ -82,21 +91,22 @@ def grid(files):
     return items, variants, cells
 
 
-def duration(path):
-    """The length of an audio file in seconds, or None if it cannot be read."""
+def info(path):
+    """(seconds, sample rate) of an audio file, or (None, None) if it cannot be read."""
     path = Path(path)
     try:
         if path.suffix.lower() == ".wav":
             with wave.open(str(path)) as w:
-                return w.getnframes() / w.getframerate()
+                return w.getnframes() / w.getframerate(), w.getframerate()
     except (wave.Error, EOFError, OSError):
         pass
     try:
         import soundfile
 
-        return soundfile.info(str(path)).duration
+        i = soundfile.info(str(path))
+        return i.duration, i.samplerate
     except Exception:  # noqa: BLE001 - a file soundfile cannot read gets no duration
-        return None
+        return None, None
 
 
 def notes(folder):
@@ -107,13 +117,19 @@ def notes(folder):
     return ""
 
 
-def button(rel, seconds, n):
+def cell(folder, rel, n):
     e = html.escape
-    url = quote(Path(rel).as_posix())
+    seconds, rate = info(Path(folder) / rel)
+    name = rel.as_posix()
     length = "" if seconds is None else f"{seconds:.1f}s"
-    title = f"{rel.as_posix()}" + (f" ({length})" if length else "") + (f" - key {n}" if n <= 9 else "")
-    return (f'<td><button data-src="{e(url)}" title="{e(title)}" aria-label="Play {e(rel.as_posix())}">&#9654;</button>'
-            f"<small>{e(length)}</small></td>")
+    title = name + (f" ({length})" if length else "") + (f" - key {n}" if n <= 9 else "")
+    return (f'<td><input type=checkbox class=sel title="Select for the views"> '
+            f'<button data-src="{e(quote(name))}" data-name="{e(name)}" data-rate="{rate or ""}" title="{e(title)}" '
+            f'aria-label="Play {e(name)}">&#9654;</button><small>{e(length)}</small></td>')
+
+
+def asset(name):
+    return (Path(__file__).parent / name).read_text()
 
 
 def page(folder, title=None):
@@ -122,7 +138,8 @@ def page(folder, title=None):
     e = html.escape
     items, variants, cells = grid(audio_files(folder))
     columns = variants or [SINGLE]
-    head = "".join(f"<th>{e(v) if v else '&nbsp;'}<br><small>{n}</small></th>" for n, v in enumerate(columns, 1))
+    head = "".join(f'<th class=variant data-col={n} title="Select this column">{e(v) if v else "&nbsp;"}'
+                   f"<br><small>{n}</small></th>" for n, v in enumerate(columns, 1))
     rows = []
     for item in items:
         tds = []
@@ -130,72 +147,77 @@ def page(folder, title=None):
             rel = cells.get((item, variant))
             if rel is None and n == 1:
                 rel = cells.get((item, SINGLE))
-            tds.append(button(rel, duration(folder / rel), n) if rel is not None else "<td></td>")
-        rows.append(f"<tr><th class=item>{e(item)}</th>{''.join(tds)}</tr>")
+            tds.append(cell(folder, rel, n) if rel is not None else "<td></td>")
+        rows.append(f'<tr><th class=item title="Select this row">{e(item)}</th>{"".join(tds)}</tr>')
     title = title or folder.resolve().name
     legend = notes(folder)
     legend = f"<pre class=notes>{e(legend)}</pre>" if legend else ""
     return f"""<!DOCTYPE html>
-<html lang=en><head><meta charset=utf-8><title>{e(title)}</title>
+<html lang=en><head><meta charset=utf-8><title>{e(title)}</title><link rel=icon href="data:,">
 <style>
 body {{ font-family: sans-serif; margin: 1em; }}
 h1 {{ font-size: 18px; margin: 0 0 4px; }}
-p.help {{ color: #666; font-size: 13px; margin: 2px 0 8px; }}
+p.help {{ color: #666; font-size: 13px; margin: 2px 0 8px; max-width: 1100px; }}
 pre.notes {{ font-size: 13px; white-space: pre-wrap; max-width: 1000px; background: #f8f8f8; padding: 6px; margin: 0 0 8px; }}
 table {{ border-collapse: collapse; }}
 th, td {{ border: 1px solid #ddd; padding: 2px 6px; font-size: 12px; text-align: center; }}
 th {{ font-weight: normal; color: #555; }}
+th.item, th.variant {{ cursor: pointer; }}
 th.item {{ text-align: left; color: #000; background: #eef; white-space: nowrap; }}
+th.item:hover, th.variant:hover {{ background: #dde; }}
 th small, td small {{ color: #999; font-size: 10px; margin-left: 3px; }}
+td.selected {{ background: #e3f0ff; }}
+input.sel {{ margin: 0 2px 0 0; vertical-align: -2px; }}
 button {{ font-size: 12px; width: 26px; height: 22px; padding: 0; cursor: pointer;
   border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }}
 button.on {{ background: #ffe9a8; border-color: #c80; }}
+button.loading {{ background: #eee; color: #999; }}
+button.bad {{ background: #fcc; }}
 tr.current th.item {{ color: #a50; }}
+#views {{ margin-top: 12px; }}
+#controls {{ font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }}
+#controls button {{ width: auto; padding: 0 6px; }}
+#readout {{ font: 12px monospace; min-height: 16px; margin: 4px 0; color: #036; }}
+.entry {{ margin-bottom: 6px; }}
+.entry .label {{ font-size: 12px; margin-bottom: 1px; }}
+.entry .label .at {{ font-family: monospace; color: #036; }}
+.entry .tag {{ background: #036; color: #fff; padding: 0 4px; border-radius: 3px; }}
+.box {{ position: relative; line-height: 0; }}
+.box canvas {{ display: block; }}
+.box canvas.over {{ position: absolute; left: 0; top: 0; cursor: crosshair; }}
 </style></head><body>
 <h1>{e(title)}</h1>
-<p class=help>{len(cells)} files, {len(items)} rows, {len(variants)} variants. Click to play, click again to stop.
-Keys 1-9 play that variant of the last row you played. Escape stops.</p>
+<p class=help>{len(cells)} files, {len(items)} rows, {len(variants)} variants. Click &#9654; to play, click again to stop.
+Keys 1-9 play that variant of the last row you played. Space plays and pauses. Escape stops.
+Tick a box to select a file for the views, or click a row or column name to select the whole row or column.
+With 2 or more selected, A and B play the first and the second at the same time position.</p>
 {legend}
 <table>
 <tr><th></th>{head}</tr>
 {chr(10).join(rows)}
 </table>
-<script>{SCRIPT}</script>
+<div id=views>
+<div id=controls>
+<label><input type=checkbox id=opt-f0> pitch (F0, cyan)</label>
+<label><input type=checkbox id=opt-level> level (RMS, orange)</label>
+<label><input type=checkbox id=opt-diff> difference B &minus; A</label>
+<label>zoom <input type=range id=zoom min=0 max=99 value=0></label>
+<span id=range></span>
+<button id=reset>Reset zoom</button>
+<button id=clear>Clear selection</button>
+</div>
+<p class=help>Each file: the waveform, then the spectrogram (30 Hz to 12 kHz on a log axis; color from
+{DB_MIN} to {DB_MAX} dB re full scale, the same for all files). Pitch: YIN, {F0_MIN} to {F0_MAX} Hz. All views
+share one time axis and start at time 0: the files are aligned at their start, not by their content. The difference
+is B &minus; A in dB at the same time and frequency (red: B is louder, blue: A is louder, grey: both quiet).
+Click or drag on a view to play from that time. Wheel: zoom; shift+wheel: move.</p>
+<div id=readout></div>
+<p id=empty class=help>Play a file or select files to see their views.</p>
+<div id=stack></div>
+</div>
+<script>{asset("play_dsp.js")}</script>
+<script>{asset("play_ui.js")}</script>
 </body></html>
-"""
-
-
-# One Audio object. It gets a file only on a click (preload none), so a large folder stays fast.
-SCRIPT = r"""
-const audio = new Audio();
-audio.preload = 'none';
-let cur = null;
-function off() {
-  if (cur) { cur.classList.remove('on'); cur.closest('tr').classList.remove('current'); }
-}
-function stop() { audio.pause(); off(); }
-function play(b) {
-  if (cur === b && !audio.paused) { stop(); return; }
-  off();
-  cur = b;
-  b.classList.add('on');
-  b.closest('tr').classList.add('current');
-  audio.src = b.dataset.src;
-  audio.currentTime = 0;
-  audio.play().catch(err => { if (err.name !== 'AbortError') { console.warn(err); off(); } });
-}
-audio.onended = () => { if (cur) cur.classList.remove('on'); };
-audio.onerror = () => { if (cur) cur.classList.remove('on'); };
-document.querySelectorAll('button[data-src]').forEach(b => b.onclick = () => play(b));
-document.addEventListener('keydown', e => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') { stop(); return; }
-  const n = +e.key;
-  if (!(n >= 1 && n <= 9)) return;
-  const row = cur ? cur.closest('tr') : document.querySelector('tr:has(button[data-src])');
-  const b = row && row.children[n] && row.children[n].querySelector('button[data-src]');
-  if (b) play(b);
-});
 """
 
 

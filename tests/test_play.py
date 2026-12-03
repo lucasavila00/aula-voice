@@ -60,11 +60,13 @@ def test_a_file_without_variant_cannot_share_its_item(tmp_path):
         play.grid(play.audio_files(tmp_path))
 
 
-def test_duration_of_a_wav_and_of_a_bad_file(tmp_path):
-    tone(tmp_path / "a.wav", seconds=1.5)
+def test_info_of_a_wav_and_of_a_bad_file(tmp_path):
+    tone(tmp_path / "a.wav", seconds=1.5, rate=24000)
     (tmp_path / "bad.ogg").write_bytes(b"not audio")
-    assert play.duration(tmp_path / "a.wav") == pytest.approx(1.5)
-    assert play.duration(tmp_path / "bad.ogg") is None
+    seconds, rate = play.info(tmp_path / "a.wav")
+    assert seconds == pytest.approx(1.5)
+    assert rate == 24000
+    assert play.info(tmp_path / "bad.ogg") == (None, None)
 
 
 def test_page_has_one_row_per_item_and_one_button_per_file(tmp_path):
@@ -76,17 +78,21 @@ def test_page_has_one_row_per_item_and_one_button_per_file(tmp_path):
     path = play.write(tmp_path, "Heading <E>")
     text = path.read_text()
     assert path == tmp_path / "index.html"
-    assert text.count("<tr><th class=item>") == 5
+    assert text.count("<tr><th class=item") == 5
     assert text.count("data-src=") == 25
     assert 'data-src="a--1-v.wav"' in text
     assert "<small>0.2s</small>" in text or "<small>0.3s</small>" in text
     assert "Six versions &lt;of&gt; the end." in text
     assert "<title>Heading &lt;E&gt;</title>" in text
-    assert "preload = 'none'" in text
-    assert text.count("new Audio(") == 1
+    assert 'data-rate="8000"' in text
+    assert text.count("<input type=checkbox class=sel") == 25
+    assert text.count("<th class=variant data-col=") == 6
+    assert "aligned at their start" in text
+    # Nothing is fetched at page load: the script gets a file only in load(), on a play or a selection.
+    assert text.count("fetch(") == 1
     # The solo file is in the first column of its own row.
-    solo = text.split("<th class=item>solo</th>")[1].split("</tr>")[0]
-    assert solo.startswith('<td><button data-src="solo.wav"')
+    solo = text.split('<th class=item title="Select this row">solo</th>')[1].split("</tr>")[0]
+    assert 'data-src="solo.wav"' in solo.split("</td>")[0]
     assert solo.count("<td></td>") == 5
 
 
