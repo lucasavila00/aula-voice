@@ -35,7 +35,7 @@ export const ENERGY = "#5C8DDA";
 export const WAVE = "#A8DB7D";
 /** Violet: tokens and their lengths (durations). */
 export const TOKEN = "#AA8DE2";
-/** Red: where a pitch tracker's label differs from Kokoro's own curve (a difference, not a proven error). */
+/** Red: a pitch tracker's label curve, drawn over Kokoro's own amber curve. They differ in places (a difference, not a proven error). */
 export const LABEL = "#E4635D";
 
 export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
