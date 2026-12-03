@@ -7,3 +7,12 @@ The changed files are src/aula_voice/model.py, src/aula_voice/export.py and
 src/aula_voice/data/prosody.py (from tiny-voca's src/tiny_voca/prepare.py),
 src/aula_voice/train.py, src/aula_voice/losses.py and src/aula_voice/dataset.py
 (from tiny-voca's src/tiny_voca/train.py, losses.py and data.py).
+
+src/aula_voice/data/rmvpe.py is changed from the RMVPE pitch tracker:
+- RMVPE (https://github.com/Dream-High/RMVPE), Copyright the RMVPE authors,
+  licensed under the Apache License, Version 2.0;
+- the copy in RVC (https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI,
+  infer/rmvpe.py), Copyright the RVC-Project contributors, licensed under the MIT License.
+The data pipeline downloads RVC's RMVPE weights (rmvpe.pt, Hugging Face
+lj1995/VoiceConversionWebUI, MIT License) when the RMVPE option is used. The weights are
+not in this repository and are not in the released model: they only make training labels.

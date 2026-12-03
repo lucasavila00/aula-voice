@@ -19,7 +19,8 @@ For each text of a shard, in order:
 3. run Kokoro: the audio and each token's duration; refuse clips outside 1-15 s;
 4. screen it with Whisper: refuse it above 15% word error rate, after the fixed comparison of
    screen.py (one error is allowed in a text of fewer than 7 words);
-5. label it: pitch, voicing and energy at hop 300.
+5. label it: pitch, voicing and energy at hop 300. The pitch tracker is pYIN on the CPU (the
+   default), or RMVPE on the device (`pitch_tracker="rmvpe"`, rmvpe.py, issue #33).
 
 A shard is a folder `shards/<k>` with:
     rows.jsonl      one row per text: kept or refused (with the reason); a kept row has its split,
@@ -151,8 +152,27 @@ def npy_bytes(array: np.ndarray) -> bytes:
     return buffer.getvalue()
 
 
-def settings(min_seconds: float, max_seconds: float, shard_size: int) -> dict:
+def pitch_settings(pitch_tracker: str) -> dict | None:
+    """The pitch tracker in the settings: None for pYIN (so sets made before the option stay
+    valid), else its name and pinned weights."""
+    if pitch_tracker == "pyin":
+        return None
+    if pitch_tracker == "rmvpe":
+        from .rmvpe import VOICING_THRESHOLD
+
+        return {
+            "tracker": "rmvpe",
+            "repo": pins.RMVPE_REPO,
+            "revision": pins.RMVPE_REVISION,
+            "file": pins.RMVPE_FILE[1],
+            "voicing_threshold": VOICING_THRESHOLD,
+        }
+    raise ValueError(f"unknown pitch tracker {pitch_tracker!r}")
+
+
+def settings(min_seconds: float, max_seconds: float, shard_size: int, pitch_tracker: str = "pyin") -> dict:
     """What makes a shard: a shard made with other settings is made again."""
+    pitch = pitch_settings(pitch_tracker)
     return {
         "format": FORMAT,
         "seed": SEED,
@@ -173,6 +193,7 @@ def settings(min_seconds: float, max_seconds: float, shard_size: int) -> dict:
         "whisper": {"repo": pins.WHISPER_REPO, "revision": pins.WHISPER_REVISION},
         "audio": AUDIO,
         "text": {"aula": aula_text.AULA_COMMIT},
+        **({"pitch": pitch} if pitch else {}),
     }
 
 
@@ -187,10 +208,13 @@ class Tools:
         workers: int | None = None,
         batch: int = 32,
         text_dir: Path = aula_text.DEFAULT_ROOT,
+        pitch_tracker: str = "pyin",
+        rmvpe_dir: Path = Path("data/rmvpe"),
     ):
         self.kokoro_dir, self.device, self.batch, self.text_dir = kokoro_dir, device, batch, text_dir
+        self.pitch_tracker, self.rmvpe_dir = pitch_tracker, rmvpe_dir
         self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
-        self._kokoro = self._whisper = self._pool = None
+        self._kokoro = self._whisper = self._pool = self._rmvpe = None
         self.gpu = None
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
@@ -216,6 +240,8 @@ class Tools:
         return self._whisper.screen(waves, texts, SAMPLE_RATE)
 
     def prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
+        if self.pitch_tracker == "rmvpe":
+            return self._rmvpe_prosody(audio, frames)
         if self._pool is None:
             # spawn: a forked child of a process with CUDA and ONNX Runtime threads can crash.
             context = multiprocessing.get_context("spawn")
@@ -223,6 +249,20 @@ class Tools:
         from .prosody import timed_prosody
 
         return self._pool.submit(timed_prosody, audio, frames)
+
+    def _rmvpe_prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
+        """RMVPE on the device, now, in this process (a done future: the same interface as pYIN's
+        pool). The time is wall time, as the GPU does the work."""
+        from .prosody import prosody
+
+        if self._rmvpe is None:
+            from .rmvpe import Rmvpe
+
+            self._rmvpe = Rmvpe(self.rmvpe_dir, self.device)
+        started = time.time()
+        future = concurrent.futures.Future()
+        future.set_result((prosody(audio, frames, tracker=self._rmvpe), time.time() - started))
+        return future
 
     def close(self):
         if self._pool is not None:
@@ -423,14 +463,16 @@ def ensure(
     testset: TestSet | None = None,
     log=print,
     text_dir: Path = aula_text.DEFAULT_ROOT,
+    pitch_tracker: str = "pyin",
+    rmvpe_dir: Path = Path("data/rmvpe"),
 ) -> dict:
     """Make sure `out` holds the first `hours` of kept clips of `texts`; return the manifest."""
     out = Path(out)
     rows = read_texts(Path(texts))
     testset = testset or TestSet.from_aula(Path(aula))
-    made = settings(min_seconds, max_seconds, shard_size)
+    made = settings(min_seconds, max_seconds, shard_size, pitch_tracker)
     own_tools = tools is None
-    tools = tools or Tools(Path(kokoro_dir), device, workers, batch, Path(text_dir))
+    tools = tools or Tools(Path(kokoro_dir), device, workers, batch, Path(text_dir), pitch_tracker, Path(rmvpe_dir))
     goal = hours * 3600
     shards, total, made_now = [], 0.0, 0
     try:
@@ -586,3 +628,94 @@ def iter_clips(out: Path, split: str | None = None):
                     "prosody": arrays["prosody"][slice(*row["frames"])],
                 },
             )
+
+
+def relabel(
+    source: Path,
+    out: Path,
+    pitch_tracker: str,
+    device: str = "cuda",
+    workers: int | None = None,
+    rmvpe_dir: Path = Path("data/rmvpe"),
+    tools: Tools | None = None,
+    log=print,
+) -> dict:
+    """Copy the finished set `source` to `out` with new pitch, voicing and energy labels from
+    `pitch_tracker`, made from the stored audio. The audio, tokens, durations and rows stay the
+    same; `prosody.npy`, the prosody hashes, `done.json` and `manifest.json` change. The result is
+    what `ensure(..., pitch_tracker=...)` makes on this machine, so a later `ensure` on `out` finds
+    every shard done. Like `ensure`, it makes only the shards that are missing."""
+    source, out = Path(source), Path(out)
+    manifest = json.loads((source / "manifest.json").read_text())
+    made = {k: v for k, v in manifest["settings"].items() if k != "pitch"}
+    pitch = pitch_settings(pitch_tracker)
+    if pitch:
+        made["pitch"] = pitch
+    own_tools = tools is None
+    tools = tools or Tools(Path("."), device, workers, pitch_tracker=pitch_tracker, rmvpe_dir=Path(rmvpe_dir))
+    shard_sha, made_now = {}, 0
+    try:
+        for name in manifest["shard_dirs"]:
+            old, new = source / name, out / name
+            done = json.loads((old / "done.json").read_text())
+            fresh = read_done(new, made, done["texts_sha256"])
+            if fresh is None:
+                fresh = relabel_shard(old, new, done, made, tools)
+                made_now += 1
+                log(json.dumps({"shard": name, "kept": fresh["kept"], "wall_s": fresh["relabeled"]["stats"]["wall_s"]}))
+            shard_sha[str(fresh["shard"])] = sha256(json.dumps(fresh["files"], sort_keys=True))
+    finally:
+        if own_tools:
+            tools.close()
+    result = {**manifest, "settings": made, "made_now": made_now, "shard_sha256": shard_sha,
+              "relabeled_from": {"set": str(source), "shard_sha256": manifest["shard_sha256"]}}
+    atomic_write(out / "manifest.json", json.dumps(result, indent=1, ensure_ascii=False).encode())
+    return result
+
+
+def relabel_shard(old: Path, new: Path, done: dict, made: dict, tools: Tools) -> dict:
+    if new.exists():
+        shutil.rmtree(new)
+    new.mkdir(parents=True)
+    began = time.time()
+    rows = read_rows(old)
+    audio = np.load(old / "audio.npy", mmap_mode="r")
+    labels = np.load(old / "prosody.npy").copy()
+    futures = [
+        (row, tools.prosody(from_pcm(audio[slice(*row["audio"])]), row["frames"][1] - row["frames"][0]))
+        for row in rows
+        if row["kept"]
+    ]
+    stats = Counter()
+    for row, future in futures:
+        values, seconds = future.result()
+        labels[slice(*row["frames"])] = values
+        row["prosody_sha256"] = sha256(values.tobytes())
+        stats["prosody_cpu_s"] += seconds
+        stats["prosody_audio_s"] += row["seconds"]
+    hashes = {}
+    for name in ARRAYS:
+        if name == "prosody":
+            data = npy_bytes(labels)
+            atomic_write(new / "prosody.npy", data)
+            hashes["prosody.npy"] = sha256(data)
+        else:
+            shutil.copyfile(old / f"{name}.npy", new / f"{name}.npy")
+            hashes[f"{name}.npy"] = done["files"][f"{name}.npy"]
+    data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode()
+    hashes["rows.jsonl"] = sha256(data)
+    atomic_write(new / "rows.jsonl", data)
+    stats["wall_s"] = time.time() - began
+    fresh = {
+        **done,
+        "settings": made,
+        "files": hashes,
+        "relabeled": {
+            "from_files": done["files"],
+            "device": tools.device,
+            "prosody_workers": tools.workers,
+            "stats": {k: round(v, 3) for k, v in stats.items()},
+        },
+    }
+    atomic_write(new / "done.json", json.dumps(fresh, indent=1, ensure_ascii=False).encode())
+    return fresh
