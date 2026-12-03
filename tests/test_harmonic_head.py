@@ -40,7 +40,7 @@ def pure_source(head):
 
 def test_the_configuration_and_the_shapes():
     assert Config.from_dict(HARMONIC.to_dict()) == HARMONIC
-    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS)
+    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap"}
     model = Student(HARMONIC)
     assert isinstance(model.head, HarmonicHead)
     counts, default = parameter_counts(model), parameter_counts(Student(Config()))
@@ -189,3 +189,58 @@ def test_a_training_step_with_the_harmonic_head(tmp_path):
     wave, _, _ = model.synthesize(ids, torch.tensor([ids.shape[1]]), torch.tensor([0]))
     expected, _, _ = trainer.system.model.eval().synthesize(ids, torch.tensor([ids.shape[1]]), torch.tensor([0]))
     assert torch.equal(wave, expected)
+
+
+GATED = Config(head="harmonic", aperiodic_cap=0.5)
+
+
+def test_the_voiced_limit_configuration():
+    # Off by default: the configuration of the head of PR #80 has no new key.
+    assert "aperiodic_cap" not in HARMONIC.to_dict()
+    assert GATED.to_dict()["aperiodic_cap"] == 0.5
+    assert Config.from_dict(GATED.to_dict()) == GATED
+    with pytest.raises(ValueError):
+        Config(aperiodic_cap=0.5)
+    with pytest.raises(ValueError):
+        Config(head="harmonic", aperiodic_cap=-1.0)
+    assert parameter_counts(Student(GATED)) == parameter_counts(Student(HARMONIC))
+
+
+def test_the_voiced_limit_keeps_the_aperiodic_part_below_the_source():
+    head = Student(GATED).head.eval()
+    frames = 20
+    condition = flat_pitch(150, frames)
+    condition[0, 10:, 1] = 0.0   # the second half is unvoiced
+    log_magnitude = torch.full((1, frames, head.bins), 5.0)   # a loud aperiodic part
+    gain = torch.full((1, frames, head.bins), 0.1)
+    source = head.source_spectrum(head.source(condition, None), frames)
+    magnitude = torch.exp(log_magnitude)
+    limited = head.voiced_limit(magnitude, log_magnitude, gain, source, condition[..., 1])
+    level = source.abs().square().mean(-1).sqrt()
+    # Voiced: at most cap x gain x the RMS level of the source. Unvoiced: free.
+    assert torch.all(limited[0, :10] <= GATED.aperiodic_cap * 0.1 * level[0, :10, None] + 1e-6)
+    assert torch.all(limited[0, :10] > 0.9 * GATED.aperiodic_cap * 0.1 * level[0, :10, None])
+    assert torch.equal(limited[0, 10:], magnitude[0, 10:])
+
+    # The whole head: the same audio on every run, and a row in a batch as alone.
+    hidden = torch.randn(2, 30, GATED.channels)
+    condition = flat_pitch(150, 30, 2)
+    condition[:, ::3, 1] = 0.0
+    mask = torch.arange(30)[None] < torch.tensor([30, 18])[:, None]
+    with torch.no_grad():
+        batch = head(hidden * mask[..., None], condition, mask)
+        assert torch.equal(batch, head(hidden * mask[..., None], condition, mask))
+        alone = head(hidden[1:, :18], condition[1:, :18], mask[1:, :18])
+    torch.testing.assert_close(batch[1, :18 * HOP], alone[0], atol=1e-5, rtol=0)
+
+
+def test_a_training_step_with_the_voiced_limit(tmp_path):
+    data = fake_data(tmp_path / "data")
+    out = tmp_path / "run"
+    trainer = Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None)
+    assert trainer.config.aperiodic_cap == 0.5
+    assert np.isfinite(trainer.train_step()["loss"])
+    trainer.save()
+    with pytest.raises(ValueError, match="configuration"):
+        Trainer(arguments(data, out, "--head", "harmonic"), log=lambda _: None)
+    assert Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None).step == 1

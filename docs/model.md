@@ -26,8 +26,9 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 - **The trunk** gives three values for each bin: the log of a real gain for the source (no phase of its own), and the log magnitude and the phase of an aperiodic part (the consonants, the breath, the noise between harmonics). The gain starts at about −22 dB (the source has unit power) and the aperiodic part starts quiet.
 - **The spectrum** is gain × STFT(source) + aperiodic part, then the inverse STFT. The source, its STFT and the inverse STFT are in float32 (float64 for the phase), outside autocast.
 - The output layer has about 154,000 more parameters. It has no ONNX export yet.
+- **The voiced limit** (`--aperiodic-cap`, `Config.aperiodic_cap`; 0 is off). In the smoke run without it, the aperiodic part made almost all of the sound, and the source stayed quiet (#78). With the limit, in a voiced frame the aperiodic magnitude of each bin is sigmoid(output) × cap × gain × the RMS magnitude of the source's bins in that frame. So it is at most `cap` of the level of the source in that bin, and the voiced sound must come from the source. A fixed scale would not do this, because the trunk would raise its output to undo it. Unvoiced frames keep the free magnitude. The voicing of the condition (0 or 1) selects the rule.
 
-`scripts/band_periodicity.py` measures how periodic the audio is in each band (0–1, 1–2, 2–4 and 4–8 kHz). On the 426 validation clips of `full-011-kokoro-f0-phonevoice`, Kokoro is 0.299 at 4–8 kHz, and audio with random phase in each frame is 0.277.
+`scripts/band_periodicity.py` measures how periodic the audio is in each band (0–1, 1–2, 2–4 and 4–8 kHz). On the 426 validation clips of `full-011-kokoro-f0-phonevoice`, Kokoro is 0.299 at 4–8 kHz, and audio with random phase in each frame is 0.277. For the harmonic head, it also gives the share of the power from the source in each band.
 
 ## Expected quality
 

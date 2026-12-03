@@ -62,9 +62,9 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
-        "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head")
-# `head` is in the model configuration, which a resume also checks; out of the recipe, a run with the
-# default head has the same recipe as before the choice existed.
+        "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap")
+# `head` and `aperiodic_cap` are in the model configuration, which a resume also checks; out of the recipe,
+# a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
 # The export check: equal durations, and the ONNX audio at least this far above its difference from PyTorch.
@@ -229,7 +229,7 @@ def write_wav(path, audio, sample_rate):
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
-        self.config = c = Config(head=args.head)
+        self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -643,6 +643,9 @@ def parser():
     p.add_argument("--head", default="convnext", choices=HEADS,
                    help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
                         "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78)")
+    p.add_argument("--aperiodic-cap", type=float, default=0.0,
+                   help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "
+                        "level of the source (Config.aperiodic_cap; 0: no limit)")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")

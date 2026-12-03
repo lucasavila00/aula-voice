@@ -274,16 +274,36 @@ class HarmonicHead(Head):
         segments = F.pad(source, (pad, pad)).unfold(-1, c.n_fft, c.hop)[:, :frames]
         return torch.fft.rfft(segments * hann(c.n_fft, source.device), dim=-1)
 
-    def spectrum(self, hidden, condition, mask):
+    def voiced_limit(self, magnitude, log_magnitude, gain, source, voicing):
+        """The aperiodic magnitude with the voiced limit (Config.aperiodic_cap). In a voiced frame, the
+        magnitude of each bin is sigmoid(output) x cap x gain x the RMS magnitude of the source's bins
+        in that frame: at most `cap` of the level of the source there, so the trunk cannot make the
+        voiced sound without the source. A fixed scale would not do this: the trunk would raise its
+        output to undo it. Unvoiced frames keep the free magnitude; the voicing of the condition (0 or
+        1) mixes the two."""
+        level = source.abs().square().mean(-1, keepdim=True).sqrt()
+        limited = torch.sigmoid(log_magnitude) * self.config.aperiodic_cap * gain * level
+        voiced = voicing.float().clamp(0, 1)[..., None]
+        return voiced * limited + (1 - voiced) * magnitude
+
+    def parts(self, hidden, condition, mask):
+        """The two parts of the spectrum, each a complex [B, T, bins]: gain x STFT(source), and the
+        aperiodic part."""
         log_gain, log_magnitude, phase = self.trunk(hidden, condition, mask).split(self.bins, dim=-1)
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         gain = torch.exp(log_gain.clamp(max=6.0))
         magnitude = torch.exp(log_magnitude.clamp(max=6.0))
-        real, imaginary = gain * source.real + magnitude * torch.cos(phase), gain * source.imag + magnitude * torch.sin(phase)
-        if mask is None:
-            return real, imaginary
-        # No sound from the padded frames: their overlap would reach the last samples of the row.
-        return real * mask[..., None], imaginary * mask[..., None]
+        if self.config.aperiodic_cap:
+            magnitude = self.voiced_limit(magnitude, log_magnitude, gain, source, condition[..., 1])
+        return gain * source, torch.polar(magnitude, phase)
+
+    def spectrum(self, hidden, condition, mask):
+        harmonic, aperiodic = self.parts(hidden, condition, mask)
+        total = harmonic + aperiodic
+        if mask is not None:
+            # No sound from the padded frames: their overlap would reach the last samples of the row.
+            total = total * mask[..., None]
+        return total.real, total.imag
 
 
 # --- The whole model -------------------------------------------------------------------------------
