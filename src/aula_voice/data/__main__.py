@@ -17,6 +17,12 @@ audio stays the same.
 
 makes the set with the pitch and voicing of Kokoro's own F0 curve (issue #63). It needs Kokoro, so it
 is a build, not a relabel.
+
+    uv run --frozen python -m aula_voice.data phonevoice --set data/sets/full-011-kokoro-f0 \
+        --out data/sets/full-011-kokoro-f0-phonevoice
+
+copies a set made with `--pitch-tracker kokoro` with the voicing from the phonemes (run 5, see
+phonevoice.py). The pitch values, the energy, the audio, the ids and the durations stay the same.
 """
 
 import argparse
@@ -84,6 +90,9 @@ def main():
     again.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     again.add_argument("--workers", type=int, help="processes for pYIN (default: CPUs - 2)")
     add_tracker(again)
+    phones = commands.add_parser("phonevoice", help="copy a Kokoro-F0 set with the voicing from the phonemes (run 5)")
+    phones.add_argument("--set", type=Path, required=True, help="a finished set made with --pitch-tracker kokoro")
+    phones.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
     check = commands.add_parser("verify", help="make the first clips again and compare their hashes")
     check.add_argument("--out", type=Path, required=True)
     check.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
@@ -97,6 +106,11 @@ def main():
         from .build import relabel
 
         manifest = relabel(args.set, args.out, args.pitch_tracker, args.device, args.workers, args.rmvpe)
+        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
+    elif args.command == "phonevoice":
+        from .phonevoice import relabel as phone_relabel
+
+        manifest = phone_relabel(args.set, args.out)
         print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
     elif args.command == "pack":
         from .pack import pack
