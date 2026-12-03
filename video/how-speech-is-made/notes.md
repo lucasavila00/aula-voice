@@ -54,7 +54,7 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 
 ## Where the code and issue 64 differ
 
-- The issue says "about 8.5M parameters". `parameter_counts` gives 8,366,006: about 8.4 million.
+- The issue, `README.md` (line 3) and `docs/model.md` say "about 8.5M parameters". `parameter_counts` gives 8,366,006: about 8.4 million.
 - The issue says voicing "all frames unvoiced (a whisper)". The mel distance of this edit is small (0.23, less than a flat pitch, 0.37): the spectrogram changes little (see above). The video does not describe the sound.
 - The issue says the video plays the samples. aula cannot play audio in a chapter yet (aula#514), so the video shows the curves only.
 - The issue says "Kokoro, run 1 and run 2". Run 2 is not in a release, so its sample comes from a local checkpoint.
