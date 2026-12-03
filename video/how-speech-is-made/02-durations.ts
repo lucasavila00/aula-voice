@@ -66,13 +66,14 @@ export default defineChapter({
     const secondTicks = drop(m.VGroup(tick(80), tick(160)));
     const secondLabels = drop(m.VGroup(text("1 s", [x(80), RULER_Y + 0.33]), text("2 s", [x(160), RULER_Y + 0.33])));
 
+    const VOWEL_LABEL = "vowel of fresh";
     const SMALL_A = 13;
     const SMALL_B = 19;
     const CELL = 0.7;
     const LIFT_Y = -1.1;
     const lifted = [
-      { index: SMALL_A, frames: plain.tokens[SMALL_A]!.frames, word: "the", center: -3.0 },
-      { index: SMALL_B, frames: plain.tokens[SMALL_B]!.frames, word: "fresh", center: 1.2 },
+      { index: SMALL_A, frames: plain.tokens[SMALL_A]!.frames, word: "ð", center: -3.3 },
+      { index: SMALL_B, frames: plain.tokens[SMALL_B]!.frames, word: VOWEL_LABEL, center: 0.3 },
     ].map((item) => {
       const width = item.frames * CELL;
       const big = m
@@ -86,14 +87,21 @@ export default defineChapter({
           return line([dividerX, LIFT_Y - 0.5], [dividerX, LIFT_Y + 0.5], TOKEN);
         }),
       );
-      const symbol = text(item.word, [item.center, LIFT_Y + 0.85], INK, 26);
-      const count = text(`${item.frames} frames`, [item.center, LIFT_Y - 0.85]);
-      return { ...item, big, dividers, symbol, count, small: boxesOf(strip1)[item.index]! };
+      const token = plain.tokens[item.index]!;
+      const stripBottom = ROW1 + EARLY;
+      const guides = m.VGroup(
+        line([x(token.start), stripBottom], [item.center - width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
+        line([x(token.start + token.frames), stripBottom], [item.center + width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
+      );
+      const symbol = text(item.word, [item.center, LIFT_Y - 1.25], INK, 24);
+      const count = text(`${item.frames} frames`, [item.center, LIFT_Y - 0.8]);
+      return { ...item, big, dividers, guides, symbol, count, small: boxesOf(strip1)[item.index]! };
     });
 
     const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: false }));
     const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: false }));
-    const label2 = drop(text("equal", [-6.25, ROW2 + 0.25]));
+    const label2 = drop(text("plain", [-6.25, ROW2 + 0.25]));
+    const label2Equal = drop(text("equal", [-6.25, ROW2 + 0.25]));
     const total = drop(m.VGroup(bracket(0, TOTAL, 0.6), text("218 frames", [x(TOTAL / 2), 0.3])));
 
     const pitchLabel = text("pitch", [-6.25, (PITCH_BOX.top + PITCH_BOX.bottom) / 2]);
@@ -110,11 +118,11 @@ export default defineChapter({
     );
     const plainCurves = m.VGroup(
       pitchCurve(plain.hz, PITCH_BOX, TOTAL, DIM),
-      voicingBar(plain.voiced, VOICING_BOX, TOTAL, DIM),
+      voicingBar(plain.voiced, VOICING_BOX, TOTAL, DIM).setFill(DIM, { opacity: 0.5 }),
       energyCurve(plain.energy, ENERGY_BOX, TOTAL, DIM),
     );
     const equalPitch = pitchCurve(equal.hz, PITCH_BOX, TOTAL, PITCH);
-    const equalVoicing = voicingBar(equal.voiced, VOICING_BOX, TOTAL, VOICE);
+    const equalVoicing = voicingBar(equal.voiced, VOICING_BOX, TOTAL, VOICE).setFill(VOICE, { opacity: 1 });
     const equalEnergy = energyCurve(equal.energy, ENERGY_BOX, TOTAL, ENERGY);
     const lastVoiced = (voiced: number[]) => voiced.length - voiced.slice().reverse().findIndex((v) => v > 0.5);
     const plainEnd = line([x(lastVoiced(plain.voiced)), 2.78], [x(lastVoiced(plain.voiced)), ENERGY_BOX.bottom - 0.1], DIM, 2, 1);
@@ -123,9 +131,12 @@ export default defineChapter({
     const wave1 = waveShape(plain.peak, WAVE_BOX_1, TOTAL);
     const wave2 = waveShape(equal.peak, WAVE_BOX_2, TOTAL);
     const longTokens = plain.tokens.slice(-3, -1);
-    const longBrackets = m.VGroup(
-      ...longTokens.map((token) => bracket(token.start, token.start + token.frames, 1.85)),
-      ...longTokens.map((token) => text(`${token.frames} frames`, [x(token.start + token.frames / 2), 1.56], DIM, 20)),
+    const longBrackets = m.VGroup(...longTokens.map((token) => bracket(token.start, token.start + token.frames, 1.85)));
+    const longNumbers = m.VGroup(
+      ...longTokens.map((token, k) => {
+        const label = text(`${token.frames} frames`, [x(token.start + token.frames / 2), 1.56], DIM, 20);
+        return k === longTokens.length - 1 ? label.alignTo([x(token.start + token.frames), 0], m.RIGHT) : label;
+      }),
     );
 
     const JOIN = SMALL_B;
@@ -135,7 +146,12 @@ export default defineChapter({
       line([x(joinA.start), ROW1 + FINAL_SHIFT], [x(joinB.start), FINAL_ROW2 + ROW_HEIGHT], INK, 2, 0.9),
       line([x(joinA.start + joinA.frames), ROW1 + FINAL_SHIFT], [x(joinB.start + joinB.frames), FINAL_ROW2 + ROW_HEIGHT], INK, 2, 0.9),
     );
-    const joinWord = text("fresh", [x(joinB.start + joinB.frames + 20), (ROW1 + FINAL_SHIFT + FINAL_ROW2 + ROW_HEIGHT) / 2], INK, 20);
+    const joinWord = text(
+      VOWEL_LABEL,
+      [(x(joinA.start + joinA.frames) + x(joinB.start + joinB.frames)) / 2 + 1.25, (ROW1 + FINAL_SHIFT + FINAL_ROW2 + ROW_HEIGHT) / 2],
+      INK,
+      20,
+    );
 
     return [
       paragraph`The duration predictor gives each token a whole number of frames, and the model repeats the state of the token for that many frames.`({
@@ -154,16 +170,21 @@ export default defineChapter({
           m.FadeIn(strip1, { lagRatio: 0.04, runTime: 2 }),
         );
       }),
-      say`A length is a whole number of frames. A frame is twelve and a half milliseconds, so eighty make a second.`,
+      say`A length is a whole number of frames.`,
+      say`A frame is twelve and a half milliseconds, so eighty make a second.`,
       show`two ticks of the ruler, at eighty and at one hundred sixty frames, are marked with one second and two seconds``25%`((s) => {
         s.play(m.FadeIn(secondTicks), m.FadeIn(secondLabels));
       }),
-      say`The model repeats the state of each token for that many frames: two here, six here.`,
-      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, each labelled with its word, and a divider splits each into its frames, two cells and six cells, with their numbers below``50%`((s) => {
+      say`The model repeats the state of each token for that many frames.`,
+      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, with thin lines from their origin in the strip, labelled ð and vowel of fresh``30%`((s) => {
         s.play(
           ...lifted.map((item) => m.TransformFromCopy(item.small, item.big)),
+          ...lifted.map((item) => m.FadeIn(item.guides)),
           m.FadeIn(...lifted.map((item) => item.symbol)),
         );
+      }),
+      say`Two here, six here.`,
+      show`a divider splits each lifted box into its frames, two cells and six cells, with their numbers below``40%`((s) => {
         s.play(
           ...lifted.map((item) => m.Create(item.dividers)),
           m.FadeIn(...lifted.map((item) => item.count)),
@@ -178,19 +199,20 @@ export default defineChapter({
         ],
       }),
       say`Now change only the lengths.`,
-      show`the two lifted boxes go back into the strip, and a copy of the strip drops to a second row on the same ruler``25%`((s) => {
+      show`the two lifted boxes go back into the strip, and a copy of the strip drops to a second row on the same ruler, with its label plain``25%`((s) => {
         s.play(
           ...lifted.map((item) => m.Transform(item.big, item.small.copy())),
-          ...lifted.flatMap((item) => [m.FadeOut(item.dividers), m.FadeOut(item.symbol), m.FadeOut(item.count)]),
+          ...lifted.flatMap((item) => [m.FadeOut(item.dividers), m.FadeOut(item.guides), m.FadeOut(item.symbol), m.FadeOut(item.count)]),
         );
         s.remove(...lifted.map((item) => item.big));
         s.add(strip2);
-        s.play(strip2.animate.shift([0, ROW2 - ROW1]));
+        s.play(strip2.animate.shift([0, ROW2 - ROW1]), m.FadeIn(label2));
       }),
-      say`Every token between the pads gets the same length, as near as whole frames allow: four or five. The pads keep theirs.`,
-      show`the boxes of the second row change width until all the boxes between the pads are equal, while the boxes of the first row stay as they are``20%`((s) => {
-        s.play(m.FadeIn(label2), m.Transform(strip2, strip2Equal));
+      say`Every token between the pads gets the same length, as near as whole frames allow: four or five.`,
+      show`the boxes of the second row change width until all the boxes between the pads are equal, while the boxes of the first row stay as they are, and the label of the second row changes to equal``20%`((s) => {
+        s.play(m.Transform(label2, label2Equal), m.Transform(strip2, strip2Equal));
       }),
+      say`The pads keep theirs.`,
       say`Both rows are two hundred eighteen frames long.`,
       show`a bracket spans the full width of both rows, from the first frame to the last, with its number of frames``25%`((s) => {
         s.play(m.Create(total.submobjects[0]!), m.FadeIn(total.submobjects[1]!));
@@ -227,12 +249,13 @@ export default defineChapter({
       show`the grey energy curve of the plain sample draws from left to right in the energy plot``50%`((s) => {
         s.play(m.Create(plainCurves.submobjects[2]!));
       }),
-      say`In the plain sample, pitch and voicing end before the two wide boxes, and the energy falls to its floor inside the first.`,
-      show`a grey dashed line marks the end of the last voiced frame of the plain sample, from the first row down through the three plots``25%`((s) => {
+      say`In the plain sample, pitch and voicing end before the two wide boxes,`,
+      show`a grey line marks the end of the last voiced frame of the plain sample, from the first row down through the three plots``25%`((s) => {
         s.play(m.Create(plainEnd));
       }),
+      say`and the energy falls to its floor inside the first.`,
       say`With equal lengths, pitch and voicing go on to near the end, and the energy falls to its floor only in the last fifteen frames.`,
-      show`the curves of the equal sample draw from left to right on the grey curves, pitch in amber, voicing in teal and energy in blue, and a teal dashed line marks the end of its last voiced frame``60%`((s) => {
+      show`the curves of the equal sample draw from left to right on the grey curves, pitch in amber, voicing in teal and energy in blue, and a teal line marks the end of its last voiced frame``60%`((s) => {
         s.play(m.Create(equalPitch), m.FadeIn(equalVoicing, { lagRatio: 0.15 }), m.Create(equalEnergy));
         s.play(m.Create(equalEnd));
       }),
@@ -245,18 +268,21 @@ export default defineChapter({
         ],
       }),
       say`From the curves, the head makes the wave.`,
-      show`the plots, the curves and the two dashed lines fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {
+      show`the plots, the curves and the two lines fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {
         s.play(
           m.FadeOut(axes, plotLabels, plainCurves, equalPitch, equalVoicing, equalEnergy, plainEnd, equalEnd),
           strip2.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
           label2.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
         );
-        s.play(m.GrowFromEdge(wave1, m.LEFT), m.GrowFromEdge(wave2, m.LEFT));
+        s.play(m.DrawBorderThenFill(wave1), m.DrawBorderThenFill(wave2));
       }),
       say`In the plain sample the wave goes flat inside the last two tokens before the end pad.`,
-      say`They are very long here: forty-seven frames and sixteen.`,
-      show`a bracket under the last two boxes of the first row, the f box and the full stop box just before the end pad, between the row and its wave, marks them with their numbers of frames, forty-seven and sixteen``25%`((s) => {
+      show`a bracket under the last two boxes of the first row, the f box and the full stop box just before the end pad, between the row and its wave``25%`((s) => {
         s.play(m.FadeIn(longBrackets));
+      }),
+      say`They are very long here: forty-seven frames and sixteen.`,
+      show`the numbers of frames, forty-seven and sixteen, appear under the two brackets``25%`((s) => {
+        s.play(m.FadeIn(longNumbers));
       }),
       say`With equal lengths, each token has four or five frames, and the wave runs almost to the end.`,
 
@@ -268,9 +294,9 @@ export default defineChapter({
         ],
       }),
       say`The model predicts each length. Change the lengths, and the same token lands at another frame.`,
-      show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the word fresh beside the lines``40%`((s) => {
+      show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the label vowel of fresh beside the lines``40%`((s) => {
         s.play(
-          m.FadeOut(longBrackets, wave1, wave2),
+          m.FadeOut(longBrackets, longNumbers, wave1, wave2),
           ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1].map((item) => item.animate.shift([0, FINAL_SHIFT])),
           strip2.animate.shift([0, FINAL_ROW2 - ROW2_WITH_WAVES]),
           label2.animate.shift([0, FINAL_ROW2 - ROW2_WITH_WAVES]),
