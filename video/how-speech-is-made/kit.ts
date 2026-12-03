@@ -1,11 +1,15 @@
 /** The kit of the video "How Speech Is Made": its palette, its theme, the data of the samples and the
  * drawings of the recurring objects. A chapter draws each of them with these functions. */
-import { m } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import curves from "./curves.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
+
+export const lexicon: Lexicon = {
+  aula: { phonemes: "ˈWlə" },
+};
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
 
