@@ -224,7 +224,7 @@ SCRIPT = """
 document.body.classList.add('js');
 document.querySelector('.help').hidden = false;
 const players = [new Audio(), new Audio()];
-players.forEach(a => { a.loop = true; a.preload = 'auto'; });
+players.forEach(a => { a.loop = true; a.preload = 'auto'; a.clip = null; });
 let current = null;   // the player that sounds
 let section = null;   // the section that plays
 let wanted = 0;       // the number of the last request; an older request does not start
@@ -246,6 +246,17 @@ function stop() {
   }
   current = section = null;
 }
+// The page gets each file once, whole, when it is first played (so a seek works on any server, also
+// one with no range requests), and keeps it for the next play.
+const files = new Map();  // file URL -> promise of an object URL
+function file(url) {
+  if (!files.has(url)) {
+    files.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      .then(blob => URL.createObjectURL(blob)));
+    files.get(url).catch(() => files.delete(url));
+  }
+  return files.get(url);
+}
 function play(td) {
   const s = td.closest('section'), url = td.querySelector('a').href;
   if (section !== s) stop();
@@ -254,22 +265,25 @@ function play(td) {
   s.classList.add('playing');
   s.querySelector('.play').textContent = 'Stop';
   const id = ++wanted;
-  const audio = players.find(a => a.src === url) || players.find(a => a !== current);
-  if (audio.src !== url) audio.src = url;
   td.classList.add('loading');
-  const start = () => {
+  file(url).then(blob => {
     if (id !== wanted) return;
-    td.classList.remove('loading');
-    const old = current;
-    let fraction = 0;
-    if (old && old !== audio && old.duration) fraction = old.currentTime / old.duration;
-    if (old !== audio) audio.currentTime = fraction * audio.duration || 0;
-    const p = audio.play();
-    if (p) p.catch(() => {});
-    if (old && old !== audio) old.pause();
-    current = audio;
-  };
-  if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, {once: true});
+    const audio = players.find(a => a.clip === url) || players.find(a => a !== current);
+    if (audio.clip !== url) { audio.clip = url; audio.src = blob; }
+    const start = () => {
+      if (id !== wanted) return;
+      td.classList.remove('loading');
+      const old = current;
+      let fraction = 0;
+      if (old && old !== audio && old.duration) fraction = old.currentTime / old.duration;
+      if (old !== audio) audio.currentTime = fraction * audio.duration || 0;
+      const p = audio.play();
+      if (p) p.catch(() => {});
+      if (old && old !== audio) old.pause();
+      current = audio;
+    };
+    if (audio.readyState >= 1) start(); else audio.addEventListener('loadedmetadata', start, {once: true});
+  }).catch(() => td.classList.remove('loading'));
 }
 function toggle(s) {
   if (section === s) stop();
