@@ -143,7 +143,9 @@ def example_inputs(length=40):
 def export(model, path, opset=17, given_durations=False):
     if model.config.head != "convnext":
         # The source-filter head (issue #45) is a test of the head in PyTorch only. Its graph needs the
-        # fixed noise as a stored constant or an input, and the STFT filters; that is not done.
+        # fixed noise as a stored constant or an input, and the STFT filters; that is not done. The harmonic
+        # head (issue #78) needs the pulse train and a forward DFT in the graph; that is done only after the
+        # owner's pass on its smoke run.
         raise ValueError("only the ConvNeXt head exports to ONNX")
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}

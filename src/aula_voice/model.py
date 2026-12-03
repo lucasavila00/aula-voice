@@ -9,6 +9,8 @@ The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over 
 B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
 inverse STFT (window 1,200, hop 300). It has no noise input: the same tokens give the same audio.
 `Config.head = "source-filter"` puts tiny-voca's own head there instead (source_filter.py, issue #45).
+`Config.head = "harmonic"` keeps the ConvNeXt blocks and adds a pulse-train source at F0 (HarmonicHead,
+issue #78).
 
 Tensors: hidden [B,T,C], frame features [B,T], waveform [B,S]. Frame t covers samples
 [t*hop, (t+1)*hop) of the output.
@@ -21,7 +23,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .source_filter import SourceFilterHead
+from .source_filter import SourceFilterHead, pulse_train
 from .text import VOWEL_IDS
 
 
@@ -160,11 +162,13 @@ def hann(size, device=None):
     return 0.5 - 0.5 * torch.cos(2 * math.pi * n / size)
 
 
-def istft_crop(frames, window, hop, total):
+def istft_crop(frames, window, hop, total, mask=None):
     """Windowed frames [B,T,4*hop] to audio [B, T*hop]: overlap-add, divide by the window sum,
-    and drop (window - hop) / 2 samples at each end, so frame t is centred in [t*hop, (t+1)*hop)."""
+    and drop (window - hop) / 2 samples at each end, so frame t is centred in [t*hop, (t+1)*hop).
+    With a frame mask [B,T], the window sum of each row counts only its own frames."""
     wave = overlap_add(frames * window, hop)
-    ones = torch.ones_like(frames[:1, :, :1]) * window.square()
+    ones = torch.ones_like(frames[:1, :, :1]) if mask is None else mask[..., None].to(frames.dtype)
+    ones = ones * window.square()
     envelope = overlap_add(ones, hop)
     pad = (window.shape[-1] - hop) // 2
     return (wave / envelope.clamp_min(1e-8))[:, pad:pad + total * hop]
@@ -172,6 +176,9 @@ def istft_crop(frames, window, hop, total):
 
 class Head(nn.Module):
     """Frame features to audio: ConvNeXt blocks, log magnitude and phase, inverse STFT."""
+
+    outputs = 2   # values for each bin: log magnitude and phase
+    row_envelope = False   # the window sum of the inverse STFT over each row's own frames (HarmonicHead)
 
     def __init__(self, c):
         super().__init__()
@@ -183,16 +190,20 @@ class Head(nn.Module):
             ConvNeXtBlock(c.head_channels, c.head_inner, c.head_kernel, 1.0 / c.head_blocks) for _ in range(c.head_blocks)
         )
         self.norm_out = nn.LayerNorm(c.head_channels)
-        self.out = nn.Linear(c.head_channels, 2 * self.bins)
+        self.out = nn.Linear(c.head_channels, self.outputs * self.bins)
 
-    def spectrum(self, hidden, condition, mask):
+    def trunk(self, hidden, condition, mask):
+        """The ConvNeXt blocks and the output layer: [B, T, outputs * bins]."""
         x = torch.cat((hidden, condition), dim=-1)
         if mask is not None:
             x = x * mask[..., None]
         x = self.norm_in(self.embed(x.transpose(1, 2)).transpose(1, 2))
         for block in self.blocks:
             x = block(x, mask)
-        log_magnitude, phase = self.out(self.norm_out(x)).float().split(self.bins, dim=-1)
+        return self.out(self.norm_out(x)).float()
+
+    def spectrum(self, hidden, condition, mask):
+        log_magnitude, phase = self.trunk(hidden, condition, mask).split(self.bins, dim=-1)
         magnitude = torch.exp(log_magnitude.clamp(max=6.0))
         return magnitude * torch.cos(phase), magnitude * torch.sin(phase)
 
@@ -201,10 +212,78 @@ class Head(nn.Module):
         with torch.autocast(device_type=hidden.device.type, enabled=False):
             real, imaginary = self.spectrum(hidden.float(), condition.float(), mask)
             frames = torch.fft.irfft(torch.complex(real, imaginary), n=c.n_fft, dim=-1)
-            wave = istft_crop(frames, hann(c.n_fft, hidden.device), c.hop, hidden.shape[1])
+            wave = istft_crop(frames, hann(c.n_fft, hidden.device), c.hop, hidden.shape[1],
+                              mask if self.row_envelope else None)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
         return wave
+
+
+def held(values, mask):
+    """values [B, T] with each row's last real value held through its padding (mask [B, T] or None)."""
+    if mask is None:
+        return values
+    last = (mask.sum(1) - 1).clamp_min(0)[:, None]
+    return values.gather(1, torch.minimum(torch.arange(values.shape[1], device=values.device)[None], last))
+
+
+class HarmonicHead(Head):
+    """The ConvNeXt head with a harmonic source (issue #78).
+
+    A band-limited pulse train at the F0 of the condition (source_filter.pulse_train: all harmonics at the
+    same level up to `harmonic_limit` x the sample rate, start phase 0, no noise) runs in every frame. Its
+    STFT has the window and the hop of the inverse STFT, and frame t covers the same samples as frame t of
+    the inverse STFT. The trunk gives three values for each bin: a log gain of the source (a real gain,
+    with no phase of its own), and the log magnitude and the phase of an aperiodic part. The spectrum is
+    gain x STFT(source) + aperiodic part; then the inverse STFT, as in the ConvNeXt head. The phase of the
+    harmonics comes from the source, so it moves correctly from frame to frame. The source and its STFT
+    are in float32 (float64 for the phase), outside autocast.
+    """
+
+    outputs = 3   # log gain of the source, log magnitude and phase of the aperiodic part
+    # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
+    # batch gives the same audio as alone.
+    row_envelope = True
+
+    def __init__(self, c):
+        super().__init__(c)
+        with torch.no_grad():
+            self.out.bias[:self.bins] = c.harmonic_gain_bias
+            self.out.bias[self.bins:2 * self.bins] = c.aperiodic_bias
+
+    def frequency(self, log_f0):
+        """log(F0 / reference) to Hz, in the range of the pitch tracker (as the source-filter head)."""
+        c = self.config
+        return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
+
+    def source(self, condition, mask):
+        """The pulse train [B, T*hop]: zero after each row's end, and the pitch of the last real frame
+        held through the padding, so a row in a batch gives the same source as alone."""
+        c = self.config
+        f0 = held(self.frequency(condition[..., 0]), mask)
+        wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
+        if mask is not None:
+            wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
+        return wave
+
+    def source_spectrum(self, source, frames):
+        """The STFT [B, T, bins] of the source: frame t is the window over samples
+        [t*hop - (n_fft - hop)/2, t*hop + (n_fft + hop)/2), the samples of frame t of istft_crop."""
+        c = self.config
+        pad = (c.n_fft - c.hop) // 2
+        segments = F.pad(source, (pad, pad)).unfold(-1, c.n_fft, c.hop)[:, :frames]
+        return torch.fft.rfft(segments * hann(c.n_fft, source.device), dim=-1)
+
+    def spectrum(self, hidden, condition, mask):
+        log_gain, log_magnitude, phase = self.trunk(hidden, condition, mask).split(self.bins, dim=-1)
+        source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
+        gain = torch.exp(log_gain.clamp(max=6.0))
+        magnitude = torch.exp(log_magnitude.clamp(max=6.0))
+        real, imaginary = gain * source.real + magnitude * torch.cos(phase), gain * source.imag + magnitude * torch.sin(phase)
+        if mask is None:
+            return real, imaginary
+        # No sound from the padded frames: their overlap would reach the last samples of the row.
+        return real * mask[..., None], imaginary * mask[..., None]
 
 
 # --- The whole model -------------------------------------------------------------------------------
@@ -226,8 +305,9 @@ class Student(nn.Module):
         self.prosody_head = nn.Linear(c.channels, 3)
         self.prosody_projection = nn.Linear(3, c.channels)
         self.acoustic_stack = Stack(c, c.acoustic_layers)
-        # The head choice (Config.head): the ConvNeXt head, or tiny-voca's source-filter head (issue #45).
-        self.head = SourceFilterHead(c) if c.head == "source-filter" else Head(c)
+        # The head choice (Config.head): the ConvNeXt head, tiny-voca's source-filter head (issue #45), or
+        # the ConvNeXt head with a harmonic source (issue #78).
+        self.head = {"convnext": Head, "source-filter": SourceFilterHead, "harmonic": HarmonicHead}[c.head](c)
         vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
         vowels[VOWEL_IDS] = True
         self.register_buffer("vowel_tokens", vowels, persistent=False)
