@@ -575,6 +575,111 @@ def legend(entries):
     return f'<div class=legend>{"".join(keys)}</div>'
 
 
+# The runs of the curve chart of probe 0, each against Kokoro: the first run and the newest.
+COMPARE = ("run1", "run5")
+CURVE_BOX = (52, 10, 22, 30)  # left, right, top, bottom
+
+
+def curve_compare(reference, rows, width=1100, height=210):
+    """The pitch curves of COMPARE against Kokoro's on probe 0, with a step selector. The curves of every
+    step are in the page (JSON, whole cents); a small script draws the chosen step, so a change of step
+    needs no fetch. The default is the newest step that both runs have."""
+    runs = [run for run in COMPARE if run in rows]
+    if not runs:
+        return ""
+    e = html.escape
+    kokoro = [value for batch in reference["curve"] for value in batch]
+    data = {run: {str(row["step"]): [v for batch in row["curve"] for v in batch] for row in rows[run]} for run in runs}
+    steps = sorted({row["step"] for run in runs for row in rows[run]})
+    common = [step for step in steps if all(str(step) in data[run] for run in runs)]
+    default = (common or steps)[-1]
+    left, right, top, bottom = CURVE_BOX
+    w, h = width - left - right, height - top - bottom
+    low, high = CURVE_RANGE
+
+    def x(i):
+        return left + i / max(len(kokoro) - 1, 1) * w
+
+    def y(value):
+        return top + (1 - (min(max(value, low), high) - low) / (high - low)) * h
+
+    lines, current = [], []
+    for i, value in enumerate(kokoro + [None]):
+        if value is None:
+            if current:
+                lines.append(current)
+            current = []
+        else:
+            current.append(f"{x(i):.1f},{y(value):.1f}")
+    parts = []
+    for value in (low, (low + high) / 2, high):
+        parts.append(f'<text x={left - 4} y={y(value) + 4:.1f} text-anchor=end fill="#666">{value:.0f}</text>'
+                     f'<line x1={left} x2={left + w} y1={y(value):.1f} y2={y(value):.1f} stroke="#eee"/>')
+    for i in (0, (len(kokoro) - 1) // 2, len(kokoro) - 1):
+        parts.append(f'<text x={x(i):.1f} y={top + h + 14} text-anchor=middle fill="#666">{i}</text>')
+    parts.append(f'<rect x={left} y={top} width={w} height={h} fill=none stroke="#bbb"/>')
+    parts += [f'<polyline points="{" ".join(line)}" fill=none stroke="{KOKORO_COLOR}" stroke-width=1.5>'
+              f'<title>Kokoro</title></polyline>' for line in lines]
+    for run in runs:
+        parts.append(f'<g class=curve data-run={run} fill=none stroke="{COLORS.get(run, "#666")}" stroke-width=1.5></g>')
+    parts.append(f'<text class=missing x={left + 8} y={top + 14} fill="#a00"></text>')
+    parts.append(f'<text x={left + w / 2} y={height - 3} text-anchor=middle fill="#666">frame (12.5 ms)</text>')
+    short = {run: RUNS[run].split(" (")[0] for run in runs}
+    names = " and ".join(short[run] for run in runs)
+    options = "".join(f'<option value={step}{" selected" if step == default else ""}>{step_label(step)}</option>'
+                      for step in steps)
+    keys = legend([(short[run], COLORS.get(run, "#666"), False) for run in runs] + [("Kokoro", KOKORO_COLOR, True)])
+    box = {"left": left, "top": top, "width": w, "height": h, "low": low, "high": high, "frames": len(kokoro)}
+    blob = json.dumps({"box": box, "labels": short, "curves": data}, separators=(",", ":")).replace("</", "<\\/")
+    return f"""<div class=curves>
+<p><b>{e(names)} against Kokoro: pitch (cents above 200 Hz) on each frame of probe 0</b>, at step
+<select class=curve-step aria-label="Step">{options}</select></p>
+{keys}
+<svg width={width} height={height} viewBox="0 0 {width} {height}" font-size=10 font-family=sans-serif role=img
+aria-label="{e(names)} against Kokoro: pitch on each frame">{"".join(parts)}</svg>
+<script type=application/json class=curve-data>{blob}</script>
+<script>{CURVE_SCRIPT}</script>
+</div>"""
+
+
+# Draws the curves of the chosen step into the chart of curve_compare (the same scale as the server's).
+CURVE_SCRIPT = """
+(() => {
+  const root = document.currentScript.closest('.curves');
+  const data = JSON.parse(root.querySelector('.curve-data').textContent);
+  const b = data.box, select = root.querySelector('.curve-step'), note = root.querySelector('.missing');
+  const x = i => b.left + i / Math.max(b.frames - 1, 1) * b.width;
+  const y = v => b.top + (1 - (Math.min(Math.max(v, b.low), b.high) - b.low) / (b.high - b.low)) * b.height;
+  const NS = 'http://www.w3.org/2000/svg';
+  function draw() {
+    const step = select.value, label = select.options[select.selectedIndex].text, missing = [];
+    root.querySelectorAll('g.curve').forEach(g => {
+      g.replaceChildren();
+      const curve = data.curves[g.dataset.run][step];
+      if (!curve) { missing.push(data.labels[g.dataset.run]); return; }
+      let points = [];
+      const flush = () => {
+        if (points.length) {
+          const line = document.createElementNS(NS, 'polyline');
+          line.setAttribute('points', points.join(' '));
+          const title = document.createElementNS(NS, 'title');
+          title.textContent = data.labels[g.dataset.run] + ' at ' + label;
+          line.appendChild(title);
+          g.appendChild(line);
+        }
+        points = [];
+      };
+      curve.forEach((v, i) => { if (v === null) flush(); else points.push(x(i).toFixed(1) + ',' + y(v).toFixed(1)); });
+      flush();
+    });
+    note.textContent = missing.length ? missing.join(' and ') + ' has no audio at ' + label : '';
+  }
+  select.addEventListener('change', draw);
+  draw();
+})();
+"""
+
+
 def pitch_section(reference, rows):
     """The numbers of the stress test, under probe 0: the two measures against the step, the pitch curves
     of the newest step of each run against Kokoro's, and a table."""
@@ -587,17 +692,7 @@ def pitch_section(reference, rows):
     glide = line_chart("glide (Kokoro = 1; lower is flatter)",
                        [(short[r], COLORS.get(r, "#666"), [(row["step"], row["glide"]) for row in found])
                         for r, found in rows.items()], reference=("Kokoro", reference["glide"]), y_format="{:.2f}")
-    curves = []
-    kokoro = [value for batch in reference["curve"] for value in batch]
-    for run, found in rows.items():
-        newest = found[-1]
-        ours = [value for batch in newest["curve"] for value in batch]
-        title = f"{short[run]} at {step_label(newest['step'])} against Kokoro: pitch (cents above 200 Hz) on each frame"
-        curves.append(line_chart(title, [("Kokoro", KOKORO_COLOR, list(enumerate(kokoro))),
-                                         (f"{short[run]} {step_label(newest['step'])}", COLORS.get(run, "#666"),
-                                          list(enumerate(ours)))],
-                                 width=1100, height=190, x_label="frame (12.5 ms)", x_format=lambda v: f"{v:.0f}",
-                                 y_format="{:.0f}", y_range=CURVE_RANGE))
+    curves = curve_compare(reference, rows)
     steps = sorted({row["step"] for found in rows.values() for row in found})
     head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
     lines = []
@@ -614,7 +709,7 @@ Kokoro's movement. Kokoro is 1. Lower is flatter: a level held in each sound and
 "auto-tune" sound. See "The pitch stress test" in docs/model.md.</p>
 {legend(keys)}
 <div class=charts>{error}{glide}</div>
-{"".join(curves)}
+{curves}
 <table>
 <tr>{head}</tr>
 <tr><th class=run>Kokoro</th><td colspan={max(len(steps), 1)}>error {reference['error_cents']:.0f}, glide {reference['glide']:.2f}

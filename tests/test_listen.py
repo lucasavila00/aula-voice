@@ -290,7 +290,8 @@ def test_make_probe_tokens_all_makes_every_probe_again_at_one_pin(tmp_path):
 
 PITCH_ROWS = {"run1": [{"step": 10000, "error_cents": 63.5, "glide": 0.57, "frames": 378, "curve": [[None, 10, 20]]},
                        {"step": 20000, "error_cents": 55.0, "glide": 0.56, "frames": 380, "curve": [[None, 12, 18]]}],
-              "run4": [{"step": 10000, "error_cents": 60.1, "glide": 1.22, "frames": 439, "curve": [[5, None, 30]]}]}
+              "run4": [{"step": 10000, "error_cents": 60.1, "glide": 1.22, "frames": 439, "curve": [[5, None, 30]]}],
+              "run5": [{"step": 10000, "error_cents": 58.0, "glide": 0.90, "frames": 440, "curve": [[7, 8, None]]}]}
 PITCH_REFERENCE = {"probe": "p0", "error_cents": 0.0, "glide": 1.0, "frames": 441, "curve": [[0, 15, 25]],
                    "batches": [{"durations": [1, 2], "f0": [200, 202, 204]}]}
 
@@ -315,9 +316,15 @@ def test_write_site_shows_the_pitch_numbers_under_probe_0(tmp_path):
     numbers = index.index("<div class=pitch>")
     assert first < numbers < index.index("2. Question")
     # Two charts against the step and one curve chart for each run, and a table with both numbers.
-    assert index.count("<svg") == 4
+    assert index.count("<svg") == 3
     assert "pitch error (cents" in index and "glide (Kokoro = 1" in index
-    assert "run 1 at 20k against Kokoro" in index and "run 4 at 10k against Kokoro" in index
+    # One curve chart: run 1 and run 5 against Kokoro, every step in the page, a selector of the steps of
+    # both runs, and the newest step that both have selected.
+    assert "run 1 and run 5 against Kokoro" in index
+    curves = json.loads(re.search(r"<script type=application/json class=curve-data>(.*?)</script>", index).group(1))
+    assert curves["curves"] == {"run1": {"10000": [None, 10, 20], "20000": [None, 12, 18]},
+                                "run5": {"10000": [7, 8, None]}}
+    assert "<option value=10000 selected>10k</option><option value=20000>20k</option>" in index
     assert "<td>0.56</td>" in index and "<td>55</td>" in index and "<td>1.22</td>" in index
 
 
@@ -325,7 +332,7 @@ def test_pitch_table_prints_kokoro_then_each_step():
     table = listen.pitch_table(PITCH_REFERENCE, PITCH_ROWS).splitlines()
     assert table[2] == "| Kokoro | | 0.0 | 1.00 | 441 |"
     assert table[3] == "| run1 | 10k | 63.5 | 0.57 | 378 |"
-    assert table[-1] == "| run4 | 10k | 60.1 | 1.22 | 439 |"
+    assert table[-2] == "| run4 | 10k | 60.1 | 1.22 | 439 |"
 
 
 def test_the_pitch_numbers_of_the_repository_match_the_probes():
