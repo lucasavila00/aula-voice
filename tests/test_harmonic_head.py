@@ -272,7 +272,7 @@ def gliding_pitch(frames=120):
 def test_the_seeded_source_is_the_pulse_train_with_other_start_phases():
     f0 = gliding_pitch()
     zero = harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, [0.0] * len(SEEDED_PHASES))
-    torch.testing.assert_close(zero, pulse_train(f0, RATE, HOP, HARMONIC.harmonic_limit), atol=1e-4, rtol=0)
+    torch.testing.assert_close(zero, pulse_train(f0, RATE, HOP, HARMONIC.harmonic_limit), atol=1e-3, rtol=0)
     seeded = harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, SEEDED_PHASES)
     assert torch.equal(seeded, harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, SEEDED_PHASES))
     # The same power, and a much lower crest factor (peak / RMS) than the in-phase pulse train.

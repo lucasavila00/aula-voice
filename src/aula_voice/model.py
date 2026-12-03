@@ -249,8 +249,9 @@ def harmonic_train(f0, sample_rate, hop, limit, phases):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
     the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
     limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
-    faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase is in float64;
-    each harmonic's phase is reduced to [0, 2 pi) before its cosine, which is in float32."""
+    faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase of the fundamental
+    is summed in float64 and reduced to [0, 2 pi); the harmonics are in float32 from it (a phase error
+    below 3e-4 radians, which does not grow along the utterance)."""
     frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
@@ -263,11 +264,13 @@ def harmonic_train(f0, sample_rate, hop, limit, phases):
     top = int(math.ceil(float(harmonics.max()))) if harmonics.numel() else 0
     if top >= len(phases):
         raise ValueError("F0 too low for the table of start phases")
-    wave = torch.zeros(theta.shape, device=f0.device, dtype=torch.float32)
+    theta, harmonics = theta.float(), harmonics.float()
+    full = int(math.floor(float(harmonics.min()))) if harmonics.numel() else 0   # at level 1 in every sample
+    wave = torch.zeros_like(theta)
     for k in range(1, top + 1):
-        level = (harmonics - (k - 1)).clamp(0.0, 1.0).float()
-        wave += level * torch.cos(torch.remainder(k * theta + phases[k], 2 * math.pi).float())
-    return wave * torch.sqrt(2.0 / harmonics).float()
+        part = torch.cos(k * theta + phases[k])
+        wave += part if k <= full else (harmonics - (k - 1)).clamp(0.0, 1.0) * part
+    return wave * torch.sqrt(2.0 / harmonics)
 
 
 class HarmonicHead(Head):
