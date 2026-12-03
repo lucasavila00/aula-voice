@@ -77,9 +77,8 @@ def test_write_site_gives_one_cell_for_each_file(tmp_path):
     assert "1. Question: Hello &lt;world&gt;?</h2>" in index
     assert "Why: the pitch should rise." in index
     assert "project/chapter/01" in index
-    # One Play button for each probe (shown by the script) and one inline script.
-    assert index.count('<button class=play hidden aria-label=Play title="Play (loops the probe)">') == 2
-    assert index.count("<script>") == 1
+    # No play buttons in the probes: the transport is in the player panel (tests/test_panel.py).
+    assert "<section" in index and "button class=play " not in index
 
 
 def test_the_probes_of_the_repository_are_complete():

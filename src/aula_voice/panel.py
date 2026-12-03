@@ -15,8 +15,10 @@ WEB = Path(__file__).parent / "web"
 DB_MIN, DB_MAX, F0_MIN, F0_MAX = -100, -20, 28, 600
 
 VIEWS_HELP = (f"The waveform, then the spectrogram (30 Hz to 12 kHz on a log axis; color from {DB_MIN} to {DB_MAX} dB "
-              f"re full scale, the same for all files). Pitch: YIN, {F0_MIN} to {F0_MAX} Hz. Click or drag on a view "
-              "to play from that time. Wheel: zoom; shift+wheel: move.")
+              f"re full scale, the same for all files). Pitch: YIN, {F0_MIN} to {F0_MAX} Hz. Click or drag on the "
+              "waveform, or click on the spectrogram, to play from that time. Drag on the spectrogram to draw a box: "
+              "the sound loops over its time span and plays only its band (or, with \"cut band\", all but its band). "
+              "Drag a corner of the box to move that corner; any other drag draws a new box. Escape clears the box.")
 
 
 def asset(name):
@@ -28,13 +30,18 @@ def panel(empty, help_text=VIEWS_HELP, diff=False, extra=""):
     e = html.escape
     toggle = "<label><input type=checkbox class=opt-diff> difference B &minus; A</label>" if diff else ""
     return f"""<aside class=panel id=panel aria-label="Player">
-<div class=panel-title></div>
+<div class=top>
+<button class=play-pause aria-label=Play title="Play or pause (Space)">&#9654; Play</button>
+<button class=stop title="Stop, and go back to the start (or to the start of the box)">&#9632; Stop</button>
+<span class=time>0.00 / 0.00 s</span>
+<span class=panel-title></span>
+</div>
 <div class=controls>
 <label><input type=checkbox class=opt-f0> pitch (F0, cyan)</label>
 <label><input type=checkbox class=opt-level> level (RMS, orange)</label>
-{toggle}<label>zoom <input type=range class=zoom min=0 max=99 value=0></label>
-<span class=range></span>
-<button class=reset>Reset zoom</button>{extra}
+{toggle}<label><input type=checkbox class=opt-remove> cut band</label>
+<button class=reset-box disabled>Reset selection</button>{extra}
+<span class=selection></span>
 </div>
 <p class=help>{help_text}</p>
 <div class=readout></div>

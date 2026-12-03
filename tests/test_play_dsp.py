@@ -1,16 +1,15 @@
-"""The math of the play page (src/aula_voice/play_dsp.js), run in Node on synthetic sines."""
+"""The math of the player panel (src/aula_voice/web/dsp.js), run in Node: on synthetic sines, and the box."""
 
 import json
 import re
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
 
-from aula_voice import play
+from aula_voice import panel, play
 
-DSP = Path(play.__file__).parent / "play_dsp.js"
+DSP = panel.WEB / "dsp.js"
 
 SCRIPT = r"""
 const DSP = require(process.argv[1]);
@@ -36,6 +35,19 @@ out.rms = DSP.rms(sine(100, 24000, 1, 1), 24000).db[50];
 out.silence = [...DSP.pitch(new Float32Array(24000), 24000).f0].filter(x => x > 0).length;
 out.axis = [DSP.freqToY(DSP.FMIN), DSP.freqToY(DSP.FMAX), DSP.yToFreq(DSP.freqToY(440))];
 out.consts = [DSP.DB_MIN, DSP.DB_MAX, DSP.F0_MIN, DSP.F0_MAX];
+// The box: a 400 x 240 view of 0 to 2 s. Corners in any order; points outside the view are clamped.
+const y = f => DSP.freqToY(f) * 240;
+out.box = DSP.boxFromPixels(300, y(80), 100, y(450), 400, 240, 2);
+out.boxOut = DSP.boxFromPixels(-50, -10, 500, 300, 400, 240, 2);
+out.filters = {
+  keep: DSP.bandFilters(80, 450, 'keep', 24000),
+  remove: DSP.bandFilters(80, 450, 'remove', 24000),
+  full: DSP.bandFilters(DSP.FMIN, DSP.FMAX, 'keep', 24000),
+  fullRemove: DSP.bandFilters(DSP.FMIN, DSP.FMAX, 'remove', 24000),
+  floor: DSP.bandFilters(DSP.FMIN, 1000, 'keep', 24000),
+  nyquist: DSP.bandFilters(200, 11500, 'keep', 22050),
+};
+out.order = DSP.FILTER_ORDER;
 console.log(JSON.stringify(out));
 """
 
@@ -84,11 +96,33 @@ def test_frequency_axis(result):
 
 
 def test_page_text_uses_the_scales_of_the_js(result):
-    assert result["consts"] == [play.DB_MIN, play.DB_MAX, play.F0_MIN, play.F0_MAX]
+    assert result["consts"] == [panel.DB_MIN, panel.DB_MAX, panel.F0_MIN, panel.F0_MAX]
+
+
+def test_box_from_pixels_on_the_log_axis(result):
+    box = result["box"]
+    assert box["t0"] == pytest.approx(0.5) and box["t1"] == pytest.approx(1.5)
+    assert box["f0"] == pytest.approx(80) and box["f1"] == pytest.approx(450)
+    # Outside the view: clamped to the whole time span and the whole axis.
+    out = result["boxOut"]
+    assert (out["t0"], out["t1"]) == (0, 2)
+    assert out["f0"] == pytest.approx(30) and out["f1"] == pytest.approx(12000)
+
+
+def test_band_filters_of_a_box(result):
+    n, f = result["order"], result["filters"]
+    assert n >= 2  # 12 dB/octave for each biquad: at least 24 dB/octave
+    assert f["keep"] == [[{"type": "highpass", "frequency": 80}] * n + [{"type": "lowpass", "frequency": 450}] * n]
+    assert f["remove"] == [[{"type": "lowpass", "frequency": 80}] * n, [{"type": "highpass", "frequency": 450}] * n]
+    # A box of the full height has no filter, in both modes; an edge at the bottom has no high-pass.
+    assert f["full"] == [] and f["fullRemove"] == []
+    assert f["floor"] == [[{"type": "lowpass", "frequency": 1000}] * n]
+    # A top edge near the Nyquist frequency of the file gets no low-pass.
+    assert f["nyquist"] == [[{"type": "highpass", "frequency": 200}] * n]
 
 
 def test_the_page_inlines_the_js(tmp_path):
     text = play.page(tmp_path)
-    assert "const DSP = " in text
+    assert text.count("const DSP = ") == 1
     assert re.search(r"function pitch\(x, sr\)", text)
     assert "decodeAudioData" in text

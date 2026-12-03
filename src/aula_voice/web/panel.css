@@ -3,11 +3,16 @@ body.split { margin: 0; display: grid; grid-template-columns: 50% 50%; }
 body.split > main { min-width: 0; padding: 1em; overflow-x: auto; box-sizing: border-box; }
 aside.panel { position: sticky; top: 0; height: 100vh; overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   border-left: 1px solid #ccc; background: #fcfcfc; font-family: sans-serif; }
-aside.panel .panel-title { font-size: 14px; font-weight: bold; margin: 0 0 4px; min-height: 18px; overflow-wrap: anywhere; }
+aside.panel .top { display: flex; gap: 8px; align-items: baseline; margin: 0 0 6px; }
+aside.panel .top button { font-size: 13px; height: 24px; padding: 0 8px; cursor: pointer; flex: none;
+  border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }
+aside.panel .top button.on { background: #ffe9a8; border-color: #c80; }
+aside.panel .time { font: 13px monospace; flex: none; }
+aside.panel .panel-title { font-size: 14px; font-weight: bold; overflow-wrap: anywhere; }
 aside.panel .controls { font-size: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 aside.panel .controls button { font-size: 12px; height: 22px; padding: 0 6px; cursor: pointer;
   border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }
-aside.panel .zoom { width: 90px; }
+aside.panel .selection { font: 12px monospace; color: #850; }
 aside.panel p.help { color: #666; font-size: 12px; margin: 4px 0; }
 aside.panel .empty { font-size: 14px; color: #666; margin-top: 1em; }
 aside.panel .readout { font: 12px monospace; min-height: 16px; margin: 4px 0; color: #036; }
@@ -15,6 +20,8 @@ aside.panel .entry { margin-bottom: 6px; }
 aside.panel .entry .label { font-size: 12px; margin-bottom: 1px; }
 aside.panel .entry .label .at { font-family: monospace; color: #036; }
 aside.panel .entry .tag { background: #036; color: #fff; padding: 0 4px; border-radius: 3px; }
+aside.panel .hit { padding: 32px; margin: -24px 0; touch-action: none; cursor: crosshair; }
+aside.panel .entry .label { position: relative; z-index: 1; pointer-events: none; }
 aside.panel .box { position: relative; line-height: 0; }
 aside.panel .box canvas { display: block; }
 aside.panel .box canvas.over { position: absolute; left: 0; top: 0; cursor: crosshair; }

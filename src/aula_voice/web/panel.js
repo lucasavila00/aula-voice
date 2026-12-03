@@ -8,6 +8,7 @@ const Panel = (() => {
   const WH = 64, SH = 240;            // the heights of the waveform and of the spectrogram, in pixels
   const DIFF_DB = 30;                 // the color range of the difference: -30 to +30 dB
   const LEVEL_MIN = -80;              // the bottom of the level curve, in dBFS
+  const MARGIN = 32;                  // the margin around a view that takes the pointer (as .hit in panel.css)
   const $ = (s, el = document) => el.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -63,60 +64,166 @@ const Panel = (() => {
 
     // ---- Playback: Web Audio, one sound at a time. ----
     let ctx = null;
-    const st = { src: null, node: null, playing: false, offset: 0, t0: 0, paused: 0 };
+    // held: the user paused or stopped (not the end of the sound); then a new sample does not start by itself.
+    const st = { src: null, node: null, filters: [], playing: false, offset: 0, t0: 0, paused: 0, box: null, held: false };
     function pos() {
       if (!st.src) return 0;
       if (!st.playing) return st.paused;
-      const f = done.get(st.src), t = st.offset + ctx.currentTime - st.t0;
+      const f = done.get(st.src), t = st.offset + ctx.currentTime - st.t0, b = st.box;
       if (!f) return t;
+      if (b) return t < b.t1 ? t : b.t0 + (t - b.t0) % (b.t1 - b.t0);
       return loop ? t % f.dur : Math.min(f.dur, t);
     }
     function halt() {
-      if (st.node) { st.node.onended = null; try { st.node.stop(); } catch (e) { /* not started */ } }
+      if (st.node) { st.node.onended = null; try { st.node.stop(); } catch (e) { /* not started */ } st.node.disconnect(); }
+      st.filters.flat().forEach(n => n.disconnect());
       st.node = null;
+      st.filters = [];
     }
     function pause() {
       play.want = null;
       if (st.playing) st.paused = pos();
       halt();
       st.playing = false;
+      st.held = true;
       changed();
     }
+    // Stop, and go back to the start: of the file, or of the box.
+    function stop() {
+      pause();
+      st.paused = box && box.src === st.src ? box.t0 : 0;
+      changed();
+    }
+    // Play on from where it paused (from the start at the end), or play the first file of the views.
+    function toggle() {
+      const s = state();
+      if (s.playing) pause();
+      else if (s.src) play(s.src, s.dur && s.pos >= s.dur - 0.01 ? 0 : s.pos);
+      else if (entries.length) play(entries[0].srcs[0], 0);
+    }
+    // The source, through the filters of the box (paths in parallel, biquads in series) to the speakers.
+    function route(node, sr) {
+      const paths = box ? DSP.bandFilters(box.f0, box.f1, mode(), sr) : [];
+      if (!paths.length) { node.connect(ctx.destination); return []; }
+      return paths.map(path => {
+        const nodes = path.map(({ type, frequency }) => {
+          const q = ctx.createBiquadFilter();
+          q.type = type;
+          q.frequency.value = frequency;
+          q.Q.value = Math.SQRT1_2;
+          return q;
+        });
+        nodes.reduce((a, b) => (a.connect(b), b), node).connect(ctx.destination);
+        return nodes;
+      });
+    }
     // from: a time in seconds, or a function of the decoded file that gives the time. The old sound plays on
-    // until the new file is decoded, so a switch has no gap of silence.
-    async function play(src, from = 0) {
-      ctx = ctx || new AudioContext();
-      if (ctx.state === 'suspended') ctx.resume();
+    // until the new file is decoded, so a switch has no gap of silence. With a box on this file, the sound
+    // loops over the time span of the box and plays through the filters of its band.
+    // keep(t, old, now): how the page keeps the play position when it changes the sample (t: seconds in the old
+    // decoded file; it gives seconds in the new one). The box keeps its time edges by the same rule, clamped to
+    // the new file, and its band in Hz. Without keep, a new sample clears the box.
+    // start false: get the file and show it at the kept position, and do not play (see open).
+    let carry = null;                   // { src, keep } of the play that waits for its file
+    async function play(src, from = 0, keep = null, start = true) {
+      carry = keep && box && box.src !== src ? { src, keep } : null;
+      if (start) {
+        ctx = ctx || new AudioContext();
+        if (ctx.state === 'suspended') ctx.resume();
+      }
       const want = Symbol();
       play.want = want;
-      const f = await load(src);
+      play.busy = true;
+      const f = await load(src).finally(() => { if (play.want === want) play.busy = false; });
       if (play.want !== want) return;   // a later click won
+      if (box && box.src !== src) setBox(carry && carry.src === src ? moved(box, carry.keep, f) : null);
+      carry = null;
+      if (!start) {
+        let t = typeof from === 'function' ? from(f) : from;
+        if (box && !(t >= box.t0 && t < box.t1)) t = box.t0;
+        halt();
+        Object.assign(st, { src, playing: false, paused: Math.max(0, Math.min(t || 0, f.dur)), held: true });
+        changed();
+        return;
+      }
       halt();
       const node = ctx.createBufferSource();
       node.buffer = f.buf;
-      node.loop = loop;
-      node.connect(ctx.destination);
-      const t = typeof from === 'function' ? from(f) : from;
+      let t = typeof from === 'function' ? from(f) : from;
+      if (box) {
+        node.loop = true;
+        node.loopStart = box.t0;
+        node.loopEnd = box.t1;
+        if (!(t >= box.t0 && t < box.t1)) t = box.t0;
+      } else {
+        node.loop = loop;
+      }
+      const filters = route(node, f.sr);
       const offset = Math.max(0, Math.min(t || 0, f.dur - 0.001));
       node.start(0, offset);
-      node.onended = () => { if (st.node === node) { st.playing = false; st.paused = 0; st.node = null; changed(); } };
-      Object.assign(st, { src, node, playing: true, offset, t0: ctx.currentTime });
+      node.onended = () => { if (st.node === node) { st.playing = false; st.paused = 0; halt(); changed(); } };
+      Object.assign(st, { src, node, filters, playing: true, held: false, offset, t0: ctx.currentTime, box: box && { ...box } });
       changed();
       tick();
     }
+    // A click of the page on a sample: it plays, unless the user paused or stopped; then the panel shows the new
+    // sample at the kept position (and the kept box) and waits for Play.
+    function open(src, from = 0, keep = null) {
+      return play(src, from, keep, !(st.src && st.held));
+    }
     function state() {
       const f = st.src && done.get(st.src);
-      return { src: st.src, playing: st.playing, pos: pos(), dur: f ? f.dur : null };
+      return { src: st.src, playing: st.playing, held: st.held, pos: pos(), dur: f ? f.dur : null };
     }
-    function changed() { onChange(state()); overAll(); }
+    function changed() {
+      const s = state(), b = $('.play-pause', root);
+      b.innerHTML = s.playing ? '&#10073;&#10073; Pause' : '&#9654; Play';
+      b.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
+      b.classList.toggle('on', s.playing);
+      onChange(s);
+      overAll();
+    }
     function tick() {
       overAll();
       if (st.playing) requestAnimationFrame(tick);
     }
 
+    // ---- The box: a time span that loops and a band that plays (or is cut). ----
+    let box = null;                     // { src, t0, t1, f0, f1 } or null
+    const mode = () => ($('.opt-remove', root) && $('.opt-remove', root).checked ? 'remove' : 'keep');
+    const hz = f => `${Math.round(f)}`;
+    function setBox(b) {
+      box = b;
+      const text = $('.selection', root), reset = $('.reset-box', root);
+      if (text) {
+        text.textContent = b ? `loop ${b.t0.toFixed(3)}–${b.t1.toFixed(3)} s, band ${hz(b.f0)}–${hz(b.f1)} Hz`
+          + (DSP.bandFilters(b.f0, b.f1, 'keep', 48000).length ? (mode() === 'remove' ? ' (cut)' : '') : ' (no filter)') : '';
+      }
+      if (reset) reset.disabled = !b;
+      overAll();
+    }
+    // The box on the new file now: its time edges by the rule of the play position, clamped to the file, or null
+    // if less than 10 ms of it is left.
+    function moved(b, keep, now) {
+      const old = done.get(b.src), clamp = t => Math.max(0, Math.min(now.dur, t));
+      const t0 = clamp(keep(b.t0, old, now)), t1 = clamp(keep(b.t1, old, now));
+      return t1 - t0 < 0.01 ? null : { ...b, src: now.src, t0, t1 };
+    }
+    // Play the box from its start, or play on without it.
+    function applyBox() {
+      if (box) play(box.src, box.t0);
+      else if (st.playing) play(st.src, pos());
+    }
+    // Clears the box; false if there was none.
+    function clearBox() {
+      if (!box) return false;
+      setBox(null);
+      if (st.playing) play(st.src, pos());
+      return true;
+    }
+
     // ---- The stack of views. ----
     const opt = { f0: true, level: false, diff: true };
-    const view = { t0: 0, t1: null };   // the shown time range; t1 null means the end of the longest file
     let cursor = null;                  // { t, f, entry } under the mouse
     let entries = [];
     let shown = [];
@@ -125,15 +232,18 @@ const Panel = (() => {
       const durs = entries.map(e => e.files.map(f => f.dur)).flat();
       return durs.length ? Math.max(...durs) : 1;
     }
-    function range() {
-      const end = tMax(), t1 = view.t1 === null ? end : Math.min(view.t1, end);
-      return [Math.min(view.t0, t1 - 0.01), t1];
-    }
+    // The views always show the whole of the longest file.
+    const range = () => [0, tMax()];
 
     // items: [{ src, name, rate }] in order (A, B, ...); title: the text above the views.
     function show(items, title) {
       items.forEach(it => { names.set(it.src, it.name || it.src); if (it.rate) rates.set(it.src, +it.rate); });
       shown = items.map(it => it.src);
+      // Another sample: the box goes, unless a play that waits for its file carries it over.
+      if (box && !shown.includes(box.src) && !(carry && shown.includes(carry.src))) {
+        setBox(null);
+        if (st.playing && !play.busy) play(st.src, pos());
+      }
       if (titleEl) titleEl.textContent = title || (items.length === 1 ? names.get(items[0].src) : items.length ? `${items.length} files` : '');
       build();
     }
@@ -153,9 +263,9 @@ const Panel = (() => {
           ? `difference: <b>B</b> ${esc(names.get(k.srcs[1]))} &minus; <b>A</b> ${esc(names.get(k.srcs[0]))} (dB, aligned at time 0)`
           : srcs.length >= 2 ? esc(names.get(k.srcs[0])) : '';
         el.innerHTML = `<div class=label>${tag ? `<b class=tag>${tag}</b> ` : ''}${label} <span class=at></span></div>
-          <div class=box><canvas class=base></canvas><canvas class=over></canvas></div>`;
+          <div class=hit><div class=box><canvas class=base></canvas><canvas class=over></canvas></div></div>`;
         stackEl.appendChild(el);
-        const e = { ...k, el, base: $('canvas.base', el), over: $('canvas.over', el), at: $('.at', el), files: [] };
+        const e = { ...k, el, hit: $('.hit', el), base: $('canvas.base', el), over: $('canvas.over', el), at: $('.at', el), files: [] };
         e.top = k.kind === 'diff' ? 0 : WH;
         hook(e);
         return e;
@@ -167,15 +277,13 @@ const Panel = (() => {
     }
 
     // ---- Drawing. The base canvas holds the waveform and the spectrogram; the overlay the lines on top. ----
-    const width = () => Math.max(300, Math.floor(stackEl.clientWidth));
+    const width = () => Math.max(300, Math.floor(stackEl.clientWidth) - 2 * MARGIN);
     let pending = false;
     function drawAll() {
       if (pending) return;
       pending = true;
       requestAnimationFrame(() => {
         pending = false;
-        const [t0, t1] = range();
-        $('.range', root).textContent = entries.length ? `${t0.toFixed(2)}-${t1.toFixed(2)} s` : '';
         entries.forEach(drawBase);
         overAll();
       });
@@ -265,7 +373,12 @@ const Panel = (() => {
       }
       g.stroke();
     }
-    function overAll() { entries.forEach(drawOver); readout(); }
+    function overAll() {
+      entries.forEach(drawOver);
+      readout();
+      const s = state();
+      $('.time', root).textContent = `${s.pos.toFixed(2)} / ${(s.dur || 0).toFixed(2)} s`;
+    }
     function drawOver(e) {
       const g = e.over.getContext('2d'), W = e.over.width, H = e.over.height;
       g.clearRect(0, 0, W, H);
@@ -285,6 +398,24 @@ const Panel = (() => {
             on = true;
           }
           g.stroke();
+        }
+      }
+      if (box && e.kind === 'file' && e.srcs[0] === box.src) {
+        const r = boxRect(e);
+        g.fillStyle = 'rgba(0,0,0,0.55)';
+        g.fillRect(0, e.top, r.x0, SH);
+        g.fillRect(r.x1, e.top, W - r.x1, SH);
+        g.fillRect(r.x0, e.top, r.x1 - r.x0, r.y0 - e.top);
+        g.fillRect(r.x0, r.y1, r.x1 - r.x0, e.top + SH - r.y1);
+        g.strokeStyle = '#ff0';
+        g.lineWidth = 1;
+        g.strokeRect(r.x0 + 0.5, r.y0 + 0.5, r.x1 - r.x0 - 1, r.y1 - r.y0 - 1);
+        // The corner handles.
+        g.fillStyle = '#ff0';
+        g.strokeStyle = '#000';
+        for (const [x, y] of corners(e)) {
+          g.fillRect(x - HANDLE / 2, y - HANDLE / 2, HANDLE, HANDLE);
+          g.strokeRect(x - HANDLE / 2 + 0.5, y - HANDLE / 2 + 0.5, HANDLE - 1, HANDLE - 1);
         }
       }
       if (cursor) {
@@ -326,72 +457,140 @@ const Panel = (() => {
       r.textContent = parts.join(' | ');
     }
 
-    // ---- Mouse on the views: hover, click or drag to play from a time, wheel to zoom. ----
+    // ---- The pointer on the views. Waveform: click or drag to play from a time. Spectrogram: a click (under 4 px
+    // of movement) plays from a time, also inside the box; any other drag draws a new box. Only the four corner
+    // handles of the box change it: a drag on a handle moves that corner, and the opposite corner stays. Each view
+    // has a margin of MARGIN px around it (the .hit element, see panel.css) that takes the pointer too, and a drag
+    // keeps the pointer (pointer capture) until release: a point outside the view counts as the nearest point on
+    // its edge.
+    const MOVE = 4, HANDLE = 10, HANDLE_HIT = 8;  // HANDLE: the size of a handle; HANDLE_HIT: half its hit area
     let drag = null;
+    // The point under the pointer in canvas pixels, clamped to the view, and its time and frequency.
     function at(e, ev) {
-      const rect = e.over.getBoundingClientRect(), x = ev.clientX - rect.left, y = ev.clientY - rect.top;
+      const rect = e.over.getBoundingClientRect(), W = e.over.width, H = e.over.height;
+      const x = Math.max(0, Math.min(W, (ev.clientX - rect.left) * W / rect.width));
+      const y = Math.max(0, Math.min(H, (ev.clientY - rect.top) * H / rect.height));
       const [t0, t1] = range();
-      const t = Math.max(0, t0 + x / rect.width * (t1 - t0));
+      const t = Math.max(0, t0 + x / e.over.width * (t1 - t0));
       const f = y >= e.top ? DSP.yToFreq((y - e.top) / SH) : null;
-      return { t, f, entry: e };
+      return { x, y, t, f, entry: e };
+    }
+    // The box in canvas pixels of entry e.
+    function boxRect(e) {
+      const [t0, t1] = range(), W = e.over.width, X = t => (t - t0) / (t1 - t0) * W;
+      const Y = f => e.top + DSP.freqToY(f) * SH;
+      return { x0: X(box.t0), x1: X(box.t1), y0: Y(box.f1), y1: Y(box.f0) };
+    }
+    // The four corners of the box in pixels: [x, y, the x of the opposite corner, its y, the cursor].
+    function corners(e) {
+      const r = boxRect(e);
+      return [[r.x0, r.y0, r.x1, r.y1, 'nwse-resize'], [r.x1, r.y1, r.x0, r.y0, 'nwse-resize'],
+        [r.x1, r.y0, r.x0, r.y1, 'nesw-resize'], [r.x0, r.y1, r.x1, r.y0, 'nesw-resize']];
+    }
+    const hasBox = e => box && e.kind === 'file' && e.srcs[0] === box.src;
+    const handleAt = (e, p) => (hasBox(e)
+      ? corners(e).find(([x, y]) => Math.abs(p.x - x) <= HANDLE_HIT && Math.abs(p.y - y) <= HANDLE_HIT) : undefined);
+    function boxFrom(e, x0, y0, x1, y1) {
+      const b = DSP.boxFromPixels(x0, y0 - e.top, x1, y1 - e.top, e.over.width, SH, tMax());
+      b.t1 = Math.min(b.t1, e.files[0].dur);
+      return { src: e.srcs[0], ...b };
     }
     function seek(e, t) {
-      play(e.kind === 'diff' ? e.srcs[1] : e.srcs[0], t);
+      const src = e.kind === 'diff' ? e.srcs[1] : e.srcs[0];
+      play(src, box && box.src === src ? Math.max(box.t0, Math.min(t, box.t1 - 0.001)) : t);
+    }
+    function grab(e, p) {
+      if (e.kind !== 'file' || p.y < e.top || !e.files.length) return { kind: 'seek' };
+      const h = handleAt(e, p);
+      return h ? { kind: 'corner', fixed: [h[2], h[3]] } : { kind: 'new' };
+    }
+    // The sound that plays takes the new box at once: the loop edges and the filter cutoffs change in place.
+    // If the filters need another shape (an edge reached the end of the axis), the sound starts again there.
+    function retune() {
+      if (!st.playing || !st.node || !box || box.src !== st.src) return;
+      const f = done.get(st.src), paths = DSP.bandFilters(box.f0, box.f1, mode(), f.sr);
+      const shape = list => JSON.stringify(list.map(path => path.map(n => n.type)));
+      if (shape(paths) !== shape(st.filters) || box.t1 - box.t0 < 0.01) { play(st.src, pos()); return; }
+      const now = pos();
+      paths.forEach((path, i) => path.forEach((n, j) => { st.filters[i][j].frequency.value = n.frequency; }));
+      st.node.loopStart = box.t0;
+      st.node.loopEnd = box.t1;
+      Object.assign(st, { offset: now, t0: ctx.currentTime, box: { ...box } });
     }
     function hook(e) {
-      e.over.addEventListener('mousemove', ev => {
+      e.hit.addEventListener('pointermove', ev => {
         cursor = at(e, ev);
-        if (drag && drag.e === e && performance.now() - drag.last > 80) { drag.last = performance.now(); seek(e, cursor.t); }
+        if (drag && drag.e === e) {
+          const p = cursor;
+          if (Math.hypot(p.x - drag.p.x, p.y - drag.p.y) >= MOVE) drag.moved = true;
+          if (drag.kind === 'seek') {
+            if (performance.now() - drag.last > 80) { drag.last = performance.now(); seek(e, p.t); }
+          } else if (drag.kind === 'corner') {
+            setBox(boxFrom(e, drag.fixed[0], drag.fixed[1], p.x, p.y));
+            retune();
+          } else if (drag.moved) {
+            setBox(boxFrom(e, drag.p.x, drag.p.y, p.x, p.y));
+          }
+        } else {
+          const h = handleAt(e, cursor);
+          e.hit.style.cursor = h ? h[4] : '';
+        }
         overAll();
       });
-      e.over.addEventListener('mouseleave', () => { cursor = null; overAll(); });
-      e.over.addEventListener('mousedown', ev => {
+      e.hit.addEventListener('pointerleave', () => { if (!drag) { cursor = null; overAll(); } });
+      e.hit.addEventListener('pointerdown', ev => {
         if (ev.button !== 0) return;
         ev.preventDefault();
-        drag = { e, last: performance.now() };
-        seek(e, at(e, ev).t);
+        e.hit.setPointerCapture(ev.pointerId);
+        const p = at(e, ev);
+        drag = { e, p, moved: false, last: performance.now(), ...grab(e, p) };
+        if (drag.kind === 'seek') seek(e, p.t);
       });
-      e.over.addEventListener('wheel', ev => {
-        ev.preventDefault();
-        const [t0, t1] = range(), end = tMax(), span = t1 - t0;
-        const rect = e.over.getBoundingClientRect(), u = (ev.clientX - rect.left) / rect.width;
-        let a, b;
-        if (ev.shiftKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) {
-          const d = (ev.shiftKey ? ev.deltaY : ev.deltaX) / rect.width * span;
-          a = t0 + d; b = t1 + d;
-        } else {
-          const s = Math.max(0.02, Math.min(end, span * Math.exp(ev.deltaY * 0.002))), c = t0 + u * span;
-          a = c - u * s; b = a + s;
-        }
-        if (a < 0) { b -= a; a = 0; }
-        if (b > end) { a = Math.max(0, a - (b - end)); b = end; }
-        view.t0 = a; view.t1 = b >= end - 1e-9 ? null : b;
-        zoom.value = String(Math.round(100 * (1 - (b - a) / end)));
-        drawAll();
-      }, { passive: false });
+      e.hit.addEventListener('pointerup', release);
+      e.hit.addEventListener('pointercancel', release);
     }
-    window.addEventListener('mouseup', () => { drag = null; });
+    function release() {
+      const d = drag;
+      drag = null;
+      if (!d || d.kind === 'seek') return;
+      if (!d.moved) { seek(d.e, d.p.t); return; }  // a click: play from that time
+      if (box && box.t1 - box.t0 < 0.01) { clearBox(); return; }
+      if (d.kind === 'new') applyBox();
+    }
 
     // ---- Controls. ----
-    const zoom = $('.zoom', root);
-    zoom.addEventListener('input', () => {
-      const end = tMax(), [t0, t1] = range(), c = (t0 + t1) / 2;
-      const s = Math.max(0.02, end * (1 - zoom.value / 100));
-      view.t0 = Math.max(0, Math.min(end - s, c - s / 2));
-      view.t1 = view.t0 + s >= end - 1e-9 ? null : view.t0 + s;
-      drawAll();
-    });
-    $('.reset', root).onclick = () => { view.t0 = 0; view.t1 = null; zoom.value = '0'; drawAll(); };
     for (const k of ['f0', 'level', 'diff']) {
-      const box = $(`.opt-${k}`, root);
-      if (!box) continue;
-      box.checked = opt[k];
-      box.onchange = () => { opt[k] = box.checked; if (k === 'diff') build(); drawAll(); };
+      const el = $(`.opt-${k}`, root);
+      if (!el) continue;
+      el.checked = opt[k];
+      el.onchange = () => { opt[k] = el.checked; if (k === 'diff') build(); drawAll(); };
     }
+    const remove = $('.opt-remove', root);
+    if (remove) remove.onchange = () => { if (box) { setBox(box); if (st.playing) play(st.src, pos()); } };
+    $('.play-pause', root).onclick = ev => { ev.currentTarget.blur(); toggle(); };
+    $('.stop', root).onclick = ev => { ev.currentTarget.blur(); stop(); };
+    // Keys: Space plays and pauses; Escape clears the box, or else stops.
+    document.addEventListener('keydown', ev => {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === ' ') { ev.preventDefault(); toggle(); }
+      else if (ev.key === 'Escape' && !clearBox()) pause();
+    });
+    document.addEventListener('keyup', ev => { if (ev.key === ' ') ev.preventDefault(); });
+    const resetBox = $('.reset-box', root);
+    if (resetBox) resetBox.onclick = () => clearBox();
+    setBox(null);
     window.addEventListener('resize', drawAll);
     build();
 
-    return { show, play, pause, state, entries: () => entries, has: src => done.has(src) };
+    // For tests and for the console: the box, the loop and the filters that play now.
+    const debug = () => ({
+      box: box && { ...box }, state: state(),
+      loop: st.node ? { on: st.node.loop, start: st.node.loopStart, end: st.node.loopEnd } : null,
+      filters: st.filters.map(path => path.map(n => ({ type: n.type, frequency: n.frequency.value }))),
+    });
+    const api = { show, play, open, pause, stop, toggle, state, clearBox, debug, entries: () => entries };
+    window.__player = api;
+    return api;
   }
   return { create };
 })();

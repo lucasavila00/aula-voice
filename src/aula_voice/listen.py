@@ -192,8 +192,7 @@ def page(manifest, probes, losses="", pitch=None):
         teacher = cell(manifest["kokoro"].get(sentence), "Kokoro", f" colspan={max(len(steps), 1)}")
         rows.append(f'<tr data-run=kokoro><th class=run title="Kokoro (teacher)">Kokoro</th>{teacher}</tr>')
         blocks.append(f"""<section data-title="{e(f'probe {number}: {probe["text"]}')}">
-<h2><button class=play hidden aria-label=Play title="Play (loops the probe)">&#9654;</button>
-{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
+<h2>{number}. {e(probe["kind"])}: {e(probe["text"])}</h2>
 <p class=why>Why: {e(probe["why"])}{source}</p>
 <table>
 <tr>{head}</tr>
@@ -206,9 +205,6 @@ body { font-family: sans-serif; }
 section { margin-bottom: 1.2em; }
 h2 { font-size: 15px; margin: 0; }
 p.why { color: #666; margin: 1px 0 3px; font-size: 13px; }
-button.play { font-size: 11px; width: 22px; height: 20px; padding: 0; margin-right: 4px; vertical-align: 1px;
-  cursor: pointer; border: 1px solid #999; border-radius: 3px; background: #f6f6f6; }
-section.playing button.play { background: #ffe9a8; border-color: #c80; }
 table { border-collapse: collapse; }
 th, td { border: 1px solid #ddd; padding: 1px 2px; font-size: 11px; line-height: 14px; }
 th { font-weight: normal; color: #555; }
@@ -243,8 +239,9 @@ Kokoro bf_emma distilled into a model of about 8.4M parameters. The other runs c
 <p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
 the CPU from the same text: the runs of our model and Kokoro from aula's token ids, run 0 from tiny-voca's own
 front end. The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>
-<p class=help hidden>Play loops the probe. Click a cell to hear it from the same point of the speech.
-The page gets each audio file only when you play it.</p>
+<p class=help hidden>Click a cell to play it in the player on the right; it loops. A click on another cell of the
+same probe goes on from the same point of the speech. Space plays and pauses. The page gets each audio file only
+when you play it.</p>
 {chr(10).join(blocks)}
 {losses}"""
     return panel.page("aula-voice: listen", style, main, panel.panel("Click a sample."), panel.asset("listen.js"))
