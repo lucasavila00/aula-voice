@@ -176,7 +176,7 @@ export default defineChapter({
         s.play(m.FadeIn(secondTicks), m.FadeIn(secondLabels));
       }),
       say`The model repeats the state of each token for that many frames.`,
-      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, with thin lines from their origin in the strip, labelled with their symbols ð and ɛ, real IPA text that may show as empty boxes in previews until the aula fix of #551 is built into the project``30%`((s) => {
+      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, with thin lines from their origin in the strip, labelled with their symbols ð and ɛ, real IPA text``30%`((s) => {
         s.play(
           ...lifted.map((item) => m.TransformFromCopy(item.small, item.big)),
           ...lifted.map((item) => m.FadeIn(item.guides)),
