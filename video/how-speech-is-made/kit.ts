@@ -13,6 +13,7 @@ export const lexicon: Lexicon = {
   fp32: { say: "F P thirty-two" },
   fp16: { say: "F P sixteen" },
   mel: { say: "mell" },
+  PyTorch: { say: "pie torch" },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
