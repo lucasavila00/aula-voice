@@ -60,9 +60,10 @@ def test_flat_pitch_and_flat_energy(model, batch):
     assert np.array_equal(energy[~p.voiced_on], p.energy[~p.voiced_on])
 
 
-def test_equal_durations_keep_the_total_length():
-    value = samples.equal_durations(np.array([28, 3, 9, 1, 14, 2]))
-    assert value.sum() == 57 and value.max() - value.min() <= 1
+def test_equal_durations_keep_the_pads_and_the_total_length():
+    value = samples.equal_durations(np.array([28, 3, 9, 1, 14, 2, 5]))
+    assert value.sum() == 62 and value[0] == 28 and value[-1] == 5
+    assert value[1:-1].max() - value[1:-1].min() <= 1
 
 
 def test_a_fall_or_a_rise_at_the_end_changes_only_the_last_voiced_frames(model, batch):

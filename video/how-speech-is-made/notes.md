@@ -25,7 +25,7 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 - `python -m aula_voice.samples` runs the model on three sentences that are not in aula's `projects/`: "She keeps the fresh bread on the top shelf." (main), "The train comes at six." (end) and "We walked along the river until it got dark." (teacher). It writes WAV files, one JSON file for each sample and `manifest.json` with the SHA-256 of each file. Two runs give the same files.
 - `curves.json` is the data of all samples: the pitch in Hz (`null` where the frame is not voiced), the voicing (0 or 1), the energy, the peak of the wave in each frame, and the tokens with their first frame and their length in frames. The first frame of a sample is 4 frames before the first token (0.05 s).
 - The edits change one input of the head, or the durations:
-  - `main-durations-equal`: each token has the same length. The total is 240 frames, in place of 218 (the pads are tokens too).
+  - `main-durations-equal`: every token between the two pads has the same length (4 or 5 frames); the pads keep their length. The total is the same, 218 frames after the start pad is cut to 4 frames.
   - `main-pitch-flat`: all voiced frames get 184.7 Hz, the mean of the pitch. `main-pitch-octave-up` and `-down`: 12 semitones more or less on the voiced frames.
   - `main-voicing-all` and `main-voicing-none`: all frames voiced, or no frame voiced.
   - `main-energy-flat`: all voiced frames get one energy, the median of the voiced frames.

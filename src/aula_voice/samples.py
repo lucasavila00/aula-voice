@@ -153,9 +153,11 @@ def speak(model, p: Plan, pitch=None, voiced=None, energy=None):
 
 
 def equal_durations(durations):
-    """The same total length, and every token the same length (the remainder goes to the first tokens)."""
-    base, rest = divmod(int(np.sum(durations)), len(durations))
-    return np.array([base + (i < rest) for i in range(len(durations))], dtype=np.int64)
+    """The same total length. The two pads keep their length, and every token between them gets the same
+    length (the remainder goes to the first of them)."""
+    first, last, middle = int(durations[0]), int(durations[-1]), len(durations) - 2
+    base, rest = divmod(int(np.sum(durations)) - first - last, middle)
+    return np.array([first, *(base + (i < rest) for i in range(middle)), last], dtype=np.int64)
 
 
 def flat_pitch(p: Plan):
@@ -248,7 +250,7 @@ def student_samples(model, batch):
         if p is base:  # with other durations, the frames do not line up
             out[name][1]["mel_distance"] = mel_distance(audio, plain)
 
-    add("durations-equal", "Every token has the same length. The total length stays the same.",
+    add("durations-equal", "Every token has the same length, and the pads keep theirs. The total length stays the same.",
         p=plan(model, batch, equal_durations(base.durations)))
     add("pitch-flat", "One pitch on all voiced frames: the mean of the predicted pitch.", pitch=flat_pitch(base))
     add("pitch-octave-up", "The pitch is one octave higher on all voiced frames.", pitch=shifted_pitch(base, OCTAVE))
