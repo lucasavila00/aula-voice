@@ -491,15 +491,31 @@ def read_pitch(listen=LISTEN):
     return reference, rows
 
 
+# The measures of the pitch movement inside each sound (scripts/listen_step.py, `movement`): Kokoro is 1.
+# (key, name in the tables)
+MOVEMENT = [("glide", "glide"), ("smooth_glide", "smooth glide"), ("jitter", "jitter"),
+            ("glide_median", "glide (median)"), ("jitter_median", "jitter (median)")]
+
+
+def number(row, key, fmt):
+    """A number of a row as text; empty when the row has no such number (a row made before the measure)."""
+    return "" if row.get(key) is None else fmt.format(row[key])
+
+
 def pitch_table(reference, rows):
     """The numbers as a Markdown table: one line for each run and step."""
-    lines = ["| run | step | error (cents) | glide | frames |", "|---|---|---|---|---|"]
+    names = " | ".join(name for _, name in MOVEMENT)
+    lines = [f"| run | step | error (cents) | {names} | frames |", "|---" * (len(MOVEMENT) + 4) + "|"]
+
+    def line(run, step, row):
+        cells = " | ".join(number(row, key, "{:.2f}") for key, _ in MOVEMENT)
+        return f"| {run} | {step} | {row['error_cents']:.1f} | {cells} | {row['frames']} |"
+
     if reference:
-        lines.append(f"| Kokoro | | {reference['error_cents']:.1f} | {reference['glide']:.2f} | {reference['frames']} |")
+        lines.append(line("Kokoro", "", reference))
     for run, found in rows.items():
         for row in found:
-            lines.append(f"| {run} | {step_label(row['step'])} | {row['error_cents']:.1f} | {row['glide']:.2f} "
-                         f"| {row['frames']} |")
+            lines.append(line(run, step_label(row["step"]), row))
     return "\n".join(lines)
 
 
@@ -698,22 +714,27 @@ def pitch_section(reference, rows):
     lines = []
     for run, found in rows.items():
         by_step = {row["step"]: row for row in found}
-        for key, name, fmt in (("error_cents", "error", "{:.0f}"), ("glide", "glide", "{:.2f}")):
-            cells = "".join(f"<td>{fmt.format(by_step[s][key])}</td>" if s in by_step else "<td></td>" for s in steps)
+        for key, name, fmt in (("error_cents", "error", "{:.0f}"), *((k, n, "{:.2f}") for k, n in MOVEMENT)):
+            cells = "".join(f"<td>{number(by_step[s], key, fmt)}</td>" if s in by_step else "<td></td>" for s in steps)
             lines.append(f'<tr><th class=run title="{e(RUNS[run])}">{e(short[run])} {name}</th>{cells}</tr>')
     return f"""<div class=pitch>
 <p><b>The numbers of the stress test.</b> Each run speaks probe 0 on Kokoro's own durations; its pitch curve is
 compared with Kokoro's F0 curve, frame by frame. <b>Error</b>: the mean difference in cents on the frames that both
 call voiced (100 cents = one semitone). <b>Glide</b>: how much the pitch moves inside each sound, as a share of
 Kokoro's movement. Kokoro is 1. Lower is flatter: a level held in each sound and a jump to the next, the
-"auto-tune" sound. See "The pitch stress test" in docs/model.md.</p>
+"auto-tune" sound. <b>Smooth glide</b>: the glide after a 3-frame smoothing that removes most of a wobble from
+frame to frame but keeps a rise or a fall. <b>Jitter</b>: the frame-to-frame wobble (the second difference of the
+curve) inside each sound, as a share of Kokoro's; more than 1 wobbles more than Kokoro. Glide and jitter are
+root mean squares, so a few very large moves (for example, a fast fall at the end of a voiced stretch) can
+decide them; <b>(median)</b> gives each frame one vote. All are 1 for Kokoro. See "The pitch stress test" in
+docs/model.md.</p>
 {legend(keys)}
 <div class=charts>{error}{glide}</div>
 {curves}
 <table>
 <tr>{head}</tr>
-<tr><th class=run>Kokoro</th><td colspan={max(len(steps), 1)}>error {reference['error_cents']:.0f}, glide {reference['glide']:.2f}
-(the reference)</td></tr>
+<tr><th class=run>Kokoro</th><td colspan={max(len(steps), 1)}>error {reference['error_cents']:.0f}; glide, smooth
+glide, jitter and their median forms 1 (the reference)</td></tr>
 {chr(10).join(lines)}
 </table>
 </div>
@@ -731,6 +752,10 @@ SHARED_SERIES = [
     ("pitch_error_cents", "pitch error against Kokoro's F0 (cents)", "{:.0f}", None),
     ("voicing_accuracy", "voicing against the phonemes (share of frames)", "{:.3f}", None),
     ("glide", "glide (Kokoro = 1; lower is flatter)", "{:.2f}", ("Kokoro", 1.0)),
+    ("smooth_glide", "smooth glide (Kokoro = 1; no wobble)", "{:.2f}", ("Kokoro", 1.0)),
+    ("jitter", "jitter (Kokoro = 1; higher wobbles)", "{:.2f}", ("Kokoro", 1.0)),
+    ("glide_median", "glide, median (Kokoro = 1)", "{:.2f}", ("Kokoro", 1.0)),
+    ("jitter_median", "jitter, median (Kokoro = 1)", "{:.2f}", ("Kokoro", 1.0)),
 ]
 
 
@@ -762,8 +787,9 @@ def shared_section(rows):
 <h2>Validation on one shared set</h2>
 <p>Every run is scored on the same {", ".join(map(str, clips))} validation clips, with Kokoro's own F0 curve and the
 voicing from the phonemes as the reference (<code>scripts/shared_eval.py</code>). On Kokoro's durations; the head
-gets the labels of the run's own set, except in the "own prosody" charts. Glide is defined in "The pitch stress
-test" in docs/model.md.</p>
+gets the labels of the run's own set, except in the "own prosody" charts. Glide, smooth glide, jitter and their
+median forms are defined in "The pitch stress test" in docs/model.md: a smooth glide near the glide with a high
+jitter is a wobble; a smooth glide as high as the glide is a real rise or fall.</p>
 {legend(keys)}
 <div class=charts>{"".join(figures)}</div>
 </div>

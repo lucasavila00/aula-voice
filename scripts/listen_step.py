@@ -41,46 +41,107 @@ def voiced(hz):
     return hz is not None and F0_MIN <= hz <= F0_MAX
 
 
-def windows(durations):
+def windows_of(durations):
     """The token of each frame: durations [3, 2] -> [0, 0, 0, 1, 1]."""
     return [token for token, frames in enumerate(durations) for _ in range(frames)]
 
 
+def smooth(values):
+    """Each frame gets the value at that frame of a straight line fit to 3 frames (a Savitzky-Golay filter
+    of order 1): the frame and its two neighbours (their mean), or at an end, the end frame and the next two.
+    A straight rise or fall does not change; a wobble from frame to frame keeps a third of its size."""
+    n = len(values)
+    if n < 3:
+        return list(values)
+    first = (5 * values[0] + 2 * values[1] - values[2]) / 6
+    last = (5 * values[-1] + 2 * values[-2] - values[-3]) / 6
+    return [first, *((values[i - 1] + values[i] + values[i + 1]) / 3 for i in range(1, n - 1)), last]
+
+
+def stretches(window):
+    """The runs of consecutive frames of a window: [(frame, ...), ...] -> [[(frame, ...), ...], ...]."""
+    runs = []
+    for item in window:
+        if runs and item[0] == runs[-1][-1][0] + 1:
+            runs[-1].append(item)
+        else:
+            runs.append([item])
+    return runs
+
+
+def movement(windows):
+    """The measures of the pitch movement inside each sound, from the frames that are voiced in both curves.
+
+    windows: one list for each token window: [(frame, student cents, Kokoro cents)] in frame order. A window
+    with fewer than MIN_FRAMES frames is left out. Each measure is the student's over Kokoro's, so Kokoro is 1.
+
+    glide:         each curve less its own mean in each window (the rest); the RMS of the rests.
+    smooth_glide:  the glide after `smooth` on each run of consecutive frames of a window. It keeps a rise or
+                   a fall inside a sound and removes most of a frame-to-frame wobble.
+    jitter:        the RMS of the second difference c[i-1] - 2 c[i] + c[i+1] on three consecutive frames of a
+                   window. A straight rise or fall has none; a wobble has much. More than 1: more wobble.
+    glide_median:  the glide with the median of |rest| in place of the RMS.
+    jitter_median: the jitter with the median of |second difference| in place of the RMS.
+    The RMS gives most of the weight to the few largest moves; the median forms give each frame one vote.
+    """
+    rest, smooth_rest, bend = ([], []), ([], []), ([], [])
+    for window in windows:
+        if len(window) < MIN_FRAMES:
+            continue
+        runs = stretches(window)
+        for side in (0, 1):
+            values = [item[1 + side] for item in window]
+            smoothed = [v for run in runs for v in smooth([item[1 + side] for item in run])]
+            for out, curve in ((rest, values), (smooth_rest, smoothed)):
+                mean = sum(curve) / len(curve)
+                out[side].extend(v - mean for v in curve)
+            for run in runs:
+                c = [item[1 + side] for item in run]
+                bend[side].extend(c[i - 1] - 2 * c[i] + c[i + 1] for i in range(1, len(c) - 1))
+    if not rest[1]:
+        raise ValueError("no token window has enough frames that are voiced in both curves")
+
+    def rms(values):
+        return math.sqrt(sum(v * v for v in values) / len(values))
+
+    def median(values):
+        ordered = sorted(abs(v) for v in values)
+        middle = len(ordered) // 2
+        return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+
+    def ratio(pair, measure):
+        return measure(pair[0]) / measure(pair[1]) if pair[1] and measure(pair[1]) else None
+
+    return {"glide": ratio(rest, rms), "smooth_glide": ratio(smooth_rest, rms), "jitter": ratio(bend, rms),
+            "glide_median": ratio(rest, median), "jitter_median": ratio(bend, median)}
+
+
 def pitch_stress(reference, student):
-    """The two numbers of the stress test, over all batches of the probe.
+    """The numbers of the stress test, over all batches of the probe.
 
     reference: [{"durations": [...], "f0": [Hz per frame]}] (Kokoro; F0 <= 10 Hz is unvoiced).
     student:   [[Hz or None per frame]] (None: an unvoiced frame), with the same frames.
 
     error: the mean absolute difference in cents on the frames that both call voiced.
-    glide: inside each token window, each curve less its own mean over the frames voiced in both;
-           the RMS of the student's rest over the RMS of Kokoro's. 1 is Kokoro's movement; less is
-           flatter (a level held in each sound, then a jump to the next: the "auto-tune" sound).
+    glide, smooth_glide, jitter, glide_median, jitter_median: `movement`, on the frames that both call voiced in each token
+           window. Glide 1 is Kokoro's movement; less is flatter (a level held in each sound, then a jump to
+           the next: the "auto-tune" sound).
     """
-    errors, rest_student, rest_kokoro = [], [], []
+    errors, windows = [], []
     for batch, curve in zip(reference, student):
         if len(batch["f0"]) != len(curve) or sum(batch["durations"]) != len(curve):
             raise ValueError("the student curve and Kokoro's do not have the same frames")
         groups = {}
-        for frame, (token, kokoro, ours) in enumerate(zip(windows(batch["durations"]), batch["f0"], curve)):
+        for frame, (token, kokoro, ours) in enumerate(zip(windows_of(batch["durations"]), batch["f0"], curve)):
             if voiced(kokoro) and voiced(ours):
                 errors.append(abs(cents(ours) - cents(kokoro)))
-                groups.setdefault(token, []).append((cents(ours), cents(kokoro)))
-        for pairs in groups.values():
-            if len(pairs) < MIN_FRAMES:
-                continue
-            mean_ours = sum(o for o, _ in pairs) / len(pairs)
-            mean_kokoro = sum(k for _, k in pairs) / len(pairs)
-            rest_student += [o - mean_ours for o, _ in pairs]
-            rest_kokoro += [k - mean_kokoro for _, k in pairs]
-    if not errors or not rest_kokoro:
+                groups.setdefault(token, []).append((frame, cents(ours), cents(kokoro)))
+        windows += groups.values()
+    if not errors or not windows:
         raise ValueError("no frames are voiced in both curves")
-
-    def rms(values):
-        return math.sqrt(sum(v * v for v in values) / len(values))
-
-    return {"error_cents": round(sum(errors) / len(errors), 1), "glide": round(rms(rest_student) / rms(rest_kokoro), 3),
-            "frames": len(errors)}
+    measures = movement(windows)
+    return {"error_cents": round(sum(errors) / len(errors), 1), "frames": len(errors),
+            **{k: None if v is None else round(v, 3) for k, v in measures.items()}}
 
 
 def curve_cents(curve):
@@ -202,7 +263,8 @@ def step(args):
         write_rows(rows_path, rows)
         row = rows[step_number]
         print(f"{args.run} {step_number}: {len(missing)} clips, error {row['error_cents']} cents, "
-              f"glide {row['glide']}", file=sys.stderr)
+              f"glide {row['glide']}, smooth glide {row['smooth_glide']}, jitter {row['jitter']}",
+              file=sys.stderr)
 
 
 def main(argv=None):

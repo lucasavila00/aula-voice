@@ -18,9 +18,8 @@ ON = np.ones(8, bool)
 
 
 def glide_of(student, student_on=ON, kokoro_on=ON):
-    rest = [], []
-    shared.glide_rest(DURATIONS, np.asarray(student, float), student_on, KOKORO, kokoro_on, *rest)
-    return shared.glide(*rest)
+    windows = shared.token_windows(DURATIONS, np.asarray(student, float), student_on, KOKORO, kokoro_on)
+    return shared.movement(windows)["glide"]
 
 
 def test_kokoro_against_itself_and_a_shift_is_1():
@@ -38,8 +37,14 @@ def test_a_window_with_fewer_than_3_voiced_frames_is_left_out():
     assert glide_of(flat_second, kokoro_on=kokoro_on) == 1.0
 
 
-def test_the_rests_of_many_clips_are_pooled():
-    rest = [], []
-    shared.glide_rest(DURATIONS, KOKORO, ON, KOKORO, ON, *rest)
-    shared.glide_rest(DURATIONS, KOKORO / 2 + 7, ON, KOKORO, ON, *rest)
-    assert abs(shared.glide(*rest) - np.sqrt(1.25 / 2)) < 1e-12
+def test_the_windows_keep_the_frame_numbers_and_the_windows_of_many_clips_are_pooled():
+    on = np.array([1, 1, 0, 1, 1, 1, 1, 1], bool)
+    windows = shared.token_windows(DURATIONS, KOKORO, on, KOKORO, ON)
+    assert [[frame for frame, _, _ in w] for w in windows] == [[0, 1, 3], [4, 5, 6, 7]]
+    windows += shared.token_windows(DURATIONS, KOKORO / 2 + 7, ON, KOKORO, ON)
+    full = shared.token_windows(DURATIONS, KOKORO, ON, KOKORO, ON) + windows[2:]
+    assert abs(shared.movement(full)["glide"] - np.sqrt(1.25 / 2)) < 1e-12
+
+
+def test_a_row_has_every_measure_for_both_voicings():
+    assert {"glide", "smooth_glide", "jitter", "glide_median", "jitter_median", "jitter_f0"} <= set(shared.KEYS)

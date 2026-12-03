@@ -27,10 +27,11 @@ The numbers of a row, for one checkpoint, in float32 and eval mode:
 - voicing_accuracy: the share of frames where the voicing that the head gets (prediction > 0, or a vowel
   when the configuration has voiced_vowels) is the phoneme voicing. voicing_accuracy_raw: without the
   vowel rule (train.py's voicing_accuracy).
-- glide (docs/model.md, "The pitch stress test"), over all clips: in each token window, on the frames
-  that both curves call voiced (the student: its voicing and 50 to 600 Hz; Kokoro: the phoneme voicing
-  and 50 to 600 Hz; 3 frames or more), each curve less its own mean; the RMS of the student's rest over
-  the RMS of Kokoro's. glide_f0: the same with Kokoro's F0 voicing (F0 > 10 Hz) as the stress test.
+- glide, smooth_glide, jitter, glide_median and jitter_median (docs/model.md, "The pitch stress test";
+  listen_step.movement), over all clips: in each token window, on the frames that both curves call voiced
+  (the student: its voicing and 50 to 600 Hz; Kokoro: the phoneme voicing and 50 to 600 Hz; 3 frames or
+  more). Kokoro is 1. The keys that end in _f0: the same with Kokoro's F0 voicing (F0 > 10 Hz), as the
+  stress test.
 """
 
 import argparse
@@ -43,6 +44,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from listen_step import movement  # noqa: E402  (the same measures as the pitch stress test)
+
 CENTS = 1200 / math.log(2)
 F0_MIN, F0_MAX = 50.0, 600.0
 MIN_FRAMES = 3
@@ -50,26 +54,21 @@ PHONEVOICE = "full-011-kokoro-f0-phonevoice"
 KOKORO_F0 = "full-011-kokoro-f0"
 SETS = ("full", "full-rmvpe", KOKORO_F0, PHONEVOICE)
 OWN_SET = {"run1": "full", "run2": "full-rmvpe", "run3": "full", "run4": KOKORO_F0, "run5": PHONEVOICE}
+MOVEMENT = ("glide", "smooth_glide", "jitter", "glide_median", "jitter_median")
 KEYS = ("teacher_mel", "predicted_mel", "free_mel", "teacher_stft", "predicted_stft", "free_stft", "length_ratio",
-        "pitch_error_cents", "voicing_accuracy", "voicing_accuracy_raw", "glide", "glide_f0")
+        "pitch_error_cents", "voicing_accuracy", "voicing_accuracy_raw", *MOVEMENT, *(f"{k}_f0" for k in MOVEMENT))
 
 
-def glide_rest(durations, student, student_on, kokoro, kokoro_on, rest_student, rest_kokoro):
-    """Add the rests of one clip: in each token window, on the frames voiced in both curves (at least
-    MIN_FRAMES), each curve (cents) less its own mean."""
+def token_windows(durations, student, student_on, kokoro, kokoro_on):
+    """The token windows of one clip for listen_step.movement: in each window, the frames voiced in both
+    curves as (frame, student cents, Kokoro cents)."""
     both = np.asarray(student_on, bool) & np.asarray(kokoro_on, bool)
     token = np.repeat(np.arange(len(durations)), durations)
+    windows = []
     for t in np.unique(token[both]):
-        m = both & (token == t)
-        if m.sum() < MIN_FRAMES:
-            continue
-        rest_student.append(student[m] - student[m].mean())
-        rest_kokoro.append(kokoro[m] - kokoro[m].mean())
-
-
-def glide(rest_student, rest_kokoro):
-    s, k = np.concatenate(rest_student), np.concatenate(rest_kokoro)
-    return float(np.sqrt(np.mean(s ** 2)) / np.sqrt(np.mean(k ** 2)))
+        frames = np.flatnonzero(both & (token == t))
+        windows.append(list(zip(frames.tolist(), student[frames].tolist(), kokoro[frames].tolist())))
+    return windows
 
 
 def in_range(log_pitch, reference_hz):
@@ -135,7 +134,7 @@ def score(path, run, opened, index, shared, device, batch_size=8):
                            0.0)
     frames_true = frames_predicted = 0
     error_sum, error_count, voiced_same, voiced_same_raw, frame_count = 0.0, 0, 0, 0, 0
-    rests = {"phonemes": ([], []), "f0": ([], [])}
+    windows = {"phonemes": [], "f0": []}
     reference_hz = config.pitch_reference_hz
     with torch.no_grad():
         for start in range(0, len(order), batch_size):
@@ -175,14 +174,15 @@ def score(path, run, opened, index, shared, device, batch_size=8):
                 voiced_same_raw += int((on_raw == voiced).sum())
                 frame_count += n
                 student_on = on & in_range(pitch, reference_hz)
-                glide_rest(durations, pitch * CENTS, student_on, labels[:, 0] * CENTS,
-                           voiced & in_range(labels[:, 0], reference_hz), *rests["phonemes"])
-                glide_rest(durations, pitch * CENTS, student_on, f0_labels[:, 0] * CENTS,
-                           (f0_labels[:, 1] > 0.5) & in_range(f0_labels[:, 0], reference_hz), *rests["f0"])
+                windows["phonemes"] += token_windows(durations, pitch * CENTS, student_on, labels[:, 0] * CENTS,
+                                                     voiced & in_range(labels[:, 0], reference_hz))
+                windows["f0"] += token_windows(durations, pitch * CENTS, student_on, f0_labels[:, 0] * CENTS,
+                                               (f0_labels[:, 1] > 0.5) & in_range(f0_labels[:, 0], reference_hz))
     return {**{k: v / len(shared) for k, v in totals.items()}, "length_ratio": frames_predicted / frames_true,
             "pitch_error_cents": error_sum / error_count, "voicing_accuracy": voiced_same / frame_count,
-            "voicing_accuracy_raw": voiced_same_raw / frame_count, "glide": glide(*rests["phonemes"]),
-            "glide_f0": glide(*rests["f0"]), "step": int(state["step"]), "head": config.head}
+            "voicing_accuracy_raw": voiced_same_raw / frame_count, **movement(windows["phonemes"]),
+            **{f"{k}_f0": v for k, v in movement(windows["f0"]).items()}, "step": int(state["step"]),
+            "head": config.head}
 
 
 def read_rows(path):
@@ -223,7 +223,8 @@ def main(argv=None):
         out.write_text("".join(json.dumps(rows[s], sort_keys=True) + "\n" for s in sorted(rows)))
         row = rows[result["step"]]
         print(f"{args.run} {result['step']}: mel {row['predicted_mel']:.3f}, cents {row['pitch_error_cents']:.1f}, "
-              f"glide {row['glide']:.2f} ({time.time() - began:.0f} s)", file=sys.stderr)
+              f"glide {row['glide']:.2f}, smooth glide {row['smooth_glide']:.2f}, jitter {row['jitter']:.2f} "
+              f"({time.time() - began:.0f} s)", file=sys.stderr)
 
 
 if __name__ == "__main__":

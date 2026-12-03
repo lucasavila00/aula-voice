@@ -172,7 +172,8 @@ def test_write_site_draws_no_validation_series_of_the_training_logs(tmp_path):
 
 SHARED_ROW = {"clips": 419, "teacher_mel": 0.25, "predicted_mel": 0.26, "free_mel": 0.31, "teacher_stft": 0.93,
               "predicted_stft": 0.94, "free_stft": 1.08, "length_ratio": 0.98, "pitch_error_cents": 80.0,
-              "voicing_accuracy": 0.84, "voicing_accuracy_raw": 0.84, "glide": 0.57, "glide_f0": 0.43}
+              "voicing_accuracy": 0.84, "voicing_accuracy_raw": 0.84, "glide": 0.57, "glide_f0": 0.43,
+              "smooth_glide": 0.55, "jitter": 0.4, "glide_median": 0.7, "jitter_median": 1.2}
 
 
 def test_write_site_draws_the_shared_validation_set_with_one_line_for_each_run(tmp_path):
@@ -291,7 +292,8 @@ def test_make_probe_tokens_all_makes_every_probe_again_at_one_pin(tmp_path):
 PITCH_ROWS = {"run1": [{"step": 10000, "error_cents": 63.5, "glide": 0.57, "frames": 378, "curve": [[None, 10, 20]]},
                        {"step": 20000, "error_cents": 55.0, "glide": 0.56, "frames": 380, "curve": [[None, 12, 18]]}],
               "run4": [{"step": 10000, "error_cents": 60.1, "glide": 1.22, "frames": 439, "curve": [[5, None, 30]]}],
-              "run5": [{"step": 10000, "error_cents": 58.0, "glide": 0.90, "frames": 440, "curve": [[7, 8, None]]}]}
+              "run5": [{"step": 10000, "error_cents": 58.0, "glide": 0.90, "frames": 440, "curve": [[7, 8, None]],
+                        "smooth_glide": 0.88, "jitter": 1.44, "glide_median": 1.01, "jitter_median": 1.34}]}
 PITCH_REFERENCE = {"probe": "p0", "error_cents": 0.0, "glide": 1.0, "frames": 441, "curve": [[0, 15, 25]],
                    "batches": [{"durations": [1, 2], "f0": [200, 202, 204]}]}
 
@@ -326,13 +328,18 @@ def test_write_site_shows_the_pitch_numbers_under_probe_0(tmp_path):
                                 "run5": {"10000": [7, 8, None]}}
     assert "<option value=10000 selected>10k</option><option value=20000>20k</option>" in index
     assert "<td>0.56</td>" in index and "<td>55</td>" in index and "<td>1.22</td>" in index
+    # The measures of the movement: a row for each, empty for a row made before the measure.
+    assert "run 5 jitter</th><td>1.44</td>" in index and "run 5 jitter (median)</th><td>1.34</td>" in index
+    assert "run 1 smooth glide</th><td></td><td></td>" in index
 
 
 def test_pitch_table_prints_kokoro_then_each_step():
     table = listen.pitch_table(PITCH_REFERENCE, PITCH_ROWS).splitlines()
-    assert table[2] == "| Kokoro | | 0.0 | 1.00 | 441 |"
-    assert table[3] == "| run1 | 10k | 63.5 | 0.57 | 378 |"
-    assert table[-2] == "| run4 | 10k | 60.1 | 1.22 | 439 |"
+    assert table[0] == ("| run | step | error (cents) | glide | smooth glide | jitter | glide (median) "
+                        "| jitter (median) | frames |")
+    assert table[2] == "| Kokoro |  | 0.0 | 1.00 |  |  |  |  | 441 |"
+    assert table[3] == "| run1 | 10k | 63.5 | 0.57 |  |  |  |  | 378 |"
+    assert table[-1] == "| run5 | 10k | 58.0 | 0.90 | 0.88 | 1.44 | 1.01 | 1.34 | 440 |"
 
 
 def test_the_pitch_numbers_of_the_repository_match_the_probes():
