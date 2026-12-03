@@ -35,10 +35,18 @@ and reload the page.
 The token ids of the probes are fixed in listen/probe-tokens.json, so that each
 step gets the same input. A change of the aula pin does not change them. They
 were made by aula's own text code (`aula tokens`, aula_voice.aula_text) at the
-pin in the file. If the probe ids must change (`tokens` makes the file again from
-the current pin), make all steps of the page again in the same PR.
+pin in the file (an entry with its own "aula" key was made at that pin). `tokens`
+adds the probes that have no ids (a new probe) from the current pin, and keeps the
+ids of the others, so a new probe does not change the other steps. If the ids of all
+probes must change (`tokens --all`), make all steps of the page again in the same PR.
 
     uv run --frozen python -m aula_voice.listen tokens --root /path/to/aula-voice   # needs aula
+
+Probe p0 is the pitch stress test (docs/model.md). Its numbers are in listen/pitch/:
+kokoro.json (Kokoro's durations and F0 curve) and <run>.jsonl (one row for each step).
+scripts/listen_step.py speaks local checkpoints and writes these rows; `pitch` prints them.
+
+    uv run --frozen python -m aula_voice.listen pitch
 """
 
 import argparse
@@ -62,6 +70,7 @@ RUNS = {
     "run2": "run 2 (run 1's recipe, RMVPE pitch)",
     "run3": "run 3 (tiny-voca's head, run 1's data)",
     "run4": "run 4 (run 1's recipe, aula 0.1.1 tokens, Kokoro F0 pitch)",
+    "run5": "run 5 (run 4's set, voicing from the phonemes)",
 }
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
@@ -93,18 +102,29 @@ def load_probe_tokens(listen, probes):
     return {p["id"]: tokens[p["id"]]["batches"] for p in probes}
 
 
-def make_probe_tokens(listen, probes):
-    """Write listen/probe-tokens.json from aula's text code at the current pin."""
-    from . import aula_text
+def make_probe_tokens(listen, probes, everything=False, token_batches=None, pin=None):
+    """Write listen/probe-tokens.json from aula's text code at the current pin. Only the probes that
+    have no ids for their text get new ids (with the pin in their entry), unless `everything`."""
+    if token_batches is None:
+        from . import aula_text
 
-    found = aula_text.token_batches([p["text"] for p in probes])
+        token_batches, pin = aula_text.token_batches, aula_text.PIN
+    path = Path(listen) / "probe-tokens.json"
+    saved = {"aula": pin, "probes": []} if everything or not path.is_file() else json.loads(path.read_text("utf-8"))
+    kept = {p["id"]: p for p in saved["probes"]}
+    new = [p for p in probes if p["id"] not in kept or kept[p["id"]]["text"] != p["text"]]
+    found = dict(zip([p["id"] for p in new], token_batches([p["text"] for p in new]))) if new else {}
     entries = []
-    for probe, batches in zip(probes, found):
-        if not batches:
+    for probe in probes:
+        if probe["id"] not in found:
+            entries.append(kept[probe["id"]])
+            continue
+        if not found[probe["id"]]:
             raise ValueError(f"probe {probe['id']} has no phonemes")
-        entries.append({"id": probe["id"], "text": probe["text"],
-                        "batches": [{"phonemes": b["phonemes"], "ids": b["ids"]} for b in batches]})
-    text = json.dumps({"aula": aula_text.PIN, "probes": entries}, ensure_ascii=False, indent=1)
+        own = {} if saved["aula"] == pin else {"aula": pin}
+        entries.append({"id": probe["id"], **own, "text": probe["text"],
+                        "batches": [{"phonemes": b["phonemes"], "ids": b["ids"]} for b in found[probe["id"]]]})
+    text = json.dumps({"aula": saved["aula"], "probes": entries}, ensure_ascii=False, indent=1)
     # One line for each list of ids.
     text = re.sub(r"\[\s*(\d+(?:,\s*\d+)*)\s*\]", lambda m: "[" + ", ".join(re.findall(r"\d+", m.group(1))) + "]", text)
     (Path(listen) / "probe-tokens.json").write_text(text + "\n", encoding="utf-8")
@@ -138,18 +158,21 @@ def step_label(step):
     return f"{step // 1000}k" if step % 1000 == 0 else str(step)
 
 
-def page(manifest, probes, losses=""):
+def page(manifest, probes, losses="", pitch=None):
     """One block for each probe: a table with a column for each step and a row
     for each run (the same step is in the same column), and a last row for Kokoro.
     Each cell is a link to its audio file. The page has no <audio> element: the
     small script (SCRIPT) plays the cells with one shared player, so the browser gets
     and decodes only the file that you play. Without the script, a link opens the file."""
     e = html.escape
+    pitch = pitch or {}
     steps = sorted({s["step"] for run in manifest["runs"] for s in run["steps"]})
     head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
     blocks = []
     for number, probe in enumerate(probes, 1):
         sentence = probe["id"]
+        if re.fullmatch(r"p\d+", sentence):
+            number = int(sentence[1:])  # p0 is probe 0, the pitch stress test
         source = f' &middot; aula cue <code>{e(probe["source"])}</code>' if probe.get("source") else ""
         rows = []
         for run in manifest["runs"]:
@@ -167,7 +190,7 @@ def page(manifest, probes, losses=""):
 <tr>{head}</tr>
 {chr(10).join(rows)}
 </table>
-</section>""")
+{pitch.get(sentence, "")}</section>""")
     runs = "".join(f"<li>{e(run['label'])}</li>" for run in manifest["runs"])
     return f"""<!DOCTYPE html>
 <html lang=en><head><meta charset=utf-8><title>aula-voice: listen</title>
@@ -193,6 +216,12 @@ section.playing h2 {{ color: #a50; }}
 .charts {{ display: flex; flex-wrap: wrap; gap: 8px; }}
 figure {{ margin: 0; width: 330px; }}
 figcaption {{ font-size: 12px; color: #333; }}
+.pitch {{ margin-top: 6px; }}
+.pitch p {{ font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }}
+.pitch table td {{ min-width: 30px; }}
+.legend {{ font-size: 11px; color: #333; }}
+.legend span {{ margin-right: 10px; white-space: nowrap; }}
+.legend i {{ display: inline-block; width: 14px; height: 2px; vertical-align: 3px; margin-right: 3px; }}
 </style></head><body>
 <h1>aula-voice: listen to the training runs</h1>
 <p><a href="https://github.com/lucasavila00/aula-voice">aula-voice</a> trains a small text-to-speech model for
@@ -430,6 +459,164 @@ def charts(metrics):
             + "\n".join(parts) + "\n</div>")
 
 
+# The pitch stress test (probe p0, docs/model.md). scripts/listen_step.py writes listen/pitch/.
+STRESS = "p0"
+# One fixed color for each run (the same run keeps its color when runs are added); Kokoro is black.
+COLORS = {"run1": "#257de0", "run2": "#f47230", "run3": "#00b894", "run4": "#f2a600", "run5": "#ee7fac",
+          "run6": "#008a17", "run7": "#6a4ce2", "run8": "#ec4647"}
+KOKORO_COLOR = "#191919"
+# The y range of the curve charts, in cents above 200 Hz (118 to 283 Hz). Kokoro's curve falls fast at the
+# end of a voiced stretch; the chart clips those frames so that the speech range is large.
+CURVE_RANGE = (-900, 600)
+
+
+def read_pitch(listen=LISTEN):
+    """(Kokoro's reference or None, {run: [rows in step order]}) from listen/pitch/."""
+    folder = Path(listen) / "pitch"
+    path = folder / "kokoro.json"
+    reference = json.loads(path.read_text()) if path.is_file() else None
+    rows = {}
+    for run in RUNS:
+        found = jsonl(folder / f"{run}.jsonl") if (folder / f"{run}.jsonl").is_file() else []
+        if found:
+            rows[run] = sorted(found, key=lambda row: row["step"])
+    return reference, rows
+
+
+def pitch_table(reference, rows):
+    """The numbers as a Markdown table: one line for each run and step."""
+    lines = ["| run | step | error (cents) | glide | frames |", "|---|---|---|---|---|"]
+    if reference:
+        lines.append(f"| Kokoro | | {reference['error_cents']:.1f} | {reference['glide']:.2f} | {reference['frames']} |")
+    for run, found in rows.items():
+        for row in found:
+            lines.append(f"| {run} | {step_label(row['step'])} | {row['error_cents']:.1f} | {row['glide']:.2f} "
+                         f"| {row['frames']} |")
+    return "\n".join(lines)
+
+
+def line_chart(title, series, width=330, height=170, reference=None, x_label="step", x_format=None, y_format="{:.3g}",
+               y_range=None):
+    """A small line chart as inline SVG with more than one line. series: [(label, color, [(x, y or None)])];
+    a None value breaks the line. reference: (label, y), a dashed black line. Each point of a line of
+    few points has a dot with its value in a tooltip. y_range: (low, high), values outside are clipped."""
+    if y_range:
+        series = [(label, color, [(x, None if y is None else min(max(y, y_range[0]), y_range[1])) for x, y in points])
+                  for label, color, points in series]
+    left, right, top, bottom = 52, 10, 22, 30
+    w, h = width - left - right, height - top - bottom
+    xs = [x for _, _, points in series for x, _ in points]
+    ys = [y for _, _, points in series for _, y in points if y is not None] + ([reference[1]] if reference else [])
+    if not xs or not ys:
+        return ""
+    x0, x1 = min(xs), max(xs)
+    x1 = x1 if x1 > x0 else x0 + 1
+    y0, y1 = min(ys), max(ys)
+    pad = (y1 - y0) * 0.08 or 1
+    y0, y1 = y0 - pad, y1 + pad
+    x_format = x_format or (lambda x: f"{x / 1000:.0f}k")
+
+    def x(value):
+        return left + (value - x0) / (x1 - x0) * w
+
+    def y(value):
+        return top + (1 - (value - y0) / (y1 - y0)) * h
+
+    e = html.escape
+    parts = [f'<text x={left} y=13 font-size=12 font-weight=bold>{e(title)}</text>']
+    for value in (y0 + pad, (y0 + y1) / 2, y1 - pad):
+        parts.append(f'<text x={left - 4} y={y(value) + 4:.1f} text-anchor=end fill="#666">{y_format.format(value)}</text>'
+                     f'<line x1={left} x2={left + w} y1={y(value):.1f} y2={y(value):.1f} stroke="#eee"/>')
+    for value in (x0, (x0 + x1) / 2, x1):
+        parts.append(f'<text x={x(value):.1f} y={top + h + 14} text-anchor=middle fill="#666">{x_format(value)}</text>')
+    parts.append(f'<rect x={left} y={top} width={w} height={h} fill=none stroke="#bbb"/>')
+    if reference:
+        parts.append(f'<line x1={left} x2={left + w} y1={y(reference[1]):.1f} y2={y(reference[1]):.1f} '
+                     f'stroke="{KOKORO_COLOR}" stroke-dasharray="4,3"><title>{e(reference[0])}</title></line>')
+    for label, color, points in series:
+        runs, current = [], []
+        for px, py in points:
+            if py is None:
+                if current:
+                    runs.append(current)
+                current = []
+            else:
+                current.append(f"{x(px):.1f},{y(py):.1f}")
+        if current:
+            runs.append(current)
+        for line in runs:
+            parts.append(f'<polyline points="{" ".join(line)}" fill=none stroke="{color}" stroke-width=1.5>'
+                         f'<title>{e(label)}</title></polyline>')
+        if len(points) <= 40:
+            for px, py in points:
+                if py is not None:
+                    parts.append(f'<circle cx={x(px):.1f} cy={y(py):.1f} r=2.5 fill="{color}" stroke=white>'
+                                 f'<title>{e(label)}, {x_format(px)}: {y_format.format(py)}</title></circle>')
+    parts.append(f'<text x={left + w / 2} y={height - 3} text-anchor=middle fill="#666">{e(x_label)}</text>')
+    return (f'<svg width={width} height={height} viewBox="0 0 {width} {height}" font-size=10 font-family=sans-serif '
+            f'role=img aria-label="{e(title)}">{"".join(parts)}</svg>')
+
+
+def legend(entries):
+    """[(label, color, dashed)] -> one line of keys."""
+    e = html.escape
+    keys = []
+    for label, color, dashed in entries:
+        line = f"border-top: 2px dashed {color}; height: 0" if dashed else f"background: {color}"
+        keys.append(f'<span><i style="{line}"></i>{e(label)}</span>')
+    return f'<div class=legend>{"".join(keys)}</div>'
+
+
+def pitch_section(reference, rows):
+    """The numbers of the stress test, under probe 0: the two measures against the step, the pitch curves
+    of the newest step of each run against Kokoro's, and a table."""
+    e = html.escape
+    short = {run: RUNS[run].split(" (")[0] for run in rows}
+    keys = [(short[run], COLORS.get(run, "#666"), False) for run in rows] + [("Kokoro", KOKORO_COLOR, True)]
+    error = line_chart("pitch error (cents, lower is better)",
+                       [(short[r], COLORS.get(r, "#666"), [(row["step"], row["error_cents"]) for row in found])
+                        for r, found in rows.items()], y_format="{:.0f}")
+    glide = line_chart("glide (Kokoro = 1; lower is flatter)",
+                       [(short[r], COLORS.get(r, "#666"), [(row["step"], row["glide"]) for row in found])
+                        for r, found in rows.items()], reference=("Kokoro", reference["glide"]), y_format="{:.2f}")
+    curves = []
+    kokoro = [value for batch in reference["curve"] for value in batch]
+    for run, found in rows.items():
+        newest = found[-1]
+        ours = [value for batch in newest["curve"] for value in batch]
+        title = f"{short[run]} at {step_label(newest['step'])} against Kokoro: pitch (cents above 200 Hz) on each frame"
+        curves.append(line_chart(title, [("Kokoro", KOKORO_COLOR, list(enumerate(kokoro))),
+                                         (f"{short[run]} {step_label(newest['step'])}", COLORS.get(run, "#666"),
+                                          list(enumerate(ours)))],
+                                 width=1100, height=190, x_label="frame (12.5 ms)", x_format=lambda v: f"{v:.0f}",
+                                 y_format="{:.0f}", y_range=CURVE_RANGE))
+    steps = sorted({row["step"] for found in rows.values() for row in found})
+    head = "<th></th>" + "".join(f"<th>{step_label(step)}</th>" for step in steps)
+    lines = []
+    for run, found in rows.items():
+        by_step = {row["step"]: row for row in found}
+        for key, name, fmt in (("error_cents", "error", "{:.0f}"), ("glide", "glide", "{:.2f}")):
+            cells = "".join(f"<td>{fmt.format(by_step[s][key])}</td>" if s in by_step else "<td></td>" for s in steps)
+            lines.append(f'<tr><th class=run title="{e(RUNS[run])}">{e(short[run])} {name}</th>{cells}</tr>')
+    return f"""<div class=pitch>
+<p><b>The numbers of the stress test.</b> Each run speaks probe 0 on Kokoro's own durations; its pitch curve is
+compared with Kokoro's F0 curve, frame by frame. <b>Error</b>: the mean difference in cents on the frames that both
+call voiced (100 cents = one semitone). <b>Glide</b>: how much the pitch moves inside each sound, as a share of
+Kokoro's movement. Kokoro is 1. Lower is flatter: a level held in each sound and a jump to the next, the
+"auto-tune" sound. See "The pitch stress test" in docs/model.md.</p>
+{legend(keys)}
+<div class=charts>{error}{glide}</div>
+{"".join(curves)}
+<table>
+<tr>{head}</tr>
+<tr><th class=run>Kokoro</th><td colspan={max(len(steps), 1)}>error {reference['error_cents']:.0f}, glide {reference['glide']:.2f}
+(the reference)</td></tr>
+{chr(10).join(lines)}
+</table>
+</div>
+"""
+
+
 def rclone(*args):
     subprocess.run(["rclone", *args], check=True)
 
@@ -624,13 +811,16 @@ def write_site(site, listen=LISTEN):
     if (listen / "audio").is_dir():
         shutil.copytree(listen / "audio", site / "audio", dirs_exist_ok=True)
     (site / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    (site / "index.html").write_text(page(manifest, probes, charts(metrics)))
+    reference, rows = read_pitch(listen)
+    stress = {STRESS: pitch_section(reference, rows)} if reference else {}
+    (site / "index.html").write_text(page(manifest, probes, charts(metrics), stress))
     return manifest
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["pull", "site", "build", "tokens"])
+    parser.add_argument("command", choices=["pull", "site", "build", "tokens", "pitch"])
+    parser.add_argument("--all", action="store_true", help="tokens: new ids for all probes, not only the new ones")
     parser.add_argument("--root", type=Path, default=Path.cwd(),
                         help="the aula-voice checkout with data/ (Kokoro, aula, tiny-voca) and runs/")
     parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
@@ -639,8 +829,13 @@ def main(argv=None):
     root = args.root.resolve()
     site = (args.site or root / "runs/listen/site").resolve()
     if args.command == "tokens":
-        make_probe_tokens(args.listen, load_probes(args.listen))
-        print(f"Wrote {args.listen / 'probe-tokens.json'}: make all steps of the page again", file=sys.stderr)
+        make_probe_tokens(args.listen, load_probes(args.listen), everything=args.all)
+        print(f"Wrote {args.listen / 'probe-tokens.json'}" + (": make all steps of the page again" if args.all else ""),
+              file=sys.stderr)
+        return
+    if args.command == "pitch":
+        reference, rows = read_pitch(args.listen)
+        print(pitch_table(reference, rows))
         return
     if args.command in ("pull", "build"):
         os.nice(19)
