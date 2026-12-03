@@ -1,5 +1,5 @@
-// The math of the play page (aula_voice.play): spectrogram (STFT), pitch (YIN) and level (RMS).
-// Plain JavaScript with no dependencies. The page inlines this file; tests/test_play_dsp.py runs it in Node.
+// The math of the player panel (web/panel.js): spectrogram (STFT), pitch (YIN) and level (RMS).
+// Plain JavaScript with no dependencies. The pages inline this file; tests/test_play_dsp.py runs it in Node.
 const DSP = (() => {
   const FMIN = 30, FMAX = 12000;        // the frequency axis of the spectrogram (log scale)
   const DB_MIN = -100, DB_MAX = -20;    // the color range of the spectrogram, in dB re full scale
