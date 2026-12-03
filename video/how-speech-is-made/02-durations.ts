@@ -66,7 +66,7 @@ export default defineChapter({
     const secondTicks = drop(m.VGroup(tick(80), tick(160)));
     const secondLabels = drop(m.VGroup(text("1 s", [x(80), RULER_Y + 0.33]), text("2 s", [x(160), RULER_Y + 0.33])));
 
-    const VOWEL_LABEL = "vowel of fresh";
+    const VOWEL_LABEL = "ɛ";
     const SMALL_A = 13;
     const SMALL_B = 19;
     const CELL = 0.7;
@@ -176,7 +176,7 @@ export default defineChapter({
         s.play(m.FadeIn(secondTicks), m.FadeIn(secondLabels));
       }),
       say`The model repeats the state of each token for that many frames.`,
-      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, with thin lines from their origin in the strip, labelled ð and vowel of fresh``30%`((s) => {
+      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, with thin lines from their origin in the strip, labelled with their symbols ð and ɛ, real IPA text that may show as empty boxes in previews until the aula fix of #551 is built into the project``30%`((s) => {
         s.play(
           ...lifted.map((item) => m.TransformFromCopy(item.small, item.big)),
           ...lifted.map((item) => m.FadeIn(item.guides)),
@@ -294,7 +294,7 @@ export default defineChapter({
         ],
       }),
       say`The model predicts each length. Change the lengths, and the same token lands at another frame.`,
-      show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the label vowel of fresh beside the lines``40%`((s) => {
+      show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the symbol ɛ, real IPA text, beside the lines``40%`((s) => {
         s.play(
           m.FadeOut(longBrackets, longNumbers, wave1, wave2),
           ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1].map((item) => item.animate.shift([0, FINAL_SHIFT])),
