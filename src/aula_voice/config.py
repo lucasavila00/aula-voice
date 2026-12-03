@@ -52,6 +52,11 @@ class Config:
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
     # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
     voiced_vowels: bool = True
+    # The duration labels: "kokoro" (Kokoro's own durations, one token late against the audio: the
+    # window of token i holds the sound of token i + 1, issue #70), or "own-sound" (corrected so that
+    # each window holds its own token's sound, issue #81; aula_voice.data.durfix). The model learns
+    # the durations of its set, so this says how to read the durations that it gives.
+    duration_labels: str = "kokoro"
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -64,6 +69,8 @@ class Config:
             raise ValueError("channels must be divisible by heads with an even head width")
         if self.head not in HEADS:
             raise ValueError(f"head must be one of {HEADS}")
+        if self.duration_labels not in DURATION_LABELS:
+            raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head == "source-filter":
             for hop in (self.synth_hop, self.noise_hop):
                 if self.hop % hop:
@@ -83,13 +90,15 @@ class Config:
         """The settings. With the default head, the head choice and the settings of the other heads are not
         written, so the dict (and the checkpoints and config.json) stay as they were before the choice.
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
-        it is off."""
+        it is off, and `duration_labels` only when it is not "kokoro"."""
         value = asdict(self)
         keep = {"convnext": (), "source-filter": SOURCE_FILTER_FIELDS, "harmonic": HARMONIC_FIELDS}[self.head]
         for name in {*SOURCE_FILTER_FIELDS, *HARMONIC_FIELDS} - set(keep):
             del value[name]
         if self.voiced_vowels:
             del value["voiced_vowels"]
+        if self.duration_labels == "kokoro":
+            del value["duration_labels"]
         return value
 
     @classmethod
@@ -98,5 +107,6 @@ class Config:
 
 
 HEADS = ("convnext", "source-filter", "harmonic")
+DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
 HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias")

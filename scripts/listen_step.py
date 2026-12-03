@@ -167,6 +167,17 @@ def student_curve(model, ids, durations):
     return [float(h) if v else None for h, v in zip(hz.tolist(), on.tolist())]
 
 
+def given_durations(config, ids, durations):
+    """Kokoro's durations for a student. A student that learned corrected durations (issue #81,
+    Config.duration_labels "own-sound") gets them corrected in the same way, so that each token window
+    holds its own sound. The frames, and so the frames of Kokoro's F0 curve, stay the same."""
+    if getattr(config, "duration_labels", "kokoro") == "kokoro":
+        return list(durations)
+    from aula_voice.data.durfix import correct
+
+    return correct([0, *ids, 0], durations).tolist()
+
+
 def load_tokens(listen):
     """(probes, {probe id: batches}) from listen/probes.json and listen/probe-tokens.json. Read here, not
     with aula_voice.listen, so that the code of an older branch can run this script."""
@@ -257,7 +268,8 @@ def step(args):
         for probe in missing:
             listen.write_flac(out / f"{probe['id']}.flac", listen.join_batches(tokens[probe["id"]], speak),
                               Config().sample_rate)
-        curves = [student_curve(model, batch["ids"], ref["durations"]) for batch, ref in zip(tokens[STRESS], reference)]
+        curves = [student_curve(model, batch["ids"], given_durations(model.config, batch["ids"], ref["durations"]))
+                  for batch, ref in zip(tokens[STRESS], reference)]
         rows[step_number] = {"step": step_number, **pitch_stress(reference, curves),
                              "curve": [curve_cents(c) for c in curves]}
         write_rows(rows_path, rows)

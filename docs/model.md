@@ -37,6 +37,24 @@ Run 4 ([issue #63](https://github.com/lucasavila00/aula-voice/issues/63)) learns
 
 Run 5 ([issue #69](https://github.com/lucasavila00/aula-voice/issues/69)) keeps Kokoro's pitch, but its voicing comes from the phonemes (`src/aula_voice/data/phonevoice.py`). Kokoro's duration windows are one token late: the window of token i holds the sound of token i + 1 ([issue #70](https://github.com/lucasavila00/aula-voice/issues/70)). A frame is voiced when the sound in its window is a voiced phoneme (a pause takes the nearest sound, a stress mark the next one, a length mark the one before), its log RMS energy is at least -5.5, and Kokoro's F0 is above 10 Hz. Unvoiced consonants are then unvoiced, and vowels stay voiced. Make the set from a Kokoro-F0 set with `python -m aula_voice.data phonevoice`, and train on it with `--pitch-labels kokoro`, as run 4.
 
+## The duration labels
+
+Kokoro's durations are one token late against its audio: the window of token i holds the sound of token i + 1 ([issue #70](https://github.com/lucasavila00/aula-voice/issues/70)). Runs 0 to 5 learned them as they are. So the student's durations were late too: each word started and ended about 45 ms late, and the window of the last phoneme of each call held the pause after it (about 0.7 s, [aula#531](https://github.com/lucasavila00/aula/issues/531)). aula corrected the word times with a one-token shift ([aula#530](https://github.com/lucasavila00/aula/pull/530)).
+
+The set `full-012-kokoro-f0-phonevoice-durfix` ([issue #81](https://github.com/lucasavila00/aula-voice/issues/81)) has corrected durations (`src/aula_voice/data/durfix.py`). Only the durations change; the audio, the ids, the pitch and the voicing are the same bytes, and the sum of the durations is the same. For the padded ids `[pad, t1, ..., tn, pad]`:
+
+- The start pad gets Kokoro's start pad less 4 frames, and t1 gets those 4 frames: the first sound starts a median of 3.5 frames before Kokoro's start pad ends.
+- Each token tk (k from 2 to n) gets the window of the token before it. A mark or a space inside a clip thus gets the window that holds its pause.
+- The tokens after the last token with a sound (the final mark) keep 4 frames: the decay of the last sound. The end pad gets the rest of the pause. With no final mark, the last phoneme keeps the 4 frames. Every token keeps at least 1 frame.
+
+The two constants come from the MMS_FA forced aligner and the sound edges on the 200 clips of issue #70 (`scripts/durfix_check.py labels --sweep`). With the new labels and no shift, the word errors against the aligner have medians of -2 ms (start) and +6 ms (end); the first word's start is -6 ms, and the last word's end is +6 ms. The end of the last real token (where aula cuts the audio) is a median of 8 ms before the end of the sound (the last frame no more than 40 dB below the loudest frame), with 90% of the clips within 48 ms. With Kokoro's durations, that cut is 688 ms after the end of the sound.
+
+The voicing of run 5 (`phonevoice.py`) reads Kokoro's windows one token late (offset 1). On the corrected windows, offset 0 gives the same labels on all 7,239,816 frames of the set. So the new set keeps the voicing bytes, and its manifest says offset 0.
+
+`Config.duration_labels` is "own-sound" for a model trained on such a set (`train.py` reads it from the set, and `Clips` refuses a set of the other kind). It is in the model's `config.json`. A tool that gives the student Kokoro's durations (the pitch stress test, `scripts/listen_step.py`) corrects them first. Make the set with `python -m aula_voice.data durfix`.
+
+The smoke run (run 5's recipe on the new set, 10,000 steps on the RTX 2070, issue #81) learned these durations. With its own durations, its own audio and no shift, the word errors have medians of -2 ms (start) and +5 ms (end), the first word -8 ms and the last word +2 ms, and its last real token ends a median of 15 ms before the end of its sound. A control run on the old set (the same seed and settings) has the same mel and STFT within 2.2% from 2k to 8k steps.
+
 ## Expected quality
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.
