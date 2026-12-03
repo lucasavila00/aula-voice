@@ -43,6 +43,8 @@ The voicing of run 5 (`phonevoice.py`) reads Kokoro's windows one token late (of
 
 `Config.duration_labels` is "own-sound" for a model trained on such a set (`train.py` reads it from the set, and `Clips` refuses a set of the other kind). It is in the model's `config.json`. A tool that gives the student Kokoro's durations (the pitch stress test, `scripts/listen_step.py`) corrects them first. Make the set with `python -m aula_voice.data durfix`.
 
+The smoke run (run 5's recipe on the new set, 10,000 steps on the RTX 2070, issue #81) learned these durations. With its own durations, its own audio and no shift, the word errors have medians of -2 ms (start) and +5 ms (end), the first word -8 ms and the last word +2 ms, and its last real token ends a median of 15 ms before the end of its sound. A control run on the old set (the same seed and settings) has the same mel and STFT within 2.2% from 2k to 8k steps.
+
 ## Expected quality
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.
