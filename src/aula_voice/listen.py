@@ -12,7 +12,8 @@ audio in git: the checkpoints on Drive will be deleted):
     listen/probe-tokens.json                      the token ids of each probe, fixed (see below)
     listen/audio/<run>/step-XXXXXXXX/<probe>.flac  one folder for each run of RUNS
     listen/audio/kokoro/<probe>.flac
-    listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
+    listen/metrics/<run>.jsonl                    the training-log series only, in bins of 500 steps
+    listen/shared/<run>.jsonl                     the validation numbers on one shared set (scripts/shared_eval.py)
 
     uv run --frozen python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
     uv run --frozen python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
@@ -47,6 +48,10 @@ kokoro.json (Kokoro's durations and F0 curve) and <run>.jsonl (one row for each 
 scripts/listen_step.py speaks local checkpoints and writes these rows; `pitch` prints them.
 
     uv run --frozen python -m aula_voice.listen pitch
+
+The validation charts use listen/shared/: every run scored on the same validation clips, against
+Kokoro's F0 and the phoneme voicing (scripts/shared_eval.py). The validation numbers in each run's own
+training log came from its own set and its own pitch labels, so the page does not draw them.
 """
 
 import argparse
@@ -217,6 +222,7 @@ section.playing h2 {{ color: #a50; }}
 figure {{ margin: 0; width: 330px; }}
 figcaption {{ font-size: 12px; color: #333; }}
 .pitch {{ margin-top: 6px; }}
+.shared p {{ font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }}
 .pitch p {{ font-size: 12px; color: #333; margin: 2px 0; max-width: 1000px; }}
 .pitch table td {{ min-width: 30px; }}
 .legend {{ font-size: 11px; color: #333; }}
@@ -438,12 +444,13 @@ def chart(title, points, width=330, height=170):
 
 
 def charts(metrics):
-    """{run: series from read_metrics} -> one HTML section with the charts of each run."""
+    """{run: series from read_metrics} -> one HTML section with the training-log charts of each run. The
+    validation series of the logs are not drawn: each run has its own set (see shared_section)."""
     parts = []
     for run, series in metrics.items():
         figures = []
         for key, title, train in SERIES:
-            if key not in series:
+            if key not in series or not train:
                 continue
             points = smooth(series[key]) if train else series[key]
             caption = f"{key}: {trend(points)}. Last step {series[key][-1][0]:,}."
@@ -452,8 +459,9 @@ def charts(metrics):
             parts.append(f"<h3>{html.escape(RUNS.get(run, run))}</h3>\n<div class=charts>{''.join(figures)}</div>")
     if not parts:
         return ""
-    return ("<div class=losses>\n<h2>Losses</h2>\n<p>x: training step. y: the loss value (no unit). "
-            "Train series are averaged over bins of steps; validation series are as measured. "
+    return ("<div class=losses>\n<h2>Training losses (from each run's training log)</h2>\n<p>Training data, not "
+            "validation: each run's own batches, so the runs cannot be compared with these charts. "
+            "x: training step. y: the loss value (no unit), averaged over bins of steps. "
             f"The dashed red line is step {GAN_START:,}, where the adversarial (GAN) phase starts. "
             "The text under each chart compares the last 10 % of the steps with the 10 % before.</p>\n"
             + "\n".join(parts) + "\n</div>")
@@ -613,6 +621,56 @@ Kokoro's movement. Kokoro is 1. Lower is flatter: a level held in each sound and
 (the reference)</td></tr>
 {chr(10).join(lines)}
 </table>
+</div>
+"""
+
+
+# The validation charts: every run on one shared set (scripts/shared_eval.py writes listen/shared/).
+# (key, title, y format, reference line or None)
+SHARED_SERIES = [
+    ("predicted_mel", "mel L1 (lower is better)", "{:.3f}", None),
+    ("free_mel", "mel L1, own prosody in the head too", "{:.3f}", None),
+    ("predicted_stft", "multi-resolution STFT (lower is better)", "{:.3f}", None),
+    ("free_stft", "STFT, own prosody in the head too", "{:.3f}", None),
+    ("length_ratio", "length: predicted / Kokoro's frames", "{:.3f}", ("Kokoro", 1.0)),
+    ("pitch_error_cents", "pitch error against Kokoro's F0 (cents)", "{:.0f}", None),
+    ("voicing_accuracy", "voicing against the phonemes (share of frames)", "{:.3f}", None),
+    ("glide", "glide (Kokoro = 1; lower is flatter)", "{:.2f}", ("Kokoro", 1.0)),
+]
+
+
+def read_shared(listen=LISTEN):
+    """{run: [rows in step order]} from listen/shared/."""
+    folder = Path(listen) / "shared"
+    rows = {}
+    for run in RUNS:
+        path = folder / f"{run}.jsonl"
+        found = jsonl(path) if path.is_file() else []
+        if found:
+            rows[run] = sorted(found, key=lambda row: row["step"])
+    return rows
+
+
+def shared_section(rows):
+    """The validation charts: one chart for each number, one line for each run against the step."""
+    if not rows:
+        return ""
+    short = {run: RUNS[run].split(" (")[0] for run in rows}
+    clips = sorted({row["clips"] for found in rows.values() for row in found})
+    figures = []
+    for key, title, y_format, reference in SHARED_SERIES:
+        series = [(short[r], COLORS.get(r, "#666"), [(row["step"], row[key]) for row in found if key in row])
+                  for r, found in rows.items()]
+        figures.append(line_chart(title, series, reference=reference, y_format=y_format))
+    keys = [(short[run], COLORS.get(run, "#666"), False) for run in rows] + [("Kokoro", KOKORO_COLOR, True)]
+    return f"""<div class=shared>
+<h2>Validation on one shared set</h2>
+<p>Every run is scored on the same {", ".join(map(str, clips))} validation clips, with Kokoro's own F0 curve and the
+voicing from the phonemes as the reference (<code>scripts/shared_eval.py</code>). On Kokoro's durations; the head
+gets the labels of the run's own set, except in the "own prosody" charts. Glide is defined in "The pitch stress
+test" in docs/model.md.</p>
+{legend(keys)}
+<div class=charts>{"".join(figures)}</div>
 </div>
 """
 
@@ -813,7 +871,8 @@ def write_site(site, listen=LISTEN):
     (site / "manifest.json").write_text(json.dumps(manifest, indent=1))
     reference, rows = read_pitch(listen)
     stress = {STRESS: pitch_section(reference, rows)} if reference else {}
-    (site / "index.html").write_text(page(manifest, probes, charts(metrics), stress))
+    (site / "index.html").write_text(page(manifest, probes, shared_section(read_shared(listen)) + charts(metrics),
+                                          stress))
     return manifest
 
 

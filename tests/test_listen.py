@@ -152,9 +152,53 @@ def test_write_site_draws_the_losses_of_each_run(tmp_path):
     listen.write_site(site, folder)
 
     index = (site / "index.html").read_text()
-    assert "<h2>Losses</h2>" in index
+    assert "<h2>Training losses (from each run's training log)</h2>" in index
     assert index.count("<svg") == 1
     assert "loss: falling" in index
+
+
+def test_write_site_draws_no_validation_series_of_the_training_logs(tmp_path):
+    folder = listen_dir(tmp_path)
+    (folder / "metrics").mkdir()
+    lines = [json.dumps({"step": s, "loss": 10.0 / s, "validation_predicted_mel": 1.0 / s}) for s in range(10, 300, 10)]
+    (folder / "metrics/run1.jsonl").write_text("\n".join(lines) + "\n")
+
+    listen.write_site(tmp_path / "site", folder)
+
+    index = (tmp_path / "site/index.html").read_text()
+    assert index.count("<svg") == 1
+    assert "validation: mel" not in index
+
+
+SHARED_ROW = {"clips": 419, "teacher_mel": 0.25, "predicted_mel": 0.26, "free_mel": 0.31, "teacher_stft": 0.93,
+              "predicted_stft": 0.94, "free_stft": 1.08, "length_ratio": 0.98, "pitch_error_cents": 80.0,
+              "voicing_accuracy": 0.84, "voicing_accuracy_raw": 0.84, "glide": 0.57, "glide_f0": 0.43}
+
+
+def test_write_site_draws_the_shared_validation_set_with_one_line_for_each_run(tmp_path):
+    folder = listen_dir(tmp_path)
+    (folder / "shared").mkdir()
+    for run, steps in (("run1", (10000, 20000)), ("run5", (10000,))):
+        (folder / f"shared/{run}.jsonl").write_text("".join(json.dumps({**SHARED_ROW, "step": s}) + "\n" for s in steps))
+
+    listen.write_site(tmp_path / "site", folder)
+
+    index = (tmp_path / "site/index.html").read_text()
+    assert "<h2>Validation on one shared set</h2>" in index
+    assert "the same 419 validation clips" in index
+    assert index.count("<svg") == len(listen.SHARED_SERIES)
+    assert index.count("<title>run 1</title>") == len(listen.SHARED_SERIES)
+    assert index.count("<title>run 5</title>") == len(listen.SHARED_SERIES)
+    assert "glide (Kokoro = 1" in index and "pitch error against Kokoro" in index
+
+
+def test_the_shared_rows_of_the_repository_use_one_set():
+    rows = listen.read_shared()
+    assert {"run1", "run2", "run3", "run4", "run5"} <= set(rows)
+    assert len({(row["clips"], row["shared_set"]) for found in rows.values() for row in found}) == 1
+    for found in rows.values():
+        for row in found:
+            assert {key for key, _, _, _ in listen.SHARED_SERIES} <= set(row)
 
 
 def test_the_probe_token_ids_of_the_repository_cover_each_probe():
