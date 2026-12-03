@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@beff/aula": "0.4.2",
+    "@beff/aula": "link:/home/lucas/fluff/aula-worktrees/ipa-glyphs-bdbb/packages/aula",
     "@beff/aula-cli": "0.4.2",
-    "@beff/aula-method": "0.4.2"
+    "@beff/aula-method": "link:/home/lucas/fluff/aula-worktrees/ipa-glyphs-bdbb/packages/aula-method"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
