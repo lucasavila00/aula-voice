@@ -12,6 +12,7 @@ export const lexicon: Lexicon = {
   Fourier: { say: "four ee ay" },
   fp32: { say: "F P thirty-two" },
   fp16: { say: "F P sixteen" },
+  mel: { say: "mell" },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
