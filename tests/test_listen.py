@@ -150,3 +150,59 @@ def test_write_site_draws_the_losses_of_each_run(tmp_path):
     assert "<h2>Losses</h2>" in index
     assert index.count("<svg") == 1
     assert "loss: falling" in index
+
+
+def test_the_probe_token_ids_of_the_repository_cover_each_probe():
+    probes = listen.load_probes()
+    tokens = listen.load_probe_tokens(listen.LISTEN, probes)
+    assert list(tokens) == [p["id"] for p in probes]
+    for batches in tokens.values():
+        assert batches and all(b["phonemes"] and b["ids"] for b in batches)
+
+
+def test_the_aula_pin_does_not_change_the_probe_token_ids(monkeypatch, tmp_path):
+    from aula_voice import aula_text
+
+    probes = listen.load_probes()
+    before = listen.load_probe_tokens(listen.LISTEN, probes)
+
+    def no_aula(texts):
+        raise AssertionError("the page must not ask aula for token ids")
+
+    monkeypatch.setattr(aula_text, "PIN", "another-pin")
+    monkeypatch.setattr(aula_text, "token_batches", no_aula)
+    assert listen.load_probe_tokens(listen.LISTEN, probes) == before
+
+    # pull: the Kokoro audio is there and Drive has no milestones, so nothing asks aula.
+    audio = tmp_path / "audio"
+    for probe in probes:
+        touch(audio / "kokoro" / f"{probe['id']}.flac")
+    monkeypatch.setattr(listen, "drive_steps", lambda *args: {})
+    listen.render_kokoro_and_run1(audio, tmp_path / "cache", tmp_path, probes, before)
+
+
+def test_a_probe_text_without_token_ids_is_an_error(tmp_path):
+    folder = listen_dir(tmp_path)
+    tokens = {"aula": "x", "probes": [{"id": "a", "text": "Hello <world>?", "batches": [{"phonemes": "h", "ids": [1]}]},
+                                      {"id": "b", "text": "Another text.", "batches": [{"phonemes": "t", "ids": [2]}]}]}
+    (folder / "probe-tokens.json").write_text(json.dumps(tokens))
+    try:
+        listen.load_probe_tokens(folder, PROBES)
+    except ValueError as error:
+        assert "probe b" in str(error)
+    else:
+        raise AssertionError("expected a ValueError")
+
+
+def test_make_probe_tokens_writes_the_file_of_the_repository(monkeypatch, tmp_path):
+    from aula_voice import aula_text
+
+    committed = (listen.LISTEN / "probe-tokens.json").read_text(encoding="utf-8")
+    saved = json.loads(committed)
+    batches = {p["text"]: p["batches"] for p in saved["probes"]}
+    monkeypatch.setattr(aula_text, "PIN", saved["aula"])
+    monkeypatch.setattr(aula_text, "token_batches", lambda texts: [batches[t] for t in texts])
+    folder = tmp_path / "listen"
+    folder.mkdir()
+    listen.make_probe_tokens(folder, listen.load_probes())
+    assert (folder / "probe-tokens.json").read_text(encoding="utf-8") == committed

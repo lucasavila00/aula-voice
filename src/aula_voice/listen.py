@@ -7,6 +7,7 @@ cell is a plain <audio controls> player. Under them, charts of the losses.
 The inputs of the page are in git, in `listen/` (an exception to the rule of no
 audio in git: the checkpoints on Drive will be deleted):
     listen/probes.json                            the probe texts and why each one is there
+    listen/probe-tokens.json                      the token ids of each probe, fixed (see below)
     listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1, run2, run3
     listen/audio/kokoro/<probe>.flac
     listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
@@ -17,9 +18,8 @@ audio in git: the checkpoints on Drive will be deleted):
 
 `pull` adds what is new, on the CPU, under `nice`. A file that is there is not made
 again (to change a probe text, delete the audio of that probe).
-1. Gets the token ids of each probe from aula's own text code (`aula tokens`
-   of the pinned npm package, aula_voice.aula_text), and speaks each probe with
-   Kokoro bf_emma, as aula calls it.
+1. Reads the token ids of each probe from listen/probe-tokens.json, and speaks
+   each probe with Kokoro bf_emma, as aula calls it.
 2. For each run 1, run 2 and run 3 milestone (every 10k steps) on Google Drive: downloads it,
    speaks the probes from the same token ids (voice 0, speed 1), deletes it.
 3. For each run 0 checkpoint (every 10k steps) on Drive: the same, with
@@ -29,6 +29,14 @@ again (to change a probe text, delete the audio of that probe).
 `site` writes index.html and manifest.json, and copies the audio, into the site
 folder. `build` is `pull` then `site`. To see new checkpoints, run `build` again
 and reload the page.
+
+The token ids of the probes are fixed in listen/probe-tokens.json, so that each
+step gets the same input. A change of the aula pin does not change them. They
+were made by aula's own text code (`aula tokens`, aula_voice.aula_text) at the
+pin in the file. If the probe ids must change (`tokens` makes the file again from
+the current pin), make all steps of the page again in the same PR.
+
+    uv run --frozen python -m aula_voice.listen tokens --root /path/to/aula-voice   # needs aula
 """
 
 import argparse
@@ -63,6 +71,36 @@ BIN = 500  # the steps of one bin of a train series in listen/metrics
 
 def load_probes(listen=LISTEN):
     return json.loads((Path(listen) / "probes.json").read_text(encoding="utf-8"))
+
+
+def load_probe_tokens(listen, probes):
+    """The batches (phonemes and token ids, no pads) of each probe, from listen/probe-tokens.json.
+    Each probe of probes.json must be in it, with the same text."""
+    saved = json.loads((Path(listen) / "probe-tokens.json").read_text(encoding="utf-8"))
+    tokens = {p["id"]: p for p in saved["probes"]}
+    for probe in probes:
+        entry = tokens.get(probe["id"])
+        if entry is None or entry["text"] != probe["text"]:
+            raise ValueError(f"probe {probe['id']}: no token ids for its text in probe-tokens.json "
+                             "(run `tokens`, then make all steps of the page again)")
+    return {p["id"]: tokens[p["id"]]["batches"] for p in probes}
+
+
+def make_probe_tokens(listen, probes):
+    """Write listen/probe-tokens.json from aula's text code at the current pin."""
+    from . import aula_text
+
+    found = aula_text.token_batches([p["text"] for p in probes])
+    entries = []
+    for probe, batches in zip(probes, found):
+        if not batches:
+            raise ValueError(f"probe {probe['id']} has no phonemes")
+        entries.append({"id": probe["id"], "text": probe["text"],
+                        "batches": [{"phonemes": b["phonemes"], "ids": b["ids"]} for b in batches]})
+    text = json.dumps({"aula": aula_text.PIN, "probes": entries}, ensure_ascii=False, indent=1)
+    # One line for each list of ids.
+    text = re.sub(r"\[\s*(\d+(?:,\s*\d+)*)\s*\]", lambda m: "[" + ", ".join(re.findall(r"\d+", m.group(1))) + "]", text)
+    (Path(listen) / "probe-tokens.json").write_text(text + "\n", encoding="utf-8")
 
 
 def scan(audio, probes):
@@ -398,24 +436,25 @@ def student_from_checkpoint(state):
     return model.eval()
 
 
-def render_kokoro_and_run1(audio, cache, root, probes):
+def render_kokoro_and_run1(audio, cache, root, probes, tokens):
     """Kokoro once for each probe; run 1, run 2 and run 3 for each milestone on Drive that has no audio.
-    Both get the token ids of aula's text code, cached in cache/probe-tokens.json."""
+    All get the token ids of listen/probe-tokens.json (tokens: probe id -> batches)."""
     import torch
 
     from .config import Config
-    from .evaluate.systems import KokoroLabels
 
-    cues = [{"id": p["id"], "text": p["text"]} for p in probes]
-    labels = KokoroLabels(root / "data/kokoro", cache / "probe-tokens.json")
-    labels.prepare(cues)
     config = Config()
-    for cue in cues:
-        target = audio / "kokoro" / f"{cue['id']}.flac"
+    kokoro = None
+    for probe in probes:
+        target = audio / "kokoro" / f"{probe['id']}.flac"
         if not target.is_file():
-            write_flac(target, join_batches(labels.batches(cue), lambda ids: labels.kokoro()(ids, 1.0)[0]),
+            if kokoro is None:
+                from .data.kokoro import Kokoro
+
+                kokoro = Kokoro(root / "data/kokoro", "cpu")
+            write_flac(target, join_batches(tokens[probe["id"]], lambda ids: kokoro(ids, 1.0)[0]),
                        config.sample_rate)
-            print(f"kokoro: {cue['id']}", file=sys.stderr)
+            print(f"kokoro: {probe['id']}", file=sys.stderr)
     milestones = []
     for run, remote in STUDENT_RUNS.items():
         try:
@@ -437,9 +476,9 @@ def render_kokoro_and_run1(audio, cache, root, probes):
             wave, _, _ = model.synthesize(tokens, torch.tensor([tokens.shape[1]]), torch.tensor([0]), speed=1.0)
             return wave[0].float().numpy()
 
-        for cue in cues:
-            write_flac(out / f"{cue['id']}.flac", join_batches(labels.batches(cue), speak), config.sample_rate)
-        print(f"{run} step {step}: {len(cues)} probes", file=sys.stderr)
+        for probe in probes:
+            write_flac(out / f"{probe['id']}.flac", join_batches(tokens[probe["id"]], speak), config.sample_rate)
+        print(f"{run} step {step}: {len(probes)} probes", file=sys.stderr)
         checkpoint.unlink()
 
 
@@ -541,7 +580,7 @@ def write_site(site, listen=LISTEN):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["pull", "site", "build"])
+    parser.add_argument("command", choices=["pull", "site", "build", "tokens"])
     parser.add_argument("--root", type=Path, default=Path.cwd(),
                         help="the aula-voice checkout with data/ (Kokoro, aula, tiny-voca) and runs/")
     parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
@@ -549,11 +588,16 @@ def main(argv=None):
     args = parser.parse_args(argv)
     root = args.root.resolve()
     site = (args.site or root / "runs/listen/site").resolve()
+    if args.command == "tokens":
+        make_probe_tokens(args.listen, load_probes(args.listen))
+        print(f"Wrote {args.listen / 'probe-tokens.json'}: make all steps of the page again", file=sys.stderr)
+        return
     if args.command in ("pull", "build"):
         os.nice(19)
         cache = root / "runs/listen/cache"
         probes = load_probes(args.listen)
-        render_kokoro_and_run1(args.listen / "audio", cache, root, probes)
+        tokens = load_probe_tokens(args.listen, probes)
+        render_kokoro_and_run1(args.listen / "audio", cache, root, probes, tokens)
         render_run0(args.listen / "audio", cache, root, probes)
         pull_metrics(args.listen / "metrics", cache)
     if args.command in ("site", "build"):
