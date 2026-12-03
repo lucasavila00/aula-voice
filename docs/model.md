@@ -19,6 +19,12 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 
 `aula_voice.train --head source-filter` puts tiny-voca's own head (about 26,000 parameters, `src/aula_voice/source_filter.py`) in place of the ConvNeXt head. All else stays the same. It is for run 3 ([issue #45](https://github.com/lucasavila00/aula-voice/issues/45)): a test of whether the ConvNeXt head is better. That head has a noise branch. In training, the noise is random, as in tiny-voca. In eval mode, the noise is a fixed signal (a generator with seed 0), so the same tokens give the same audio. It has no ONNX export.
 
+## The pitch labels
+
+Runs 0 to 3 learn pitch and voicing from a pitch tracker (pYIN or RMVPE) on Kokoro's audio. Training corrects the tracker's errors in three ways: an outlier test with interpolation (`continuous_pitch`), a weight of 0.1 on the voiced frames that fail the test, and the rule "a vowel is voiced".
+
+Run 4 ([issue #63](https://github.com/lucasavila00/aula-voice/issues/63)) learns them from Kokoro's own F0 curve. This curve is an extra output of the pinned Kokoro graph (`src/aula_voice/data/kokoro.py`). The weights do not change, and the audio stays the same bytes. The curve has one value for each 300 samples, so it is on the student's frames. A frame is voiced when its F0 is above 10 Hz, the threshold of Kokoro's sine source. With this threshold, only pauses are unvoiced: Kokoro keeps its sine source on in unvoiced consonants, and its decoder makes them noisy. Make such a set with `python -m aula_voice.data build --pitch-tracker kokoro`, and train on it with `aula_voice.train --pitch-labels kokoro`. That option has none of the three corrections. Every voiced frame counts fully, at its own value. The unvoiced frames (the pauses) keep the interpolated fill at a weight of 0.1, as in all runs. The model has no vowel rule (`Config.voiced_vowels` is off), so its release `config.json` has an empty `vowel_ids`.
+
 ## Expected quality
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.
