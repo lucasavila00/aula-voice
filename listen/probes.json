@@ -1,5 +1,11 @@
 [
  {
+  "id": "p0",
+  "kind": "Pitch stress test",
+  "text": "It runs at twenty-four kilohertz. Kilohertz, not megahertz. The narrator reads every paragraph of the lesson in one breath.",
+  "why": "the pitch should glide smoothly up and down on the stressed syllables ('runs', 'hertz', 'not', 'paragraph') and over the long last phrase; a level held in each sound and then a jump sounds like bad auto-tune."
+ },
+ {
   "id": "p1",
   "kind": "Yes/no question",
   "text": "Did the build finish before the timeout?",
