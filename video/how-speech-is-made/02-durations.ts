@@ -93,7 +93,7 @@ export default defineChapter({
         line([x(token.start), stripBottom], [item.center - width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
         line([x(token.start + token.frames), stripBottom], [item.center + width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
       );
-      const symbol = text(item.word, [item.center, LIFT_Y - 1.25], INK, 24);
+      const symbol = text(item.word, [item.center, LIFT_Y - 1.25], INK, 30);
       const count = text(`${item.frames} frames`, [item.center, LIFT_Y - 0.8]);
       return { ...item, big, dividers, guides, symbol, count, small: boxesOf(strip1)[item.index]! };
     });
@@ -148,9 +148,9 @@ export default defineChapter({
     );
     const joinWord = text(
       VOWEL_LABEL,
-      [(x(joinA.start + joinA.frames) + x(joinB.start + joinB.frames)) / 2 + 1.25, (ROW1 + FINAL_SHIFT + FINAL_ROW2 + ROW_HEIGHT) / 2],
+      [(x(joinA.start + joinA.frames) + x(joinB.start + joinB.frames)) / 2 + 0.5, (ROW1 + FINAL_SHIFT + FINAL_ROW2 + ROW_HEIGHT) / 2],
       INK,
-      20,
+      30,
     );
 
     return [
