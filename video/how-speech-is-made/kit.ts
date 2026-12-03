@@ -9,6 +9,7 @@ export const paragraph = methodParagraph;
 
 export const lexicon: Lexicon = {
   aula: { phonemes: "ˈWlə" },
+  Fourier: { say: "four ee ay" },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
