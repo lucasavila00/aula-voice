@@ -591,15 +591,15 @@ def legend(entries):
     return f'<div class=legend>{"".join(keys)}</div>'
 
 
-# The runs of the curve chart of probe 0, each against Kokoro: the first run and the newest.
-COMPARE = ("run1", "run5")
+# The runs of the curve chart of probe 0, each against Kokoro: the first run, and runs 4 and 5 (siblings).
+COMPARE = ("run1", "run4", "run5")
 CURVE_BOX = (52, 10, 22, 30)  # left, right, top, bottom
 
 
 def curve_compare(reference, rows, width=1100, height=210):
     """The pitch curves of COMPARE against Kokoro's on probe 0, with a step selector. The curves of every
     step are in the page (JSON, whole cents); a small script draws the chosen step, so a change of step
-    needs no fetch. The default is the newest step that both runs have."""
+    needs no fetch. The default is the newest step that all runs have, or else the newest step of any run."""
     runs = [run for run in COMPARE if run in rows]
     if not runs:
         return ""
@@ -641,7 +641,8 @@ def curve_compare(reference, rows, width=1100, height=210):
     parts.append(f'<text class=missing x={left + 8} y={top + 14} fill="#a00"></text>')
     parts.append(f'<text x={left + w / 2} y={height - 3} text-anchor=middle fill="#666">frame (12.5 ms)</text>')
     short = {run: RUNS[run].split(" (")[0] for run in runs}
-    names = " and ".join(short[run] for run in runs)
+    labels = [short[run] for run in runs]
+    names = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
     options = "".join(f'<option value={step}{" selected" if step == default else ""}>{step_label(step)}</option>'
                       for step in steps)
     keys = legend([(short[run], COLORS.get(run, "#666"), False) for run in runs] + [("Kokoro", KOKORO_COLOR, True)])

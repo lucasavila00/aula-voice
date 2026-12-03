@@ -320,12 +320,12 @@ def test_write_site_shows_the_pitch_numbers_under_probe_0(tmp_path):
     # Two charts against the step and one curve chart for each run, and a table with both numbers.
     assert index.count("<svg") == 3
     assert "pitch error (cents" in index and "glide (Kokoro = 1" in index
-    # One curve chart: run 1 and run 5 against Kokoro, every step in the page, a selector of the steps of
-    # both runs, and the newest step that both have selected.
-    assert "run 1 and run 5 against Kokoro" in index
+    # One curve chart: run 1 and the sibling runs 4 and 5 against Kokoro, every step in the page, and a
+    # selector of the steps of all runs, with the newest step that all have (else any has) selected.
+    assert "run 1, run 4 and run 5 against Kokoro" in index
     curves = json.loads(re.search(r"<script type=application/json class=curve-data>(.*?)</script>", index).group(1))
     assert curves["curves"] == {"run1": {"10000": [None, 10, 20], "20000": [None, 12, 18]},
-                                "run5": {"10000": [7, 8, None]}}
+                                "run4": {"10000": [5, None, 30]}, "run5": {"10000": [7, 8, None]}}
     assert "<option value=10000 selected>10k</option><option value=20000>20k</option>" in index
     assert "<td>0.56</td>" in index and "<td>55</td>" in index and "<td>1.22</td>" in index
     # The measures of the movement: a row for each, empty for a row made before the measure.
