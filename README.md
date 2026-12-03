@@ -22,6 +22,10 @@ The grid is on the left half of the page. The player panel is on the right half,
 
 The listening page (`python -m aula_voice.listen site`) uses the same player panel. The panel is one shared component in `src/aula_voice/web/` (`dsp.js`, `panel.js`, `panel.css`), with one small script for each page (`listen.js`, `folder.js`). `src/aula_voice/panel.py` writes the HTML of the panel and inlines the files into each page. There is no build step: the files are plain scripts, so a page works from any static server.
 
+## The video "How Speech Is Made"
+
+`video/` is an aula project folder (`video/how-speech-is-made/`) that explains how the model makes speech: the lengths of the sounds, then the pitch, voicing and energy of each frame, then the head that makes the wave. The pictures draw the real curves of short samples in which one part changes. The data is `video/how-speech-is-made/curves.json`. `python -m aula_voice.samples OUT` makes it, and the audio files of the samples, with the release checkpoint (`--release`, pinned by SHA-256) and the same bytes each run. The audio is not committed (`exports/` is ignored). The chapters cannot play audio yet (aula issue 514). `video/SKILL.md` has the rules for the agent that changes the video. The video uses the published packages `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`, in `video/package.json`. Run its commands in `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula web how-speech-is-made`.
+
 ## Dependencies
 
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
