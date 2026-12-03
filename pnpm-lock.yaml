@@ -24,14 +24,14 @@ importers:
   video:
     dependencies:
       '@beff/aula':
-        specifier: 0.4.2
-        version: 0.4.2
+        specifier: link:/home/lucas/fluff/aula-worktrees/ipa-glyphs-bdbb/packages/aula
+        version: link:../../../aula-worktrees/ipa-glyphs-bdbb/packages/aula
       '@beff/aula-cli':
         specifier: 0.4.2
         version: 0.4.2
       '@beff/aula-method':
-        specifier: 0.4.2
-        version: 0.4.2
+        specifier: link:/home/lucas/fluff/aula-worktrees/ipa-glyphs-bdbb/packages/aula-method
+        version: link:../../../aula-worktrees/ipa-glyphs-bdbb/packages/aula-method
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -51,10 +51,6 @@ packages:
     resolution: {integrity: sha512-VLmUror4/1l9xFNXB33kZeyC19P+w6l50S2RrA2SP9ZqossBNlcQCa4UGCR6n1jJlvo62zDxAwv0k9euAb3pZA==}
     engines: {node: '>=24'}
     hasBin: true
-
-  '@beff/aula-method@0.4.2':
-    resolution: {integrity: sha512-lpVVGB+ZJ3J5km4DC2Y3CbU1vUyng4vxKmOoPmU7kQ47PKv0rdRe2JQ3tqUnJmJPwdbflwYcjcDlw8DGTMZUbg==}
-    engines: {node: '>=24'}
 
   '@beff/aula@0.1.1':
     resolution: {integrity: sha512-6s+nQdJ7dS58sSVAu09NMCR19qsPtIRYVoOb2DvzMMvY2VLHiYEVPIqYzNIgi60dSn26RfWpPJHBCBDr02+4Ew==}
@@ -498,10 +494,6 @@ snapshots:
     dependencies:
       '@beff/aula': 0.4.2
       esbuild-wasm: 0.28.2
-
-  '@beff/aula-method@0.4.2':
-    dependencies:
-      '@beff/aula': 0.4.2
 
   '@beff/aula@0.1.1':
     dependencies:
