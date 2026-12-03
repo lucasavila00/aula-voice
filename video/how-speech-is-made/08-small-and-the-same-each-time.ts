@@ -6,7 +6,7 @@ const NAME_SIZE = 26;
 const BAR_HEIGHT = 0.42;
 const BAR_LEFT = -4.4;
 /** The length of the whole model (8,366,006 parameters) in frame units: every bar below is on this scale. */
-const MODEL_LENGTH = 6;
+const MODEL_LENGTH = 4.5;
 const PER_PARAMETER = MODEL_LENGTH / 8_366_006;
 
 function barLength(parameters: number): number {
@@ -65,15 +65,10 @@ export default defineChapter({
     const modelY = 1.1;
     const partY = (index: number) => 0.15 - index * 0.75;
 
-    // The Kokoro bar is 10 times the model bar (82M against 8.4M), too long for the frame: it is drawn cut after
-    // the end of the model bar. The gap and its two slashes say that the bar goes on, then it ends inside the frame.
-    const kokoroGap = [2.0, 2.8] as const;
-    const kokoroEnd = 6.5;
-    const kokoroNear = m.Rectangle({ width: kokoroGap[0] - BAR_LEFT, height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(BAR_LEFT + kokoroGap[0]) / 2, kokoroY]);
-    const kokoroFar = m.Rectangle({ width: kokoroEnd - kokoroGap[1], height: BAR_HEIGHT }).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 0.85 }).moveTo([(kokoroGap[1] + kokoroEnd) / 2, kokoroY]);
-    const breakMarks = m.VGroup(
-      ...kokoroGap.map((x) => m.Line([x - 0.12, kokoroY - 0.4], [x + 0.12, kokoroY + 0.4]).setStroke(INK, { width: 4, opacity: 1 })),
-    );
+    // The Kokoro bar is 82M against 8.4M, about 9.8 times the model bar (58.8 units, to the same scale). The frame ends
+    // 11.5 units from the bar start, so the bar is drawn from the left to 3 units past the right edge, with no end
+    // and no gap: the part in the frame is to scale, and the bar goes on off the frame.
+    const kokoroBar = bar(Math.min(barLength(KOKORO), 11.5 + 3), kokoroY);
     const kokoroName = name("Kokoro 82M", kokoroY);
     const modelBar = bar(barLength(8_366_006), modelY);
     const modelName = name("model 8.4M", modelY);
@@ -131,10 +126,8 @@ export default defineChapter({
         sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../README.md"],
       }),
       say`Kokoro, the larger model, has eighty-two million parameters. This model is small: about eight point four million.`,
-      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, ten times the model, drawn cut after the end of the model bar: it runs past the whole model, then a gap with two slashes across it, then the bar goes on and ends with a square end inside the frame; below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
-        s.play(m.GrowFromEdge(kokoroNear, m.LEFT), m.FadeIn(kokoroName), { runTime: 1.5 });
-        s.play(m.GrowFromEdge(kokoroFar, m.LEFT), { runTime: 0.8 });
-        s.play(m.FadeIn(breakMarks), { runTime: 0.8 });
+      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, about ten times the model, drawn to scale: it runs past the whole model and off the right edge of the frame, with no end and no gap; below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
+        s.play(m.GrowFromEdge(kokoroBar, m.LEFT), m.FadeIn(kokoroName), { runTime: 3.1 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.8 });
       }),
       say`The text encoder reads the tokens. It has about one point six million.`,
@@ -156,7 +149,7 @@ export default defineChapter({
       }),
       say`Small tables hold the rest.`,
 
-      paragraph`The weights are 33.5 megabytes at fp32 and the ONNX file that aula ships is about 17 megabytes at fp16. The model runs in a web browser, and aula narrates its videos with it.`({
+      paragraph`The weights are 33.5 megabytes at fp32 and the ONNX file that aula ships is about 17 megabytes at fp16. The model runs in a web browser, and it is made to narrate aula videos.`({
         sources: [
           "how-speech-is-made/notes.md",
           "../src/aula_voice/export.py",
@@ -167,7 +160,7 @@ export default defineChapter({
       say`In fp32, each number takes four bytes. The weights come to thirty-three and a half megabytes.`,
       show`Kokoro and the five part bars leave. The model bar moves down a little and stays, now as the weights in fp32: its name changes to fp32, and its label is 33.5 MB at its right end. The few small tables, 35,328 parameters, are not drawn.``100%`((s) => {
         s.play(
-          m.FadeOut(kokoroNear, kokoroFar, breakMarks, kokoroName, modelName, ...partBars, ...partNames),
+          m.FadeOut(kokoroBar, kokoroName, modelName, ...partBars, ...partNames),
           modelBar.animate.shift([0, weightsY - modelY]),
           m.FadeIn(fp32Name),
         );
@@ -178,7 +171,7 @@ export default defineChapter({
         s.play(m.GrowFromEdge(fp16Bar, m.LEFT), m.FadeIn(fp16Name), { runTime: 2.5 });
         s.play(m.FadeIn(fp16Value));
       }),
-      say`That file runs in a web browser, and aula narrates its videos with it.`,
+      say`That file runs in a web browser, and it is made to narrate aula videos.`,
 
       paragraph`The head adds no random part, and the rest of the model does not either, so the same tokens give the same wave. The sample script runs on one thread and writes a hash of each file in a manifest. Two runs on the same machine give the same files.`({
         sources: [

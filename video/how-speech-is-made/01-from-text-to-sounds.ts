@@ -116,7 +116,7 @@ export default defineChapter({
     const out = m.Arrow([headX + 0.6, headY], [left - 0.05, headY], { color: DIM, strokeWidth: 4, buff: 0.1 });
 
         return [
-    paragraph`The video asks how a small model makes speech. This model is a narrator for aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
+    paragraph`The video asks how a small model makes speech. This model is made to narrate aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
       sources: ["how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
     }),
     say`How does a small model make speech?`,
@@ -124,7 +124,7 @@ export default defineChapter({
       s.add(bases);
       s.play(m.Create(stripReal), m.Create(pitch), m.Create(voicing), m.Create(energy), m.Create(wave), { runTime: 2 });
     }),
-    say`This small model is a narrator for aula videos. Here is one sentence that it makes, in five rows.`,
+    say`This small model is made to narrate aula videos. Here is one sentence that it makes, in five rows.`,
     say`All five rows share one time axis.`,
     show`An arrow along the bottom of the stack, pointing right, is the time axis. It has the label "time" at its end.``25%`((s) => {
       s.play(m.Create(axis), m.FadeIn(timeLabel));

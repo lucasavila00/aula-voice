@@ -259,7 +259,7 @@ export default defineChapter({
         s.play(m.GrowArrow(arrow4), m.Transform(runName, runName4));
       }),
 
-      paragraph`The pitch curves of run 1 (pYIN) and of run 2 (RMVPE) have gaps too, where their voicing is off; Kokoro's own curve keeps going where the wave is almost flat; run 5 keeps Kokoro's pitch and takes the voicing from the sounds of the tokens.`({
+      paragraph`The pitch curves of run 1 (pYIN) and of run 2 (RMVPE, a local checkpoint of 100,000 steps) have gaps too, where their voicing is off; Kokoro's own curve keeps going where the wave is almost flat; run 5 keeps Kokoro's pitch and takes the voicing from the sounds of the tokens.`({
         sources: [
           "how-speech-is-made/notes.md",
           "../docs/model.md",
@@ -284,8 +284,8 @@ export default defineChapter({
       show`In the second row, the pitch curve of run 1 draws in amber, next to its names. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(run1Curve));
       }),
-      say`So does run 2.`,
-      show`In the third row, the pitch curve of run 2 draws in amber, next to its names. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps (not drawn). Texts on screen: 7.``40%`((s) => {
+      say`So does run 2, a local checkpoint of one hundred thousand steps.`,
+      show`In the third row, the pitch curve of run 2 draws in amber, next to its names. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(run2Curve));
       }),
       say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead.`,

@@ -65,7 +65,7 @@ export default defineChapter({
     const waveLabel = label("wave", waveBox, waveBox.top - 0.2);
     const plainWave = waveShape(zeros, waveBox, total);
     const voiced = voicingBar(plain.voiced, voiceBox, total);
-    const voicedLabel = label("voiced", voiceBox, middle(voiceBox));
+    const voicedLabel = label("voicing", voiceBox, middle(voiceBox));
     const greyEnergy = energyCurve(plain.energy, energyBox, total, DIM);
     const flatEnergy = energyCurve(flat.energy, energyBox, total);
     const greyWave = waveShape(plain.peak, waveBox, total, DIM);
