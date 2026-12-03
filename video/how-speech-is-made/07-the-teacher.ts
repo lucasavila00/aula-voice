@@ -6,6 +6,7 @@ import {
   FAINT,
   frames,
   frameX,
+  hzY,
   INK,
   LABEL,
   paragraph,
@@ -85,6 +86,8 @@ export default defineChapter({
     );
     const gotBoxes = gotAlone.submobjects[0]!;
     const gotSymbols = gotAlone.submobjects[1]!.submobjects;
+    gotSymbols[0]!.scale(2.5);
+    gotSymbols[4]!.scale(2.5);
     const zoomOrigin: m.Point = [frameX(durBox, KOKORO, GOT_START), (durBox.top + durBox.bottom) / 2];
     const zoomShift: m.Point = [durBox.left - zoomOrigin[0], 0];
     const zoom = KOKORO / GOT_FRAMES;
@@ -110,11 +113,24 @@ export default defineChapter({
     red2.setZIndex(5);
     const amberCopy = amber1.copy();
     const baseCopy = base1.copy();
-    const arrow4 = m.Arrow([RIGHT + 0.1, (plot1.top + plot1.bottom) / 2], [6.65, 2.0], {
-      color: DIM,
-      strokeWidth: 5,
-      buff: 0.05,
-    });
+    const lastVoiced = T.kokoro_hz.length - 1 - [...T.kokoro_hz].reverse().findIndex((v) => v !== null);
+    const curveEnd: m.Point = [frameX(plot1, KOKORO, lastVoiced + 0.5), hzY(plot1, T.kokoro_hz[lastVoiced]!)];
+    const lead = m.Line(curveEnd, [6.65, curveEnd[1]]).setStroke(DIM, { width: 5, opacity: 1 });
+    const arrow4 = m.Arrow([6.65, curveEnd[1]], [6.65, 2.0], { color: DIM, strokeWidth: 5, buff: 0 });
+
+    const ring = (box: Box, f0: number, f1: number, hz0: number, hz1: number): m.Mobject => {
+      const x0 = frameX(box, KOKORO, f0);
+      const x1 = frameX(box, KOKORO, f1);
+      const y0 = hzY(box, hz0) - 0.12;
+      const y1 = hzY(box, hz1) + 0.12;
+      return m
+        .RoundedRectangle({ width: x1 - x0, height: y1 - y0, cornerRadius: 0.12 })
+        .setStroke(INK, { width: 3, opacity: 0.9 })
+        .setFill(INK, { opacity: 0 })
+        .moveTo([(x0 + x1) / 2, (y0 + y1) / 2]);
+    };
+    const pyinRing = ring(plot1, 152.5, 161, 86, 161);
+    const rmvpeRing = ring(plot2, 151.5, 156.5, 141, 200);
 
     // Paragraph 4: three pitch rows on one axis of 227 frames.
     const wave4 = waveShape(T.peak, plot(2.35, 3.05), AXIS);
@@ -180,7 +196,7 @@ export default defineChapter({
         sources: ["how-speech-is-made/notes.md", "../src/aula_voice/data/phonevoice.py", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,
-      show`The brace, the arrow, the wave row, the two row names and the two small labels beside the Kokoro box leave. The token strip stays: it is Kokoro's whole strip of 49 boxes, 222 frames, with no symbols. It zooms in on frames 120 to 138, the tokens of got and its two spaces; the other 44 boxes slide off the left and right edges of the screen, and the five boxes keep the strip's height and fill the width, as wide as their windows. Build detail: tokenStrip places boxes by token.start, so a five-box strip built alone takes the five tokens with starts shifted by -120 and total = 18, and replaces the whole strip. Each box has the symbol of its token inside, as the kit's token strip draws it, at font size 40: a dot for a space, ɡ, ɒ, t and a dot for a space. The symbols are real IPA text; they draw with the aula build that has the fix of #551. Texts on screen: 8.``40%`((s) => {
+      show`The brace, the arrow, the wave row, the two row names and the two small labels beside the Kokoro box leave. The token strip stays: it is Kokoro's whole strip of 49 boxes, 222 frames, with no symbols. It zooms in on frames 120 to 138, the tokens of got and its two spaces; the other 44 boxes slide off the left and right edges of the screen, and the five boxes keep the strip's height and fill the width, as wide as their windows. Build detail: tokenStrip places boxes by token.start, so a five-box strip built alone takes the five tokens with starts shifted by -120 and total = 18, and replaces the whole strip. Each box has the symbol of its token inside, as the kit's token strip draws it, at font size 40: a dot for a space, ɡ, ɒ, t and a dot for a space. The symbols are real IPA text. The two dots are drawn at 2.5 times the symbol size so that they read as a mark at 480p. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeOut(brace, braceArrow, wave1, audioName1, durationsName, voiceTag, licenseTag));
         s.play(
           stripLeft.animate.stretchAboutPoint(zoom, 0, zoomOrigin).shift(zoomShift),
@@ -224,15 +240,21 @@ export default defineChapter({
         s.play(m.Create(amber1), m.FadeIn(kokoroName));
       }),
       say`The red curve has gaps. Its last stretch ends a tenth of a second before Kokoro's.`,
+      show`A thin grey-white ring, a rounded rectangle with no fill and no text, draws around the end of the plot's amber curve, frames 153 to 160, where the amber curve runs on and the red curve has already ended. Texts on screen: 7.``40%`((s) => {
+        s.play(m.Create(pyinRing));
+      }),
       say`RMVPE is another tracker. It jumps above Kokoro's curve, then stops.`,
-      show`Under the first plot, a copy of the amber curve grows into a second plot. A red curve, the curve that RMVPE measured, draws in it with the name RMVPE beside it: it follows the amber curve, has gaps in the middle, jumps above the amber curve at its last frame, and ends. The second plot has no axis name pitch on purpose: the first plot's name serves both. Texts on screen: 8.``40%`((s) => {
+      show`Under the first plot, a copy of the amber curve grows into a second plot. A red curve, the curve that RMVPE measured, draws in it with the name RMVPE beside it: it follows the amber curve, has gaps in the middle, jumps above the amber curve at its last frame, and ends. The ring of the pYIN end leaves as the second plot starts, and once the red curve is drawn a second thin grey-white ring, with no text, closes around the jump (frames 152 to 156, from 141 to 200 Hz) and stays until the next move. The second plot has no axis name pitch on purpose: the first plot's name serves both. Texts on screen: 8.``40%`((s) => {
+        s.play(m.FadeOut(pyinRing));
         s.add(amberCopy, baseCopy);
         s.play(m.Transform(amberCopy, amber2), m.Transform(baseCopy, base2));
         s.play(m.Create(red2), m.FadeIn(rmvpeName));
+        s.play(m.Create(rmvpeRing));
       }),
       say`Run 4 learns from Kokoro's own curve instead. No tracker.`,
-      show`The red curves, the second plot and their names leave. The amber pitch curve stays, and an arrow carries it from the right end of the plot up into the student box, in the right-hand gutter, so it does not cross the wave row. As the arrow arrives, the name under the student box changes from run 1 to run 4. Texts on screen: 6.``40%`((s) => {
-        s.play(m.FadeOut(red1, red2, amberCopy, baseCopy, pyinName, rmvpeName));
+      show`The red curves, the second plot and their names leave. The amber pitch curve stays, and a short grey line runs from the end of the amber curve (frame 160) right to the gutter, where an arrow turns up into the student box, so the arrow does not cross the wave row. As the arrow arrives, the name under the student box changes from run 1 to run 4. Texts on screen: 6.``40%`((s) => {
+        s.play(m.FadeOut(red1, red2, amberCopy, baseCopy, pyinName, rmvpeName, rmvpeRing));
+        s.play(m.Create(lead));
         s.play(m.GrowArrow(arrow4), m.Transform(runName, runName4));
       }),
 
@@ -245,9 +267,9 @@ export default defineChapter({
         ],
       }),
       say`Here are run 1, from pYIN, and run 2, from RMVPE.`,
-      show`The arrow, the student box with run 4, and the Kokoro box leave. The wave and plot 1 move up into the space the Kokoro box left, and plot 1 shrinks to the top of three pitch rows; the time axis of the wave and the plot moves from 222 to 227 frames, so Kokoro's wave and curve are rebuilt with total = 227 and are about 2% narrower. Rows 2 and 3 grow from baseline() rules in the space the RMVPE plot left. All rows and the wave share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3.``40%`((s) => {
+      show`The line and the arrow, the student box with run 4, and the Kokoro box leave. The wave and plot 1 move up into the space the Kokoro box left, and plot 1 shrinks to the top of three pitch rows; the time axis of the wave and the plot moves from 222 to 227 frames, so Kokoro's wave and curve are rebuilt with total = 227 and are about 2% narrower. Rows 2 and 3 grow from baseline() rules in the space the RMVPE plot left. All rows and the wave share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3.``40%`((s) => {
         s.play(
-          m.FadeOut(arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle),
+          m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle),
           m.Transform(wave3, wave4),
           m.Transform(amber1, amber4),
           m.Transform(base1, base4),
@@ -262,11 +284,13 @@ export default defineChapter({
         s.play(m.Create(run1Curve), m.FadeIn(run1Name, run1Source));
       }),
       say`So does run 2.`,
-      show`In the third row, the pitch curve of run 2 draws in amber, with the name run 2 and RMVPE beside it. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps (not drawn). Texts on screen: 7. A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing.``40%`((s) => {
+      show`In the third row, the pitch curve of run 2 draws in amber, with the name run 2 and RMVPE beside it. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps (not drawn). Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(run2Curve), m.FadeIn(run2Name, run2Source));
-        s.play(m.FadeIn(tint));
       }),
       say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead.`,
+      show`A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Kokoro's dip near frame 29, at the k of walked, is real data: the kit draws the 11 Hz value there on the 60 Hz floor of the axis, so it is a real plunge of the curve and not a mistake of the drawing; it is not marked. Texts on screen: 7.``12%`((s) => {
+        s.play(m.FadeIn(tint));
+      }),
     ];
   },
 });
