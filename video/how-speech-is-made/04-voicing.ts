@@ -58,7 +58,7 @@ export default defineChapter({
 
     const greyCurve = pitchCurve(plain.hz, pitchBox, total, DIM);
     const greyBar = voicingBar(plain.voiced, voiceBox, total, DIM);
-    const allBar = voicingBar(all.voiced, voiceBox, total).setFill(VOICE, { opacity: 1 });
+    const allBar = voicingBar(all.voiced, voiceBox, total);
     const allCurve = pitchCurve(all.hz, pitchBox, total);
 
     const rows = [
@@ -88,7 +88,7 @@ export default defineChapter({
     const axisName = label("mel distance", zeroX + 0.4 * perUnit + 0.5 - 2.1, -2.45, INK, 28);
 
     return [
-    paragraph`Voicing is a yes or no for each frame, and the pitch curve is drawn only on the voiced frames, though the model has a pitch value for every frame.`({
+    paragraph`Voicing is a yes or no for each frame, and the pitch curve is drawn only on the voiced frames.`({
       sources: [
         "how-speech-is-made/notes.md",
         "how-speech-is-made/curves.json",
@@ -107,13 +107,13 @@ export default defineChapter({
         m.LaggedStart(...plainBar.submobjects.map((bar) => m.GrowFromEdge(bar, m.LEFT)), { lagRatio: 0.3 }),
       );
     }),
-    say`The curve is drawn only on the yes frames, the voiced ones. The model has a pitch for every frame.`,
+    say`The curve is drawn only on the yes frames, the voiced ones.`,
 
     paragraph`The model makes a voiced score for each frame, a rule raises the score of every vowel frame, and hard_prosody turns each score into one if it is above zero, and zero if not.`({
       sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "how-speech-is-made/notes.md"],
     }),
     say`The model makes a voiced score for each frame.`,
-    say`A rule raises the score of every vowel frame to at least two, so the model's own result always has voiced vowels.`,
+    say`A rule raises the score of every vowel frame to at least two.`,
     show`Under the teal bar, the violet boxes of the vowel tokens of the sentence fade in at their real lengths. Each box lies fully under a teal bar.``50%`((s) => {
       s.play(
         m.FadeIn(vowelName),
@@ -122,25 +122,21 @@ export default defineChapter({
     }),
     say`The checkpoint of this video, run one, has this rule. Then each score becomes one if it is above zero, and zero if not.`,
 
-    paragraph`The model gets the voicing as zero or one, so one edit can set it for every frame.`({
+    paragraph`The model gets the voicing as zero or one, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
       sources: ["../src/aula_voice/model.py", "../docs/model.md", "how-speech-is-made/curves.json", "how-speech-is-made/notes.md"],
     }),
-    say`The rest of the model gets this zero or one, with the pitch and the energy. Set every frame to voiced.`,
-    show`The vowel boxes leave. The plain pitch curve turns grey and the plain teal bar turns grey, as the reference. A new teal bar fills the whole row from left to right.``50%`((s) => {
-      s.play(
-        m.FadeOut(vowels, vowelName),
-        m.ReplacementTransform(plainCurve, greyCurve),
-        m.ReplacementTransform(plainBar, greyBar),
-      );
+    say`The rest of the model gets this zero or one. Set every frame to voiced.`,
+    show`The vowel boxes and the plain teal bar leave. The plain pitch curve turns grey, as the reference. A new teal bar fills the whole row from left to right.``50%`((s) => {
+      s.play(m.FadeOut(vowels, vowelName, plainBar), m.ReplacementTransform(plainCurve, greyCurve));
       s.play(m.GrowFromEdge(allBar, m.LEFT));
     }),
-    say`The pitch curve is now drawn on every frame.`,
+    say`The model has a pitch for every frame, so the curve is now drawn on every frame.`,
     show`A new amber curve draws over the grey one, from left to right. It follows the grey curve where that exists and also crosses its gaps, over the whole axis.``50%`((s) => {
       s.play(m.Create(allCurve));
     }),
     say`Now set every frame to unvoiced, vowels too. The bar and the curve are gone.`,
-    show`The teal bar and the amber curve shrink away, and only the grey plain curve and the grey plain bar stay on the axes.``50%`((s) => {
-      s.play(m.ShrinkToCenter(allBar), m.ShrinkToCenter(allCurve));
+    show`The teal bar and the amber curve fade out. The grey plain bar fades in where the plain voicing was, under the grey plain curve.``50%`((s) => {
+      s.play(m.FadeOut(allBar, allCurve), m.FadeIn(greyBar));
     }),
 
     paragraph`In this sentence, both voicing edits move the mel distance less than a flat pitch does.`({
@@ -151,13 +147,16 @@ export default defineChapter({
         "../src/aula_voice/config.py",
       ],
     }),
-    say`To compare two samples, we use the mel distance. In each frame, we measure how loud the sound is in each band of frequencies, on a log scale.`,
-    say`We compare each band with the plain sample. The mel distance is the average size of these gaps.`,
-    show`The grey plain curve and the grey plain bar shrink into one small grey mark at zero on a new horizontal axis, named mel distance. The axis grows to the right from the mark, with three empty rows for three bars: all voiced, none voiced, flat pitch.``25%`((s) => {
+    say`To compare two samples, we use the mel distance. In each frame, we measure how loud the sound is in each band of frequencies.`,
+    say`We compare each band with the plain sample.`,
+    show`The grey plain curve and the grey plain bar shrink into one tall thin grey line at zero, and the rows, labels and baselines of the last picture leave.``25%`((s) => {
       s.play(
         m.FadeOut(pitchBase, voiceBase, pitchName, voiceName),
         m.ReplacementTransform(m.VGroup(greyCurve, greyBar), zeroMark),
       );
+    }),
+    say`The mel distance is the average size of these gaps.`,
+    show`A horizontal axis grows to the right from the foot of the grey line, named mel distance, and the names of three empty rows fade in beside the line: all voiced, none voiced, flat pitch.``25%`((s) => {
       s.play(m.GrowFromEdge(axis, m.LEFT), m.FadeIn(axisName, ...names));
     }),
     say`All voiced is zero point zero eight.`,
