@@ -20,6 +20,8 @@ tokens of each word. This script makes the times of each rule from these tokens:
 - b, one token earlier: a phoneme is the window of the token before it. The first phoneme then
   starts in the first pad; it cannot start before aula's cut (LEAD frames before the end of the pad).
 - c, a fixed time earlier: rule a less C ms (the best C for Kokoro at speed 1), not before the cut.
+- d, rule b, but the first phoneme starts K frames before the first pad ends (the best K for Kokoro at
+  speed 1). This is the rule of aula after lucasavila00/aula#530.
 It checks that rule a is aula's own times (and aula's timeAulaVoice) on every word.
 
 The error of a word edge: the rule's time less the aligner's time (more than 0: late). All times are
