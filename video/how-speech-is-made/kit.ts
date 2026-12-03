@@ -9,7 +9,7 @@ export const paragraph = methodParagraph;
 
 export const lexicon: Lexicon = {
   aula: { phonemes: "ˈWlə" },
-  Fourier: { say: "four ee ay" },
+  Fourier: { say: "foo ree ay" },
   fp32: { say: "F P thirty-two" },
   fp16: { say: "F P sixteen" },
   mel: { say: "mell" },
