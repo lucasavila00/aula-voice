@@ -181,6 +181,8 @@ def main():
     model = Student(Config())
     if args.checkpoint:
         state = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
+        if "config" in state:  # a checkpoint of aula_voice.train: its own model settings
+            model = Student(Config.from_dict(state["config"]))
         model.load_state_dict(state.get("model", state))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     export(model, args.output)

@@ -228,8 +228,10 @@ class Student(nn.Module):
         self.acoustic_stack = Stack(c, c.acoustic_layers)
         # The head choice (Config.head): the ConvNeXt head, or tiny-voca's source-filter head (issue #45).
         self.head = SourceFilterHead(c) if c.head == "source-filter" else Head(c)
+        # The tokens whose frames are kept voiced (Config.voiced_vowels); none when the rule is off.
         vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
-        vowels[VOWEL_IDS] = True
+        if c.voiced_vowels:
+            vowels[VOWEL_IDS] = True
         self.register_buffer("vowel_tokens", vowels, persistent=False)
 
     def encode(self, tokens, lengths, speakers):
