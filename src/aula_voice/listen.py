@@ -7,7 +7,7 @@ cell is a plain <audio controls> player. Under them, charts of the losses.
 The inputs of the page are in git, in `listen/` (an exception to the rule of no
 audio in git: the checkpoints on Drive will be deleted):
     listen/probes.json                            the probe texts and why each one is there
-    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1, run3
+    listen/audio/<run>/step-XXXXXXXX/<probe>.flac  run0, run1, run2, run3
     listen/audio/kokoro/<probe>.flac
     listen/metrics/<run>.jsonl                    the chart series only, in bins of 500 steps
 
@@ -20,7 +20,7 @@ again (to change a probe text, delete the audio of that probe).
 1. Gets the token ids of each probe from aula's own text code (`aula tokens`
    at the pinned commit, aula_voice.aula_text), and speaks each probe with
    Kokoro bf_emma, as aula calls it.
-2. For each run 1 and run 3 milestone (every 10k steps) on Google Drive: downloads it,
+2. For each run 1, run 2 and run 3 milestone (every 10k steps) on Google Drive: downloads it,
    speaks the probes from the same token ids (voice 0, speed 1), deletes it.
 3. For each run 0 checkpoint (every 10k steps) on Drive: the same, with
    tiny-voca and its own front end (scripts/render_run0.py, tiny-voca's Python).
@@ -46,14 +46,16 @@ from pathlib import Path
 RUNS = {
     "run0": "run 0 (tiny-voca)",
     "run1": "run 1 (ours, run1-bf16)",
+    "run2": "run 2 (run 1's recipe, RMVPE pitch)",
     "run3": "run 3 (tiny-voca's head, run 1's data)",
 }
 DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
 DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
+DRIVE_RUN2 = "aula-drive:aula-voice/runs/run2"
 DRIVE_RUN3 = "aula-drive:aula-voice/runs/run3"
 # The runs of our trainer (aula_voice.train): each milestone is spoken by aula_voice.model.Student, with the
 # head of its checkpoint's configuration.
-STUDENT_RUNS = {"run1": DRIVE_RUN1, "run3": DRIVE_RUN3}
+STUDENT_RUNS = {"run1": DRIVE_RUN1, "run2": DRIVE_RUN2, "run3": DRIVE_RUN3}
 STEP = re.compile(r"^step-(\d{8})$")
 LISTEN = Path(__file__).resolve().parents[2] / "listen"
 BIN = 500  # the steps of one bin of a train series in listen/metrics
@@ -397,7 +399,7 @@ def student_from_checkpoint(state):
 
 
 def render_kokoro_and_run1(audio, cache, root, probes):
-    """Kokoro once for each probe; run 1 and run 3 for each milestone on Drive that has no audio.
+    """Kokoro once for each probe; run 1, run 2 and run 3 for each milestone on Drive that has no audio.
     Both get the token ids of aula's text code, cached in cache/probe-tokens.json."""
     import torch
 
