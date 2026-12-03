@@ -22,9 +22,9 @@ import {
 } from "./kit.ts";
 
 const SENTENCE = ["She keeps the", "fresh bread on", "the top shelf."];
-const LABEL_X = 5.55;
-const ROW_LEFT = -4.6;
-const LANES = [-6.7, -6.35, -6.0, -5.65];
+const LABEL_X = 5.4;
+const ROW_LEFT = -4.8;
+const LANES = [-6.65, -6.35, -6.05, -5.75];
 
 const label = (text: string, y: number): m.Mobject =>
   m.Text(text, { fontSize: 26, color: INK }).nextTo([LABEL_X, y], m.RIGHT, { buff: 0 });
@@ -47,7 +47,7 @@ export default defineChapter({
     const plain = sample("main-plain");
     const total = frames(plain);
     const left = ROW_LEFT;
-    const right = 5.4;
+    const right = 5.2;
     const row = (bottom: number, top: number): Box => ({ left, right, bottom, top });
     const tokBox = row(1.9, 2.45);
     const pitchBox = row(0.55, 1.55);
@@ -68,9 +68,10 @@ export default defineChapter({
     const bases = m.VGroup(...[tokBox, pitchBox, voiceBox, energyBox, waveBox].map((b) => baseline(b)));
     const stripReal = tokenStrip(plain.tokens, tokBox, total, { symbols: false });
     const equalBoxes = tokenStrip(equal, tokBox, total, { symbols: false }).submobjects[0]!;
-    const stripEqual = m.VGroup(...equalBoxes.submobjects.map((r) => m.DashedVMobject(r.setStroke(TOKEN, { width: 2.5, opacity: 1 }), { numDashes: 8 })));
+    equalBoxes.submobjects.forEach((r) => r.setStroke(TOKEN, { width: 1.5, opacity: 0.6 }).setFill(TOKEN, { opacity: 0 }));
+    const stripEqual = equalBoxes;
     const stripInner = tokenStrip(inner, tokBox, total, { symbols: false }).submobjects[0]!;
-    const stripPads = tokenStrip(pads, tokBox, total, { symbols: false });
+    const [padStart, padEnd] = tokenStrip(pads, tokBox, total, { symbols: false }).submobjects[0]!.submobjects as [m.Mobject, m.Mobject];
     const pitch = pitchCurve(plain.hz, pitchBox, total);
     const voicing = voicingBar(plain.voiced, voiceBox, total);
     const energy = energyCurve(plain.energy, energyBox, total);
@@ -78,6 +79,12 @@ export default defineChapter({
 
     const english = SENTENCE.map((t) => m.Text(t, { fontSize: 34, color: INK }));
     m.VGroup(...english).arrange(m.RIGHT, { buff: 0.4 }).moveTo([(left + right) / 2, mid(tokBox) + 0.1]);
+    // Align the pieces by the baseline: the bottom of one letter that sits on it ("h", "r", "t").
+    const baselines = english.map((piece, i) => {
+      const at = [...SENTENCE[i]!.replace(/\s/g, "")].findIndex((c) => "hrt".includes(c));
+      return piece.submobjects[at]!.getBottom()[1]!;
+    });
+    english.forEach((piece, i) => piece.shift([0, baselines[0]! - baselines[i]!]));
 
     const symbolsEqual = picked.map((i) => m.Text(inner[i]!.symbol!, { fontSize: 22, color: INK }).moveTo([centerOf(equal[i]!), mid(tokBox)]));
     const symbolsReal = picked.map((i) => m.Text(inner[i]!.symbol!, { fontSize: 22, color: INK }).moveTo([centerOf(inner[i]!), mid(tokBox)]));
@@ -97,7 +104,7 @@ export default defineChapter({
 
     const headY = mid(waveBox);
     const headX = -6.2;
-    const headBox = m.Rectangle({ width: 1.4, height: 0.8 }).setStroke(DIM, { width: 3, opacity: 1 }).setFill(DIM, { opacity: 0.25 }).moveTo([headX, headY]);
+    const headBox = m.Rectangle({ width: 1.2, height: 0.8 }).setStroke(DIM, { width: 3, opacity: 1 }).setFill(DIM, { opacity: 0.25 }).moveTo([headX, headY]);
     const headLabel = m.Text("head", { fontSize: 26, color: INK }).moveTo([headX, headY]);
     const boxTop = headY + 0.4;
     const feeds = [
@@ -106,11 +113,9 @@ export default defineChapter({
       feed(mid(voiceBox), LANES[2]!, boxTop, VOICE, false),
       feed(mid(energyBox), LANES[3]!, boxTop, ENERGY, false),
     ];
-    const out = m.Arrow([headX + 0.7, headY], [left - 0.05, headY], { color: DIM, strokeWidth: 4 });
+    const out = m.Arrow([headX + 0.6, headY], [left - 0.05, headY], { color: DIM, strokeWidth: 4, buff: 0.1 });
 
-    const stack = m.VGroup(stripReal, pitch, voicing, energy, wave);
-
-    return [
+        return [
     paragraph`The video asks how a small model makes speech. This model is a narrator for aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
       sources: ["how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
     }),
@@ -135,26 +140,26 @@ export default defineChapter({
       ],
     }),
     say`Let us build it again, in order. First, the text.`,
-    show`The five rows fade out, and the time axis stays. The sentence of the sample appears in three pieces of three words, above the empty stack.``25%`((s) => {
-      s.play(m.FadeOut(stripReal, pitch, voicing, energy, wave), m.FadeIn(...english));
+    show`The five rows fade out, and the time axis stays. The sentence of the sample appears, one piece after another, in three pieces of three words above the empty stack.``25%`((s) => {
+      s.play(m.FadeOut(stripReal, pitch, voicing, energy, wave), m.FadeIn(...english, { lagRatio: 0.4, runTime: 2 }));
     }),
     say`The text becomes tokens before the model starts. The front end is the one of Kokoro, a larger model.`,
     say`It turns the words into sounds, and gives each sound a token.`,
-    show`The three pieces of the sentence fade into a hollow strip of violet boxes with a dashed outline: one box for each token, all of the same width (schematic). Two boxes show their symbol, l and f. The label "tokens" appears at the right of the strip.``50%`((s) => {
-      s.play(m.FadeOut(...english), m.FadeIn(stripEqual));
+    show`The three pieces of the sentence fade into a strip of hollow violet boxes with a thin outline: one box for each token, all of the same width (schematic). Two boxes show their symbol, l and f. The label "tokens" appears at the right of the strip.``50%`((s) => {
+      s.play(m.FadeOut(...english), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
       s.play(m.FadeIn(tokensLabel, ...symbolsEqual));
     }),
     say`There is one token for each sound, mark or space. A pad token marks each end.`,
-    show`Two faint boxes fade in at the start and at the end of the strip. They are the pads.``25%`((s) => {
-      s.play(m.FadeIn(stripPads));
+    show`Two faint boxes slide in at the start and at the end of the strip, from outside it. They are the pads.``25%`((s) => {
+      s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
 
     paragraph`The model gives each token a length in frames. A frame is twelve and a half milliseconds, eighty in each second.`({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
     }),
     say`Now the model starts. It gives each token a length. Each length is a number of frames.`,
-    show`The boxes stretch and shrink from the same width to their real lengths, and their outline turns solid and filled. The strip now fills the time axis, and the pad boxes keep their place at each end.``50%`((s) => {
-      s.play(m.Transform(stripEqual, stripInner, { runTime: 2 }), ...symbolsEqual.map((e, i) => m.Transform(e, symbolsReal[i]!)));
+    show`The boxes stretch and shrink from the same width to their real lengths, and they fill and their outline turns solid. The strip now fills the time axis, and the pad boxes keep their place at each end.``50%`((s) => {
+      s.play(m.Transform(stripEqual, stripInner, { runTime: 3 }), ...symbolsEqual.map((e, i) => m.Transform(e, symbolsReal[i]!)));
     }),
     say`A frame is twelve and a half milliseconds. There are eighty frames in each second.`,
     show`Two ticks on the time axis mark the first second, with the label "1 s". The label "time" fades out.``25%`((s) => {
