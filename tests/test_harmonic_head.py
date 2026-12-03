@@ -135,11 +135,12 @@ def test_fp16_autocast_on_a_gpu():
     model = Student(HARMONIC).cuda().eval()
     hidden, condition = torch.randn(2, 30, HARMONIC.channels, device="cuda"), flat_pitch(150, 30, 2).cuda()
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.float16):
-        half = model.head(hidden.half(), condition.half())
+        half = model.head(hidden, condition)
     with torch.no_grad():
         full = model.head(hidden, condition)
-    assert half.dtype == torch.float32
-    torch.testing.assert_close(half, full, atol=1e-3, rtol=1e-3)
+    # The head turns autocast off: in fp16 training it gives the float32 audio.
+    assert half.dtype == torch.float32 and torch.isfinite(half).all()
+    torch.testing.assert_close(half, full, atol=1e-4, rtol=1e-4)
 
 
 def test_only_the_convnext_head_exports(tmp_path):
