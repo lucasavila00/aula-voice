@@ -50,7 +50,8 @@ from torch.nn import functional as F
 
 from .config import HEADS, SOURCE_PHASES, Config
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import Discriminators, FrameMel, SpectralLoss, discriminator_loss, generator_gan_loss, masked_mean
+from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
+                     masked_mean)
 from .model import Student
 
 CHECKPOINT_FORMAT = 1
@@ -93,8 +94,11 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False):
+    def __init__(self, config, head_only=False, phase_loss=0.0):
         super().__init__()
+        # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
+        self.phase_loss = phase_loss
+        self.phase = PhaseLoss()
         self.model = Student(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
@@ -153,6 +157,11 @@ class TrainingSystem(nn.Module):
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
         loss = sum(weights[name] * value for name, value in terms.items())
+        if self.phase_loss:
+            # Not in `reconstruction`: the adversarial scale stays as without the phase loss.
+            phase_if, phase_gd = self.phase(wave, batch["wave"], lengths * c.hop)
+            terms.update(phase=(phase_if + phase_gd) / 2, phase_if=phase_if, phase_gd=phase_gd)
+            loss = loss + self.phase_loss * terms["phase"]
         with torch.no_grad():
             predicted_frames = m.predict_durations(hidden, token_mask, speeds).sum(1)
             terms.update(
@@ -257,7 +266,7 @@ class Trainer:
             log(json.dumps({"warning": "no validation clips: validating on training clips"}))
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
-        self.system = TrainingSystem(c, head_only=args.head_only_mel).to(self.device)
+        self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss).to(self.device)
         self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
@@ -274,6 +283,8 @@ class Trainer:
         self.sampler = BucketSampler(self.train_set.lengths, args.batch_frames, args.max_batch, args.seed)
         self.recipe = {k: v for k, v in vars(args).items() if k not in FREE}
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
+        if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
+            del self.recipe["phase_loss"]
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
         self.step, self.nonfinite = 0, 0
         self.out = Path(args.out)
@@ -470,8 +481,9 @@ class Trainer:
                 for name, probability in (("teacher_forced", 1.0), ("predicted", 0.0)):
                     with self.autocast():
                         _, metrics, _ = system.objective(batch, probability, self.recipe["weights"])
-                    for key in ("mel", "stft"):
-                        totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
+                    for key in ("mel", "stft", "phase"):
+                        if key in metrics:
+                            totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
                 for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "voicing_accuracy",
                             "duration_length_ratio", "duration_length_error"):
                     if key in metrics:
@@ -669,6 +681,9 @@ def parser():
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
                    help="--head harmonic: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")
+    p.add_argument("--phase-loss", type=float, default=0.0,
+                   help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
+                        "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")

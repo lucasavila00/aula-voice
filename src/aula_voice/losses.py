@@ -73,6 +73,60 @@ class SpectralLoss(nn.Module):
         return total / len(self.resolutions), mel
 
 
+class PhaseLoss(nn.Module):
+    """A loss on the phase of the audio against the target (issue #90, arm 13). The magnitude losses
+    above cannot see the phase.
+
+    For each resolution, the STFT of each signal becomes unit phasors u = X / |X|. Two derivatives of
+    the phase are compared, as phasors, so no unwrapping is needed:
+    - the instantaneous frequency (IF): u[t] x conj(u[t-1]), the phase step from frame to frame;
+    - the group delay (GD): u[f] x conj(u[f-1]), the phase step from bin to bin.
+    For each pair, the distance is |step(predicted) - step(target)|^2 / 2: for unit phasors this is
+    1 - cos(the difference of the two phase steps), 0 when equal, 2 when opposite, and about 1 for
+    random phase. A small floor in the norm (`floor` x the loudest target bin) keeps the gradient finite
+    where a bin is near zero; it is the same for both signals, so equal audio gives exactly 0. Each pair
+    is weighted by the target magnitudes of its two bins (their geometric mean, to the power `power`),
+    so silent bins (where the phase means nothing) do not count, and the quiet high harmonics count
+    more than with the plain magnitude.
+    Frames whose centre lies beyond an utterance's length are masked. Returns (IF, GD). No parameters.
+    """
+
+    def __init__(self, resolutions=((512, 128), (1024, 256)), power=0.5, floor=1e-3):
+        super().__init__()
+        self.resolutions, self.power, self.floor = tuple(resolutions), power, floor
+        for fft in {fft for fft, _ in self.resolutions}:
+            self.register_buffer(f"window_{fft}", torch.hann_window(fft), persistent=False)
+
+    def spectrum(self, wave, fft, hop):
+        window = getattr(self, f"window_{fft}")
+        return torch.stft(wave.float(), fft, hop, window=window, center=True, pad_mode="constant", return_complex=True)
+
+    @staticmethod
+    def distance(p, t, weight):
+        """The weighted mean of |p - t|^2 / 2: 1 - cos(angle(p) - angle(t)) for unit phasors."""
+        return (torch.view_as_real(p - t).square().sum(-1) / 2 * weight).sum() / weight.sum().clamp_min(1e-12)
+
+    def forward(self, predicted, target, lengths):
+        frequency = predicted.new_zeros((), dtype=torch.float32)
+        delay = predicted.new_zeros((), dtype=torch.float32)
+        for fft, hop in self.resolutions:
+            p, t = self.spectrum(predicted, fft, hop), self.spectrum(target, fft, hop)   # [B, bins, frames]
+            mask = (torch.arange(p.shape[-1], device=p.device)[None] * hop < lengths[:, None]).float()[:, None]
+            magnitude = t.abs()
+            scale = (magnitude * mask).amax().clamp_min(1e-9)   # the weight does not depend on the level
+            level = (magnitude / scale) * mask
+            floor = (self.floor * scale) ** 2
+            # Squares of the parts, not abs(): abs() of a complex 0 has no gradient.
+            power = torch.view_as_real(p).square().sum(-1)
+            up, ut = p / (power + floor).sqrt(), t / (magnitude.square() + floor).sqrt()
+            pair_time = (level[..., 1:] * level[..., :-1]).pow(self.power / 2)
+            frequency = frequency + self.distance(up[..., 1:] * up[..., :-1].conj(), ut[..., 1:] * ut[..., :-1].conj(),
+                                                  pair_time)
+            pair_bins = (level[:, 1:] * level[:, :-1]).pow(self.power / 2)
+            delay = delay + self.distance(up[:, 1:] * up[:, :-1].conj(), ut[:, 1:] * ut[:, :-1].conj(), pair_bins)
+        return frequency / len(self.resolutions), delay / len(self.resolutions)
+
+
 class FrameMel(nn.Module):
     """Log mel spectrogram on the student's frames: frame t is centred on sample t * hop + hop / 2,
     as the prosody labels (data/prosody.py). [B, frames, n_mels]. No parameters."""
