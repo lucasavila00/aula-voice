@@ -18,16 +18,15 @@ FOLDER is shown above the grid.
 On the page: a click on a button plays the file, and a second click stops it. Only one file plays at a time.
 The keys 1 to 9 play variant 1 to 9 of the row that played last. Space plays and pauses. Escape stops.
 
-The player panel (aula_voice.panel) on the right half of the page shows the views of the last played file, or
-of the selected files (tick a box; a whole row or column cannot be selected, because many files crash the page).
-Each file gets a waveform and a spectrogram (30 Hz to 12 kHz, log axis, one fixed dB range for all files),
-with a pitch (F0) curve and a level (RMS) curve that you can turn on and off. With 2 files selected, a difference spectrogram shows B minus A
-in dB, and the keys A and B switch between them at the same time position. The views share one time axis from
-time 0 and always show the whole of the longest file. Click to play from a time. Drag a box on a spectrogram:
-the sound loops over its time span and plays only its band; Escape clears it. The browser computes the views
-(web/dsp.js) from the decoded audio. The page gets and decodes each file only when you play or select it, and
-only once.
-"""
+The player panel (aula_voice.panel) on the right half of the page shows the views of the last played file, or of
+the selected files (tick a box; a whole row or column cannot be selected, because many files crash the page). Each
+file gets a waveform and a spectrogram (30 Hz to 12 kHz, log axis, one fixed dB range for all files), with a pitch
+(F0) curve and a level (RMS) curve that you can turn on and off. With 2 files selected, a difference spectrogram
+shows B minus A in dB, and the keys A and B switch between them at the same time position. The views share one time
+axis from time 0 and always show the whole of the longest file. Click to play from a time. Drag a box on a
+spectrogram: the sound loops over its time span and plays only its band; Escape clears it. The browser computes the
+views (web/dsp.js) from the decoded audio. The page gets and decodes each file only when you play or select it, and
+only once. """
 
 import argparse
 import errno
