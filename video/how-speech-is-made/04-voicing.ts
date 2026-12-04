@@ -139,11 +139,11 @@ export default defineChapter({
     say`Here is the sample with every frame voiced.`,
     embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`("samples/main-voicing-all.wav"),
     say`Now set every frame to unvoiced, vowels too. The bar and the curve are gone.`,
-    show`The teal bar and the amber curve fade out. The grey plain bar fades in where the plain voicing was, under the grey plain curve.``50%`((s) => {
-      s.play(m.FadeOut(allBar, allCurve), m.FadeIn(greyBar));
+    show`The teal bar, the amber curve and the grey plain curve fade out. The pitch row and the voicing row are empty.``50%`((s) => {
+      s.play(m.FadeOut(allBar, allCurve, greyCurve));
     }),
     say`Here is the sample with every frame unvoiced.`,
-    embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds no bar and no curve of this sample, only the grey plain reference.`("samples/main-voicing-none.wav"),
+    embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
 
     paragraph`In this sentence, both voicing edits move the mel distance less than a flat pitch does.`({
       sources: [
@@ -155,7 +155,8 @@ export default defineChapter({
     }),
     say`To compare two samples, we use the mel distance. In each frame, we measure how loud the sound is in each band of frequencies.`,
     say`We compare each band with the plain sample.`,
-    show`The grey plain curve and the grey plain bar shrink into one tall thin grey line at zero, and the rows, labels and baselines of the last picture leave.``25%`((s) => {
+    show`The grey plain curve and the grey plain bar fade back into the empty rows. Then they shrink into one tall thin grey line at zero, and the rows, labels and baselines of the last picture leave.``25%`((s) => {
+      s.play(m.FadeIn(greyCurve, greyBar));
       s.play(
         m.FadeOut(pitchBase, voiceBase, pitchName, voiceName),
         m.ReplacementTransform(m.VGroup(greyCurve, greyBar), zeroMark),
