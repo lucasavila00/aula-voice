@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { defineChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -170,6 +170,8 @@ export default defineChapter({
           m.FadeIn(strip1, { lagRatio: 0.04, runTime: 2 }),
         );
       }),
+      say`Here is the plain sample.`,
+      embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`("samples/main-plain.wav"),
       say`A length is a whole number of frames.`,
       say`A frame is twelve and a half milliseconds, so eighty make a second.`,
       show`two ticks of the ruler, at eighty and at one hundred sixty frames, are marked with one second and two seconds``25%`((s) => {
@@ -217,6 +219,8 @@ export default defineChapter({
       show`a bracket spans the full width of both rows, from the first frame to the last, with its number of frames``25%`((s) => {
         s.play(m.Create(total.submobjects[0]!), m.FadeIn(total.submobjects[1]!));
       }),
+      say`Here is the sample with equal lengths.`,
+      embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`("samples/main-durations-equal.wav"),
 
       paragraph`The pitch, voicing and energy curves have another shape in time when only the lengths change: in the plain sample pitch and voicing end before the two long boxes and the energy falls to its floor inside the first, and with equal lengths pitch and voicing go on to near the end and the energy falls to its floor only in the last fifteen frames.`({
         sources: [
