@@ -228,11 +228,21 @@ def write_wav(path, audio, sample_rate):
     soundfile.write(str(path), np.asarray(audio, dtype=np.float32), sample_rate, subtype="PCM_16")
 
 
+def duration_labels(data) -> str:
+    """The kind of duration labels of a set (Config.duration_labels): "own-sound" when the set was made
+    by `aula_voice.data durfix` (issue #81), else "kokoro"."""
+    manifest = Path(data) / "manifest.json"
+    if not manifest.is_file():
+        return "kokoro"
+    return "own-sound" if "durations" in json.loads(manifest.read_text())["settings"] else "kokoro"
+
+
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
-                                 voiced_vowels=args.pitch_labels != "kokoro")
+                                 voiced_vowels=args.pitch_labels != "kokoro",
+                                 duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)

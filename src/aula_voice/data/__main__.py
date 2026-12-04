@@ -23,6 +23,12 @@ is a build, not a relabel.
 
 copies a set made with `--pitch-tracker kokoro` with the voicing from the phonemes (run 5, see
 phonevoice.py). The pitch values, the energy, the audio, the ids and the durations stay the same.
+
+    uv run --frozen python -m aula_voice.data durfix --set data/sets/full-011-kokoro-f0-phonevoice \
+        --out data/sets/full-012-kokoro-f0-phonevoice-durfix
+
+copies a set with corrected durations (issue #81, see durfix.py): each token's window holds its own
+sound, not the sound of the next token. Only the durations change.
 """
 
 import argparse
@@ -93,6 +99,9 @@ def main():
     phones = commands.add_parser("phonevoice", help="copy a Kokoro-F0 set with the voicing from the phonemes (run 5)")
     phones.add_argument("--set", type=Path, required=True, help="a finished set made with --pitch-tracker kokoro")
     phones.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
+    fix = commands.add_parser("durfix", help="copy a set with durations on their own sound (issue #81)")
+    fix.add_argument("--set", type=Path, required=True, help="a finished set with Kokoro's durations")
+    fix.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
     check = commands.add_parser("verify", help="make the first clips again and compare their hashes")
     check.add_argument("--out", type=Path, required=True)
     check.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
@@ -111,6 +120,11 @@ def main():
         from .phonevoice import relabel as phone_relabel
 
         manifest = phone_relabel(args.set, args.out)
+        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
+    elif args.command == "durfix":
+        from .durfix import relabel as durfix_relabel
+
+        manifest = durfix_relabel(args.set, args.out)
         print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
     elif args.command == "pack":
         from .pack import pack

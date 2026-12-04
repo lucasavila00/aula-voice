@@ -81,6 +81,10 @@ class Clips:
                              f"{'kokoro' if tracker == 'kokoro' else 'tracker'} (train.py --pitch-labels)")
         if pitch_labels == "kokoro" and config.voiced_vowels:
             raise ValueError("Kokoro's voicing needs no vowel rule: use a Config with voiced_vowels=False")
+        labels = "own-sound" if "durations" in manifest["settings"] else "kokoro"
+        if labels != config.duration_labels:
+            raise ValueError(f"the data has {labels} durations, the model has duration_labels="
+                             f"{config.duration_labels} (issue #81)")
         audio = manifest["settings"]["audio"]
         for key, value in audio.items():
             if getattr(config, key) != value:
