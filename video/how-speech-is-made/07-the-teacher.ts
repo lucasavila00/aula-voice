@@ -287,7 +287,7 @@ export default defineChapter({
         s.play(m.Create(run1Curve));
       }),
       say`Here is the run 1 sample.`,
-      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 1 for the same sentence. The picture holds. The newest row is the second row, the pitch curve of run 1, and the third row is still empty. The wave at the top is Kokoro's, not the student's`("samples/teacher-run1.wav"),
+      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 1 for the same sentence. The picture holds. The newest row is the second row, the pitch curve of run 1, and the third row has no curve yet. The wave at the top is Kokoro's, not the student's`("samples/teacher-run1.wav"),
       say`Run 2 has gaps too. It is a local checkpoint of one hundred thousand steps.`,
       show`In the third row, the pitch curve of run 2 draws in amber, next to its names. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(run2Curve));
