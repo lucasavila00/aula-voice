@@ -110,14 +110,14 @@ export default defineChapter({
       paragraph`The model makes one pitch for each frame. It gives the value as a logarithm of the frequency, compared with two hundred hertz, so the curve is drawn on an axis in octaves, and only where the frame is voiced.`({
         sources: [NOTES, MODEL, CONFIG],
       }),
-      say`The model makes a pitch for each frame. Here is the pitch of one sentence.`,
+      say`The model makes a pitch for each frame. Here is that predicted curve for one sentence.`,
       show`An empty plot, the token strip of the plain sample under it with no symbols, and the pitch axis name at the left. The amber pitch curve of the plain sample draws from left to right, with gaps.``100%`((s) => {
         s.play(m.FadeIn(mainStrip, pitchName));
         s.play(m.Create(plain, { runTime: 2 }));
       }),
       say`Here is the plain sample.`,
       embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen, before any rung.`("samples/main-plain.wav"),
-      say`The model gives the pitch as a logarithm of the frequency, compared with two hundred hertz.`,
+      say`Pitch here is the height of the curve, on this octave axis, compared with two hundred hertz.`,
       show`One faint horizontal rung crosses the plot at two hundred hertz, with its number at the left.``25%`((s) => {
         s.play(m.FadeIn(rung200));
       }),
@@ -128,10 +128,10 @@ export default defineChapter({
       }),
       say`The curve has gaps. We draw it only where the voice is on. A frame like that is voiced, as in a vowel.`,
 
-      paragraph`A one-part change: the plain curve stays as the grey reference, and one edited copy shows what changes. A flat curve has one pitch. An octave is a fixed step on the octave axis, up or down.`({
+      paragraph`A one-part change: the plain curve stays as the grey reference, and one edited copy shows what changes. First we flatten the predicted curve. Then we move the whole curve by one octave, to show what a fixed pitch shift means on this axis.`({
         sources: [NOTES, SAMPLES],
       }),
-      say`Now we change only this curve. First, make it flat.`,
+      say`Now we change only the pitch curve. First, make it flat.`,
       show`The plain curve turns grey and stays. An amber copy of it, made from the same frames, flattens in place into one horizontal line at the mean height of the voiced frames, with the same gaps.``60%`((s) => {
         s.add(grey);
         s.bringToBack(grey);
@@ -143,17 +143,17 @@ export default defineChapter({
       }),
       say`The sample with flat pitch.`,
       embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
-      say`Next, one octave up.`,
+      say`Next, move the whole curve one octave up.`,
       show`The flat line and its text leave. An amber copy of the grey curve slides up, whole, by exactly one rung.``100%`((s) => {
         s.play(m.FadeOut(flatLabel), m.Transform(plain, up));
       }),
-      say`Twelve semitones is one octave, the same distance for every voiced frame.`,
+      say`That keeps the same shape and voiced frames, and changes only the pitch by one fixed step.`,
       show`A short vertical arrow, as long as the space between two rungs, joins one frame of the grey curve to the same frame of the amber one.``40%`((s) => {
         s.play(m.GrowArrow(arrowUp));
       }),
       say`The sample one octave up.`,
       embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
-      say`One octave down is the same distance, the other way.`,
+      say`One octave down is the same fixed step, the other way.`,
       show`The amber curve slides down, past the grey one, by one rung below it. The arrow turns to point down and is again as long as one rung.``25%`((s) => {
         s.play(m.Transform(plain, down), m.Transform(arrowUp, arrowDown));
       }),
