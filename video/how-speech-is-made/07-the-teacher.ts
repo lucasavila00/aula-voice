@@ -179,7 +179,7 @@ export default defineChapter({
         s.play(studentTitle.animate.shift([0, 0.25]), m.FadeIn(runName));
       }),
       say`Kokoro gives it audio, and a duration for each token. For one sentence: We walked along the river until it got dark.`,
-      show`Two rows come out of the Kokoro box and fill the width below it, each with a short name at its left: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols in them, named durations. Both are real data of the sentence. Texts on screen: 7.``75%`((s) => {
+      show`Two rows come out of the Kokoro box and fill the width below it, the wave first and then the strip, each with a short name at its left: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols in them, named durations. Both are real data of the sentence. Texts on screen: 7.``75%`((s) => {
         s.play(m.GrowFromPoint(wave1, kokoroOut), m.FadeIn(audioName1), { runTime: 2 });
         s.play(
           m.GrowFromPoint(stripLeft, kokoroOut),
@@ -273,7 +273,7 @@ export default defineChapter({
         ],
       }),
       say`Here are run 1, from pYIN, and run 2, from RMVPE.`,
-      show`The line and the arrow, the student box with run 4, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Kokoro's wave and its name audio leave with the box it came out of: from here to the run 2 sample, no wave is on screen, so no wave can be taken for the sample that plays. Then plot 1 moves up into the space the Kokoro box left, and shrinks to the top of three pitch rows; the time axis of the plot moves from 222 to 227 frames, so Kokoro's curve is rebuilt with total = 227 and is about 2% narrower. Row 2 grows from a baseline() rule in the space the RMVPE plot left, and as it grows the name of the row comes in with it: run 1 with pYIN under it, so the name is there before the curve draws. Row 3 is not drawn yet: it comes with the run 2 curve. All rows share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3, then 4.``40%`((s) => {
+      show`The line and the arrow, the student box with run 4, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Kokoro's wave and its name audio leave with the box it came out of: from here to the run 2 sample, no wave is on screen, so no wave can be taken for the sample that plays. Then plot 1 moves up into the space the Kokoro box left, and shrinks to the top of three pitch rows; the time axis of the plot moves from 222 to 227 frames, so Kokoro's curve is rebuilt with total = 227 and is about 2% narrower. Row 2 grows from a baseline() rule in the space the RMVPE plot left, and as it grows the name of the row comes in with it: run 1 with pYIN under it, so the name is there before the curve draws. Row 3 is not drawn yet: it comes with the run 2 curve. All rows share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 2, then 4.``40%`((s) => {
         s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle, wave3, audioName3));
         s.play(
           m.Transform(amber1, amber4),
@@ -284,13 +284,13 @@ export default defineChapter({
         s.play(m.FadeIn(baseRow2, run1Name, run1Source));
       }),
       say`Run 1 has gaps too, where its voicing is off.`,
-      show`In the second row, the pitch curve of run 1 draws in amber, next to its names. Texts on screen: 7.``40%`((s) => {
+      show`In the second row, the pitch curve of run 1 draws in amber, next to its names. Texts on screen: 4.``40%`((s) => {
         s.play(m.Create(run1Curve));
       }),
       say`Here is the run 1 sample.`,
       embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 1 for the same sentence. The picture holds. It has no wave. The newest row is the second row, the pitch curve of run 1, under Kokoro's pitch curve; the third row is not drawn yet`("samples/teacher-run1.wav"),
       say`Run 2 has gaps too. It is a local checkpoint of one hundred thousand steps.`,
-      show`The third row grows from a baseline() rule, with the names of run 2 and RMVPE beside it, and the pitch curve of run 2 draws in it in amber. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 7.``40%`((s) => {
+      show`The third row grows from a baseline() rule, with the names of run 2 and RMVPE beside it, and the pitch curve of run 2 draws in it in amber. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeIn(baseRow3, run2Name, run2Source));
         s.play(m.Create(run2Curve));
       }),
