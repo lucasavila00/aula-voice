@@ -40,6 +40,14 @@ class Config:
     # starts quiet, so the source carries the voiced sound from the start of training.
     harmonic_gain_bias: float = -2.5
     aperiodic_bias: float = -3.0
+    # The voiced limit of the harmonic head (issue #78): in voiced frames, the magnitude of the aperiodic
+    # part in each bin is at most this x the gain of the source x the RMS magnitude of the source's bins,
+    # so the voiced sound must come from the source. 0: no limit (the head of PR #80).
+    aperiodic_cap: float = 0.0
+    # The start phases of the harmonics of the harmonic head's source (issue #85): "pulse" (all at 0: a
+    # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
+    # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run).
+    source_phase: str = "pulse"
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -69,6 +77,10 @@ class Config:
             raise ValueError("channels must be divisible by heads with an even head width")
         if self.head not in HEADS:
             raise ValueError(f"head must be one of {HEADS}")
+        if self.aperiodic_cap < 0 or (self.aperiodic_cap and self.head != "harmonic"):
+            raise ValueError("aperiodic_cap is for the harmonic head, and not negative")
+        if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head != "harmonic"):
+            raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the harmonic head")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head == "source-filter":
@@ -95,8 +107,12 @@ class Config:
         keep = {"convnext": (), "source-filter": SOURCE_FILTER_FIELDS, "harmonic": HARMONIC_FIELDS}[self.head]
         for name in {*SOURCE_FILTER_FIELDS, *HARMONIC_FIELDS} - set(keep):
             del value[name]
+        if not self.aperiodic_cap:   # written only when on: the checkpoints of PR #80 stay as they were
+            value.pop("aperiodic_cap", None)
         if self.voiced_vowels:
             del value["voiced_vowels"]
+        if self.source_phase == "pulse":   # the same
+            value.pop("source_phase", None)
         if self.duration_labels == "kokoro":
             del value["duration_labels"]
         return value
@@ -109,4 +125,5 @@ class Config:
 HEADS = ("convnext", "source-filter", "harmonic")
 DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
-HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias")
+HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
+SOURCE_PHASES = ("pulse", "seeded")

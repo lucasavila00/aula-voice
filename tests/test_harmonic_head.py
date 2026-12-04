@@ -10,7 +10,8 @@ from test_train import arguments, fake_data
 from aula_voice.config import HARMONIC_FIELDS, Config
 from aula_voice.export import export
 from aula_voice.listen import student_from_checkpoint
-from aula_voice.model import HarmonicHead, Student, parameter_counts
+from aula_voice.model import SEEDED_PHASES, HarmonicHead, Student, harmonic_train, hash32, parameter_counts
+from aula_voice.source_filter import pulse_train
 from aula_voice.train import Trainer
 
 HARMONIC = Config(head="harmonic")
@@ -40,7 +41,7 @@ def pure_source(head):
 
 def test_the_configuration_and_the_shapes():
     assert Config.from_dict(HARMONIC.to_dict()) == HARMONIC
-    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS)
+    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase"}
     model = Student(HARMONIC)
     assert isinstance(model.head, HarmonicHead)
     counts, default = parameter_counts(model), parameter_counts(Student(Config()))
@@ -88,11 +89,12 @@ def test_two_runs_give_the_same_audio():
     torch.testing.assert_close(batch[1, :25 * HOP], alone[0], atol=1e-5, rtol=0)
 
 
+@pytest.mark.parametrize("source_phase", ["pulse", "seeded"])
 @pytest.mark.parametrize("hz", [120.0, 140.0, 220.0])
-def test_the_source_phase_follows_f0(hz):
+def test_the_source_phase_follows_f0(hz, source_phase):
     """At a fixed F0 on a bin (bins are 20 Hz apart), the phase of harmonic k moves 2 pi k F0 hop / rate
-    from one frame to the next."""
-    head = Student(HARMONIC).head
+    from one frame to the next, whatever its start phase."""
+    head = Student(Config(head="harmonic", source_phase=source_phase)).head
     frames = 40
     spectrum = head.source_spectrum(head.source(flat_pitch(hz, frames), None), frames)[0]
     step = RATE / HARMONIC.n_fft
@@ -189,3 +191,123 @@ def test_a_training_step_with_the_harmonic_head(tmp_path):
     wave, _, _ = model.synthesize(ids, torch.tensor([ids.shape[1]]), torch.tensor([0]))
     expected, _, _ = trainer.system.model.eval().synthesize(ids, torch.tensor([ids.shape[1]]), torch.tensor([0]))
     assert torch.equal(wave, expected)
+
+
+GATED = Config(head="harmonic", aperiodic_cap=0.5)
+
+
+def test_the_voiced_limit_configuration():
+    # Off by default: the configuration of the head of PR #80 has no new key.
+    assert "aperiodic_cap" not in HARMONIC.to_dict()
+    assert GATED.to_dict()["aperiodic_cap"] == 0.5
+    assert Config.from_dict(GATED.to_dict()) == GATED
+    with pytest.raises(ValueError):
+        Config(aperiodic_cap=0.5)
+    with pytest.raises(ValueError):
+        Config(head="harmonic", aperiodic_cap=-1.0)
+    assert parameter_counts(Student(GATED)) == parameter_counts(Student(HARMONIC))
+
+
+def test_the_voiced_limit_keeps_the_aperiodic_part_below_the_source():
+    head = Student(GATED).head.eval()
+    frames = 20
+    condition = flat_pitch(150, frames)
+    condition[0, 10:, 1] = 0.0   # the second half is unvoiced
+    log_magnitude = torch.full((1, frames, head.bins), 5.0)   # a loud aperiodic part
+    gain = torch.full((1, frames, head.bins), 0.1)
+    source = head.source_spectrum(head.source(condition, None), frames)
+    magnitude = torch.exp(log_magnitude)
+    limited = head.voiced_limit(magnitude, log_magnitude, gain, source, condition[..., 1])
+    level = source.abs().square().mean(-1).sqrt()
+    # Voiced: at most cap x gain x the RMS level of the source. Unvoiced: free.
+    assert torch.all(limited[0, :10] <= GATED.aperiodic_cap * 0.1 * level[0, :10, None] + 1e-6)
+    assert torch.all(limited[0, :10] > 0.9 * GATED.aperiodic_cap * 0.1 * level[0, :10, None])
+    assert torch.equal(limited[0, 10:], magnitude[0, 10:])
+
+    # The whole head: the same audio on every run, and a row in a batch as alone.
+    hidden = torch.randn(2, 30, GATED.channels)
+    condition = flat_pitch(150, 30, 2)
+    condition[:, ::3, 1] = 0.0
+    mask = torch.arange(30)[None] < torch.tensor([30, 18])[:, None]
+    with torch.no_grad():
+        batch = head(hidden * mask[..., None], condition, mask)
+        assert torch.equal(batch, head(hidden * mask[..., None], condition, mask))
+        alone = head(hidden[1:, :18], condition[1:, :18], mask[1:, :18])
+    torch.testing.assert_close(batch[1, :18 * HOP], alone[0], atol=1e-5, rtol=0)
+
+
+def test_a_training_step_with_the_voiced_limit(tmp_path):
+    data = fake_data(tmp_path / "data")
+    out = tmp_path / "run"
+    trainer = Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None)
+    assert trainer.config.aperiodic_cap == 0.5
+    assert np.isfinite(trainer.train_step()["loss"])
+    trainer.save()
+    with pytest.raises(ValueError, match="configuration"):
+        Trainer(arguments(data, out, "--head", "harmonic"), log=lambda _: None)
+    assert Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None).step == 1
+
+
+SEEDED = Config(head="harmonic", aperiodic_cap=0.5, source_phase="seeded")
+
+
+def test_the_seeded_phases_configuration():
+    assert "source_phase" not in GATED.to_dict()
+    assert SEEDED.to_dict()["source_phase"] == "seeded"
+    assert Config.from_dict(SEEDED.to_dict()) == SEEDED
+    with pytest.raises(ValueError):
+        Config(source_phase="seeded")
+    with pytest.raises(ValueError):
+        Config(head="harmonic", source_phase="other")
+    # The table is fixed: a change would change every trained model (and aula's engine must match it).
+    assert hash32(0) == 0 and hash32(1) == 0x688990C0
+    assert [round(p, 6) for p in SEEDED_PHASES[1:4]] == [1.028134, 0.71024, 0.607621]
+    assert all(0 <= p < 2 * math.pi for p in SEEDED_PHASES)
+
+
+def gliding_pitch(frames=120):
+    return 140 * torch.exp(0.3 * torch.sin(torch.arange(frames) / 15.0))[None]
+
+
+def test_the_seeded_source_is_the_pulse_train_with_other_start_phases():
+    f0 = gliding_pitch()
+    zero = harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, [0.0] * len(SEEDED_PHASES))
+    torch.testing.assert_close(zero, pulse_train(f0, RATE, HOP, HARMONIC.harmonic_limit), atol=1e-3, rtol=0)
+    seeded = harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, SEEDED_PHASES)
+    assert torch.equal(seeded, harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, SEEDED_PHASES))
+    # The same power, and a much lower crest factor (peak / RMS) than the in-phase pulse train.
+    def crest(x):
+        return float(x.abs().max() / x.square().mean().sqrt())
+    assert abs(float(seeded.square().mean()) - float(zero.square().mean())) < 0.02
+    assert crest(seeded) < 0.4 * crest(zero)
+
+
+def test_a_gain_of_1_gives_the_seeded_source_and_the_same_audio_twice():
+    head = Student(SEEDED).head.eval()
+    pure_source(head)
+    frames = 60
+    condition = flat_pitch(200, frames)
+    hidden = torch.randn(1, frames, SEEDED.channels)
+    with torch.no_grad():
+        wave = head(hidden, condition)
+        assert torch.equal(wave, head(hidden, condition))
+        source = head.source(condition, None)
+    torch.testing.assert_close(wave, source, atol=1e-4, rtol=0)
+    # The magnitude spectrum is the one of the pulse train: only the phases differ.
+    pulse = Student(GATED).head.source(condition, None)
+    spectrum = [torch.fft.rfft(x[0, 10 * HOP:50 * HOP]).abs() for x in (source, pulse)]
+    peaks = spectrum[1] > 0.1 * spectrum[1].max()
+    torch.testing.assert_close(spectrum[0][peaks], spectrum[1][peaks], rtol=0.02, atol=0)
+
+
+def test_a_training_step_with_seeded_phases(tmp_path):
+    data = fake_data(tmp_path / "data")
+    out = tmp_path / "run"
+    extra = ("--head", "harmonic", "--aperiodic-cap", "0.5", "--source-phase", "seeded")
+    trainer = Trainer(arguments(data, out, *extra), log=lambda _: None)
+    assert trainer.config.source_phase == "seeded"
+    assert np.isfinite(trainer.train_step()["loss"])
+    trainer.save()
+    with pytest.raises(ValueError, match="configuration"):
+        Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None)
+    assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
