@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { defineChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -108,6 +108,8 @@ export default defineChapter({
       );
     }),
     say`The curve is drawn only on the yes frames, the voiced ones.`,
+    say`Here is the plain sample.`,
+    embed`The plain sample, main-plain.wav, 2.7 seconds long, plays while the picture holds its pitch curve and its voicing bar.`("samples/main-plain.wav"),
 
     paragraph`The model makes a voiced score for each frame, a rule raises the score of every vowel frame, and hard_prosody turns each score into one if it is above zero, and zero if not.`({
       sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "how-speech-is-made/notes.md"],
@@ -134,10 +136,14 @@ export default defineChapter({
     show`A new amber curve draws over the grey one, from left to right. It follows the grey curve where that exists and also crosses its gaps, over the whole axis.``50%`((s) => {
       s.play(m.Create(allCurve));
     }),
+    say`Here is the sample with every frame voiced.`,
+    embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`("samples/main-voicing-all.wav"),
     say`Now set every frame to unvoiced, vowels too. The bar and the curve are gone.`,
     show`The teal bar and the amber curve fade out. The grey plain bar fades in where the plain voicing was, under the grey plain curve.``50%`((s) => {
       s.play(m.FadeOut(allBar, allCurve), m.FadeIn(greyBar));
     }),
+    say`Here is the sample with every frame unvoiced.`,
+    embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds no bar and no curve of this sample, only the grey plain reference.`("samples/main-voicing-none.wav"),
 
     paragraph`In this sentence, both voicing edits move the mel distance less than a flat pitch does.`({
       sources: [
