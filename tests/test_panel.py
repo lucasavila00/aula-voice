@@ -48,8 +48,8 @@ def test_the_page_has_one_panel_on_the_right_half(page):
     assert re.search(r"body\.split \{[^}]*grid-template-columns: 50% 50%;", page)
     assert page.count("<aside class=panel id=panel") == 1
     assert page.index("<main>") < page.index("</main>") < page.index("<aside class=panel")
-    # The panel stays in view: sticky, the full height of the window.
-    assert re.search(r"aside\.panel \{[^}]*position: sticky; top: 0; height: 100vh;", page)
+    # Each half scrolls on its own: the panel is the full height of the window.
+    assert re.search(r"aside\.panel \{[^}]*height: 100vh; overflow: auto;", page)
 
 
 def test_the_shared_code_is_in_the_page_once(page):
@@ -81,7 +81,7 @@ def test_only_the_folder_page_has_the_difference_and_the_grid(tmp_path):
     assert fp.count("data-src=") == 4 and "<button id=clear>" in fp
     # Each page gives its own script: the grid on the folder page, the cells on the listening page.
     assert "td.cell" in lp and "td.cell" not in fp
-    assert "th.variant" in fp
+    assert "th.group" in fp
 
 
 def test_the_panel_html_has_the_given_parts():
