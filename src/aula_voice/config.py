@@ -48,8 +48,12 @@ class Config:
     # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
     # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run),
     # "schroeder" (the fixed chirp table model.SCHROEDER_PHASES, issue #88) or "learned" (the pulse train
-    # through a learned all-pass filter with a phase response smooth in frequency, HarmonicHead.dispersion).
+    # through a learned all-pass filter with a phase response smooth in frequency, HarmonicHead.dispersion) or
+    # "hybrid" (phase 0 below phase_cutoff_hz, the seeded phases above).
     source_phase: str = "pulse"
+    # "hybrid" (issue #88): harmonics below this frequency start at phase 0 (as a glottal pulse), those above
+    # cutoff + 500 Hz at the seeded phases, with a smooth step between.
+    phase_cutoff_hz: float = 1000.0
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -115,6 +119,8 @@ class Config:
             del value["voiced_vowels"]
         if self.source_phase == "pulse":   # the same
             value.pop("source_phase", None)
+        if self.source_phase != "hybrid":   # written only for the hybrid source
+            value.pop("phase_cutoff_hz", None)
         if self.duration_labels == "kokoro":
             del value["duration_labels"]
         return value
@@ -127,5 +133,6 @@ class Config:
 HEADS = ("convnext", "source-filter", "harmonic")
 DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
-HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
-SOURCE_PHASES = ("pulse", "seeded", "schroeder", "learned")
+HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase",
+                   "phase_cutoff_hz")
+SOURCE_PHASES = ("pulse", "seeded", "schroeder", "learned", "hybrid")

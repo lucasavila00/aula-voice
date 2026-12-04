@@ -248,17 +248,22 @@ SCHROEDER_SPREAD = 64
 SCHROEDER_PHASES = tuple(math.pi * k * (k - 1) / SCHROEDER_SPREAD % (2 * math.pi) for k in range(MAX_HARMONICS + 1))
 # The learned all-pass filter (issue #88): a phase response sum_j c_j cos(pi j f / (rate / 2)), j = 1..16, with
 # c = DISPERSION_SCALE x the parameter (so the optimizer moves it by radians, not by its step size).
+# The hybrid source (issue #88): the width (Hz) of the smooth step from phase 0 to the seeded phase.
+HYBRID_WIDTH_HZ = 500.0
 DISPERSION_TERMS = 16
 DISPERSION_SCALE = 8.0
 
 
-def harmonic_train(f0, sample_rate, hop, limit, phases):
+def harmonic_train(f0, sample_rate, hop, limit, phases, cutoff=None, width=HYBRID_WIDTH_HZ):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
     the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
     limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
     faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase of the fundamental
     is summed in float64 and reduced to [0, 2 pi); the harmonics are in float32 from it (a phase error
-    below 3e-4 radians, which does not grow along the utterance)."""
+    below 3e-4 radians, which does not grow along the utterance).
+
+    With a cutoff (Hz), a harmonic starts at phase 0 while it is below the cutoff and at phases[k] above
+    cutoff + width, with a smooth step between (it moves with the pitch): "hybrid" (issue #88)."""
     frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
@@ -271,11 +276,15 @@ def harmonic_train(f0, sample_rate, hop, limit, phases):
     top = int(math.ceil(float(harmonics.max()))) if harmonics.numel() else 0
     if top >= len(phases):
         raise ValueError("F0 too low for the table of start phases")
-    theta, harmonics = theta.float(), harmonics.float()
+    theta, harmonics, frequency = theta.float(), harmonics.float(), frequency.float()
     full = int(math.floor(float(harmonics.min()))) if harmonics.numel() else 0   # at level 1 in every sample
     wave = torch.zeros_like(theta)
     for k in range(1, top + 1):
-        part = torch.cos(k * theta + phases[k])
+        if cutoff is None:
+            part = torch.cos(k * theta + phases[k])
+        else:
+            share = ((k * frequency - cutoff) / width).clamp(0.0, 1.0)
+            part = torch.cos(k * theta + phases[k] * share * share * (3 - 2 * share))
         wave += part if k <= full else (harmonics - (k - 1)).clamp(0.0, 1.0) * part
     return wave * torch.sqrt(2.0 / harmonics)
 
@@ -318,10 +327,12 @@ class HarmonicHead(Head):
         held through the padding, so a row in a batch gives the same source as alone."""
         c = self.config
         f0 = held(self.frequency(condition[..., 0]), mask)
-        tables = {"seeded": SEEDED_PHASES, "schroeder": SCHROEDER_PHASES}
+        tables = {"seeded": SEEDED_PHASES, "schroeder": SCHROEDER_PHASES, "hybrid": SEEDED_PHASES}
         if c.source_phase in tables:
+            cutoff = c.phase_cutoff_hz if c.source_phase == "hybrid" else None
             with torch.no_grad():   # a function of the condition only, which needs no gradient
-                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, tables[c.source_phase])
+                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, tables[c.source_phase],
+                                      cutoff)
         else:   # "pulse", and "learned" (its filter is in source_spectrum)
             wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:

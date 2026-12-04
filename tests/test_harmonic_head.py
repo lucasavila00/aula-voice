@@ -41,7 +41,8 @@ def pure_source(head):
 
 def test_the_configuration_and_the_shapes():
     assert Config.from_dict(HARMONIC.to_dict()) == HARMONIC
-    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase"}
+    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase",
+                                                                                 "phase_cutoff_hz"}
     model = Student(HARMONIC)
     assert isinstance(model.head, HarmonicHead)
     counts, default = parameter_counts(model), parameter_counts(Student(Config()))
@@ -89,7 +90,7 @@ def test_two_runs_give_the_same_audio():
     torch.testing.assert_close(batch[1, :25 * HOP], alone[0], atol=1e-5, rtol=0)
 
 
-@pytest.mark.parametrize("source_phase", ["pulse", "seeded", "schroeder", "learned"])
+@pytest.mark.parametrize("source_phase", ["pulse", "seeded", "schroeder", "learned", "hybrid"])
 @pytest.mark.parametrize("hz", [120.0, 140.0, 220.0])
 def test_the_source_phase_follows_f0(hz, source_phase):
     """At a fixed F0 on a bin (bins are 20 Hz apart), the phase of harmonic k moves 2 pi k F0 hop / rate
@@ -363,7 +364,7 @@ def test_the_learned_all_pass_source():
     assert head.dispersion.grad is not None and float(head.dispersion.grad.abs().sum()) > 0
 
 
-@pytest.mark.parametrize("source_phase", ["schroeder", "learned"])
+@pytest.mark.parametrize("source_phase", ["schroeder", "learned", "hybrid"])
 def test_a_training_step_with_each_new_source_phase(tmp_path, source_phase):
     data = fake_data(tmp_path / "data")
     out = tmp_path / "run"
@@ -372,3 +373,37 @@ def test_a_training_step_with_each_new_source_phase(tmp_path, source_phase):
     assert np.isfinite(trainer.train_step()["loss"])
     trainer.save()
     assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
+
+
+def test_the_hybrid_source():
+    config = Config(head="harmonic", aperiodic_cap=0.5, source_phase="hybrid", phase_cutoff_hz=800.0)
+    assert Config.from_dict(config.to_dict()) == config and config.to_dict()["phase_cutoff_hz"] == 800.0
+    assert "phase_cutoff_hz" not in Config(head="harmonic", source_phase="seeded").to_dict()
+    f0 = gliding_pitch()
+    limit = HARMONIC.harmonic_limit
+    hybrid = harmonic_train(f0, RATE, HOP, limit, SEEDED_PHASES, cutoff=1000.0)
+    assert torch.equal(hybrid, harmonic_train(f0, RATE, HOP, limit, SEEDED_PHASES, cutoff=1000.0))
+    pulse = pulse_train(f0, RATE, HOP, limit)
+    seeded = harmonic_train(f0, RATE, HOP, limit, SEEDED_PHASES)
+    # The same power, and a much lower crest factor than the pulse train.
+    assert abs(float(hybrid.square().mean()) - float(pulse.square().mean())) < 0.02
+    assert crest(hybrid) < 0.4 * crest(pulse)
+    # Below the cutoff it is the pulse train, above cutoff + width the seeded source.
+    def band(x, low, high):
+        spectrum = torch.fft.rfft(x[0])
+        frequency = torch.fft.rfftfreq(x.shape[1], 1 / RATE)
+        spectrum[(frequency < low) | (frequency >= high)] = 0
+        return torch.fft.irfft(spectrum, n=x.shape[1])
+    middle = slice(20 * HOP, 100 * HOP)
+    torch.testing.assert_close(band(hybrid, 0, 600)[middle], band(pulse, 0, 600)[middle], atol=2e-3, rtol=0)
+    torch.testing.assert_close(band(hybrid, 2000, 8000)[middle], band(seeded, 2000, 8000)[middle], atol=2e-3, rtol=0)
+    # A smooth step, not a switch: the magnitude spectrum has the harmonics only (no click between them).
+    flat = harmonic_train(torch.full((1, 120), 200.0), RATE, HOP, limit, SEEDED_PHASES, cutoff=1000.0)
+    power = torch.fft.rfft(flat[0, 20 * HOP:100 * HOP] * torch.hann_window(80 * HOP)).abs().square()
+    frequency = torch.fft.rfftfreq(80 * HOP, 1 / RATE)
+    near = (frequency / 200.0 - torch.round(frequency / 200.0)).abs() * 200.0 < 30
+    assert float(power[near].sum() / power.sum()) > 0.99999
+    head = Student(config).head.eval()
+    hidden, condition = torch.randn(1, 40, HARMONIC.channels), flat_pitch(150, 40)
+    with torch.no_grad():
+        assert torch.equal(head(hidden, condition), head(hidden, condition))
