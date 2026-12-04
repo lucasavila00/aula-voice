@@ -54,6 +54,10 @@ class Config:
     # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
     # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run).
     source_phase: str = "pulse"
+    # The source features of the head convnext-src (issue #99): "phase" (arm 14: the log magnitude and the
+    # cosine and sine of the source phase of each bin) or "stable" (the log magnitude and the cosine and sine
+    # of the phase step of each bin from the frame before: they do not follow the running phase).
+    src_features: str = "phase"
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -87,6 +91,8 @@ class Config:
             raise ValueError("aperiodic_cap is for the harmonic head, and not negative")
         if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head not in SOURCED):
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the heads {SOURCED}")
+        if self.src_features not in SRC_FEATURES or (self.src_features != "phase" and self.head != "convnext-src"):
+            raise ValueError(f"src_features must be one of {SRC_FEATURES}, and is for the head convnext-src")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < self.n_fft or self.head == "source-filter"):
@@ -131,6 +137,8 @@ class Config:
             del value["duration_labels"]
         if not self.head_fft:   # the same
             del value["head_fft"]
+        if self.src_features == "phase":   # the same: the checkpoints of arm 14 stay as they were
+            del value["src_features"]
         return value
 
     @classmethod
@@ -141,6 +149,7 @@ class Config:
 HEADS = ("convnext", "source-filter", "harmonic", "convnext-src")
 SOURCED = ("harmonic", "convnext-src")   # the heads with a harmonic source (model.SourcedHead)
 DURATION_LABELS = ("kokoro", "own-sound")
+SRC_FEATURES = ("phase", "stable")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
 HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
 SOURCE_PHASES = ("pulse", "seeded")

@@ -391,16 +391,23 @@ class ConvNeXtSourceHead(SourcedHead):
         super().__init__(c)
         self.source_in = nn.Linear(3 * self.bins, c.head_channels)
 
-    @staticmethod
-    def source_features(spectrum):
-        """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) and the cosine and sine of the phase
-        of each bin of the source's STFT; and the unit phasor of each bin. No gradient."""
+    def source_features(self, spectrum):
+        """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
+        the cosine and sine of its phase (Config.src_features "phase"), or of its phase step from the frame
+        before (Config.src_features "stable"; 1 and 0 in the first frame); and the unit phasor of each bin.
+        No gradient.
+
+        The source phase is a running sum of F0, so a tiny change of F0 moves it more and more along the
+        utterance. The phase step depends only on the F0 near the frame (issue #99)."""
         with torch.no_grad():
             magnitude = spectrum.abs()
             # A bin with no source (above the band limit, the padding) gets phase 0, not a short phasor.
             phasor = torch.where(magnitude > 1e-7, spectrum / magnitude.clamp_min(1e-7), torch.ones_like(spectrum))
             log_magnitude = (torch.log(magnitude + 1e-4) + 4) / 5
-            return torch.cat((log_magnitude, phasor.real, phasor.imag), dim=-1), phasor
+            angle = phasor
+            if self.config.src_features == "stable":
+                angle = torch.cat((torch.ones_like(phasor[:, :1]), phasor[:, 1:] * phasor[:, :-1].conj()), dim=1)
+            return torch.cat((log_magnitude, angle.real, angle.imag), dim=-1), phasor
 
     def spectrum(self, hidden, condition, mask):
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])

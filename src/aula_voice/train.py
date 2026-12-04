@@ -49,7 +49,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import HEADS, SOURCE_PHASES, Config
+from .config import HEADS, SOURCE_PHASES, SRC_FEATURES, Config
 from .export import EXPORTABLE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
@@ -66,7 +66,8 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
-        "pitch_labels", "source_phase", "head_fft")
+        "pitch_labels", "source_phase", "head_fft",
+        "src_features")
 # `head`, `aperiodic_cap`, `source_phase` and `head_fft` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
@@ -257,7 +258,7 @@ class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
-                                 head_fft=args.head_fft,
+                                 head_fft=args.head_fft, src_features=args.src_features,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
@@ -691,6 +692,9 @@ def parser():
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
                    help="--head harmonic or convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")
+    p.add_argument("--src-features", default="phase", choices=SRC_FEATURES,
+                   help="--head convnext-src: the source features of the trunk: phase (arm 14: the cosine and sine "
+                        "of the source phase) or stable (of its phase step from frame to frame, issue #99)")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
                         "0: n_fft, 1,200). The hop stays 300")
