@@ -42,7 +42,7 @@ def pure_source(head):
 
 def test_the_configuration_and_the_shapes():
     assert Config.from_dict(HARMONIC.to_dict()) == HARMONIC
-    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase"}
+    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase", "hf_phase_mix"}
     model = Student(HARMONIC)
     assert isinstance(model.head, HarmonicHead)
     counts, default = parameter_counts(model), parameter_counts(Student(Config()))
@@ -394,6 +394,32 @@ def test_the_seeded_hfmin_source_is_seeded_below_and_minphase_above():
         assert float(error.abs().max()) < 2e-3, k
 
 
+@pytest.mark.parametrize("mix", [0.0, 0.5, 1.0])
+def test_the_hf_phase_mix_adds_a_share_of_the_seeded_phase_above_the_crossover(mix):
+    """--hf-phase-mix: below 3 kHz, seeded; above 5 kHz, minphase plus mix x the seeded phase (0: seeded-hfmin)."""
+    hz, a = 200.0, 0.8
+    log_magnitude, _ = one_pole(a)
+    gain = log_magnitude.float()[None, None].expand(1, 40, BINS)
+    spectra = {}
+    for name, config in (("seeded", Config(head="harmonic", source_phase="seeded")),
+                         ("minphase", Config(head="harmonic", source_phase="minphase")),
+                         ("mix", Config(head="harmonic", source_phase="seeded-hfmin", hf_phase_mix=mix))):
+        head = Student(config).head
+        spectra[name] = head.source_spectrum(head.source(flat_pitch(hz, 40), None, gain), 40)[0]
+    step = RATE / HARMONIC.n_fft
+    for k, same, added in ((1, "seeded", 0.0), (14, "seeded", 0.0), (25, "minphase", mix * SEEDED_PHASES[25]),
+                           (40, "minphase", mix * SEEDED_PHASES[40])):
+        bin_ = round(k * hz / step)
+        moved = spectra["mix"][10:30, bin_].angle().double() - spectra[same][10:30, bin_].angle().double()
+        error = torch.remainder(moved - added + math.pi, 2 * math.pi) - math.pi
+        assert float(error.abs().max()) < 2e-3, k
+    config = Config(head="harmonic", source_phase="seeded-hfmin", hf_phase_mix=mix)
+    assert Config.from_dict(config.to_dict()) == config
+    assert ("hf_phase_mix" in config.to_dict()) == bool(mix)
+    with pytest.raises(ValueError):
+        Config(head="harmonic", source_phase="minphase", hf_phase_mix=0.5)
+
+
 @pytest.mark.parametrize("source_phase", ["minphase", "minphase-hf", "seeded-hfmin"])
 def test_the_minphase_head_gives_the_same_audio_twice_and_alone_as_in_a_batch(source_phase):
     torch.manual_seed(0)
@@ -419,4 +445,17 @@ def test_a_training_step_with_the_minphase_source(tmp_path, source_phase):
     assert trainer.config.source_phase == source_phase
     assert np.isfinite(trainer.train_step()["loss"])
     trainer.save()
+    assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
+
+
+def test_a_training_step_with_the_hf_phase_mix(tmp_path):
+    data = fake_data(tmp_path / "data")
+    out = tmp_path / "run"
+    extra = ("--head", "harmonic", "--aperiodic-cap", "0.5", "--source-phase", "seeded-hfmin", "--hf-phase-mix", "0.5")
+    trainer = Trainer(arguments(data, out, *extra), log=lambda _: None)
+    assert trainer.config.hf_phase_mix == 0.5
+    assert np.isfinite(trainer.train_step()["loss"])
+    trainer.save()
+    with pytest.raises(ValueError, match="configuration"):
+        Trainer(arguments(data, out, *extra[:-1], "0.25"), log=lambda _: None)
     assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1

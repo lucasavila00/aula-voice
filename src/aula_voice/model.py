@@ -272,7 +272,7 @@ def minimum_phase(log_magnitude, lifter=MINPHASE_LIFTER):
 
 
 def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None, cutoff=None, width=MINPHASE_HF_WIDTH,
-                   high_frame=False):
+                   high_frame=False, mix=0.0):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
     the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
     limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
@@ -286,7 +286,8 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None, cutoff
 
     cutoff (Hz, optional): phases[k] is used only above it, in a smooth step over `width` Hz at k x the
     pitch of each sample (0 below the cutoff, all of phases[k] above cutoff + width). With high_frame, the
-    other way round: phases[k] below the cutoff, and the frame phase only above it, on the same step."""
+    other way round: phases[k] below the cutoff, and the frame phase only above it, on the same step; above,
+    `mix` x phases[k] is added to the frame phase (0: none, 1: all)."""
     frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
@@ -313,7 +314,7 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None, cutoff
         if cutoff is not None:
             share = ((k * frequency - cutoff) / width).clamp(0.0, 1.0)
             step = share * share * (3 - 2 * share)
-            start = phases[k] * (1 - step) if high_frame else phases[k] * step
+            start = phases[k] * (1 - step * (1 - mix)) if high_frame else phases[k] * step
         if frame_phase is None:
             part = torch.cos(k * theta + start)
         else:
@@ -385,7 +386,8 @@ class HarmonicHead(Head):
                 else:   # minphase-hf: the seeded phases added above MINPHASE_HF_FROM Hz; seeded-hfmin: the seeded
                     # phases below it, and the minimum phase only above it
                     wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES,
-                                          phase, MINPHASE_HF_FROM, high_frame=c.source_phase == "seeded-hfmin")
+                                          phase, MINPHASE_HF_FROM, high_frame=c.source_phase == "seeded-hfmin",
+                                          mix=c.hf_phase_mix)
         else:
             wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:

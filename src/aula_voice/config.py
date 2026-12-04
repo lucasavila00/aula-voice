@@ -52,6 +52,9 @@ class Config:
     # (the minimum phase, with the seeded phases added above 3 kHz in a smooth step to 5 kHz) or
     # "seeded-hfmin" (the seeded phases, with the minimum phase in their place above 3 kHz, the same step).
     source_phase: str = "pulse"
+    # "seeded-hfmin" only: above the crossover, the phase is the minimum phase plus this share (0 to 1) of the
+    # seeded start phase (issue #90): 0 is seeded-hfmin, 1 the seeded phases plus the minimum phase.
+    hf_phase_mix: float = 0.0
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -85,6 +88,8 @@ class Config:
             raise ValueError("aperiodic_cap is for the harmonic head, and not negative")
         if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head != "harmonic"):
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the harmonic head")
+        if not 0 <= self.hf_phase_mix <= 1 or (self.hf_phase_mix and self.source_phase != "seeded-hfmin"):
+            raise ValueError("hf_phase_mix is from 0 to 1, and is for the seeded-hfmin source")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head == "source-filter":
@@ -117,6 +122,8 @@ class Config:
             del value["voiced_vowels"]
         if self.source_phase == "pulse":   # the same
             value.pop("source_phase", None)
+        if not self.hf_phase_mix:   # the same
+            value.pop("hf_phase_mix", None)
         if self.duration_labels == "kokoro":
             del value["duration_labels"]
         return value
@@ -129,5 +136,6 @@ class Config:
 HEADS = ("convnext", "source-filter", "harmonic")
 DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
-HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
+HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase",
+                   "hf_phase_mix")
 SOURCE_PHASES = ("pulse", "seeded", "minphase", "minphase-hf", "seeded-hfmin")
