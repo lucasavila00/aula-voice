@@ -3,7 +3,9 @@
 # - Run 5's recipe: pitch labels from Kokoro's F0 curve, voicing from the phonemes (--pitch-labels kokoro).
 # - The set full-012-kokoro-f0-phonevoice-durfix: run 5's set with the durations on their own sound. The
 #   model's config.json says duration_labels "own-sound".
-# - The harmonic head with a limit of 0.5 on the aperiodic part, and GAN ratio 0.2 (APPROVED below).
+# - The harmonic head with a limit of 0.5 on the aperiodic part, the seeded start phases of its source, and GAN
+#   ratio 0.05 (APPROVED below): the flags of run6-seeded, the owner's pick on issue #90 ("run6-seeded is the
+#   best"), as its checkpoint config and recipe give them.
 # The approved arguments are fixed here. EXTRA adds arguments on top (for example a fix from issue #90), and
 # changes the model: use it only with the owner's go.
 #
@@ -18,7 +20,7 @@ TAR=${1:?usage: bash run6.sh <path of full-012-kokoro-f0-phonevoice-durfix.tar>}
 B=${B:-/workspace/run6}
 REF=${REF:-main}
 STEPS=${STEPS:-100000}
-APPROVED="--head harmonic --aperiodic-cap 0.5 --gan-ratio 0.2"
+APPROVED="--head harmonic --aperiodic-cap 0.5 --source-phase seeded --gan-ratio 0.05"
 EXTRA=${EXTRA:-}
 SET=$B/data/full-012-kokoro-f0-phonevoice-durfix
 mkdir -p "$B"
