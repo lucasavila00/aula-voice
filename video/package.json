@@ -8,9 +8,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@beff/aula": "0.4.3",
-    "@beff/aula-cli": "0.4.3",
-    "@beff/aula-method": "0.4.3"
+    "@beff/aula": "0.5.0",
+    "@beff/aula-cli": "0.5.0",
+    "@beff/aula-method": "0.5.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

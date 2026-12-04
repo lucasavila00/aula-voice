@@ -24,14 +24,14 @@ importers:
   video:
     dependencies:
       '@beff/aula':
-        specifier: 0.4.3
-        version: 0.4.3
+        specifier: 0.5.0
+        version: 0.5.0
       '@beff/aula-cli':
-        specifier: 0.4.3
-        version: 0.4.3
+        specifier: 0.5.0
+        version: 0.5.0
       '@beff/aula-method':
-        specifier: 0.4.3
-        version: 0.4.3
+        specifier: 0.5.0
+        version: 0.5.0
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -47,21 +47,21 @@ packages:
     engines: {node: '>=24'}
     hasBin: true
 
-  '@beff/aula-cli@0.4.3':
-    resolution: {integrity: sha512-jcbVma67Y5T18qTd8GlgK8hel7p/bab/ugzRhuMoncO07RJcyEphVtPQIKrADJGRgUrXBP40XnWZSr7BQ+ZniQ==}
+  '@beff/aula-cli@0.5.0':
+    resolution: {integrity: sha512-oi5Y6UYbBgo4K5OtN0bWVz9LSYmL951TK4bNoevK467Ii3PQsisCR9fMHuVSTvQq6/Dezoi1n7foR3Qt1RyS4g==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@beff/aula-method@0.4.3':
-    resolution: {integrity: sha512-0V/mksJNhKE2Fb4WHNKVmKxvapCWbvmDr4YyLpQG7qBhla2NoKTypasPXu8wcXoHG3d7sHrTsXi4q2YLRmdO7A==}
+  '@beff/aula-method@0.5.0':
+    resolution: {integrity: sha512-OSpmWMS+GH6Xg+uzDAHPC0+mXnzgDNRhbX5iEqlRwDfn8KTVhXsNrs4kISgzjEo1X423MrYmgZ1RqjcMsB9+JQ==}
     engines: {node: '>=24'}
 
   '@beff/aula@0.1.1':
     resolution: {integrity: sha512-6s+nQdJ7dS58sSVAu09NMCR19qsPtIRYVoOb2DvzMMvY2VLHiYEVPIqYzNIgi60dSn26RfWpPJHBCBDr02+4Ew==}
     engines: {node: '>=24'}
 
-  '@beff/aula@0.4.3':
-    resolution: {integrity: sha512-u8lr6EcWH9V55e60Bizs6u6AAr9Go8nVQ17smjjnv4Jb2+k7rl41tmSVQpIjKhQsCEtEArxfBWK5MBPr1V06eA==}
+  '@beff/aula@0.5.0':
+    resolution: {integrity: sha512-8cHRkFRlnNTu4Da1aRQXrKSmmO6F/C2SIhzm0Lti1W8TfbbbzqAsfsbbOvtqYJgB38w4AsF4Kza5NC/ZUsSfhw==}
     engines: {node: '>=24'}
 
   '@protobufjs/aspromise@1.1.2':
@@ -494,20 +494,20 @@ snapshots:
       '@beff/aula': 0.1.1
       esbuild-wasm: 0.28.2
 
-  '@beff/aula-cli@0.4.3':
+  '@beff/aula-cli@0.5.0':
     dependencies:
-      '@beff/aula': 0.4.3
+      '@beff/aula': 0.5.0
       esbuild-wasm: 0.28.2
 
-  '@beff/aula-method@0.4.3':
+  '@beff/aula-method@0.5.0':
     dependencies:
-      '@beff/aula': 0.4.3
+      '@beff/aula': 0.5.0
 
   '@beff/aula@0.1.1':
     dependencies:
       mathjax-full: 3.2.2
 
-  '@beff/aula@0.4.3':
+  '@beff/aula@0.5.0':
     dependencies:
       mathjax-full: 3.2.2
 
