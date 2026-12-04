@@ -81,7 +81,7 @@ def test_only_the_folder_page_has_the_difference_and_the_grid(tmp_path):
     assert fp.count("data-src=") == 4 and "<button id=clear>" in fp
     # Each page gives its own script: the grid on the folder page, the cells on the listening page.
     assert "td.cell" in lp and "td.cell" not in fp
-    assert "th.variant" in fp
+    assert "th.group" in fp
 
 
 def test_the_panel_html_has_the_given_parts():
