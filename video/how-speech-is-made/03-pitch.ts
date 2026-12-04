@@ -117,7 +117,7 @@ export default defineChapter({
       }),
       say`Here is the plain sample.`,
       embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen, before any rung.`("samples/main-plain.wav"),
-      say`The pitch is a logarithm of the frequency, compared with two hundred hertz.`,
+      say`The model gives the pitch as a logarithm of the frequency, compared with two hundred hertz.`,
       show`One faint horizontal rung crosses the plot at two hundred hertz, with its number at the left.``25%`((s) => {
         s.play(m.FadeIn(rung200));
       }),
@@ -141,7 +141,7 @@ export default defineChapter({
       show`The text 184.7 Hz appears at the right end of the flat line.``25%`((s) => {
         s.play(m.FadeIn(flatLabel));
       }),
-      say`The flat sample.`,
+      say`The sample with flat pitch.`,
       embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
       say`Next, one octave up.`,
       show`The flat line and its text leave. An amber copy of the grey curve slides up, whole, by exactly one rung.``100%`((s) => {
