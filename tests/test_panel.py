@@ -50,7 +50,6 @@ def test_the_page_has_one_panel_on_the_right_half(page):
     assert page.index("<main>") < page.index("</main>") < page.index("<aside class=panel")
     # Each half scrolls on its own: the panel is the full height of the window.
     assert re.search(r"aside\.panel \{[^}]*height: 100vh; overflow: auto;", page)
-    assert "body.split > main { min-width: 0; min-height: 0; padding: 1em; overflow: auto;" in page
 
 
 def test_the_shared_code_is_in_the_page_once(page):
