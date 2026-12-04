@@ -3,6 +3,7 @@
 import json
 import re
 import wave
+from pathlib import Path
 
 import pytest
 
@@ -90,3 +91,12 @@ def test_the_panel_html_has_the_given_parts():
     assert "<p class=empty>Empty &lt;here&gt;.</p>" in html
     assert "class=opt-diff" in html
     assert "class=opt-diff" not in panel.panel("x")
+
+
+def test_only_one_animation_loop():
+    # Each play calls tick; tick must cancel the loop that runs, or every seek adds one more loop.
+    js = (Path(panel.__file__).parent / "web" / "panel.js").read_text()
+    body = js[js.index("function tick() {") :]
+    body = body[: body.index("\n    }")]
+    assert "cancelAnimationFrame(frame)" in body
+    assert "frame = requestAnimationFrame(tick)" in body

@@ -192,10 +192,15 @@ const Panel = (() => {
       onChange(s);
       overAll();
     }
+    // One animation loop at most: each play calls tick, so a new call cancels the loop that runs. Before, every
+    // seek started one more loop, and many clicks on the timeline made the page slow.
+    let frame = 0;
     function tick() {
+      cancelAnimationFrame(frame);
+      frame = 0;
       page();
       overAll();
-      if (st.playing) requestAnimationFrame(tick);
+      if (st.playing) frame = requestAnimationFrame(tick);
     }
     // When the playhead leaves a zoomed view, the view goes to the page that has it (not while the bar is dragged).
     function page() {
