@@ -249,6 +249,11 @@ ZERO_PHASES = (0.0,) * (MAX_HARMONICS + 1)
 # The minimum-phase source (Config.source_phase "minphase"): the cepstrum of the log gain is kept up to this
 # quefrency (40 samples: see minimum_phase).
 MINPHASE_LIFTER = 40
+# The "minphase-hf" source (issue #90): the minimum phase below MINPHASE_HF_FROM Hz; above, the seeded start
+# phase is added in a smooth step that is complete at MINPHASE_HF_FROM + MINPHASE_HF_WIDTH Hz (it moves
+# with the pitch). The seeded phases spread the peak of each period in the high band.
+MINPHASE_HF_FROM = 3000.0
+MINPHASE_HF_WIDTH = 2000.0
 
 
 def minimum_phase(log_magnitude, lifter=MINPHASE_LIFTER):
@@ -265,7 +270,7 @@ def minimum_phase(log_magnitude, lifter=MINPHASE_LIFTER):
     return torch.fft.rfft(folded, dim=-1).imag
 
 
-def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None):
+def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None, cutoff=None, width=MINPHASE_HF_WIDTH):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
     the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
     limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
@@ -275,7 +280,10 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None):
 
     frame_phase [B, T, bins] (optional): a phase for each frame on an rfft grid from 0 to sample_rate / 2
     (the minimum phase of the gain, "minphase"). Harmonic k then has phase k phi0(t) + theta_k(t), with
-    theta_k the frame phase at k F0, between bins and between frames linearly (as the pitch)."""
+    theta_k the frame phase at k F0, between bins and between frames linearly (as the pitch).
+
+    cutoff (Hz, optional): phases[k] is used only above it, in a smooth step over `width` Hz at k x the
+    pitch of each sample (0 below the cutoff, all of phases[k] above cutoff + width)."""
     frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
@@ -288,7 +296,7 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None):
     top = int(math.ceil(float(harmonics.max()))) if harmonics.numel() else 0
     if top >= len(phases):
         raise ValueError("F0 too low for the table of start phases")
-    theta, harmonics = theta.float(), harmonics.float()
+    theta, harmonics, frequency = theta.float(), harmonics.float(), frequency.float()
     full = int(math.floor(float(harmonics.min()))) if harmonics.numel() else 0   # at level 1 in every sample
     wave = torch.zeros_like(theta)
     if frame_phase is not None:
@@ -298,8 +306,12 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None):
         f0_knots = torch.cat((f0, f0[:, -1:]), dim=1).float()
         low_f, weight_f = low, weight.float()
     for k in range(1, top + 1):
+        start = phases[k]
+        if cutoff is not None:
+            share = ((k * frequency - cutoff) / width).clamp(0.0, 1.0)
+            start = phases[k] * share * share * (3 - 2 * share)
         if frame_phase is None:
-            part = torch.cos(k * theta + phases[k])
+            part = torch.cos(k * theta + start)
         else:
             place = (k * f0_knots * 2 * (bins - 1) / sample_rate).clamp(0, bins - 1)   # the bin of k F0
             below = place.floor().long().clamp(max=bins - 2)
@@ -307,7 +319,7 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, frame_phase=None):
             at = (frame_phase.gather(2, below[..., None])[..., 0] * (1 - share)
                   + frame_phase.gather(2, below[..., None] + 1)[..., 0] * share)        # [B, T + 1]
             offset = at[:, low_f] * (1 - weight_f) + at[:, low_f + 1] * weight_f
-            part = torch.cos(k * theta + phases[k] + offset)
+            part = torch.cos(k * theta + start + offset)
         wave += part if k <= full else (harmonics - (k - 1)).clamp(0.0, 1.0) * part
     return wave * torch.sqrt(2.0 / harmonics)
 
@@ -350,7 +362,7 @@ class HarmonicHead(Head):
         if c.source_phase == "seeded":
             with torch.no_grad():   # a function of the condition only, which needs no gradient
                 wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES)
-        elif c.source_phase == "minphase":
+        elif c.source_phase in ("minphase", "minphase-hf"):
             # The phase of each harmonic: the minimum phase of the gain (log_gain [B, T, bins]; none: a flat
             # gain, phase 0). The gain is detached here: the phase follows the gain, but does not train it.
             with torch.no_grad():
@@ -362,7 +374,11 @@ class HarmonicHead(Head):
                         index = torch.minimum(torch.arange(gain.shape[1], device=gain.device)[None], last)
                         gain = gain.gather(1, index[..., None].expand_as(gain))
                     phase = minimum_phase(gain)
-                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, ZERO_PHASES, phase)
+                if c.source_phase == "minphase":
+                    wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, ZERO_PHASES, phase)
+                else:   # the seeded phases added above MINPHASE_HF_FROM Hz
+                    wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES,
+                                          phase, MINPHASE_HF_FROM)
         else:
             wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:

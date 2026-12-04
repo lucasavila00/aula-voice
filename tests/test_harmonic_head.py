@@ -90,7 +90,7 @@ def test_two_runs_give_the_same_audio():
     torch.testing.assert_close(batch[1, :25 * HOP], alone[0], atol=1e-5, rtol=0)
 
 
-@pytest.mark.parametrize("source_phase", ["pulse", "seeded", "minphase"])
+@pytest.mark.parametrize("source_phase", ["pulse", "seeded", "minphase", "minphase-hf"])
 @pytest.mark.parametrize("hz", [120.0, 140.0, 220.0])
 def test_the_source_phase_follows_f0(hz, source_phase):
     """At a fixed F0 on a bin (bins are 20 Hz apart), the phase of harmonic k moves 2 pi k F0 hop / rate
@@ -359,9 +359,28 @@ def test_the_minphase_source_with_a_flat_gain_is_the_pulse_train_and_follows_the
         assert float(error.abs().max()) < 2e-3, k
 
 
-def test_the_minphase_head_gives_the_same_audio_twice_and_alone_as_in_a_batch():
+def test_the_minphase_hf_source_adds_the_seeded_phases_only_in_the_high_band():
+    """minphase-hf: below 3 kHz, the phase of minphase; above 5 kHz, that phase plus the seeded phase."""
+    hz, a = 200.0, 0.8
+    log_magnitude, _ = one_pole(a)
+    gain = log_magnitude.float()[None, None].expand(1, 40, BINS)
+    spectra = {}
+    for source_phase in ("minphase", "minphase-hf"):
+        head = Student(Config(head="harmonic", aperiodic_cap=0.5, source_phase=source_phase)).head
+        spectra[source_phase] = head.source_spectrum(head.source(flat_pitch(hz, 40), None, gain), 40)[0]
+    step = RATE / HARMONIC.n_fft
+    for k, added in ((1, 0.0), (5, 0.0), (14, 0.0), (25, SEEDED_PHASES[25]), (40, SEEDED_PHASES[40])):
+        bin_ = round(k * hz / step)
+        moved = spectra["minphase-hf"][10:30, bin_].angle().double() - spectra["minphase"][10:30, bin_].angle().double()
+        error = torch.remainder(moved - added + math.pi, 2 * math.pi) - math.pi
+        assert float(error.abs().max()) < 2e-3, k
+    assert Config.from_dict(Config(head="harmonic", source_phase="minphase-hf").to_dict()).source_phase == "minphase-hf"
+
+
+@pytest.mark.parametrize("source_phase", ["minphase", "minphase-hf"])
+def test_the_minphase_head_gives_the_same_audio_twice_and_alone_as_in_a_batch(source_phase):
     torch.manual_seed(0)
-    head = Student(MINPHASE).head.eval()
+    head = Student(Config(head="harmonic", aperiodic_cap=0.5, source_phase=source_phase)).head.eval()
     frames = 50
     hidden = torch.randn(2, frames, MINPHASE.channels)
     condition = torch.cat((flat_pitch(150, frames), flat_pitch(230, frames)))
@@ -374,12 +393,13 @@ def test_the_minphase_head_gives_the_same_audio_twice_and_alone_as_in_a_batch():
     torch.testing.assert_close(batch[1, :30 * HOP], alone[0], atol=1e-5, rtol=0)
 
 
-def test_a_training_step_with_the_minphase_source(tmp_path):
+@pytest.mark.parametrize("source_phase", ["minphase", "minphase-hf"])
+def test_a_training_step_with_the_minphase_source(tmp_path, source_phase):
     data = fake_data(tmp_path / "data")
     out = tmp_path / "run"
-    extra = ("--head", "harmonic", "--aperiodic-cap", "0.5", "--source-phase", "minphase")
+    extra = ("--head", "harmonic", "--aperiodic-cap", "0.5", "--source-phase", source_phase)
     trainer = Trainer(arguments(data, out, *extra), log=lambda _: None)
-    assert trainer.config.source_phase == "minphase"
+    assert trainer.config.source_phase == source_phase
     assert np.isfinite(trainer.train_step()["loss"])
     trainer.save()
     assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
