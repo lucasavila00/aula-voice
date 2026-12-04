@@ -18,16 +18,15 @@ FOLDER is shown above the grid.
 On the page: a click on a button plays the file, and a second click stops it. Only one file plays at a time.
 The keys 1 to 9 play variant 1 to 9 of the row that played last. Space plays and pauses. Escape stops.
 
-The player panel (aula_voice.panel) on the right half of the page shows the views of the last played file, or
-of the selected files (tick a box, or click a row or column name to select all of it). Each file gets a waveform
-and a spectrogram (30 Hz to 12 kHz, log axis, one fixed dB range for all files), with a pitch (F0) curve and a
-level (RMS) curve that you can turn on and off. With 2 files selected, a difference spectrogram shows B minus A
-in dB, and the keys A and B switch between them at the same time position. The views share one time axis from
-time 0 and always show the whole of the longest file. Click to play from a time. Drag a box on a spectrogram:
-the sound loops over its time span and plays only its band; Escape clears it. The browser computes the views
-(web/dsp.js) from the decoded audio. The page gets and decodes each file only when you play or select it, and
-only once.
-"""
+The player panel (aula_voice.panel) on the right half of the page shows the views of the last played file, or of
+the selected files (tick a box; a whole row or column cannot be selected, because many files crash the page). Each
+file gets a waveform and a spectrogram (30 Hz to 12 kHz, log axis, one fixed dB range for all files), with a pitch
+(F0) curve and a level (RMS) curve that you can turn on and off. With 2 files selected, a difference spectrogram
+shows B minus A in dB, and the keys A and B switch between them at the same time position. The views share one time
+axis from time 0 and always show the whole of the longest file. Click to play from a time. Drag a box on a
+spectrogram: the sound loops over its time span and plays only its band; Escape clears it. The browser computes the
+views (web/dsp.js) from the decoded audio. The page gets and decodes each file only when you play or select it, and
+only once. """
 
 import argparse
 import errno
@@ -93,6 +92,24 @@ def grid(files):
     return items, variants, cells
 
 
+def label(name):
+    """A column name without its order prefix: "2-run1" shows as "run1"."""
+    return re.sub(r"^\d+-", "", name) or name
+
+
+def groups(variants):
+    """Group variants that share a name before their last "-" ("run1-10k", "run1-20k"), when they are next to each
+    other. Returns a list of (parent, [(n, variant, sub)]); a variant alone has the parent None and sub = its name."""
+    out = []
+    for n, v in enumerate(variants, 1):
+        parent, sub = v.rsplit("-", 1) if "-" in v else (None, v)
+        if out and parent is not None and out[-1][0] == parent:
+            out[-1][1].append((n, v, sub))
+        else:
+            out.append((parent, [(n, v, sub)]))
+    return [(p, cols) if len(cols) > 1 else (None, [(cols[0][0], cols[0][1], cols[0][1])]) for p, cols in out]
+
+
 def info(path):
     """(seconds, sample rate) of an audio file, or (None, None) if it cannot be read."""
     path = Path(path)
@@ -125,9 +142,9 @@ def cell(folder, rel, n):
     name = rel.as_posix()
     length = "" if seconds is None else f"{seconds:.1f}s"
     title = name + (f" ({length})" if length else "") + (f" - key {n}" if n <= 9 else "")
-    return (f'<td><input type=checkbox class=sel title="Select for the views"> '
+    return (f'<td><input type=checkbox class=sel title="Select for the views">'
             f'<button data-src="{e(quote(name))}" data-name="{e(name)}" data-rate="{rate or ""}" title="{e(title)}" '
-            f'aria-label="Play {e(name)}">&#9654;</button><small>{e(length)}</small></td>')
+            f'aria-label="Play {e(name)}">&#9654;</button></td>')
 
 
 def page(folder, title=None):
@@ -136,8 +153,15 @@ def page(folder, title=None):
     e = html.escape
     items, variants, cells = grid(audio_files(folder))
     columns = variants or [SINGLE]
-    head = "".join(f'<th class=variant data-col={n} title="Select this column">{e(v) if v else "&nbsp;"}'
-                   f"<br><small>{n}</small></th>" for n, v in enumerate(columns, 1))
+    top, sub = [], []
+    for parent, cols in groups(columns):
+        if parent is None:
+            n, v, _ = cols[0]
+            top.append(f'<th class=variant data-col={n} rowspan=2 title="{e(v)} - key {n}">{e(label(v)) if v else "&nbsp;"}</th>')
+        else:
+            top.append(f'<th class=group colspan={len(cols)}>{e(label(parent))}</th>')
+            sub += [f'<th class=variant data-col={n} title="{e(v)} - key {n}">{e(s)}</th>' for n, v, s in cols]
+    head = f'<tr><th rowspan=2></th>{"".join(top)}</tr>\n<tr>{"".join(sub)}</tr>'
     rows = []
     for item in items:
         tds = []
@@ -146,7 +170,7 @@ def page(folder, title=None):
             if rel is None and n == 1:
                 rel = cells.get((item, SINGLE))
             tds.append(cell(folder, rel, n) if rel is not None else "<td></td>")
-        rows.append(f'<tr><th class=item title="Select this row">{e(item)}</th>{"".join(tds)}</tr>')
+        rows.append(f'<tr><th class=item>{e(item)}</th>{"".join(tds)}</tr>')
     title = title or folder.resolve().name
     legend = notes(folder)
     legend = f"<pre class=notes>{e(legend)}</pre>" if legend else ""
@@ -156,12 +180,10 @@ h1 { font-size: 18px; margin: 0 0 4px; }
 p.help { color: #666; font-size: 13px; margin: 2px 0 8px; }
 pre.notes { font-size: 13px; white-space: pre-wrap; background: #f8f8f8; padding: 6px; margin: 0 0 8px; }
 main table { border-collapse: collapse; }
-main th, main td { border: 1px solid #ddd; padding: 2px 6px; font-size: 12px; text-align: center; }
+main th, main td { border: 1px solid #ddd; padding: 1px 3px; font-size: 12px; text-align: center; white-space: nowrap; }
+th.group { color: #000; background: #f4f4f4; }
 main th { font-weight: normal; color: #555; }
-th.item, th.variant { cursor: pointer; }
 th.item { text-align: left; color: #000; background: #eef; white-space: nowrap; }
-th.item:hover, th.variant:hover { background: #dde; }
-th small, td small { color: #999; font-size: 10px; margin-left: 3px; }
 td.selected { background: #e3f0ff; }
 input.sel { margin: 0 2px 0 0; vertical-align: -2px; }
 main button { font-size: 12px; width: 26px; height: 22px; padding: 0; cursor: pointer;
@@ -175,12 +197,12 @@ tr.current th.item { color: #a50; }
     main = f"""<h1>{e(title)}</h1>
 <p class=help>{len(cells)} files, {len(items)} rows, {len(variants)} variants. Click &#9654; to play, click again to stop.
 Keys 1-9 play that variant of the last row you played. Space plays and pauses. Escape stops.
-Tick a box to select a file for the views, or click a row or column name to select the whole row or column.
+Tick a box to select a file for the views.
 With 2 or more selected, A and B play the first and the second at the same time position.
 <button id=clear>Clear selection</button></p>
 {legend}
 <table>
-<tr><th></th>{head}</tr>
+{head}
 {chr(10).join(rows)}
 </table>"""
     help_text = (panel.VIEWS_HELP + " All views share one time axis and start at time 0: the files are aligned at "
