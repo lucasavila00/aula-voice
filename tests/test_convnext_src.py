@@ -8,7 +8,6 @@ import torch
 from test_train import arguments, fake_data
 
 from aula_voice.config import Config
-from aula_voice.export import export
 from aula_voice.listen import student_from_checkpoint
 from aula_voice.model import ConvNeXtSourceHead, Student, parameter_counts
 from aula_voice.train import Trainer
@@ -92,11 +91,6 @@ def test_fp16_autocast_gives_finite_gradients():
     wave.square().mean().backward()
     assert all(p.grad is not None and torch.isfinite(p.grad).all() for p in model.head.parameters())
     assert float(model.head.source_in.weight.grad.abs().sum()) > 0
-
-
-def test_it_does_not_export_yet(tmp_path):
-    with pytest.raises(ValueError, match="ConvNeXt"):
-        export(Student(SRC), tmp_path / "student.onnx")
 
 
 def test_a_training_step_saves_and_resumes(tmp_path):

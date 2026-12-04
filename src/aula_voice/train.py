@@ -50,6 +50,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import HEADS, SOURCE_PHASES, Config
+from .export import EXPORTABLE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
                      masked_mean)
@@ -74,6 +75,11 @@ LATEST = "latest.pt"
 # A relative rule: the float32 rounding difference grows with trained weights (an absolute 1e-4 held only
 # on random weights; run 1 at step 100,000 has 8e-4, at 71 dB or more).
 EXPORT_MIN_SNR_DB = 60.0
+# The head convnext-src (issue #90) has its own rule. Its output phase and its input features follow the
+# running phase of the source, so a rounding difference in F0 or in the source's STFT moves its output much
+# more: the same PyTorch model gives 59 to 76 dB between the CPU and CUDA (no TF32) on the same input, and
+# its ONNX graph gives 54 to 75 dB against PyTorch on validation clips of the 12k milestone of arm 14.
+EXPORT_MIN_SNR_DB_SOURCE = 50.0
 
 
 def snr_db(reference, other):
@@ -520,7 +526,7 @@ class Trainer:
 
     def export_check(self):
         """Export to ONNX with `aula_voice.export` and compare with PyTorch on the CPU."""
-        if self.system.head_only or self.config.head != "convnext":
+        if self.system.head_only or self.config.head not in EXPORTABLE:
             return {}
         import onnxruntime as ort
 
@@ -547,7 +553,8 @@ class Trainer:
                 else:
                     worst, lowest = math.inf, -math.inf
         return {"export_durations_equal": same, "export_max_abs_diff": worst, "export_snr_db": lowest,
-                "export_pass": same and lowest >= EXPORT_MIN_SNR_DB,
+                "export_pass": same and lowest >= (EXPORT_MIN_SNR_DB_SOURCE if self.config.head == "convnext-src"
+                                                   else EXPORT_MIN_SNR_DB),
                 "export_seconds": round(time.monotonic() - began, 1)}
 
     # --- the loop ------------------------------------------------------------------------------
