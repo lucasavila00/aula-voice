@@ -134,6 +134,8 @@ export default defineChapter({
 
     // Paragraph 4: three pitch rows on one axis of 227 frames.
     const wave4 = waveShape(T.peak, plot(2.35, 3.05), AXIS);
+    wave4.setZIndex(-0.5);
+    const kokoroAudioName = name("Kokoro audio", 2.7, INK, 22);
     const row1 = plot(0.6, 3.0);
     const row2 = plot(-1.25, 1.15);
     const row3 = plot(-3.1, -0.7);
@@ -177,14 +179,15 @@ export default defineChapter({
         s.play(studentTitle.animate.shift([0, 0.25]), m.FadeIn(runName));
       }),
       say`Kokoro gives it audio, and a duration for each token. For one sentence: We walked along the river until it got dark.`,
-      show`Two rows come out of the Kokoro box and fill the width below it, each with a short name at its left: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols in them, named durations. Both are real data of the sentence. Texts on screen: 7.``40%`((s) => {
+      show`Two rows come out of the Kokoro box and fill the width below it, each with a short name at its left: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols in them, named durations. Both are real data of the sentence. Texts on screen: 7.``75%`((s) => {
+        s.play(m.GrowFromPoint(wave1, kokoroOut), m.FadeIn(audioName1), { runTime: 2 });
         s.play(
-          m.GrowFromPoint(wave1, kokoroOut),
           m.GrowFromPoint(stripLeft, kokoroOut),
           m.GrowFromPoint(stripGot, kokoroOut),
           m.GrowFromPoint(stripRight, kokoroOut),
+          m.FadeIn(durationsName),
+          { runTime: 2 },
         );
-        s.play(m.FadeIn(audioName1, durationsName));
       }),
       say`Here is the Kokoro sample.`,
       embed`the file teacher-kokoro.wav plays, 2.8 seconds: the sample of Kokoro for the sentence. The picture holds, with Kokoro's wave at the top, named audio, and Kokoro's token strip under it`("samples/teacher-kokoro.wav"),
@@ -270,33 +273,32 @@ export default defineChapter({
         ],
       }),
       say`Here are run 1, from pYIN, and run 2, from RMVPE.`,
-      show`The line and the arrow, the student box with run 4, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Then the wave and plot 1 move up into the space the Kokoro box left, and plot 1 shrinks to the top of three pitch rows; the time axis of the wave and the plot moves from 222 to 227 frames, so Kokoro's wave and curve are rebuilt with total = 227 and are about 2% narrower. Rows 2 and 3 grow from baseline() rules in the space the RMVPE plot left, and as they grow the names of the two rows come in with them: run 1 with pYIN under it, run 2 with RMVPE under it, so the names are there before the curves draw. All rows and the wave share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3, then 7.``40%`((s) => {
-        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle));
+      show`The line and the arrow, the student box with run 4, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Kokoro's wave and its name audio leave with the box it came out of: from here to the run 2 sample, no wave is on screen, so no wave can be taken for the sample that plays. Then plot 1 moves up into the space the Kokoro box left, and shrinks to the top of three pitch rows; the time axis of the plot moves from 222 to 227 frames, so Kokoro's curve is rebuilt with total = 227 and is about 2% narrower. Row 2 grows from a baseline() rule in the space the RMVPE plot left, and as it grows the name of the row comes in with it: run 1 with pYIN under it, so the name is there before the curve draws. Row 3 is not drawn yet: it comes with the run 2 curve. All rows share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 3, then 4.``40%`((s) => {
+        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle, wave3, audioName3));
         s.play(
-          m.Transform(wave3, wave4),
           m.Transform(amber1, amber4),
           m.Transform(base1, base4),
-          audioName3.animate.moveTo([NAME_X, 2.7], { alignedEdge: m.LEFT }),
           pitchName.animate.moveTo([NAME_X, 0.9], { alignedEdge: m.LEFT }),
           kokoroName.animate.moveTo([NAME_X, 1.9], { alignedEdge: m.LEFT }),
         );
-        s.play(m.FadeIn(baseRow2, baseRow3, run1Name, run1Source, run2Name, run2Source));
+        s.play(m.FadeIn(baseRow2, run1Name, run1Source));
       }),
       say`Run 1 has gaps too, where its voicing is off.`,
       show`In the second row, the pitch curve of run 1 draws in amber, next to its names. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(run1Curve));
       }),
       say`Here is the run 1 sample.`,
-      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 1 for the same sentence. The picture holds. The newest row is the second row, the pitch curve of run 1, and the third row has no curve yet. The wave at the top is Kokoro's, not the student's`("samples/teacher-run1.wav"),
+      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 1 for the same sentence. The picture holds. It has no wave. The newest row is the second row, the pitch curve of run 1, under Kokoro's pitch curve; the third row is not drawn yet`("samples/teacher-run1.wav"),
       say`Run 2 has gaps too. It is a local checkpoint of one hundred thousand steps.`,
-      show`In the third row, the pitch curve of run 2 draws in amber, next to its names. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 7.``40%`((s) => {
+      show`The third row grows from a baseline() rule, with the names of run 2 and RMVPE beside it, and the pitch curve of run 2 draws in it in amber. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 7.``40%`((s) => {
+        s.play(m.FadeIn(baseRow3, run2Name, run2Source));
         s.play(m.Create(run2Curve));
       }),
       say`Here is the run 2 sample.`,
-      embed`the file teacher-run2.wav plays, 2.9 seconds: the sample of run 2 for the same sentence. The picture holds. The newest row is the third row, the pitch curve of run 2. The wave at the top is Kokoro's, not the student's`("samples/teacher-run2.wav"),
+      embed`the file teacher-run2.wav plays, 2.9 seconds: the sample of run 2 for the same sentence. The picture holds. It has no wave. The newest row is the third row, the pitch curve of run 2, under the curve of run 1 and Kokoro's pitch curve`("samples/teacher-run2.wav"),
       say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead.`,
-      show`A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Kokoro's dip near frame 29, at the k of walked, is real data: the kit draws the 11 Hz value there on the 60 Hz floor of the axis, so it is a real plunge of the curve and not a mistake of the drawing; it is not marked. Texts on screen: 7.``12%`((s) => {
-        s.play(m.FadeIn(tint));
+      show`Kokoro's wave comes back at the top, as a green outline, named Kokoro audio (the wave of the teacher, on the axis of 227 frames, as before the rows of the runs). A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Kokoro's dip near frame 29, at the k of walked, is real data: the kit draws the 11 Hz value there on the 60 Hz floor of the axis, so it is a real plunge of the curve and not a mistake of the drawing; it is not marked. Texts on screen: 7.``12%`((s) => {
+        s.play(m.FadeIn(wave4, kokoroAudioName), m.FadeIn(tint));
       }),
     ];
   },
