@@ -10,7 +10,8 @@ from test_train import arguments, fake_data
 from aula_voice.config import HARMONIC_FIELDS, Config
 from aula_voice.export import export
 from aula_voice.listen import student_from_checkpoint
-from aula_voice.model import SEEDED_PHASES, HarmonicHead, Student, harmonic_train, hash32, parameter_counts
+from aula_voice.model import (SEEDED_PHASES, ZERO_PHASES, HarmonicHead, Student, harmonic_train, hash32, minimum_phase,
+                              parameter_counts)
 from aula_voice.source_filter import pulse_train
 from aula_voice.train import Trainer
 
@@ -89,7 +90,7 @@ def test_two_runs_give_the_same_audio():
     torch.testing.assert_close(batch[1, :25 * HOP], alone[0], atol=1e-5, rtol=0)
 
 
-@pytest.mark.parametrize("source_phase", ["pulse", "seeded"])
+@pytest.mark.parametrize("source_phase", ["pulse", "seeded", "minphase"])
 @pytest.mark.parametrize("hz", [120.0, 140.0, 220.0])
 def test_the_source_phase_follows_f0(hz, source_phase):
     """At a fixed F0 on a bin (bins are 20 Hz apart), the phase of harmonic k moves 2 pi k F0 hop / rate
@@ -310,4 +311,75 @@ def test_a_training_step_with_seeded_phases(tmp_path):
     trainer.save()
     with pytest.raises(ValueError, match="configuration"):
         Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None)
+    assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
+
+
+MINPHASE = Config(head="harmonic", aperiodic_cap=0.5, source_phase="minphase")
+BINS = HARMONIC.n_fft // 2 + 1
+
+
+def one_pole(a):
+    """The log magnitude and the phase of 1 / (1 - a z^-1) on the rfft grid: a minimum-phase filter."""
+    w = torch.linspace(0, math.pi, BINS, dtype=torch.float64)
+    response = 1 / (1 - a * torch.exp(-1j * w))
+    return response.abs().log(), response.angle()
+
+
+def test_the_minimum_phase_of_a_flat_gain_is_0_and_of_one_pole_the_analytic_phase():
+    assert float(minimum_phase(torch.full((3, BINS), 0.7)).abs().max()) < 1e-5
+    for a in (0.5, -0.6, 0.8):
+        log_magnitude, phase = one_pole(a)
+        torch.testing.assert_close(minimum_phase(log_magnitude), phase, atol=1e-3, rtol=0)
+
+
+def test_the_minphase_configuration():
+    assert MINPHASE.to_dict()["source_phase"] == "minphase"
+    assert Config.from_dict(MINPHASE.to_dict()) == MINPHASE
+    with pytest.raises(ValueError):
+        Config(source_phase="minphase")
+
+
+def test_the_minphase_source_with_a_flat_gain_is_the_pulse_train_and_follows_the_phase_of_the_gain():
+    f0 = gliding_pitch()
+    frames = f0.shape[1]
+    flat = harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, ZERO_PHASES, torch.zeros(1, frames, BINS))
+    torch.testing.assert_close(flat, pulse_train(f0, RATE, HOP, HARMONIC.harmonic_limit), atol=1e-3, rtol=0)
+    # A one-pole gain in every frame, at a fixed F0 on a bin: harmonic k has the filter's phase at k F0.
+    hz, a = 200.0, 0.8
+    log_magnitude, phase = one_pole(a)
+    head = Student(MINPHASE).head
+    gain = log_magnitude.float()[None, None].expand(1, 40, BINS)
+    spectrum = head.source_spectrum(head.source(flat_pitch(hz, 40), None, gain), 40)[0]
+    pulse = head.source_spectrum(head.source(flat_pitch(hz, 40), None), 40)[0]
+    step = RATE / HARMONIC.n_fft
+    for k in (1, 2, 5, 12, 30):
+        bin_ = round(k * hz / step)
+        moved = spectrum[10:30, bin_].angle().double() - pulse[10:30, bin_].angle().double()
+        error = torch.remainder(moved - float(phase[bin_]) + math.pi, 2 * math.pi) - math.pi
+        assert float(error.abs().max()) < 2e-3, k
+
+
+def test_the_minphase_head_gives_the_same_audio_twice_and_alone_as_in_a_batch():
+    torch.manual_seed(0)
+    head = Student(MINPHASE).head.eval()
+    frames = 50
+    hidden = torch.randn(2, frames, MINPHASE.channels)
+    condition = torch.cat((flat_pitch(150, frames), flat_pitch(230, frames)))
+    mask = torch.ones(2, frames, dtype=torch.bool)
+    mask[1, 30:] = False
+    with torch.no_grad():
+        batch = head(hidden, condition, mask)
+        assert torch.equal(batch, head(hidden, condition, mask))
+        alone = head(hidden[1:, :30], condition[1:, :30], mask[1:, :30])
+    torch.testing.assert_close(batch[1, :30 * HOP], alone[0], atol=1e-5, rtol=0)
+
+
+def test_a_training_step_with_the_minphase_source(tmp_path):
+    data = fake_data(tmp_path / "data")
+    out = tmp_path / "run"
+    extra = ("--head", "harmonic", "--aperiodic-cap", "0.5", "--source-phase", "minphase")
+    trainer = Trainer(arguments(data, out, *extra), log=lambda _: None)
+    assert trainer.config.source_phase == "minphase"
+    assert np.isfinite(trainer.train_step()["loss"])
+    trainer.save()
     assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1

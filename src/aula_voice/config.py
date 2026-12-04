@@ -46,7 +46,9 @@ class Config:
     aperiodic_cap: float = 0.0
     # The start phases of the harmonics of the harmonic head's source (issue #85): "pulse" (all at 0: a
     # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
-    # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run).
+    # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run)
+    # or "minphase" (issue #90: in each frame, the phase of each harmonic is the minimum phase of the gain
+    # at that frequency, as a vocoder with a minimum-phase filter; model.minimum_phase).
     source_phase: str = "pulse"
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
@@ -126,4 +128,4 @@ HEADS = ("convnext", "source-filter", "harmonic")
 DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
 HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
-SOURCE_PHASES = ("pulse", "seeded")
+SOURCE_PHASES = ("pulse", "seeded", "minphase")

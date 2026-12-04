@@ -667,8 +667,8 @@ def parser():
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs)")
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
-                   help="--head harmonic: the start phases of the source's harmonics: pulse (all 0) or seeded "
-                        "(a fixed table, Config.source_phase)")
+                   help="--head harmonic: the phases of the source's harmonics: pulse (all 0), seeded "
+                        "(a fixed table) or minphase (the minimum phase of the gain); Config.source_phase")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
