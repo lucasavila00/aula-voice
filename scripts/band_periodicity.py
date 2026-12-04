@@ -16,6 +16,10 @@ in float32 and eval mode. A row also has:
   same clips (teacher: the acoustic stack gets the labels; predicted: it gets the model's own prosody,
   and the head still gets the labels), the mean over the clips.
 
+- source_share_*: for the harmonic head, on the voiced frames, the share of the power of the head's
+  spectrum (1,200-point frames) that comes from the source (gain x source), in the four bands and at
+  8-12 kHz. The rest comes from the aperiodic part.
+
 `--kokoro` adds a row for Kokoro's own audio. Run it with the code that loads the checkpoints (for runs 4
 and 5 and later: the code that has `--pitch-labels`) and a GPU:
 
@@ -98,6 +102,45 @@ def band_power(x, voiced, rate=RATE, hop=HOP):
     return power[:, keep], np.fft.rfftfreq(LEVEL_FFT, 1 / rate)
 
 
+SHARE_BANDS = (*BANDS, (8000, 12000))
+
+
+class SourceShare:
+    """Catches the two parts of the harmonic head's spectrum on each call (HarmonicHead.parts), and sums
+    their power on the voiced frames of the condition, in each band."""
+
+    def __init__(self, head):
+        self.sums = {band: [0.0, 0.0] for band in SHARE_BANDS}
+        self.active = True
+        frequency = np.fft.rfftfreq(head.config.n_fft, 1 / head.config.sample_rate)
+        self.masks = {band: frequency_mask(frequency, *band) for band in SHARE_BANDS}
+        parts = head.parts
+
+        def caught(hidden, condition, mask):
+            harmonic, aperiodic = parts(hidden, condition, mask)
+            if not self.active:
+                return harmonic, aperiodic
+            voiced = condition[..., 1] > 0.5
+            if mask is not None:
+                voiced = voiced & mask
+            for band, keep in self.masks.items():
+                for k, part in enumerate((harmonic, aperiodic)):
+                    self.sums[band][k] += float(part[voiced][:, keep].abs().square().sum())
+            return harmonic, aperiodic
+
+        head.parts = caught
+
+    def row(self):
+        return {f"source_share_{low // 1000}_{high // 1000}k": h / (h + a) if h + a else math.nan
+                for (low, high), (h, a) in self.sums.items()}
+
+
+def frequency_mask(frequency, low, high):
+    import torch
+
+    return torch.as_tensor((frequency >= low) & (frequency < high))
+
+
 class Totals:
     """The sums over clips: the frame values of each band, and the power of the level bands."""
 
@@ -160,6 +203,7 @@ def score_checkpoint(path, data, pitch_labels, device, limit):
     system.load_state_dict(state["system"])
     system.to(device).eval()
     weights = state["recipe"]["weights"]
+    share = SourceShare(system.model.head) if hasattr(system.model.head, "parts") else None
     totals, losses = Totals(), dict.fromkeys(("teacher_mel", "teacher_stft", "predicted_mel", "predicted_stft"), 0.0)
     count = min(limit, len(clips))
     with torch.no_grad():
@@ -168,6 +212,8 @@ def score_checkpoint(path, data, pitch_labels, device, limit):
             batch = collate([item], device)
             for name, probability in (("teacher", 1.0), ("predicted", 0.0)):
                 torch.manual_seed(0)
+                if share is not None:
+                    share.active = name == "teacher"   # the audio that the periodicity scores
                 _, metrics, auxiliary = system.objective(batch, probability, weights)
                 losses[f"{name}_mel"] += float(metrics["mel"]) / count
                 losses[f"{name}_stft"] += float(metrics["stft"]) / count
@@ -175,7 +221,8 @@ def score_checkpoint(path, data, pitch_labels, device, limit):
                     wave = auxiliary["wave"][0].float().cpu().numpy()
             f0, voiced = label_pitch(item, config.pitch_reference_hz)
             totals.add(wave, f0, voiced)
-    return {"step": int(state["step"]), "head": config.head, **totals.row(), **losses}
+    return {"step": int(state["step"]), "head": config.head, **totals.row(), **losses,
+            **(share.row() if share is not None else {})}
 
 
 def main(argv=None):

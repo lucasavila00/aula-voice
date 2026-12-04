@@ -227,6 +227,52 @@ def held(values, mask):
     return values.gather(1, torch.minimum(torch.arange(values.shape[1], device=values.device)[None], last))
 
 
+SEED = 20261203
+MAX_HARMONICS = 256
+
+
+def hash32(value):
+    """A 32-bit integer hash (lowbias32, by Chris Wellons): easy to write the same in the engine."""
+    value &= 0xFFFFFFFF
+    value ^= value >> 16
+    value = (value * 0x7FEB352D) & 0xFFFFFFFF
+    value ^= value >> 15
+    value = (value * 0x846CA68B) & 0xFFFFFFFF
+    return value ^ (value >> 16)
+
+
+# The fixed start phase of harmonic k (k = 1, 2, ...): 2 pi x hash32(SEED + k) / 2^32. Index 0 is unused.
+SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MAX_HARMONICS + 1))
+
+
+def harmonic_train(f0, sample_rate, hop, limit, phases):
+    """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
+    the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
+    limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
+    faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase of the fundamental
+    is summed in float64 and reduced to [0, 2 pi); the harmonics are in float32 from it (a phase error
+    below 3e-4 radians, which does not grow along the utterance)."""
+    frames = f0.shape[1]
+    knots = torch.log(f0.double().clamp_min(1.0))
+    knots = torch.cat((knots, knots[:, -1:]), dim=1)
+    position = torch.arange(frames * hop, device=f0.device, dtype=torch.float64) / hop
+    low = position.floor().long()
+    weight = position - low
+    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
+    theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1), 2 * math.pi)
+    harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
+    top = int(math.ceil(float(harmonics.max()))) if harmonics.numel() else 0
+    if top >= len(phases):
+        raise ValueError("F0 too low for the table of start phases")
+    theta, harmonics = theta.float(), harmonics.float()
+    full = int(math.floor(float(harmonics.min()))) if harmonics.numel() else 0   # at level 1 in every sample
+    wave = torch.zeros_like(theta)
+    for k in range(1, top + 1):
+        part = torch.cos(k * theta + phases[k])
+        wave += part if k <= full else (harmonics - (k - 1)).clamp(0.0, 1.0) * part
+    return wave * torch.sqrt(2.0 / harmonics)
+
+
 class HarmonicHead(Head):
     """The ConvNeXt head with a harmonic source (issue #78).
 
@@ -257,11 +303,16 @@ class HarmonicHead(Head):
         return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
 
     def source(self, condition, mask):
-        """The pulse train [B, T*hop]: zero after each row's end, and the pitch of the last real frame
+        """The source [B, T*hop] (Config.source_phase: the pulse train, or the harmonics with seeded start
+        phases): zero after each row's end, and the pitch of the last real frame
         held through the padding, so a row in a batch gives the same source as alone."""
         c = self.config
         f0 = held(self.frequency(condition[..., 0]), mask)
-        wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
+        if c.source_phase == "seeded":
+            with torch.no_grad():   # a function of the condition only, which needs no gradient
+                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES)
+        else:
+            wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
         return wave
@@ -274,16 +325,36 @@ class HarmonicHead(Head):
         segments = F.pad(source, (pad, pad)).unfold(-1, c.n_fft, c.hop)[:, :frames]
         return torch.fft.rfft(segments * hann(c.n_fft, source.device), dim=-1)
 
-    def spectrum(self, hidden, condition, mask):
+    def voiced_limit(self, magnitude, log_magnitude, gain, source, voicing):
+        """The aperiodic magnitude with the voiced limit (Config.aperiodic_cap). In a voiced frame, the
+        magnitude of each bin is sigmoid(output) x cap x gain x the RMS magnitude of the source's bins
+        in that frame: at most `cap` of the level of the source there, so the trunk cannot make the
+        voiced sound without the source. A fixed scale would not do this: the trunk would raise its
+        output to undo it. Unvoiced frames keep the free magnitude; the voicing of the condition (0 or
+        1) mixes the two."""
+        level = source.abs().square().mean(-1, keepdim=True).sqrt()
+        limited = torch.sigmoid(log_magnitude) * self.config.aperiodic_cap * gain * level
+        voiced = voicing.float().clamp(0, 1)[..., None]
+        return voiced * limited + (1 - voiced) * magnitude
+
+    def parts(self, hidden, condition, mask):
+        """The two parts of the spectrum, each a complex [B, T, bins]: gain x STFT(source), and the
+        aperiodic part."""
         log_gain, log_magnitude, phase = self.trunk(hidden, condition, mask).split(self.bins, dim=-1)
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         gain = torch.exp(log_gain.clamp(max=6.0))
         magnitude = torch.exp(log_magnitude.clamp(max=6.0))
-        real, imaginary = gain * source.real + magnitude * torch.cos(phase), gain * source.imag + magnitude * torch.sin(phase)
-        if mask is None:
-            return real, imaginary
-        # No sound from the padded frames: their overlap would reach the last samples of the row.
-        return real * mask[..., None], imaginary * mask[..., None]
+        if self.config.aperiodic_cap:
+            magnitude = self.voiced_limit(magnitude, log_magnitude, gain, source, condition[..., 1])
+        return gain * source, torch.polar(magnitude, phase)
+
+    def spectrum(self, hidden, condition, mask):
+        harmonic, aperiodic = self.parts(hidden, condition, mask)
+        total = harmonic + aperiodic
+        if mask is not None:
+            # No sound from the padded frames: their overlap would reach the last samples of the row.
+            total = total * mask[..., None]
+        return total.real, total.imag
 
 
 # --- The whole model -------------------------------------------------------------------------------
