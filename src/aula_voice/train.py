@@ -64,8 +64,8 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
-        "pitch_labels", "source_phase")
-# `head`, `aperiodic_cap` and `source_phase` are in the model configuration, which a resume also checks; out
+        "pitch_labels", "source_phase", "head_fft")
+# `head`, `aperiodic_cap`, `source_phase` and `head_fft` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
@@ -250,6 +250,7 @@ class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
+                                 head_fft=args.head_fft,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
@@ -681,6 +682,9 @@ def parser():
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
                    help="--head harmonic: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")
+    p.add_argument("--head-fft", type=int, default=0,
+                   help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
+                        "0: n_fft, 1,200). The hop stays 300")
     p.add_argument("--phase-loss", type=float, default=0.0,
                    help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
                         "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")

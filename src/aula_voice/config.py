@@ -32,6 +32,10 @@ class Config:
     head_inner: int = 768
     head_blocks: int = 8
     head_kernel: int = 7
+    # The size of the inverse STFT of the head (issue #90, arm 15): 0 is n_fft (1,200). A larger size
+    # (a whole number of hops) gives finer bins, so high harmonics get bins of their own. The hop stays 300,
+    # and the window is the whole size. Only the head changes; the labels and the mel targets keep n_fft.
+    head_fft: int = 0
     # The head choice: "convnext" (the head above), "source-filter" (tiny-voca's head, issue #45) or
     # "harmonic" (the ConvNeXt head with a pulse-train source at F0, issue #78).
     head: str = "convnext"
@@ -83,12 +87,19 @@ class Config:
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the harmonic head")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
+        if self.head_fft and (self.head_fft % self.hop or self.head_fft < self.n_fft or self.head == "source-filter"):
+            raise ValueError("head_fft is a whole number of hops, at least n_fft, and not for the source-filter head")
         if self.head == "source-filter":
             for hop in (self.synth_hop, self.noise_hop):
                 if self.hop % hop:
                     raise ValueError("the source-filter hops must divide the hop")
             if self.cep_causal + self.cep_anti >= 2 * self.synth_hop or self.noise_cep >= 2 * self.noise_hop:
                 raise ValueError("cepstrum orders must be below half the synthesis FFT size")
+
+    @property
+    def istft_fft(self):
+        """The size (and window) of the head's inverse STFT."""
+        return self.head_fft or self.n_fft
 
     @property
     def synth_fft(self):
@@ -115,6 +126,8 @@ class Config:
             value.pop("source_phase", None)
         if self.duration_labels == "kokoro":
             del value["duration_labels"]
+        if not self.head_fft:   # the same
+            del value["head_fft"]
         return value
 
     @classmethod

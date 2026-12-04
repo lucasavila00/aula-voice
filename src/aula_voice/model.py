@@ -149,11 +149,13 @@ class ConvNeXtBlock(nn.Module):
 
 
 def overlap_add(frames, hop):
-    """Overlap-add of frames [B, T, 4*hop] with a hop of a quarter frame: [B, (T+3)*hop]."""
-    b, t, _ = frames.shape
-    chunks = frames.reshape(b, t, 4, hop)
-    out = sum(F.pad(chunks[:, :, k], (0, 0, k, 3 - k)) for k in range(4))
-    return out.reshape(b, (t + 3) * hop)
+    """Overlap-add of frames [B, T, K*hop] with a hop of 1/K frame: [B, (T+K-1)*hop]. K is 4 for the
+    default head (window 1,200, hop 300)."""
+    b, t, size = frames.shape
+    parts = size // hop
+    chunks = frames.reshape(b, t, parts, hop)
+    out = sum(F.pad(chunks[:, :, k], (0, 0, k, parts - 1 - k)) for k in range(parts))
+    return out.reshape(b, (t + parts - 1) * hop)
 
 
 def hann(size, device=None):
@@ -163,7 +165,7 @@ def hann(size, device=None):
 
 
 def istft_crop(frames, window, hop, total, mask=None):
-    """Windowed frames [B,T,4*hop] to audio [B, T*hop]: overlap-add, divide by the window sum,
+    """Windowed frames [B,T,K*hop] to audio [B, T*hop]: overlap-add, divide by the window sum,
     and drop (window - hop) / 2 samples at each end, so frame t is centred in [t*hop, (t+1)*hop).
     With a frame mask [B,T], the window sum of each row counts only its own frames."""
     wave = overlap_add(frames * window, hop)
@@ -183,7 +185,7 @@ class Head(nn.Module):
     def __init__(self, c):
         super().__init__()
         self.config = c
-        self.bins = c.n_fft // 2 + 1
+        self.bins = c.istft_fft // 2 + 1
         self.embed = nn.Conv1d(c.channels + 3, c.head_channels, c.head_kernel, padding=c.head_kernel // 2)
         self.norm_in = nn.LayerNorm(c.head_channels)
         self.blocks = nn.ModuleList(
@@ -211,8 +213,8 @@ class Head(nn.Module):
         c = self.config
         with torch.autocast(device_type=hidden.device.type, enabled=False):
             real, imaginary = self.spectrum(hidden.float(), condition.float(), mask)
-            frames = torch.fft.irfft(torch.complex(real, imaginary), n=c.n_fft, dim=-1)
-            wave = istft_crop(frames, hann(c.n_fft, hidden.device), c.hop, hidden.shape[1],
+            frames = torch.fft.irfft(torch.complex(real, imaginary), n=c.istft_fft, dim=-1)
+            wave = istft_crop(frames, hann(c.istft_fft, hidden.device), c.hop, hidden.shape[1],
                               mask if self.row_envelope else None)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
@@ -319,11 +321,13 @@ class HarmonicHead(Head):
 
     def source_spectrum(self, source, frames):
         """The STFT [B, T, bins] of the source: frame t is the window over samples
-        [t*hop - (n_fft - hop)/2, t*hop + (n_fft + hop)/2), the samples of frame t of istft_crop."""
+        [t*hop - (size - hop)/2, t*hop + (size + hop)/2) (size: Config.istft_fft), the samples of frame t
+        of istft_crop."""
         c = self.config
-        pad = (c.n_fft - c.hop) // 2
-        segments = F.pad(source, (pad, pad)).unfold(-1, c.n_fft, c.hop)[:, :frames]
-        return torch.fft.rfft(segments * hann(c.n_fft, source.device), dim=-1)
+        size = c.istft_fft
+        pad = (size - c.hop) // 2
+        segments = F.pad(source, (pad, pad)).unfold(-1, size, c.hop)[:, :frames]
+        return torch.fft.rfft(segments * hann(size, source.device), dim=-1)
 
     def voiced_limit(self, magnitude, log_magnitude, gain, source, voicing):
         """The aperiodic magnitude with the voiced limit (Config.aperiodic_cap). In a voiced frame, the

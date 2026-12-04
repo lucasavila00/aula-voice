@@ -11,7 +11,7 @@ Outputs
     durations  int64 [1, N]    frames per token, of `hop` (300) samples
 
 ONNX has no inverse STFT, so the graph does it as a matrix product with the inverse-DFT basis, an
-overlap-add of four shifted quarters, and a division by the window sum. The basis is built in the
+overlap-add of the shifted hops (four for the default head), and a division by the window sum. The basis is built in the
 graph from its formula at run time (cos and sin of an integer product), so it adds no bytes to the
 file.
 """
@@ -101,8 +101,8 @@ class Exportable(nn.Module):
         acoustic = m.acoustic_stack(prosody_hidden + m.prosody_projection(condition), None)
         real, imaginary = m.head.spectrum(acoustic, condition, None)
         zero = input_ids[0, :1, None] * 0
-        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.n_fft, zero)
-        window = hann(c.n_fft) + zero[0].to(torch.float32)
+        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
+        window = hann(c.istft_fft) + zero[0].to(torch.float32)
         audio = istft_crop(frames, window, c.hop, total)
         return audio, durations
 
@@ -118,8 +118,8 @@ class HeadOnly(nn.Module):
         c = self.model.config
         real, imaginary = self.model.head.spectrum(hidden, condition, None)
         zero = torch.zeros_like(condition[0, :1, :1]).long()
-        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.n_fft, zero)
-        window = hann(c.n_fft) + zero[0].to(torch.float32)
+        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
+        window = hann(c.istft_fft) + zero[0].to(torch.float32)
         return istft_crop(frames, window, c.hop, hidden.shape[1])
 
 
