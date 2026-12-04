@@ -22,6 +22,13 @@ The grid is on the left half of the page. The player panel is on the right half,
 
 The listening page (`python -m aula_voice.listen site`) uses the same player panel. The panel is one shared component in `src/aula_voice/web/` (`dsp.js`, `panel.js`, `panel.css`), with one small script for each page (`listen.js`, `folder.js`). `src/aula_voice/panel.py` writes the HTML of the panel and inlines the files into each page. There is no build step: the files are plain scripts, so a page works from any static server.
 
+## f16 weights (lossy, for a decision)
+
+The release holds only the fp32 master weights, and aula's engine keeps exact fp32 weights ([aula#433](https://github.com/lucasavila00/aula/issues/433) is on hold: a quantized model is not byte-identical with fp32). aula's engine already reads a weight file with the dtype `f16` and widens each value to float32. This repository can make the f16 files and the samples to judge them. Nothing here changes a release or aula's pin.
+
+- `uv run --frozen python -m aula_voice.f16 RELEASE_DIR OUT_DIR` writes two f16 formats of a release folder, each with an ONNX reference whose float32 weights are exactly the dequantized values (for a byte-parity check against the engine, as #433 asks): `model.f16.safetensors` (every tensor in float16) and `model.f16-text-fp32.safetensors` (the token and voice tables, the text encoder and the duration predictor stay float32).
+- `uv run --frozen python scripts/f16_samples.py RELEASE_DIR OUT_DIR --aula ../aula` speaks the probes of the listening page and every cue of aula's `projects/` with fp32, f16 and f16-text-fp32, and writes the folders `1-fp32`, `2-f16` and `3-f16-text-fp32`, with `README.md` and `report.json` (SNR, durations, sample counts of each text). Play it with `uv run python -m aula_voice.play OUT_DIR`: tick the fp32 and f16 files of a row, then A and B switch between them and the difference spectrogram shows the change.
+
 ## Dependencies
 
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
