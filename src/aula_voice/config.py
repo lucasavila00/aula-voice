@@ -37,7 +37,9 @@ class Config:
     # and the window is the whole size. Only the head changes; the labels and the mel targets keep n_fft.
     head_fft: int = 0
     # The head choice: "convnext" (the head above), "source-filter" (tiny-voca's head, issue #45) or
-    # "harmonic" (the ConvNeXt head with a pulse-train source at F0, issue #78).
+    # "harmonic" (the ConvNeXt head with a pulse-train source at F0, issue #78) or "convnext-src" (the
+    # ConvNeXt head with the STFT of that source as input, and its phase as the base of the output phase,
+    # issue #90).
     head: str = "convnext"
     # The harmonic head: the start values of the output biases (log gain of the source, log magnitude of
     # the aperiodic part). The source has unit power; speech is about 20 dB below it. The aperiodic part
@@ -83,8 +85,8 @@ class Config:
             raise ValueError(f"head must be one of {HEADS}")
         if self.aperiodic_cap < 0 or (self.aperiodic_cap and self.head != "harmonic"):
             raise ValueError("aperiodic_cap is for the harmonic head, and not negative")
-        if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head != "harmonic"):
-            raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the harmonic head")
+        if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head not in SOURCED):
+            raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the heads {SOURCED}")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < self.n_fft or self.head == "source-filter"):
@@ -115,7 +117,8 @@ class Config:
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
         it is off, and `duration_labels` only when it is not "kokoro"."""
         value = asdict(self)
-        keep = {"convnext": (), "source-filter": SOURCE_FILTER_FIELDS, "harmonic": HARMONIC_FIELDS}[self.head]
+        keep = {"convnext": (), "source-filter": SOURCE_FILTER_FIELDS, "harmonic": HARMONIC_FIELDS,
+                "convnext-src": SOURCE_FIELDS}[self.head]
         for name in {*SOURCE_FILTER_FIELDS, *HARMONIC_FIELDS} - set(keep):
             del value[name]
         if not self.aperiodic_cap:   # written only when on: the checkpoints of PR #80 stay as they were
@@ -135,8 +138,10 @@ class Config:
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 
-HEADS = ("convnext", "source-filter", "harmonic")
+HEADS = ("convnext", "source-filter", "harmonic", "convnext-src")
+SOURCED = ("harmonic", "convnext-src")   # the heads with a harmonic source (model.SourcedHead)
 DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
 HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
 SOURCE_PHASES = ("pulse", "seeded")
+SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"

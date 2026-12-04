@@ -26,7 +26,8 @@ check every `--sample-every` steps. `--head-only-mel` is the fallback of the pla
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
 `--head source-filter` trains tiny-voca's source-filter head in place of the ConvNeXt head, with all else
 the same (run 3, issue #45). `--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
-(issue #78). These two heads have no ONNX export, so the export check is skipped for them.
+(issue #78). `--head convnext-src` gives that source to the ConvNeXt head as input (issue #90). These heads
+have no ONNX export, so the export check is skipped for them.
 """
 
 import argparse
@@ -669,7 +670,8 @@ def parser():
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
                    help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
-                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78)")
+                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78); convnext-src: the "
+                        "ConvNeXt head with that source's STFT as input and its phase as the base (issue #90)")
     p.add_argument("--aperiodic-cap", type=float, default=0.0,
                    help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "
                         "level of the source (Config.aperiodic_cap; 0: no limit)")
@@ -680,7 +682,7 @@ def parser():
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs)")
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
-                   help="--head harmonic: the start phases of the source's harmonics: pulse (all 0) or seeded "
+                   help="--head harmonic or convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
