@@ -1,4 +1,4 @@
-import { defineChapter, m, pronounce, say, show } from "@beff/aula";
+import { defineChapter, embed, m, pronounce, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -288,6 +288,12 @@ export default defineChapter({
       show`In the third row, the pitch curve of run 2 draws in amber, next to its names. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 7.``40%`((s) => {
         s.play(m.Create(run2Curve));
       }),
+      say`Here is the audio of Kokoro for this sentence.`,
+      embed`the file teacher-kokoro.wav plays, the audio of Kokoro for the sentence, 2.8 seconds; the picture holds, with Kokoro's wave and amber curve in the top row`("samples/teacher-kokoro.wav"),
+      say`Here is the audio of run 1.`,
+      embed`the file teacher-run1.wav plays, the audio of run 1 for the same sentence, 2.9 seconds; the picture holds, with the amber curve of run 1 in the second row`("samples/teacher-run1.wav"),
+      say`Here is the audio of run 2.`,
+      embed`the file teacher-run2.wav plays, the audio of run 2 for the same sentence, 2.9 seconds; the picture holds, with the amber curve of run 2 in the third row`("samples/teacher-run2.wav"),
       say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead.`,
       show`A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Kokoro's dip near frame 29, at the k of walked, is real data: the kit draws the 11 Hz value there on the 60 Hz floor of the axis, so it is a real plunge of the curve and not a mistake of the drawing; it is not marked. Texts on screen: 7.``12%`((s) => {
         s.play(m.FadeIn(tint));
