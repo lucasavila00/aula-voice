@@ -101,8 +101,8 @@ export default defineChapter({
     const axisName = label("mel distance", zeroX + 0.4 * perUnit + 0.5 - 2.1, -2.45, INK, 28);
     const flatX = zeroX + rows[2]!.value * perUnit;
     const flatGuide = m
-      .DashedLine([flatX, rows[2]!.y + 0.35], [flatX, rows[0]!.y + 0.35], { dashLength: 0.15 })
-      .setStroke(PITCH, { width: 3, opacity: 0.8 });
+      .Line([flatX, rows[2]!.y + 0.35], [flatX, rows[0]!.y + 0.35])
+      .setStroke(PITCH, { width: 4, opacity: 1 });
 
     return [
     paragraph`Voicing is a yes or no for each frame, and the pitch curve is drawn only on the voiced frames.`({
@@ -147,9 +147,6 @@ export default defineChapter({
     }),
     say`The checkpoint of this video, run one, has this rule.`,
     say`Then each score becomes one if it is above zero, and zero if not.`,
-    show`The teal bars light up one after the other, from left to right, then return to their colour: each one is a stretch of frames with a score above zero.``25%`((s) => {
-      s.play(blink(plainBar));
-    }),
 
     paragraph`The model gets the voicing as zero or one, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
       sources: ["../src/aula_voice/model.py", "../docs/model.md", "how-speech-is-made/curves.json", "how-speech-is-made/notes.md"],
@@ -216,7 +213,7 @@ export default defineChapter({
       s.play(m.FadeIn(values[2]));
     }),
     say`In this sentence, voicing moves the mel distance less than a flat pitch does.`,
-    show`A dashed amber line grows up from the end of the flat pitch bar, through the two teal rows. Both teal bars end to the left of it.``25%`((s) => {
+    show`A thin amber line grows up from the end of the flat pitch bar, through the two teal rows. Both teal bars end to the left of it.``25%`((s) => {
       s.play(m.Create(flatGuide));
     }),
     say`This is measured on this checkpoint, not a claim about voicing.`,
