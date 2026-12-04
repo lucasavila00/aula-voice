@@ -31,7 +31,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .model import SEEDED_PHASES, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_FRAMES, SEEDED_PHASES, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
 EXPORTABLE = ("convnext", "convnext-src")
@@ -136,6 +136,9 @@ class SourceGraph(nn.Module):
         spectrum = (segments * window).double() @ forward_dft_basis(size, zero).double()
         real, imaginary = spectrum.float().split(size // 2 + 1, dim=-1)
         magnitude = torch.sqrt(real.square() + imaginary.square())
+        band = source_band(c)
+        if band is not None:   # above a lowered band limit: no source (model.source_band)
+            magnitude = magnitude * (~band).to(torch.float32)
         some = magnitude > 1e-7
         norm = magnitude.clamp_min(1e-7)
         phasor_real = torch.where(some, real / norm, torch.ones_like(real))
@@ -158,10 +161,17 @@ def head_spectrum(head, source, hidden, condition, zero):
         return head.spectrum(hidden, condition, None)
     assert isinstance(head, ConvNeXtSourceHead)
     features, phasor_real, phasor_imaginary = source(condition[..., 0], zero)
-    log_magnitude, phase = head.trunk(hidden, condition, None, extra=head.source_in(features)).split(head.bins, -1)
+    log_magnitude, phase, *aperiodic = head.trunk(hidden, condition, None,
+                                                  extra=head.source_in(features)).split(head.bins, -1)
     magnitude = torch.exp(log_magnitude.clamp(max=6.0))
     real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
-    return real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
+    real, imaginary = real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
+    if aperiodic:   # Config.source_aperiodic: the fixed phase table, row t mod NOISE_FRAMES for frame t
+        rows = torch.remainder(torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1, NOISE_FRAMES)
+        level = torch.exp(aperiodic[0].clamp(max=6.0))
+        real = real + level * head.noise.real.index_select(0, rows)
+        imaginary = imaginary + level * head.noise.imag.index_select(0, rows)
+    return real, imaginary
 
 
 def source_graph(model):

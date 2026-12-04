@@ -252,6 +252,25 @@ def hash32(value):
 # The fixed start phase of harmonic k (k = 1, 2, ...): 2 pi x hash32(SEED + k) / 2^32. Index 0 is unused.
 SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MAX_HARMONICS + 1))
 
+# The fixed phase table of the aperiodic part of the head convnext-src (Config.source_aperiodic, issue #101):
+# frame t, bin b gets the phase 2 pi x hash32(NOISE_SEED + (t mod NOISE_FRAMES) x 65536 + b) / 2^32. The table
+# repeats every NOISE_FRAMES frames (3.2 s). It is a fixed table, not noise: the same tokens give the same audio.
+NOISE_SEED = SEED + 1000003
+NOISE_FRAMES = 256
+
+
+def noise_phases(bins, frames=NOISE_FRAMES):
+    """The phases [frames, bins] (float64, in [0, 2 pi)) of the aperiodic part: hash32 of each entry."""
+    import numpy as np
+
+    value = (NOISE_SEED + np.arange(frames, dtype=np.uint64)[:, None] * 65536
+             + np.arange(bins, dtype=np.uint64)[None, :]) & 0xFFFFFFFF
+    for shift, factor in ((16, 0x7FEB352D), (15, 0x846CA68B)):   # hash32, with uint64 products
+        value ^= value >> np.uint64(shift)
+        value = (value * np.uint64(factor)) & 0xFFFFFFFF
+    value ^= value >> np.uint64(16)
+    return torch.from_numpy(2 * math.pi * value.astype(np.float64) / 2 ** 32)
+
 
 def harmonic_train(f0, sample_rate, hop, limit, phases):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
@@ -279,6 +298,17 @@ def harmonic_train(f0, sample_rate, hop, limit, phases):
         part = torch.cos(k * theta + phases[k])
         wave += part if k <= full else (harmonics - (k - 1)).clamp(0.0, 1.0) * part
     return wave * torch.sqrt(2.0 / harmonics)
+
+
+def source_band(c):
+    """With a band limit below the default (Config.harmonic_limit, issue #101): a bool [bins], True for the
+    bins above the limit plus the main lobe of the window (2 bins). The source there is only rounding
+    leakage, whose phase is not the same on two machines, so the head convnext-src treats those bins as
+    bins with no source. None with the default limit: arm 16 keeps its bins as they were."""
+    if c.harmonic_limit >= Config.harmonic_limit:
+        return None
+    frequency = torch.arange(c.istft_fft // 2 + 1, dtype=torch.float64) * c.sample_rate / c.istft_fft
+    return frequency > c.harmonic_limit * c.sample_rate + 2 * c.sample_rate / c.istft_fft
 
 
 class SourcedHead(Head):
@@ -383,6 +413,9 @@ class ConvNeXtSourceHead(SourcedHead):
     gain on the source and no aperiodic part. The source, its STFT and the inverse STFT are in float32
     (float64 for the phase of the pulse train), outside autocast. No noise: the same tokens give the same
     audio.
+
+    With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
+    aperiodic part whose phase comes from a fixed table (noise_phases), added to the harmonic part.
     """
 
     row_envelope = True   # as HarmonicHead: a row in a batch gives the same audio as alone
@@ -390,6 +423,14 @@ class ConvNeXtSourceHead(SourcedHead):
     def __init__(self, c):
         super().__init__(c)
         self.source_in = nn.Linear(3 * self.bins, c.head_channels)
+        if c.source_aperiodic:
+            # A third output for each bin: the log magnitude of the aperiodic part. It starts quiet
+            # (Config.aperiodic_bias), so the harmonic part carries the sound at the start of training.
+            self.out = nn.Linear(c.head_channels, 3 * self.bins)
+            with torch.no_grad():
+                self.out.bias[2 * self.bins:] = c.aperiodic_bias
+            self.register_buffer("noise", torch.polar(torch.ones(()), noise_phases(self.bins).float()),
+                                 persistent=False)
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
@@ -401,6 +442,9 @@ class ConvNeXtSourceHead(SourcedHead):
         utterance. The phase step depends only on the F0 near the frame (issue #99)."""
         with torch.no_grad():
             magnitude = spectrum.abs()
+            band = source_band(self.config)
+            if band is not None:   # above a lowered band limit: no source
+                magnitude = magnitude.masked_fill(band.to(magnitude.device), 0.0)
             # A bin with no source (above the band limit, the padding) gets phase 0, not a short phasor.
             phasor = torch.where(magnitude > 1e-7, spectrum / magnitude.clamp_min(1e-7), torch.ones_like(spectrum))
             log_magnitude = (torch.log(magnitude + 1e-4) + 4) / 5
@@ -413,8 +457,11 @@ class ConvNeXtSourceHead(SourcedHead):
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
-        log_magnitude, phase = output.split(self.bins, dim=-1)
+        log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
         total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase) * phasor
+        if aperiodic:   # Config.source_aperiodic: the fixed phase of frame t is row t mod NOISE_FRAMES
+            rows = torch.arange(total.shape[1], device=total.device) % NOISE_FRAMES
+            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise[rows]
         if mask is not None:
             total = total * mask[..., None]   # no sound from the padded frames (as HarmonicHead)
         return total.real, total.imag

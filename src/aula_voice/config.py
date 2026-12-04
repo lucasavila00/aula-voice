@@ -58,6 +58,11 @@ class Config:
     # cosine and sine of the source phase of each bin) or "stable" (the log magnitude and the cosine and sine
     # of the phase step of each bin from the frame before: they do not follow the running phase).
     src_features: str = "phase"
+    # The aperiodic part of the head convnext-src (issue #101): a third output for each bin, the log magnitude
+    # of a part whose phase comes from a fixed table (model.NOISE_PHASES: a hash of the frame and the bin, the
+    # same on every run), added to the harmonic part. The head can then make breath and noise between the
+    # harmonics without a periodic phase. False: no such part (arm 16).
+    source_aperiodic: bool = False
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -93,6 +98,10 @@ class Config:
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the heads {SOURCED}")
         if self.src_features not in SRC_FEATURES or (self.src_features != "phase" and self.head != "convnext-src"):
             raise ValueError(f"src_features must be one of {SRC_FEATURES}, and is for the head convnext-src")
+        if self.source_aperiodic and self.head != "convnext-src":
+            raise ValueError("source_aperiodic is for the head convnext-src")
+        if not 0 < self.harmonic_limit < 0.5:
+            raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < self.n_fft or self.head == "source-filter"):
@@ -139,6 +148,8 @@ class Config:
             del value["head_fft"]
         if self.src_features == "phase":   # the same: the checkpoints of arm 14 stay as they were
             del value["src_features"]
+        if not self.source_aperiodic:   # the same: the checkpoints of arm 16 stay as they were
+            del value["source_aperiodic"]
         return value
 
     @classmethod
