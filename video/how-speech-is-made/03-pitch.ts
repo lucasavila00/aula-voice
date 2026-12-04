@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { defineChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -124,6 +124,8 @@ export default defineChapter({
         s.play(m.FadeIn(rung400), m.FadeIn(rung100));
       }),
       say`The curve has gaps. We draw it only where the voice is on. A frame like that is voiced, as in a vowel.`,
+      say`Here is the plain sample.`,
+      embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve stays on screen.`("samples/main-plain.wav"),
 
       paragraph`A one-part change: the plain curve stays as the grey reference, and one edited copy shows what changes. A flat curve has one pitch. An octave is a fixed step on the octave axis, up or down.`({
         sources: [NOTES, SAMPLES],
@@ -139,15 +141,21 @@ export default defineChapter({
       show`The text 184.7 Hz appears at the right end of the flat line.``25%`((s) => {
         s.play(m.FadeIn(flatLabel));
       }),
+      say`Here is the sample with a flat pitch.`,
+      embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
       say`Next, one octave up. Twelve semitones is one octave, and every voiced frame moves by the same distance.`,
       show`The flat line and its text leave. An amber copy of the grey curve slides up, whole, by exactly one rung. A short vertical arrow, as long as the space between two rungs, joins one frame of the grey curve to the same frame of the amber one.``25%`((s) => {
         s.play(m.FadeOut(flatLabel), m.Transform(plain, up));
         s.play(m.GrowArrow(arrowUp));
       }),
+      say`Here is the sample one octave up.`,
+      embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
       say`One octave down is the same distance, the other way.`,
       show`The amber curve slides down, past the grey one, by one rung below it. The arrow turns to point down and is again as long as one rung.``25%`((s) => {
         s.play(m.Transform(plain, down), m.Transform(arrowUp, arrowDown));
       }),
+      say`Here is the sample one octave down.`,
+      embed`The sample with the pitch one octave down, file main-pitch-octave-down.wav, 2.7 seconds, while the lowered curve stays on screen.`("samples/main-pitch-octave-down.wav"),
 
       paragraph`The same edit can touch only the end of a sentence. The pitch of the last thirty-two voiced frames bends in a straight line, and the curves end in three different ways.`({
         sources: [NOTES, SAMPLES],
@@ -157,17 +165,23 @@ export default defineChapter({
         s.play(m.FadeOut(plain, arrowUp), m.ReplacementTransform(grey, endPlain), m.ReplacementTransform(mainStrip, endStrip), { runTime: 1.5 });
         s.play(m.FadeIn(bracket, bracketLabel));
       }),
+      say`Here is the plain sample of this sentence.`,
+      embed`The plain sample of the short sentence, file end-plain.wav, 2.1 seconds, while its plain pitch curve and the bracket stay on screen.`("samples/end-plain.wav"),
       say`A fall of six semitones, in a straight line, ends at seventy-seven hertz. The plain curve ends at one hundred nine.`,
       show`The plain curve turns grey. An amber copy of it bends down in a straight line over the voiced frames of the bracket, from the plain value to the text 77 Hz at its last voiced frame. The text 109 Hz sits at the end of the grey curve. Before the bracket the two curves are the same.``25%`((s) => {
         s.add(endGrey);
         s.bringToBack(endGrey);
         s.play(m.FadeIn(plainEnd), m.Transform(endPlain, fall), m.FadeIn(fallEnd));
       }),
+      say`Here is the sample with the fall at the end.`,
+      embed`The sample with the fall at the end, file end-fall.wav, 2.1 seconds, while the falling curve to 77 Hz stays on screen.`("samples/end-fall.wav"),
       say`A rise of eight semitones ends at one hundred seventy-three.`,
       show`A second amber copy bends up in the same way over the voiced frames of the bracket, to the text 173 Hz at its last voiced frame, and the first copy stays.``25%`((s) => {
         s.add(endRise);
         s.play(m.Transform(endRise, rise), m.FadeIn(riseEnd));
       }),
+      say`Here is the sample with the rise at the end.`,
+      embed`The sample with the rise at the end, file end-rise.wav, 2.1 seconds, while the rising curve to 173 Hz stays on screen next to the falling one.`("samples/end-rise.wav"),
 
       paragraph`The head receives three curves, and each edit changes one of them.`({
         sources: [NOTES, MODEL],
