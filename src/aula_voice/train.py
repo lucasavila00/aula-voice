@@ -63,7 +63,7 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
-        "pitch_labels", "source_phase", "hf_phase_mix")
+        "pitch_labels", "source_phase", "hf_phase_mix", "hf_phase_from")
 # `head`, `aperiodic_cap` and `source_phase` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
@@ -241,7 +241,7 @@ class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
-                                 hf_phase_mix=args.hf_phase_mix,
+                                 hf_phase_mix=args.hf_phase_mix, hf_phase_from=args.hf_phase_from,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
@@ -675,6 +675,9 @@ def parser():
     p.add_argument("--hf-phase-mix", type=float, default=0.0,
                    help="--source-phase seeded-hfmin: above 5 kHz, add this share (0 to 1) of the seeded start "
                         "phase to the minimum phase (0: none; Config.hf_phase_mix)")
+    p.add_argument("--hf-phase-from", type=float, default=3000.0,
+                   help="--source-phase seeded-hfmin: the crossover (Hz) where the smooth step from the seeded to "
+                        "the minimum phase starts; it ends 2 kHz higher (Config.hf_phase_from)")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")

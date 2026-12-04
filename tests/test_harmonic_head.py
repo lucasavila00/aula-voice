@@ -42,7 +42,7 @@ def pure_source(head):
 
 def test_the_configuration_and_the_shapes():
     assert Config.from_dict(HARMONIC.to_dict()) == HARMONIC
-    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase", "hf_phase_mix"}
+    assert set(HARMONIC.to_dict()) - set(Config().to_dict()) == set(HARMONIC_FIELDS) - {"aperiodic_cap", "source_phase", "hf_phase_mix", "hf_phase_from"}
     model = Student(HARMONIC)
     assert isinstance(model.head, HarmonicHead)
     counts, default = parameter_counts(model), parameter_counts(Student(Config()))
@@ -459,3 +459,27 @@ def test_a_training_step_with_the_hf_phase_mix(tmp_path):
     with pytest.raises(ValueError, match="configuration"):
         Trainer(arguments(data, out, *extra[:-1], "0.25"), log=lambda _: None)
     assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
+
+
+def test_the_hf_phase_from_moves_the_crossover():
+    """--hf-phase-from 1000: seeded below 1 kHz, minphase above 3 kHz (the default crossover is 3 to 5 kHz)."""
+    hz, a = 200.0, 0.8
+    log_magnitude, _ = one_pole(a)
+    gain = log_magnitude.float()[None, None].expand(1, 40, BINS)
+    spectra = {}
+    for name, config in (("seeded", Config(head="harmonic", source_phase="seeded")),
+                         ("minphase", Config(head="harmonic", source_phase="minphase")),
+                         ("low", Config(head="harmonic", source_phase="seeded-hfmin", hf_phase_from=1000.0))):
+        head = Student(config).head
+        spectra[name] = head.source_spectrum(head.source(flat_pitch(hz, 40), None, gain), 40)[0]
+    step = RATE / HARMONIC.n_fft
+    for k, same in ((1, "seeded"), (4, "seeded"), (15, "minphase"), (25, "minphase")):
+        bin_ = round(k * hz / step)
+        moved = spectra["low"][10:30, bin_].angle().double() - spectra[same][10:30, bin_].angle().double()
+        error = torch.remainder(moved + math.pi, 2 * math.pi) - math.pi
+        assert float(error.abs().max()) < 2e-3, k
+    config = Config(head="harmonic", source_phase="seeded-hfmin", hf_phase_from=1000.0)
+    assert Config.from_dict(config.to_dict()) == config
+    assert "hf_phase_from" not in Config(head="harmonic", source_phase="seeded-hfmin").to_dict()
+    with pytest.raises(ValueError):
+        Config(head="harmonic", source_phase="minphase", hf_phase_from=1000.0)

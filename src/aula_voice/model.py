@@ -385,8 +385,9 @@ class HarmonicHead(Head):
                     wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, ZERO_PHASES, phase)
                 else:   # minphase-hf: the seeded phases added above MINPHASE_HF_FROM Hz; seeded-hfmin: the seeded
                     # phases below it, and the minimum phase only above it
+                    hfmin = c.source_phase == "seeded-hfmin"
                     wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES,
-                                          phase, MINPHASE_HF_FROM, high_frame=c.source_phase == "seeded-hfmin",
+                                          phase, c.hf_phase_from if hfmin else MINPHASE_HF_FROM, high_frame=hfmin,
                                           mix=c.hf_phase_mix)
         else:
             wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
