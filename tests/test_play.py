@@ -81,7 +81,7 @@ def test_page_has_one_row_per_item_and_one_button_per_file(tmp_path):
     assert text.count("<tr><th class=item") == 5
     assert text.count("data-src=") == 25
     assert 'data-src="a--1-v.wav"' in text
-    assert "<small>0.2s</small>" in text or "<small>0.3s</small>" in text
+    assert "(0.2s)" in text or "(0.3s)" in text
     assert "Six versions &lt;of&gt; the end." in text
     assert "<title>Heading &lt;E&gt;</title>" in text
     assert 'data-rate="8000"' in text
@@ -91,7 +91,7 @@ def test_page_has_one_row_per_item_and_one_button_per_file(tmp_path):
     # Nothing is fetched at page load: the script gets a file only in load(), on a play or a selection.
     assert text.count("fetch(") == 1
     # The solo file is in the first column of its own row.
-    solo = text.split('<th class=item title="Select this row">solo</th>')[1].split("</tr>")[0]
+    solo = text.split('<th class=item>solo</th>')[1].split("</tr>")[0]
     assert 'data-src="solo.wav"' in solo.split("</td>")[0]
     assert solo.count("<td></td>") == 5
 
@@ -120,3 +120,21 @@ def test_write_only_does_not_serve(tmp_path, capsys):
     play.main([str(tmp_path), "--write-only"])
     assert (tmp_path / "index.html").exists()
     assert "Wrote" in capsys.readouterr().err
+
+
+def test_groups_put_steps_under_one_run():
+    got = play.groups(["1-kokoro", "2-run1-10k", "2-run1-20k", "3-run5-10k", "4-x"])
+    assert got == [
+        (None, [(1, "1-kokoro", "1-kokoro")]),
+        ("2-run1", [(2, "2-run1-10k", "10k"), (3, "2-run1-20k", "20k")]),
+        (None, [(4, "3-run5-10k", "3-run5-10k")]),
+        (None, [(5, "4-x", "4-x")]),
+    ]
+
+
+def test_page_has_a_group_header(tmp_path):
+    for v in ("1-kokoro", "2-run1-10k", "2-run1-20k"):
+        tone(tmp_path / f"0--{v}.wav")
+    text = play.page(tmp_path)
+    assert "<th class=group colspan=2>run1</th>" in text
+    assert ">kokoro</th>" in text
