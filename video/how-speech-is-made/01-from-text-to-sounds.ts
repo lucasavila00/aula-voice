@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { defineChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -188,6 +188,8 @@ export default defineChapter({
       s.play(...feeds.map((f) => m.Create(f)));
       s.play(m.Create(out), m.Create(wave), m.FadeIn(waveLabel));
     }),
+    say`Here is the plain sample of this sentence, with no edit.`,
+    embed`The file samples/main-plain.wav, the plain sample of the sentence "She keeps the fresh bread on the top shelf." It has no edit. It is 2.7 seconds long, and the stack of its five rows stays on screen.`("samples/main-plain.wav"),
     say`The next chapters take this chain one step at a time.`,
     say`In each of the next four chapters, we change one part of a sample, and we see what moves.`,
     ];
