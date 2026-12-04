@@ -669,7 +669,8 @@ def parser():
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
                    help="--head harmonic: the phases of the source's harmonics: pulse (all 0), seeded "
                         "(a fixed table), minphase (the minimum phase of the gain) or minphase-hf (minphase, with "
-                        "the seeded phases added above 3 kHz); Config.source_phase")
+                        "the seeded phases added above 3 kHz) or seeded-hfmin (seeded below 3 kHz, minphase above 5 kHz); "
+                        "Config.source_phase")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
