@@ -33,7 +33,7 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
   - `end-fall` and `end-rise`: the pitch changes in a straight line over the last 32 voiced frames (0.4 s): 6 semitones down, or 8 semitones up. At the end, `end-plain` is at 109 Hz, `end-fall` at 77 Hz, `end-rise` at 173 Hz.
 - `mel_distance` in `curves.json` is the mean absolute difference between the log mel spectrogram of the sample and of the plain sample of the same sentence (`mel_distance` of `samples.py`). It is only in samples with the durations of the plain sample. The numbers: pitch flat 0.37, octave up 0.51, octave down 0.52, voicing all 0.08, voicing none 0.23, energy flat 0.57; end fall 0.11, end rise 0.14.
 - The head hardly uses the voicing in run 1: all voiced gives 0.08 and none voiced gives 0.23, both smaller than a flat pitch (0.37). The video does not say how the sample sounds (it has no audio); it says only the measured distance. This is a result of this checkpoint on this sentence, not a claim about the idea of voicing.
-- No audio plays in the video: aula chapters cannot embed audio yet (lucasavila00/aula#514). The video draws the curves of the samples. The WAV files are made, not committed (`exports/` is ignored).
+- The video plays the samples with `embed` (lucasavila00/aula#556, #557). The 14 WAV files are committed in `samples/` (about 1.7 MB) with their SHA-256 in `samples/manifest.json` (`tests/test_video_samples.py` checks them), because an `embed` plays a file of the project folder. They are the files of `python -m aula_voice.samples` (run 1, release v0.1.3, one machine).
 
 ## The teacher (`../src/aula_voice/data/kokoro.py`, `../src/aula_voice/data/prosody.py`, `../docs/model.md`)
 
@@ -58,5 +58,5 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 
 - The issue, `README.md` (line 3) and `docs/model.md` say "about 8.5M parameters". `parameter_counts` gives 8,366,006: about 8.4 million.
 - The issue says voicing "all frames unvoiced (a whisper)". The mel distance of this edit is small (0.23, less than a flat pitch, 0.37): the spectrogram changes little (see above). The video does not describe the sound.
-- The issue says the video plays the samples. aula cannot play audio in a chapter yet (aula#514), so the video shows the curves only.
+- The issue says the video plays the samples. It does, with `embed`, which is on aula `main` and not in a published `@beff/aula` yet (latest 0.4.3): the video needs the next release to build with the published packages.
 - The issue says "Kokoro, run 1 and run 2". Run 2 is not in a release, so its sample comes from a local checkpoint.
