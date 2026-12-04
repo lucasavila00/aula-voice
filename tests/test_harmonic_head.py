@@ -10,7 +10,7 @@ from test_train import arguments, fake_data
 from aula_voice.config import HARMONIC_FIELDS, Config
 from aula_voice.export import export
 from aula_voice.listen import student_from_checkpoint
-from aula_voice.model import SEEDED_PHASES, HarmonicHead, Student, harmonic_train, hash32, parameter_counts
+from aula_voice.model import SCHROEDER_PHASES, SEEDED_PHASES, HarmonicHead, Student, harmonic_train, hash32, parameter_counts
 from aula_voice.source_filter import pulse_train
 from aula_voice.train import Trainer
 
@@ -89,12 +89,15 @@ def test_two_runs_give_the_same_audio():
     torch.testing.assert_close(batch[1, :25 * HOP], alone[0], atol=1e-5, rtol=0)
 
 
-@pytest.mark.parametrize("source_phase", ["pulse", "seeded"])
+@pytest.mark.parametrize("source_phase", ["pulse", "seeded", "schroeder", "learned"])
 @pytest.mark.parametrize("hz", [120.0, 140.0, 220.0])
 def test_the_source_phase_follows_f0(hz, source_phase):
     """At a fixed F0 on a bin (bins are 20 Hz apart), the phase of harmonic k moves 2 pi k F0 hop / rate
-    from one frame to the next, whatever its start phase."""
+    from one frame to the next, whatever its start phase or the learned all-pass filter."""
     head = Student(Config(head="harmonic", source_phase=source_phase)).head
+    if source_phase == "learned":
+        with torch.no_grad():
+            head.dispersion.copy_(torch.randn(len(head.dispersion), generator=torch.Generator().manual_seed(0)))
     frames = 40
     spectrum = head.source_spectrum(head.source(flat_pitch(hz, frames), None), frames)[0]
     step = RATE / HARMONIC.n_fft
@@ -310,4 +313,62 @@ def test_a_training_step_with_seeded_phases(tmp_path):
     trainer.save()
     with pytest.raises(ValueError, match="configuration"):
         Trainer(arguments(data, out, "--head", "harmonic", "--aperiodic-cap", "0.5"), log=lambda _: None)
+    assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1
+
+
+def crest(x):
+    return float(x.abs().max() / x.square().mean().sqrt())
+
+
+def test_the_schroeder_source():
+    assert Config.from_dict(Config(head="harmonic", source_phase="schroeder").to_dict()).source_phase == "schroeder"
+    assert SCHROEDER_PHASES[1] == 0.0 and abs(SCHROEDER_PHASES[2] - math.pi * 2 / 64) < 1e-12
+    f0 = gliding_pitch()
+    pulse = pulse_train(f0, RATE, HOP, HARMONIC.harmonic_limit)
+    schroeder = harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, SCHROEDER_PHASES)
+    assert torch.equal(schroeder, harmonic_train(f0, RATE, HOP, HARMONIC.harmonic_limit, SCHROEDER_PHASES))
+    assert abs(float(schroeder.square().mean()) - float(pulse.square().mean())) < 0.02
+    assert crest(schroeder) < 0.4 * crest(pulse)
+    head = Student(Config(head="harmonic", aperiodic_cap=0.5, source_phase="schroeder")).head.eval()
+    hidden, condition = torch.randn(1, 40, HARMONIC.channels), flat_pitch(150, 40)
+    with torch.no_grad():
+        assert torch.equal(head(hidden, condition), head(hidden, condition))
+
+
+def test_the_learned_all_pass_source():
+    config = Config(head="harmonic", aperiodic_cap=0.5, source_phase="learned")
+    assert Config.from_dict(config.to_dict()) == config
+    model = Student(config)
+    head = model.head
+    # 16 parameters more than the in-phase head; they start at 0, so the source starts as the pulse train.
+    assert parameter_counts(model)["head"] - parameter_counts(Student(GATED))["head"] == 16
+    pulse_head = Student(GATED).head
+    frames = 40
+    condition = flat_pitch(130, frames)
+    source = head.source(condition, None)
+    torch.testing.assert_close(head.source_spectrum(source, frames), pulse_head.source_spectrum(source, frames))
+    # With other coefficients: the same magnitudes, other phases, and the same audio twice.
+    with torch.no_grad():
+        head.dispersion.copy_(torch.randn(16, generator=torch.Generator().manual_seed(1)))
+    turned = head.source_spectrum(source, frames)
+    torch.testing.assert_close(turned.abs(), pulse_head.source_spectrum(source, frames).abs())
+    assert not torch.allclose(turned, pulse_head.source_spectrum(source, frames))
+    head.eval()
+    hidden = torch.randn(1, frames, config.channels)
+    with torch.no_grad():
+        assert torch.equal(head(hidden, condition), head(hidden, condition))
+    # It learns: the loss gives the coefficients a gradient.
+    head.train()
+    head(hidden, condition).square().mean().backward()
+    assert head.dispersion.grad is not None and float(head.dispersion.grad.abs().sum()) > 0
+
+
+@pytest.mark.parametrize("source_phase", ["schroeder", "learned"])
+def test_a_training_step_with_each_new_source_phase(tmp_path, source_phase):
+    data = fake_data(tmp_path / "data")
+    out = tmp_path / "run"
+    extra = ("--head", "harmonic", "--aperiodic-cap", "0.5", "--source-phase", source_phase)
+    trainer = Trainer(arguments(data, out, *extra), log=lambda _: None)
+    assert np.isfinite(trainer.train_step()["loss"])
+    trainer.save()
     assert Trainer(arguments(data, out, *extra), log=lambda _: None).step == 1

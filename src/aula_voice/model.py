@@ -243,6 +243,13 @@ def hash32(value):
 
 # The fixed start phase of harmonic k (k = 1, 2, ...): 2 pi x hash32(SEED + k) / 2^32. Index 0 is unused.
 SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MAX_HARMONICS + 1))
+# Schroeder phases (issue #88): harmonic k starts at pi k (k - 1) / SCHROEDER_SPREAD, a chirp in each period.
+SCHROEDER_SPREAD = 64
+SCHROEDER_PHASES = tuple(math.pi * k * (k - 1) / SCHROEDER_SPREAD % (2 * math.pi) for k in range(MAX_HARMONICS + 1))
+# The learned all-pass filter (issue #88): a phase response sum_j c_j cos(pi j f / (rate / 2)), j = 1..16, with
+# c = DISPERSION_SCALE x the parameter (so the optimizer moves it by radians, not by its step size).
+DISPERSION_TERMS = 16
+DISPERSION_SCALE = 8.0
 
 
 def harmonic_train(f0, sample_rate, hop, limit, phases):
@@ -293,6 +300,9 @@ class HarmonicHead(Head):
 
     def __init__(self, c):
         super().__init__(c)
+        if c.source_phase == "learned":
+            # Starts at 0: the pulse train. The same for every frame, so the harmonics stay coherent.
+            self.dispersion = nn.Parameter(torch.zeros(DISPERSION_TERMS))
         with torch.no_grad():
             self.out.bias[:self.bins] = c.harmonic_gain_bias
             self.out.bias[self.bins:2 * self.bins] = c.aperiodic_bias
@@ -303,15 +313,16 @@ class HarmonicHead(Head):
         return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
 
     def source(self, condition, mask):
-        """The source [B, T*hop] (Config.source_phase: the pulse train, or the harmonics with seeded start
-        phases): zero after each row's end, and the pitch of the last real frame
+        """The source [B, T*hop] (Config.source_phase: the pulse train, or the harmonics with the start
+        phases of a fixed table): zero after each row's end, and the pitch of the last real frame
         held through the padding, so a row in a batch gives the same source as alone."""
         c = self.config
         f0 = held(self.frequency(condition[..., 0]), mask)
-        if c.source_phase == "seeded":
+        tables = {"seeded": SEEDED_PHASES, "schroeder": SCHROEDER_PHASES}
+        if c.source_phase in tables:
             with torch.no_grad():   # a function of the condition only, which needs no gradient
-                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES)
-        else:
+                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, tables[c.source_phase])
+        else:   # "pulse", and "learned" (its filter is in source_spectrum)
             wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
@@ -323,7 +334,17 @@ class HarmonicHead(Head):
         c = self.config
         pad = (c.n_fft - c.hop) // 2
         segments = F.pad(source, (pad, pad)).unfold(-1, c.n_fft, c.hop)[:, :frames]
-        return torch.fft.rfft(segments * hann(c.n_fft, source.device), dim=-1)
+        spectrum = torch.fft.rfft(segments * hann(c.n_fft, source.device), dim=-1)
+        if c.source_phase == "learned":
+            spectrum = spectrum * torch.polar(torch.ones_like(self.dispersion_phase()), self.dispersion_phase())
+        return spectrum
+
+    def dispersion_phase(self):
+        """The phase response [bins] of the learned all-pass filter (Config.source_phase "learned")."""
+        position = torch.linspace(0, 1, self.bins, device=self.dispersion.device)
+        terms = torch.arange(1, DISPERSION_TERMS + 1, device=self.dispersion.device, dtype=torch.float32)
+        basis = torch.cos(math.pi * terms[:, None] * position[None])
+        return DISPERSION_SCALE * (self.dispersion.float() @ basis)
 
     def voiced_limit(self, magnitude, log_magnitude, gain, source, voicing):
         """The aperiodic magnitude with the voiced limit (Config.aperiodic_cap). In a voiced frame, the
