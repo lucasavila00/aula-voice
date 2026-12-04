@@ -41,6 +41,10 @@ MIXED_WEIGHTS = "model.f16-text-fp32.safetensors"
 MIXED_ONNX = "model.f16-text-fp32-dequantized.onnx"
 # The tensors that decide the durations: the token and voice tables, the text encoder, the duration predictor.
 TEXT_SIDE = ("tokens.", "voices.", "encoder.", "duration.")
+# The text side and the tensors that decide the pitch, the voicing and the energy of each frame (frame transformer
+# A and its output layer, and the frame features before it). With the head convnext-src, a tiny change of F0 moves
+# the running phase of the source, so this keeps F0 equal to fp32 (issue #99).
+TEXT_PROSODY_SIDE = (*TEXT_SIDE, "frame_position.", "frame_voices.", "prosody_stack.", "prosody_head.")
 HALF_MAX = float(torch.finfo(torch.float16).max)
 
 
