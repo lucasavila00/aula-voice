@@ -58,22 +58,13 @@ So the phase of each harmonic follows F0, and the head learns only a smooth corr
 
 ## Training metrics so far
 
-The scores are on the 9 probes and the validation clips, at each milestone. Lower is better for mel, STFT and CPP. Kokoro is the target.
+The scores are on the 9 probes and the validation clips, at each milestone. Kokoro is the target. The data is in [run-6-arm-23-metrics.csv](run-6-arm-23-metrics.csv); `plot_metrics.py` makes the plot from it.
 
-| Step | Mel | STFT | CPP | CPP probe 5 | Shimmer | 4–8 kHz periodicity | HF pulse | RPD |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 8k | 0.2275 | 0.7538 | 1.093 | 1.098 | 0.162 | 0.238 | 2.98 | 0.185 |
-| 12k | 0.2654 | 0.7885 | 1.016 | 1.008 | 0.175 | 0.274 | 3.53 | 0.181 |
-| 16k | 0.2627 | 0.7758 | 1.078 | 1.068 | 0.162 | 0.284 | 3.58 | 0.246 |
-| 20k | 0.2616 | 0.7721 | 1.021 | 1.038 | 0.162 | 0.280 | 3.56 | 0.181 |
-| 30k | 0.2464 | 0.7352 | 1.079 | 0.999 | 0.159 | 0.288 | 3.55 | 0.195 |
-| 50k (v0.2.0) | 0.2350 | 0.7070 | 1.089 | 1.120 | 0.165 | 0.290 | 3.62 | 0.193 |
-| 70k | 0.2270 | 0.6928 | 1.073 | 1.030 | 0.167 | 0.285 | 3.62 | 0.168 |
-| Kokoro | – | – | 1.049 | – | 0.156 | 0.299 | 3.71 | 0.182 |
+![Training metrics of run 6 (arm 23)](run-6-arm-23-metrics.png)
 
 - The GAN starts at 8k, so mel and STFT rise at 12k and then fall again.
 - CPP (cepstral peak prominence) is the measure that follows the "twang". Above Kokoro's 1.049 is more twang.
-- The run goes to 200k. This table will get the later steps.
+- The run goes to 200k. The CSV and the plot will get the later steps.
 
 ## Weight files (v0.2.0)
 
