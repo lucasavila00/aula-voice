@@ -103,7 +103,7 @@ export default defineChapter({
       }),
       say`Warmup is one thousand steps. The half-life is one hundred thousand. The gradient clip is ten.`,
       say`The batch is at most twelve thousand eight hundred frames and sixteen utterances, in bf16, on an RTX four thousand ninety, with seed twenty twenty-six twelve oh one.`,
-      show`A last line under the rows names the batch, bf16, the RTX 4090 and the seed. Texts on screen: 8.``40%`((s) => {
+      show`A last line under the rows names the batch, bf16, the RTX 4090 and the seed. Texts on screen: 8.``10%`((s) => {
         s.play(m.FadeIn(batchLine));
       }),
       say`The release is arm twenty-three at fifty thousand steps.`,

@@ -54,7 +54,7 @@ export default defineChapter({
           return m.VGroup(link, box, t);
         });
         flags = m.VGroup(...tiles);
-        s.play(m.LaggedStart(...tiles.map((t) => m.FadeIn(t, { shift: [0, 0.2] })), { lagRatio: 0.2, runTime: 3 }));
+        s.play(m.LaggedStart(...tiles.map((t) => m.FadeIn(t, { shift: [0, 0.2] })), { lagRatio: 0.2, runTime: 5 }));
       }),
       say`Release v0.2.0 is that arm at fifty thousand steps.`,
       show`A green badge labelled v0.2.0 · 50k steps grows at the base of the spine.``40%`((s) => {

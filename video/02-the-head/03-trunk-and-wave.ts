@@ -68,7 +68,7 @@ export default defineChapter({
       }),
       say`head.embed takes body B plus pitch, voicing and energy, from one hundred and ninety-five channels to two hundred and fifty-six.`,
       say`head.source_in takes the one thousand eight hundred and three source features, and brings them to two hundred and fifty-six as well.`,
-      show`A second grey box labelled head.source_in fades in under the first. Three short violet and blue rails from the left (the source features of the last chapter) enter it.``75%`((s) => {
+      show`A second grey box labelled head.source_in fades in under the first. Three short violet and blue rails from the left (the source features of the last chapter) enter it.``20%`((s) => {
         sourceIn = block(-3.8, -0.6, 2.2, 1.1, "head.source_in", PHASE);
         const rails = m.VGroup(
           ...[0.85, 0.1, -0.65].map((y, i) => {
@@ -85,7 +85,7 @@ export default defineChapter({
         sourceIn = m.VGroup(sourceIn, rails, into);
       }),
       say`Eight ConvNeXt blocks sit in the middle, two hundred and fifty-six channels wide, with seven hundred and sixty-eight inside.`,
-      show`Eight thin grey blocks grow in a row at the centre, labelled ConvNeXt. Two arrows run into the row from embed above and source_in below.``100%`((s) => {
+      show`Eight thin grey blocks grow in a row at the centre, labelled ConvNeXt. Two arrows run into the row from embed above and source_in below.``40%`((s) => {
         const blocks = Array.from({ length: 8 }, (_, i) => {
           const x = -0.9 + i * 0.5;
           return greyBox(x, 0.35, 0.42, 2.2, 0.45);
@@ -94,7 +94,12 @@ export default defineChapter({
         const name = label("8 × ConvNeXt", INK, 20).moveTo([0.85, 1.75]);
         const a1 = arrow([-2.7, 1.3], [-1.15, 0.9], DIM, 2);
         const a2 = arrow([-2.7, -0.6], [-1.15, -0.2], DIM, 2);
-        s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b)), { lagRatio: 0.08 }), m.FadeIn(name), m.GrowArrow(a1), m.GrowArrow(a2));
+        s.play(
+          m.LaggedStart(...blocks.map((b) => m.FadeIn(b)), { lagRatio: 0.08, runTime: 2.5 }),
+          m.FadeIn(name),
+          m.GrowArrow(a1),
+          m.GrowArrow(a2),
+        );
         trunk = m.VGroup(trunk, name, a1, a2);
       }),
       say`A layer norm and head.out map two hundred and fifty-six channels back to one thousand eight hundred and three.`,
@@ -174,7 +179,7 @@ export default defineChapter({
       say`The inverse STFT is a transposed convolution with fixed weights, because ONNX has no inverse STFT operator.`,
       say`For the conv next source head, only the seeded source exports. The running phase of the fundamental uses CumSum in float sixty-four.`,
       say`The export parity check accepts about fifty decibels for this head, against about one hundred and ten for the plain ConvNeXt head.`,
-      show`Two short labels fade in under the ONNX badge: about 50 dB for this head, and about 110 dB for the plain ConvNeXt head.``50%`((s) => {
+      show`Two short labels fade in under the ONNX badge: about 50 dB for this head, and about 110 dB for the plain ConvNeXt head.``15%`((s) => {
         const a = label("~50 dB this head", ENERGY, 18).moveTo([2.6, 2.55]);
         const b = label("~110 dB plain ConvNeXt", DIM, 18).moveTo([2.6, 1.95]);
         s.play(m.FadeIn(a, b));

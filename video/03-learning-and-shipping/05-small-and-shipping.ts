@@ -172,7 +172,7 @@ export default defineChapter({
       say`With the text side in f32, at twenty-one point two megabytes, no text changed its durations, at a median SNR of nine point three decibels.`,
       say`With text and prosody in f32, the median SNR is sixty-six point two decibels.`,
       say`The owner picked the text-side file in f32 because its durations match f32, and the owner's ear treated the quants as equal.`,
-      show`The note aula uses this file fades in under the amber bar. Texts on screen: 8.``40%`((s) => {
+      show`The note aula uses this file fades in under the amber bar. Texts on screen: 8.``10%`((s) => {
         s.play(m.FadeIn(aulaUses));
       }),
       say`aula uses that file: about twenty-one point two megabytes.`,

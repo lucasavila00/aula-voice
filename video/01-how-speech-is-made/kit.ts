@@ -243,16 +243,17 @@ export function waveShape(peak: readonly number[], box: Box, total: number, colo
 
 /**
  * The tokens as boxes in `box`, one box for each token, as wide as its length in frames. The box of a pad
- * token has no symbol. `symbols: false` draws the boxes only (a narrow token is not readable). The result is
- * a group of the boxes, then a group of the symbols.
+ * token has no symbol. `symbols: false` draws the boxes only. With `symbols: true`, each token whose box
+ * is wide enough for a readable glyph (engine MIN_FONT 14, TEXT_GAP 0.06) gets its phoneme inside the box;
+ * narrower marks stay empty. The result is a group of the boxes, then a group of the symbols.
  */
 export function tokenStrip(
   tokens: readonly Token[],
   box: Box,
   total: number,
-  opts: { symbols?: boolean; fontSize?: number } = {},
+  opts: { symbols?: boolean; fontSize?: number; minFrames?: number } = {},
 ): m.Mobject {
-  const { symbols = true, fontSize = 20 } = opts;
+  const { symbols = true, fontSize = 16, minFrames = 4 } = opts;
   const boxes: m.Mobject[] = [];
   const labels: m.Mobject[] = [];
   for (const token of tokens) {
@@ -266,8 +267,13 @@ export function tokenStrip(
         .setFill(TOKEN, { opacity: token.symbol === null ? 0.08 : 0.25 })
         .moveTo(center),
     );
-    if (symbols && token.symbol !== null) {
-      labels.push(m.Text(token.symbol === " " ? "·" : token.symbol, { fontSize, color: INK }).moveTo(center));
+    if (symbols && token.symbol !== null && token.frames >= minFrames) {
+      const maxW = x1 - x0 - 0.06;
+      if (maxW > 0.08) {
+        const glyph = token.symbol === " " ? "·" : token.symbol;
+        const label = m.Text(glyph, { fontSize, color: INK }).moveTo(center);
+        if (label.width <= maxW) labels.push(label);
+      }
     }
   }
   return m.VGroup(m.VGroup(...boxes), m.VGroup(...labels));

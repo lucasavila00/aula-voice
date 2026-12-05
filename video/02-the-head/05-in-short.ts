@@ -52,7 +52,7 @@ export default defineChapter({
         sources: [NOTES, ARCH],
       }),
       say`The chosen head starts from a seeded source at F0.`,
-      show`In the centre, three amber sine stubs stack, with a cut mark at five kilohertz, feeding a small grey trunk box. A violet aperiodic hatch sits under the trunk.``100%`((s) => {
+      show`In the centre, three amber sine stubs stack, with a cut mark at five kilohertz, feeding a small grey trunk box. A violet aperiodic hatch sits under the trunk.``25%`((s) => {
         const waves = m.VGroup(
           ...[1, 2, 3].map((c, i) =>
             m.Polyline(...sinePoints(-1.6, 0.4, 1.0 - i * 0.35, 0.2, c)).setStroke(PITCH, {
@@ -82,7 +82,7 @@ export default defineChapter({
         sources: [NOTES, ADR],
       }),
       say`Arm twenty-three at fifty thousand steps is the release.`,
-      show`On the right, a short amber spine labelled arm 23 grows, with a green v0.2.0 badge under it, and a green wave drawing out to the right.``100%`((s) => {
+      show`On the right, a short amber spine labelled arm 23 grows, with a green v0.2.0 badge under it, and a green wave drawing out to the right.``25%`((s) => {
         const spine = m.Line([3.6, -0.3], [3.6, 1.5]).setStroke(PITCH, { width: 4, opacity: 1 });
         const name = label("arm 23", PITCH, 20).moveTo([3.6, 1.8]);
         const badge = m

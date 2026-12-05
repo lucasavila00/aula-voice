@@ -106,7 +106,7 @@ export default defineChapter({
           .Line([SPEC.left + 0.42 * (SPEC.right - SPEC.left), SPEC.bottom - 0.15], [SPEC.left + 0.42 * (SPEC.right - SPEC.left), SPEC.top + 0.15])
           .setStroke(FAULT, { width: 2, opacity: 0.7 });
         const breakLabel = label("about 2.5–3 kHz", FAULT, 18).moveTo([SPEC.left + 0.42 * (SPEC.right - SPEC.left), SPEC.bottom - 0.45]);
-        s.play(m.Transform(kokoroLines, studentLines), m.FadeIn(breakMark), m.FadeIn(breakLabel), { runTime: 2 });
+        s.play(m.Transform(kokoroLines, studentLines), m.FadeIn(breakMark), m.FadeIn(breakLabel), { runTime: 3 });
         studentLines = kokoroLines;
         breakMark = m.VGroup(breakMark, breakLabel);
       }),
@@ -137,7 +137,7 @@ export default defineChapter({
         s.play(m.FadeIn(phaseDots));
       }),
       say`An error of ten hertz is about one eighth of a cycle. The overlap-add then smears the harmonic.`,
-      show`A red arc overshoots the next violet dot, and a red smear blot spreads over the right side of the head's output: the phase fault becomes a smear on the line.``75%`((s) => {
+      show`A red arc overshoots the next violet dot, and a red smear blot spreads over the right side of the head's output: the phase fault becomes a smear on the line.``25%`((s) => {
         const smearBlob = m
           .Ellipse({ width: 1.6, height: 0.7 })
           .setStroke(FAULT, { width: 0 })
@@ -155,7 +155,7 @@ export default defineChapter({
         s.play(m.Create(overshoot), m.FadeIn(smearBlob));
       }),
       say`No loss sees this phase. Mel, STFT magnitudes and the discriminators see magnitudes or short waveforms.`,
-      show`A grey shield labelled losses fades in under the phase circle, covering the violet dots from below: magnitudes may pass, phase stays unseen.``50%`((s) => {
+      show`A grey shield labelled losses fades in under the phase circle, covering the violet dots from below: magnitudes may pass, phase stays unseen.``15%`((s) => {
         const shield = greyBox(2.2, -1.55, 3.4, 0.9, 0.4);
         const shieldLabel = label("losses see magnitudes", INK, 20).moveTo([2.2, -1.55]);
         lossShield = m.VGroup(shield, shieldLabel);
@@ -203,7 +203,7 @@ export default defineChapter({
         gate = m.VGroup(gate, gateLabel);
       }),
       say`Harmonic-head attempts with a pulse source fixed the lines on some measures, but the owner's ear rejected them. Phase loss alone on the plain head still smeared the first word.`,
-      show`Two faint rejected forks peel off below the head: one labelled harmonic head, one labelled phase loss only. Both end in a red cross mark. The gate stays on the plain head.``75%`((s) => {
+      show`Two faint rejected forks peel off below the head: one labelled harmonic head, one labelled phase loss only. Both end in a red cross mark. The gate stays on the plain head.``10%`((s) => {
         const forkLabel1 = label("harmonic head", DIM, 18).moveTo([1.4, -2.55]);
         const forkLabel2 = label("phase loss only", DIM, 18).moveTo([5.0, -2.55]);
         const fork1 = m.VGroup(

@@ -151,7 +151,7 @@ export default defineChapter({
       embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
       say`Next, shift every voiced frame by one fixed step: one octave up.`,
       show`The flat line and its text leave. An amber copy of the grey curve slides up, whole, by exactly one rung.``100%`((s) => {
-        s.play(m.FadeOut(flatLabel), m.Transform(plain, up));
+        s.play(m.FadeOut(flatLabel), m.Transform(plain, up, { runTime: 2 }));
       }),
       say`Same shape, same voiced frames: only the pitch value moves by twelve semitones in log space.`,
       show`A short vertical arrow, as long as the space between two rungs, joins one frame of the grey curve to the same frame of the amber one.``40%`((s) => {

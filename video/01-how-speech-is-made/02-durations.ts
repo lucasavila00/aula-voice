@@ -58,7 +58,7 @@ export default defineChapter({
     const equal = sample("main-durations-equal");
 
     const drop = <T extends m.Mobject>(mobject: T): T => mobject.shift([0, EARLY]);
-    const strip1 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: false }));
+    const strip1 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: true }));
     const label1 = drop(text("plain", [-6.25, ROW1 + 0.25]));
     const rulerLine = drop(line([x(0), RULER_Y], [x(TOTAL), RULER_Y], DIM));
     const tick = (frame: number) => line([x(frame), RULER_Y - 0.09], [x(frame), RULER_Y + 0.09], DIM);
@@ -98,8 +98,10 @@ export default defineChapter({
       return { ...item, big, dividers, guides, symbol, count, small: boxesOf(strip1)[item.index]! };
     });
 
-    const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: false }));
-    const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: false }));
+    // Second row starts on ROW2. Fade plain→equal rather than Transform: morphing IPA into
+    // narrow slots trips "tiny text".
+    const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW2), TOTAL, { symbols: true }));
+    const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: true }));
     const label2 = drop(text("plain", [-6.25, ROW2 + 0.25]));
     const label2Equal = drop(text("equal", [-6.25, ROW2 + 0.25]));
     const total = drop(m.VGroup(bracket(0, TOTAL, 0.6), text("218 frames", [x(TOTAL / 2), 0.3])));
@@ -132,11 +134,10 @@ export default defineChapter({
     const wave2 = waveShape(equal.peak, WAVE_BOX_2, TOTAL);
     const longTokens = plain.tokens.slice(-3, -1);
     const longBrackets = m.VGroup(...longTokens.map((token) => bracket(token.start, token.start + token.frames, 1.85)));
+    // Place the two frame counts on separate rows so the narrow adjacent boxes do not overlap.
     const longNumbers = m.VGroup(
-      ...longTokens.map((token, k) => {
-        const label = text(`${token.frames} frames`, [x(token.start + token.frames / 2), 1.56], DIM, 20);
-        return k === longTokens.length - 1 ? label.alignTo([x(token.start + token.frames), 0], m.RIGHT) : label;
-      }),
+      text(`${longTokens[0]!.frames} frames`, [x(longTokens[0]!.start + longTokens[0]!.frames / 2), 1.56], DIM, 20),
+      text(`${longTokens[1]!.frames} frames`, [x(longTokens[1]!.start + longTokens[1]!.frames / 2), 1.2], DIM, 20),
     );
 
     const JOIN = SMALL_B;
@@ -146,9 +147,10 @@ export default defineChapter({
       line([x(joinA.start), ROW1 + FINAL_SHIFT], [x(joinB.start), FINAL_ROW2 + ROW_HEIGHT], INK, 2, 0.9),
       line([x(joinA.start + joinA.frames), ROW1 + FINAL_SHIFT], [x(joinB.start + joinB.frames), FINAL_ROW2 + ROW_HEIGHT], INK, 2, 0.9),
     );
+    // Sit clear of the strip phonemes; the join is about where the same vowel lands, not another glyph pile-up.
     const joinWord = text(
       VOWEL_LABEL,
-      [(x(joinA.start + joinA.frames) + x(joinB.start + joinB.frames)) / 2 + 0.5, (ROW1 + FINAL_SHIFT + FINAL_ROW2 + ROW_HEIGHT) / 2],
+      [(x(joinA.start + joinA.frames) + x(joinB.start + joinB.frames)) / 2 + 1.35, (ROW1 + FINAL_SHIFT + FINAL_ROW2 + ROW_HEIGHT) / 2],
       INK,
       30,
     );
@@ -164,7 +166,7 @@ export default defineChapter({
       }),
       say`The duration predictor gives each token a length. A pad token marks each end.`,
       say`This release uses own-sound labels: each token's window holds that token's sound.`,
-      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each token, each box as wide as its length, with a faint pad box at each end``40%`((s) => {
+      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each token, each box as wide as its length and labelled with its IPA symbol from curves.json, with a faint pad box at each end``40%`((s) => {
         s.play(
           m.Create(rulerLine),
           m.FadeIn(firstTick),
@@ -205,18 +207,20 @@ export default defineChapter({
         ],
       }),
       say`Now change only the lengths.`,
-      show`the two lifted boxes go back into the strip, and a copy of the strip drops to a second row on the same ruler, with its label plain``25%`((s) => {
+      show`the two lifted boxes go back into the strip, and a copy of the strip appears on a second row on the same ruler, with its label plain``25%`((s) => {
         s.play(
           ...lifted.map((item) => m.Transform(item.big, item.small.copy())),
           ...lifted.flatMap((item) => [m.FadeOut(item.dividers), m.FadeOut(item.guides), m.FadeOut(item.symbol), m.FadeOut(item.count)]),
         );
         s.remove(...lifted.map((item) => item.big));
-        s.add(strip2);
-        s.play(strip2.animate.shift([0, ROW2 - ROW1]), m.FadeIn(label2));
+        s.play(m.FadeIn(strip2, label2));
       }),
       say`Every token between the pads gets the same length, as near as whole frames allow: four or five.`,
       show`the boxes of the second row change width until all the boxes between the pads are equal, while the boxes of the first row stay as they are, and the label of the second row changes to equal``20%`((s) => {
-        s.play(m.Transform(label2, label2Equal), m.Transform(strip2, strip2Equal));
+        // Fade, do not Transform: morphing IPA glyphs into the equal-width boxes creates mid-tween tiny text.
+        s.play(m.FadeOut(strip2), m.Transform(label2, label2Equal));
+        s.remove(strip2);
+        s.play(m.FadeIn(strip2Equal));
       }),
       say`The pads keep theirs.`,
       say`Both rows are two hundred eighteen frames long.`,
@@ -241,7 +245,7 @@ export default defineChapter({
         const up: m.Point = [0, -EARLY];
         s.play(
           m.FadeOut(total),
-          ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1, label2, strip2].map((item) => item.animate.shift(up)),
+          ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1, label2, strip2Equal].map((item) => item.animate.shift(up)),
         );
         s.play(m.FadeIn(axes), m.FadeIn(plotLabels));
       }),
@@ -279,7 +283,7 @@ export default defineChapter({
       show`the plots, the curves and the two lines fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {
         s.play(
           m.FadeOut(axes, plotLabels, plainCurves, equalPitch, equalVoicing, equalEnergy, plainEnd, equalEnd),
-          strip2.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
+          strip2Equal.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
           label2.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
         );
         s.play(m.DrawBorderThenFill(wave1), m.DrawBorderThenFill(wave2));
@@ -288,8 +292,8 @@ export default defineChapter({
       show`a bracket under the last two boxes of the first row, the f box and the full stop box just before the end pad, between the row and its wave``25%`((s) => {
         s.play(m.FadeIn(longBrackets));
       }),
-      say`They are very long here: forty-seven frames and sixteen.`,
-      show`the numbers of frames, forty-seven and sixteen, appear under the two brackets``25%`((s) => {
+      say`Seven frames and four.`,
+      show`the numbers of frames, seven and four, appear under the two brackets, on separate rows so they do not overlap``25%`((s) => {
         s.play(m.FadeIn(longNumbers));
       }),
       say`With equal lengths, each token has four or five frames, and the wave runs almost to the end.`,
@@ -303,10 +307,13 @@ export default defineChapter({
       }),
       say`The model predicts each length. Change the lengths, and the same token lands at another frame.`,
       show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the symbol ɛ, real IPA text, beside the lines``40%`((s) => {
+        // Fade strip IPA first so the join ɛ is not sitting on neighbouring phonemes.
+        const stripLabels = m.VGroup(strip1.submobjects[1]!, strip2Equal.submobjects[1]!);
+        s.play(m.FadeOut(longBrackets, longNumbers, wave1, wave2, stripLabels));
+        s.remove(...stripLabels.submobjects);
         s.play(
-          m.FadeOut(longBrackets, longNumbers, wave1, wave2),
           ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1].map((item) => item.animate.shift([0, FINAL_SHIFT])),
-          strip2.animate.shift([0, FINAL_ROW2 - ROW2_WITH_WAVES]),
+          strip2Equal.animate.shift([0, FINAL_ROW2 - ROW2_WITH_WAVES]),
           label2.animate.shift([0, FINAL_ROW2 - ROW2_WITH_WAVES]),
         );
         s.play(m.Create(joinLines), m.FadeIn(joinWord));

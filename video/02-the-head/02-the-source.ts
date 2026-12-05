@@ -60,7 +60,7 @@ export default defineChapter({
         harmonics = m.VGroup(harmonics, f0Name);
       }),
       say`Harmonic k starts at a fixed phase from hash32 of a seed plus k. The table is fixed, so every run matches.`,
-      show`Five small violet ticks appear at the left end of each sine, each at a different height on its cycle: the hashed start phases. A tiny label hash32 sits beside them.``50%`((s) => {
+      show`Five small violet ticks appear at the left end of each sine, each at a different height on its cycle: the hashed start phases. A tiny label hash32 sits beside them.``15%`((s) => {
         const ticks = [0.2, 0.9, 1.7, 2.4, 3.5].map((ph, i) => {
           const y = 0.55 * Math.sin(ph) * (1 - i * 0.12);
           return m
@@ -73,7 +73,7 @@ export default defineChapter({
         s.play(m.FadeIn(phases, { lagRatio: 0.1 }));
       }),
       say`Harmonics go up to five kilohertz only. That is harmonic limit zero point two zero eight three times twenty-four kilohertz.`,
-      show`A vertical amber cut line drops at the right third of the stack. The two highest, faintest sines beyond it fade out. A label five kHz marks the cut.``75%`((s) => {
+      show`A vertical amber cut line drops at the right third of the stack. The two highest, faintest sines beyond it fade out. A label five kHz marks the cut.``15%`((s) => {
         const xCut = 2.0;
         const cut = m.Line([xCut, -1.4], [xCut, 1.4]).setStroke(PITCH, { width: 3, opacity: 1 });
         const cutLabel = label("5 kHz", PITCH, 20).moveTo([xCut, 1.7]);
@@ -119,10 +119,10 @@ export default defineChapter({
           return m.VGroup(into, rail, name);
         });
         features = m.VGroup(...strips);
-        s.play(m.LaggedStart(...strips.map((g) => m.FadeIn(g, { shift: [0.4, 0] })), { lagRatio: 0.25, runTime: 2 }));
+        s.play(m.LaggedStart(...strips.map((g) => m.FadeIn(g, { shift: [0.4, 0] })), { lagRatio: 0.25, runTime: 3.5 }));
       }),
       say`Bins above five thousand and forty hertz get no source. Above that cut the head will make its own sound later.`,
-      show`The rightmost fifth of each feature strip turns faint and empty: a mute zone with a dashed outline and the label no source.``50%`((s) => {
+      show`The rightmost fifth of each feature strip turns faint and empty: a mute zone with a dashed outline and the label no source.``15%`((s) => {
         const muteZone = m
           .Rectangle({ width: 1.1, height: 2.4 })
           .setStroke(DIM, { width: 2, opacity: 1 })
