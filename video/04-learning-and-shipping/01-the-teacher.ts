@@ -138,12 +138,24 @@ export default defineChapter({
         s.play(m.GrowArrow(braceArrow));
       }),
 
-      paragraph`Kokoro's duration windows are one token late: the window of a token holds the sound of the next token. Training later fixes that — do not get stuck on the lag here.`({
+      paragraph`Kokoro's raw duration windows are one token late against its audio: the window of a token holds the sound of the next token. That is a property of the teacher's duration labels, not of its wave. The student trains on corrected own-sound windows.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,
-      show`The brace, the arrow, the wave row and the two row names leave. The token strip stays and zooms in on the tokens of got and its two spaces; the other boxes slide off the edges, and the five boxes fill the width. Each box gets its IPA symbol: a dot, ɡ, ɒ, t and a dot. A note above reads got. The two dots and the vowel are drawn larger so they read at 480p. Texts on screen: 6.``40%`((s) => {
-        s.play(m.FadeOut(brace, braceArrow, wave1, audioName1, durationsName));
+      show`The brace, the arrow, the wave row, the Kokoro and student boxes, and the row names leave. The token strip stays and zooms in on the tokens of got and its two spaces; the other boxes slide off the edges, and the five boxes fill the width. Each box gets its IPA symbol: a dot, ɡ, ɒ, t and a dot. A note above reads got. The two dots and the vowel are drawn larger so they read at 480p. Texts on screen: 6.``40%`((s) => {
+        s.play(
+          m.FadeOut(
+            brace,
+            braceArrow,
+            wave1,
+            audioName1,
+            durationsName,
+            kokoroBox,
+            kokoroTitle,
+            studentBox,
+            studentTitle,
+          ),
+        );
         s.play(
           stripLeft.animate.stretchAboutPoint(zoom, 0, zoomOrigin).shift(zoomShift),
           stripRight.animate.stretchAboutPoint(zoom, 0, zoomOrigin).shift(zoomShift),
@@ -153,7 +165,7 @@ export default defineChapter({
         gotWord = m.Text("got", { fontSize: 28, color: DIM }).moveTo([0, durBox.top + 0.55]);
         s.play(...gotSymbols.map((symbol) => m.FadeIn(symbol)), m.FadeIn(gotWord));
       }),
-      say`But Kokoro is one token late: each window holds the sound of the next token.`,
+      say`But Kokoro's raw windows are one token late: each window holds the sound of the next token.`,
       show`Each symbol slides one box to the left, so each box now holds the symbol of the next token. The first dot fades out to the left as the others slide, and only then does the symbol d fade in at the right edge. Texts on screen: 5.``50%`((s) => {
         s.play(
           m.FadeOut(gotSymbols[0]!, { shift: [-1, 0] }),
@@ -166,12 +178,10 @@ export default defineChapter({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Pitch labels come from Kokoro's own F0 curve on that audio.`,
-      show`The five boxes and their symbols leave. Out of the Kokoro box, Kokoro's wave grows as a green outline, named audio. Under it a pitch plot opens. Texts on screen: 4.``40%`((s) => {
-        s.play(
-          m.FadeOut(stripGot.submobjects[0]!, ...gotSymbols, dEnters, gotWord),
-          m.GrowFromPoint(wave3, kokoroOut),
-          m.FadeIn(audioName3),
-        );
+      show`The five boxes and their symbols leave. The Kokoro box returns. Out of it, Kokoro's wave grows as a green outline, named audio. Under it a pitch plot opens. Texts on screen: 5.``50%`((s) => {
+        s.play(m.FadeOut(stripGot.submobjects[0]!, ...gotSymbols, dEnters, gotWord));
+        s.play(m.FadeIn(kokoroBox, kokoroTitle));
+        s.play(m.GrowFromPoint(wave3, kokoroOut), m.FadeIn(audioName3));
         s.play(m.FadeIn(base1, pitchName));
       }),
       say`The curve feeds the student with the audio and the durations.`,

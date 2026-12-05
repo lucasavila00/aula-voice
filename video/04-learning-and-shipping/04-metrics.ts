@@ -15,7 +15,8 @@ export default defineChapter({
     const cppBody = m.Text("student a little above Kokoro · small twang still open", { fontSize: 24, color: LABEL }).moveTo([
       0, 0.7,
     ]);
-    const tip = m.Text("milestone tables → docs", { fontSize: 22, color: DIM }).moveTo([0, -0.2]);
+    // Clear of the CPP box bottom (box centre 1.0, height 2.2 → bottom −0.1).
+    const tip = m.Text("milestone tables → docs", { fontSize: 22, color: DIM }).moveTo([0, -0.55]);
 
     const qualityBox = m
       .Rectangle({ width: 9.5, height: 2.4 })

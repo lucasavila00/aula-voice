@@ -6,6 +6,7 @@ import {
   FAINT,
   INK,
   VOICE,
+  WAVE,
   baseline,
   energyCurve,
   energyY,
@@ -64,7 +65,8 @@ export default defineChapter({
     const greyWave = waveShape(plain.peak, waveBox, total, DIM);
     const flatWaveLine = middleLine(flatWaveBox);
     const flatWave = waveShape(zeros, flatWaveBox, total);
-    const flatLabel = label("wave · flat energy", flatWaveBox, flatWaveBox.top - 0.2);
+    // Sit above the wave fill so text does not cross the painted wave shape.
+    const flatLabel = label("wave · flat energy", flatWaveBox, flatWaveBox.top + 0.32);
     const firstEnergy: m.Point = [frameX(energyBox, total, 0.5), energyY(energyBox, plain.energy[0]!)];
     const firstVoiced = plain.voiced.indexOf(1);
     const energyFeed = feed(firstEnergy, -5.5, middle(flatWaveBox) - 0.3, ENERGY);
@@ -73,6 +75,26 @@ export default defineChapter({
     const behindWave = waveShape(plain.peak, flatWaveBox, total, DIM);
     const outlineWave = waveShape(plain.peak, flatWaveBox, total, DIM).setFill(DIM, { opacity: 0.08 });
     const cue = m.Line([LEFT, energyBox.top + 0.05], [LEFT, waveBox.bottom]).setStroke(INK, { width: 2, opacity: 0.7 });
+
+    // Longest voiced stretch above / below the median energy (from curves.json).
+    const aboveRun: [number, number] = [76, 87];
+    const belowRun: [number, number] = [141, 149];
+    const bracket = (run: [number, number], color: m.Color, tag: string, tagY: number) => {
+      const x0 = frameX(flatWaveBox, total, run[0]);
+      const x1 = frameX(flatWaveBox, total, run[1]);
+      const y0 = flatWaveBox.bottom;
+      const y1 = flatWaveBox.top;
+      const frame = m
+        .Rectangle({ width: Math.max(x1 - x0, 0.35), height: y1 - y0 })
+        .setStroke(color, { width: 2.5, opacity: 1 })
+        .setFill(color, { opacity: 0.12 })
+        .moveTo([(x0 + x1) / 2, (y0 + y1) / 2]);
+      const name = m.Text(tag, { fontSize: 18, color }).moveTo([(x0 + x1) / 2, tagY]);
+      return m.VGroup(frame, name);
+    };
+    // Tags sit inside the frame, above the wave row (not below the dock).
+    const aboveMark = bracket(aboveRun, ENERGY, "was louder", flatWaveBox.top + 0.35);
+    const belowMark = bracket(belowRun, WAVE, "was quieter", flatWaveBox.top + 0.35);
 
     return [
       paragraph`The same model that predicts pitch and voicing also gives each frame one number for energy: how loud the frame is.`({
@@ -130,14 +152,16 @@ export default defineChapter({
       say`Here is the sample with flat energy.`,
       embed`the file main-energy-flat.wav, the plain sample with the energy of the voiced frames set to the median, 2.7 seconds, over the held new wave in the new row`("samples/main-energy-flat.wav"),
       say`Where the energy was above that middle value, the wave is mostly lower.`,
-      show`In the new row, the grey plain wave fades in behind the green wave of the edited sample, on the same axis.``50%`((s) => {
+      show`In the new row, the grey plain wave fades in behind the green wave. A blue bracket marks a stretch that was louder on the plain energy.``60%`((s) => {
         s.add(behindWave);
         s.bringToBack(behindWave);
         s.play(m.FadeIn(behindWave), { runTime: 1 });
+        s.play(m.FadeIn(aboveMark));
       }),
       say`Where it was below, the wave is mostly taller.`,
-      show`The grey wave behind loses its fill and keeps only its outline, so that the green wave can be seen above or below it.``50%`((s) => {
+      show`The grey wave behind loses its fill. A green bracket marks a stretch that was quieter on the plain energy.``60%`((s) => {
         s.play(m.Transform(behindWave, outlineWave), { runTime: 1 });
+        s.play(m.FadeIn(belowMark));
       }),
     ];
   },

@@ -10,6 +10,8 @@ import {
   paragraph,
   PHASE,
   PITCH,
+  TOKEN,
+  VOICE,
   WAVE,
   sinePoints,
 } from "./kit.ts";
@@ -88,28 +90,28 @@ export default defineChapter({
         s.play(m.FadeIn(head));
       }),
       say`For each frame it gets a body vector of one hundred ninety-two numbers, plus pitch, voicing and energy.`,
-      show`A violet strip of body input grows on the left. An amber arrow runs into the head. Three thin coloured ticks under the strip are named pitch, voicing and energy.``75%`((s) => {
+      show`A violet strip of body input grows on the left. A grey arrow runs into the head. Three thin coloured ticks under the strip are named pitch, voicing and energy.``75%`((s) => {
         const strip = m.VGroup(
           ...Array.from({ length: 8 }, (_, i) =>
             m
               .Rectangle({ width: 0.28, height: 0.9 })
-              .setStroke(PITCH, { width: 1.5, opacity: 1 })
-              .setFill(PITCH, { opacity: 0.35 })
+              .setStroke(TOKEN, { width: 1.5, opacity: 1 })
+              .setFill(TOKEN, { opacity: 0.35 })
               .moveTo([-5.2 + i * 0.35, 1.6]),
           ),
         );
-        const tag = label("192", PITCH, 20).moveTo([-4.0, 2.35]);
+        const tag = label("192", TOKEN, 20).moveTo([-4.0, 2.35]);
         const ticks = m.VGroup(
           m.Line([-5.4, 0.95], [-2.6, 0.95]).setStroke(PITCH, { width: 3, opacity: 1 }),
-          m.Line([-5.4, 0.55], [-2.6, 0.55]).setStroke("#52B69C", { width: 3, opacity: 1 }),
+          m.Line([-5.4, 0.55], [-2.6, 0.55]).setStroke(VOICE, { width: 3, opacity: 1 }),
           m.Line([-5.4, 0.15], [-2.6, 0.15]).setStroke(ENERGY, { width: 3, opacity: 1 }),
           label("pitch", PITCH, 16).moveTo([-6.35, 0.95]),
-          label("voicing", "#52B69C", 16).moveTo([-6.35, 0.55]),
+          label("voicing", VOICE, 16).moveTo([-6.35, 0.55]),
           label("energy", ENERGY, 16).moveTo([-6.35, 0.15]),
         );
         const into = m.Arrow([-2.3, 1.6], [-1.35, 1.6], {
           buff: 0,
-          color: PITCH,
+          color: DIM,
           strokeWidth: 3,
           tipLength: 0.18,
         });
@@ -196,21 +198,21 @@ export default defineChapter({
         );
         const hop = m
           .Rectangle({ width: hopW, height: 0.95 })
-          .setStroke(PITCH, { width: 3, opacity: 1 })
-          .setFill(PITCH, { opacity: 0.25 })
+          .setStroke(INK, { width: 3, opacity: 1 })
+          .setFill(DIM, { opacity: 0.35 })
           .moveTo([-2.2 + 1.5 * hopW, baseY - 0.2]);
-        const hopName = label("hop 300 · 12.5 ms", PITCH, 20).moveTo([0, -1.3]);
+        const hopName = label("hop 300 · 12.5 ms", INK, 20).moveTo([0, -1.3]);
         const ov = label("window 1,200 · four hops overlap", DIM, 18).moveTo([0, -1.8]);
         s.play(m.LaggedStart(...wins.submobjects.map((w) => m.FadeIn(w)), { lagRatio: 0.2 }), m.FadeIn(hop, hopName, ov));
         windowBar = m.VGroup(wins, hop, hopName, ov);
       }),
       say`Each new window overlaps the last by three quarters. A Hann window weights the edges; overlap-add blends them.`,
-      show`The stacked windows dissolve into a green wave that grows from left to right in four amber hops of three hundred samples.``100%`((s) => {
+      show`The stacked windows dissolve into a green wave that grows from left to right in four grey hops of three hundred samples.``100%`((s) => {
         const w = m.Polyline(...sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const marks = m.VGroup(
           ...[0, 1, 2, 3].map((k) => {
             const x = -5.0 + (k + 1) * 2.5;
-            return m.Line([x, -0.55], [x, 0.95]).setStroke(PITCH, { width: 2, opacity: 0.7 });
+            return m.Line([x, -0.55], [x, 0.95]).setStroke(DIM, { width: 2, opacity: 0.85 });
           }),
         );
         const tip = label("300 new samples each hop", WAVE, 20).moveTo([0, -1.3]);

@@ -140,8 +140,9 @@ export default defineChapter({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`,
-      show`The three chips leave. Two faint copies of the bin row stack above and below — neighbouring frames — with labels frame t−1, t and t+1.``50%`((s) => {
-        s.play(m.FadeOut(trunkOut));
+      show`The three chips and the Hz axis labels leave. Two faint copies of the bin row stack above and below — neighbouring frames — with labels frame t−1, t and t+1.``50%`((s) => {
+        // Drop axis captions before stacking so they do not cross the copied bin fills.
+        s.play(m.FadeOut(trunkOut, why));
         const up = assembled.copy().shift([0, 1.55]).setOpacity(0.35);
         const down = assembled.copy().shift([0, -1.55]).setOpacity(0.35);
         const tLabels = m.VGroup(
@@ -150,7 +151,7 @@ export default defineChapter({
           label("frame t+1", DIM, 16).moveTo([5.6, BIN_Y - 1.55]),
         );
         s.play(m.FadeIn(up, down, tLabels));
-        assembled = m.VGroup(assembled, up, down, tLabels, why);
+        assembled = m.VGroup(assembled, up, down, tLabels);
       }),
       say`The inverse STFT turns one frame's bins into a window, then hop three hundred with overlap-add keeps three hundred new samples.`,
       show`The grid leaves. A green wave grows: 300 samples. Under it: Hann · hop 300 · overlap-add.``100%`((s) => {

@@ -99,9 +99,10 @@ export default defineChapter({
         s.play(m.FadeIn(bars, { lagRatio: 0.08 }), m.Create(phase), m.FadeIn(name, win));
       }),
       say`For each bin: log magnitude, cosine of phase, sine of phase — one thousand eight hundred and three features for the trunk.`,
-      show`Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
-        const box = greyBox(5.0, -1.7, 3.6, 0.9, 0.4);
-        const t = label("3 × 601 = 1,803 → trunk", ENERGY, 18).moveTo([5.0, -1.7]);
+      show`The seeded-phase note leaves. Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
+        s.play(source.animate.setOpacity(0.2));
+        const box = greyBox(5.0, -2.35, 3.6, 0.9, 0.4);
+        const t = label("3 × 601 = 1,803 → trunk", ENERGY, 18).moveTo([5.0, -2.35]);
         const feat = m.VGroup(box, t);
         s.play(m.FadeIn(feat));
         stft = m.VGroup(stft, feat);

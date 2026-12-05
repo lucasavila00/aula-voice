@@ -58,7 +58,8 @@ export default defineChapter({
     const equal = sample("main-durations-equal");
 
     const drop = <T extends m.Mobject>(mobject: T): T => mobject.shift([0, EARLY]);
-    const strip1 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: true }));
+    // IPA only on boxes wide enough to read at 480p (engine min font 14).
+    const strip1 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: true, fontSize: 18, minFrames: 6 }));
     const label1 = drop(text("plain", [-6.25, ROW1 + 0.25]));
     const rulerLine = drop(line([x(0), RULER_Y], [x(TOTAL), RULER_Y], DIM));
     const tick = (frame: number) => line([x(frame), RULER_Y - 0.09], [x(frame), RULER_Y + 0.09], DIM);
@@ -91,8 +92,8 @@ export default defineChapter({
       return { ...item, big, guides, symbol, small: boxesOf(strip1)[item.index]! };
     });
 
-    // Second row on ROW2. Equal strip is boxes only (narrow slots); plain keeps IPA.
-    const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW2), TOTAL, { symbols: true }));
+    // Second row on ROW2. Equal strip is boxes only (narrow slots); plain keeps IPA on wide boxes.
+    const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW2), TOTAL, { symbols: true, fontSize: 18, minFrames: 6 }));
     const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: false }));
     const label2 = drop(text("plain", [-6.25, ROW2 + 0.25]));
     const label2Equal = drop(text("equal", [-6.25, ROW2 + 0.25]));
@@ -148,7 +149,7 @@ export default defineChapter({
       }),
       say`Each box is a sound from the sentence — its phoneme character.`,
       say`The duration predictor gives each of those characters a length. A pad marks each end.`,
-      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each sound, each box as wide as its length and labelled with its phoneme character (IPA), with a faint pad box at each end``40%`((s) => {
+      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each sound, each box as wide as its length; wide boxes show their IPA character, narrow boxes stay empty so the glyph is not clipped; a faint pad box at each end``40%`((s) => {
         s.play(
           m.Create(rulerLine),
           m.FadeIn(firstTick),

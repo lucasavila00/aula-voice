@@ -18,7 +18,7 @@ Chapter ideas:
 3. **Trunk to wave** — trunk fills magnitude, phase Δ, aperiodic on the bin grid; assemble; iSTFT out.
 4. **Why this machine** — recap.
 
-Colours: amber = pitch / F0 / harmonic source / hop; teal = voicing; blue = magnitude; green = wave; violet = phase / aperiodic; grey = structure; white = text.
+Colours (same across the four videos): amber = pitch / F0 / harmonic source; teal = voicing; blue = energy / magnitude (level); green = wave; violet = tokens / body input / phase marks; grey = structure and hop; white = text.
 
 Sizes: schematic drawings; spoken numbers from notes.md and the code.`,
   chapters: [intoTheHead, theSource, trunkAndWave, whyThisMachine],

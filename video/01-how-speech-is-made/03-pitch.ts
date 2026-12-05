@@ -4,6 +4,7 @@ import {
   baseline,
   type Box,
   DIM,
+  ENERGY,
   energyCurve,
   FAINT,
   frameX,
@@ -14,7 +15,9 @@ import {
   pitchCurve,
   sample,
   tokenStrip,
+  VOICE,
   voicingBar,
+  WAVE,
 } from "./kit.ts";
 
 const NOTES = "01-how-speech-is-made/notes.md";
@@ -40,7 +43,7 @@ export default defineChapter({
     const curve = (hz: (number | null)[], color: m.Color, box = PLOT) => pitchCurve(hz, box, TOTAL, color);
 
     const rung = (hz: number) => m.Line([PLOT.left, hzY(PLOT, hz)], [PLOT.right, hzY(PLOT, hz)]).setStroke(FAINT, { width: 2, opacity: 1 });
-    const rungLabel = (hz: number) => at(text(String(hz), DIM, 22), [PLOT.left - 0.15, hzY(PLOT, hz)], m.RIGHT);
+    const rungLabel = (hz: number) => at(text(`${hz} Hz`, DIM, 20), [PLOT.left - 0.15, hzY(PLOT, hz)], m.RIGHT);
     const rung100 = m.VGroup(rung(100), rungLabel(100));
     const rung200 = m.VGroup(rung(200), rungLabel(200));
     const rung400 = m.VGroup(rung(400), rungLabel(400));
@@ -72,13 +75,61 @@ export default defineChapter({
     const energyFloor = baseline(energyBox);
     const smallRung200 = m.VGroup(
       m.Line([PLOT.left, hzY(smallPitch, 200)], [PLOT.right, hzY(smallPitch, 200)]).setStroke(FAINT, { width: 2, opacity: 1 }),
-      at(text("200", DIM, 22), [PLOT.left - 0.15, hzY(smallPitch, 200)], m.RIGHT),
+      at(text("200 Hz", DIM, 20), [PLOT.left - 0.15, hzY(smallPitch, 200)], m.RIGHT),
     );
     const label = (value: string, box: Box, color: m.Color) =>
       at(text(value, color), [PLOT.left - 0.15, (box.top + box.bottom) / 2], m.RIGHT);
     const pitchNameSmall = at(text("pitch", DIM), [PLOT.left, smallPitch.top + 0.3], m.LEFT);
     const voicingName = label("voicing", voicingBox, DIM);
     const energyName = label("energy", energyBox, DIM);
+
+    // Head + wave sit under the three curves (frame is only ~±7 units wide).
+    const headCenter: m.Point = [-1.2, -2.55];
+    const headBox = m
+      .Rectangle({ width: 1.6, height: 1.0 })
+      .setStroke(DIM, { width: 3, opacity: 1 })
+      .setFill(FAINT, { opacity: 0.3 })
+      .moveTo(headCenter);
+    const headLabel = text("head", INK, 22).moveTo(headCenter);
+    const waveMini: Box = { left: 1.0, right: 5.5, bottom: -2.95, top: -2.15 };
+    const waveOut = m
+      .Polyline(
+        ...Array.from({ length: 40 }, (_, i) => {
+          const t = i / 39;
+          return [
+            waveMini.left + t * (waveMini.right - waveMini.left),
+            (waveMini.top + waveMini.bottom) / 2 + 0.22 * Math.sin(t * Math.PI * 6),
+          ] as const;
+        }),
+      )
+      .setStroke(WAVE, { width: 3, opacity: 1 });
+    const waveMiniName = at(text("wave", DIM, 18), [waveMini.left, waveMini.top + 0.28], m.LEFT);
+    const intoHead = m.VGroup(
+      m.Arrow([PLOT.left + 1.2, (smallPitch.top + smallPitch.bottom) / 2], [headCenter[0]! - 0.2, headCenter[1]! + 0.55], {
+        buff: 0,
+        color: PITCH,
+        strokeWidth: 3,
+        tipLength: 0.12,
+      }),
+      m.Arrow([PLOT.left + 1.2, (voicingBox.top + voicingBox.bottom) / 2], [headCenter[0]! - 0.2, headCenter[1]!], {
+        buff: 0,
+        color: VOICE,
+        strokeWidth: 3,
+        tipLength: 0.12,
+      }),
+      m.Arrow([PLOT.left + 1.2, (energyBox.top + energyBox.bottom) / 2], [headCenter[0]! - 0.2, headCenter[1]! - 0.55], {
+        buff: 0,
+        color: ENERGY,
+        strokeWidth: 3,
+        tipLength: 0.12,
+      }),
+    );
+    const outWave = m.Arrow([headCenter[0]! + 0.85, headCenter[1]!], [waveMini.left - 0.05, (waveMini.top + waveMini.bottom) / 2], {
+      buff: 0,
+      color: DIM,
+      strokeWidth: 3,
+      tipLength: 0.12,
+    });
 
     return [
       paragraph`After expand, the model predicts pitch, voicing and energy for each frame from the frame timeline. Pitch is how high the voice is. Inside the model that number is log F0 against two hundred hertz; this picture draws it on an axis in octaves so a doubling is one equal step, and only where the sister voicing prediction marks the frame voiced.`({
@@ -91,7 +142,7 @@ export default defineChapter({
         s.play(m.Create(plain, { runTime: 2 }));
       }),
       say`Inside the model, pitch is log F0 against two hundred hertz. Height on this picture is in octaves. One octave is a doubling.`,
-      show`Three faint horizontal rungs cross the plot at one hundred, two hundred and four hundred hertz, each with its number at the left. They are one equal step apart.``100%`((s) => {
+      show`Three faint horizontal rungs cross the plot at one hundred, two hundred and four hundred hertz, each with Hz at the left. They are one equal step apart.``100%`((s) => {
         s.play(m.FadeIn(rung200));
         s.play(m.FadeIn(rung400));
         s.play(m.FadeIn(rung100));
@@ -140,6 +191,11 @@ export default defineChapter({
         s.play(m.FadeIn(voicing, voicingName, energyFloor), m.Create(energy, { runTime: 1.5 }), m.FadeIn(energyName));
       }),
       say`In each edit we overrode only the predicted pitch before the head.`,
+      show`A grey head box grows to the right of the three curves. Coloured arrows from pitch, voicing and energy enter it; a green wave grows out on the right.``75%`((s) => {
+        s.play(m.FadeIn(headBox, headLabel));
+        s.play(...intoHead.submobjects.map((a) => m.GrowArrow(a)));
+        s.play(m.GrowArrow(outWave), m.Create(waveOut), m.FadeIn(waveMiniName));
+      }),
     ];
   },
 });

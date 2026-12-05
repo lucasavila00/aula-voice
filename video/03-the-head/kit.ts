@@ -39,15 +39,17 @@ export const INK = "#EEEAE2";
 export const DIM = "#808C98";
 /** Faint frames. */
 export const FAINT = "#3C4651";
-/** Amber: pitch / F0 / the harmonic source. */
+/** Amber: pitch / F0 / the harmonic source only. */
 export const PITCH = "#EBB24C";
 /** Teal: voicing. */
 export const VOICE = "#52B69C";
-/** Blue: energy / magnitude. */
+/** Blue: energy curves and spectrum magnitude (loudness / level). */
 export const ENERGY = "#5C8DDA";
 /** Green: the wave. */
 export const WAVE = "#A8DB7D";
-/** Violet: phase / the aperiodic table. */
+/** Violet: body input / tokens (same as other videos' TOKEN). */
+export const TOKEN = "#AA8DE2";
+/** Violet (alias): phase / the aperiodic table — same hue as TOKEN; phase marks use stroke, tokens use fill. */
 export const PHASE = "#AA8DE2";
 /** Red: a fault or a broken harmonic. */
 export const FAULT = "#E4635D";
