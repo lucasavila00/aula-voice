@@ -44,7 +44,8 @@ export default defineChapter({
       .setStroke(PITCH, { width: 3, opacity: 1 })
       .setFill(PITCH, { opacity: 0.2 })
       .moveTo([0, fileY]);
-    const fileLabel = m.Text("~21 MB · aula uses this file", { fontSize: 24, color: INK }).moveTo([0, fileY]);
+    const fileLabel = m.Text("21.2 MB · aula uses this file", { fontSize: 24, color: INK }).moveTo([0, fileY]);
+    let fileTips: m.Mobject = m.VGroup();
 
     const plain = sample("main-plain");
     const total = frames(plain);
@@ -78,13 +79,26 @@ export default defineChapter({
         s.play(m.GrowFromEdge(kokoroBar, m.LEFT), m.FadeIn(kokoroName), { runTime: 2.5 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.5 });
       }),
-      say`aula ships one quantized file of about twenty-one megabytes.`,
-      show`The size bars leave. A single amber file chip fades in: about twenty-one megabytes, aula uses this file.``50%`((s) => {
+      say`aula ships one quantized file of about twenty-one point two megabytes.`,
+      show`The size bars leave. A single amber file chip fades in: 21.2 MB, aula uses this file.``50%`((s) => {
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
       say`Its durations match full precision. That is why this file, not a smaller one that stores every weight in half precision.`,
+      show`Under the file chip, a note: durations = full precision, not half-precision.``40%`((s) => {
+        const tip = m.Text("durations = full precision · not half-precision", { fontSize: 20, color: "#808C98" }).moveTo([
+          0,
+          fileY - 1.0,
+        ]);
+        fileTips = m.VGroup(tip);
+        s.play(m.FadeIn(tip));
+      }),
       say`The model runs in a web browser. aula narrates with this model.`,
+      show`A second note: runs in the browser · aula narrates with it.``30%`((s) => {
+        const tip = m.Text("browser · aula narrates with it", { fontSize: 20, color: "#808C98" }).moveTo([0, fileY - 1.55]);
+        fileTips = m.VGroup(fileTips, tip);
+        s.play(m.FadeIn(tip));
+      }),
 
       paragraph`The model adds no random part, so the same tokens give the same wave.`({
         sources: [
@@ -95,7 +109,7 @@ export default defineChapter({
       }),
       say`The model adds no random part.`,
       show`The file chip leaves. A grey box named model grows in the middle.``50%`((s) => {
-        s.play(m.FadeOut(fileBox, fileLabel));
+        s.play(m.FadeOut(fileBox, fileLabel, fileTips));
         s.play(m.FadeIn(modelBox, boxName));
       }),
       say`Give it the tokens of a sentence, and it makes a wave.`,

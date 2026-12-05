@@ -109,6 +109,7 @@ export default defineChapter({
       feed(mid(energyBox), LANES[3]!, boxTop, ENERGY, false),
     ];
     const out = m.Arrow([headX + 0.6, headY], [left - 0.05, headY], { color: DIM, strokeWidth: 4, buff: 0.1 });
+    let expandNote: m.Mobject;
 
         return [
     paragraph`The video asks how a small model makes speech. This model is a narrator for aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
@@ -176,9 +177,14 @@ export default defineChapter({
       ],
     }),
     say`Expand builds a frame timeline from those lengths.`,
+    show`Under the token strip, a short note appears: Expand · one state per frame.``25%`((s) => {
+      expandNote = m.Text("Expand · one state per frame", { fontSize: 22, color: "#808C98" }).moveTo([0, mid(pitchBox)]);
+      s.play(m.FadeIn(expandNote));
+    }),
     say`From that timeline the model predicts three curves.`,
     say`Pitch: how high the voice is. Drawn only where the frame is voiced.`,
-    show`The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {
+    show`The Expand note leaves. The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {
+      s.play(m.FadeOut(expandNote));
       s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchLabel));
     }),
     say`Voicing: which frames use the vocal folds.`,

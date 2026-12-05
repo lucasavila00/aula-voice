@@ -14,12 +14,12 @@ export default defineChapter({
     let frames: m.Mobject;
 
     return [
-      paragraph`The body is everything before the head: tokens, lengths, Expand, and the two frame transformers that write the three curves and the body input. This video opens that path.`({
+      paragraph`The body is everything before the head: tokens, lengths, Expand, and the two frame transformers that write the three curves and the body input.`({
         sources: [NOTES, CODE],
       }),
       say`The body is everything before the head.`,
       show`Four chips in a row fade in: tokens, lengths, Expand, curves. A fifth chip labelled head stays dim on the right.``50%`((s) => {
-        const names = ["tokens", "lengths", "Expand", "curves", "head"];
+        const names = ["tokens", "lengths", "Expand", "A · B", "head"];
         const chips = names.map((n, i) => {
           const x = -5.2 + i * 2.55;
           const c = i === 4 ? DIM : INK;
@@ -28,7 +28,7 @@ export default defineChapter({
         strip = m.VGroup(...chips);
         s.play(m.FadeIn(...chips));
       }),
-      say`This video opens that path: tokens, lengths, Expand, then the two frame transformers.`,
+      say`Tokens, lengths, Expand, then the two frame transformers.`,
 
       paragraph`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens. The duration predictor gives each token a length in frames. A frame is twelve and a half milliseconds — eighty make a second.`({
         sources: [NOTES, CODE, MODEL],
@@ -36,7 +36,7 @@ export default defineChapter({
       say`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens.`,
       show`The five chips leave. A violet chip labelled text encoder fades in: 192 per token.``40%`((s) => {
         s.play(m.FadeOut(strip));
-        strip = chip("text encoder", "192 per token + voice", -3.5, 0.8, TOKEN);
+        strip = chip("text encoder", "192 per token · voice", -3.5, 0.8, TOKEN);
         s.play(m.FadeIn(strip));
       }),
       say`The duration predictor gives each token a length in frames.`,
@@ -47,6 +47,11 @@ export default defineChapter({
         strip = m.VGroup(strip, a, d);
       }),
       say`A frame is twelve and a half milliseconds. Eighty frames make a second.`,
+      show`A note under the chips: frame = 12.5 ms · 80 = 1 s.``30%`((s) => {
+        const tip = label("frame = 12.5 ms · 80 = 1 s", INK, 20).moveTo([0, -0.4]);
+        s.play(m.FadeIn(tip));
+        strip = m.VGroup(strip, tip);
+      }),
 
       paragraph`Expand builds the frame timeline from those lengths. For each token it copies that token's encoder state into as many frames as the length. So each frame carries the sound it belongs to, not a blank slot.`({
         sources: [NOTES, CODE, MODEL],

@@ -79,7 +79,7 @@ export default defineChapter({
     const angles = levels.map((_, i) => 0.4 + i * 0.55);
 
     return [
-      paragraph`The head writes the wave one frame at a time. For each frame it gets a body vector of one hundred ninety-two numbers — the body input from frame transformer B — plus the three curves. Follow one frame from those numbers to three hundred new samples.`({
+      paragraph`The head writes the wave one frame at a time. For each frame it gets a body vector of one hundred ninety-two numbers — the body input from frame transformer B — plus the three curves: pitch, voicing and energy. Follow one frame from those numbers to three hundred new samples.`({
         sources: [NOTES, CODE, MODEL, BODY],
       }),
       say`The head writes the wave one frame at a time.`,
@@ -87,8 +87,8 @@ export default defineChapter({
         head = m.VGroup(greyBox(0, 1.6, 2.6, 1.3, 0.4), label("head", INK, 28).moveTo([0, 1.6]));
         s.play(m.FadeIn(head));
       }),
-      say`For each frame it gets a body vector of one hundred ninety-two numbers, plus the three curves.`,
-      show`A violet strip of body input grows on the left. An amber arrow runs into the head. Three thin coloured ticks of the curves sit under the strip.``75%`((s) => {
+      say`For each frame it gets a body vector of one hundred ninety-two numbers, plus pitch, voicing and energy.`,
+      show`A violet strip of body input grows on the left. An amber arrow runs into the head. Three thin coloured ticks under the strip are named pitch, voicing and energy.``75%`((s) => {
         const strip = m.VGroup(
           ...Array.from({ length: 8 }, (_, i) =>
             m
@@ -100,9 +100,12 @@ export default defineChapter({
         );
         const tag = label("192", PITCH, 20).moveTo([-4.0, 2.35]);
         const ticks = m.VGroup(
-          m.Line([-5.4, 0.85], [-2.6, 0.85]).setStroke(PITCH, { width: 3, opacity: 1 }),
-          m.Line([-5.4, 0.65], [-2.6, 0.65]).setStroke("#52B69C", { width: 3, opacity: 1 }),
-          m.Line([-5.4, 0.45], [-2.6, 0.45]).setStroke(ENERGY, { width: 3, opacity: 1 }),
+          m.Line([-5.4, 0.95], [-2.6, 0.95]).setStroke(PITCH, { width: 3, opacity: 1 }),
+          m.Line([-5.4, 0.55], [-2.6, 0.55]).setStroke("#52B69C", { width: 3, opacity: 1 }),
+          m.Line([-5.4, 0.15], [-2.6, 0.15]).setStroke(ENERGY, { width: 3, opacity: 1 }),
+          label("pitch", PITCH, 16).moveTo([-6.35, 0.95]),
+          label("voicing", "#52B69C", 16).moveTo([-6.35, 0.55]),
+          label("energy", ENERGY, 16).moveTo([-6.35, 0.15]),
         );
         const into = m.Arrow([-2.3, 1.6], [-1.35, 1.6], {
           buff: 0,
@@ -216,7 +219,8 @@ export default defineChapter({
         wave = m.VGroup(w, marks, tip);
       }),
       say`Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`,
-      show`A final note under the wave: 80 frames each second at 24 kHz.``25%`((s) => {
+      say`Eighty frames each second, at twenty-four kilohertz.`,
+      show`A final note under the wave: 80 frames / s · 24 kHz.``25%`((s) => {
         const tip = label("80 frames / s · 24 kHz", DIM, 18).moveTo([0, -1.9]);
         s.play(m.FadeIn(tip));
         wave = m.VGroup(wave, tip);

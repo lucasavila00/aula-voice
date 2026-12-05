@@ -105,7 +105,7 @@ export default defineChapter({
         );
       }),
 
-      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. Voicing still reaches the head with the other curves, but these probes move the wave only a little: their mel distance from the plain sample — a measured distance between two spectrograms — is about 0.10, much smaller than the pitch or energy probes.`({
+      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. Voicing still reaches the head with the other curves, but these probes move the wave only a little: their mel distance from the plain sample — a measured distance between two spectrograms — is about 0.10, much smaller than the pitch probes.`({
         sources: [
           "../src/aula_voice/model.py",
           "../docs/model.md",
@@ -126,6 +126,10 @@ export default defineChapter({
       say`Here is the sample with every frame voiced.`,
       embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`("samples/main-voicing-all.wav"),
       say`Its mel distance from the plain sample — a measured spectrogram distance — is about one tenth.`,
+      show`A short note under the rows: mel distance ≈ 0.10.``25%`((s) => {
+        const tip = m.Text("mel distance ≈ 0.10", { fontSize: 22, color: "#808C98" }).moveTo([0, -2.8]);
+        s.play(m.FadeIn(tip));
+      }),
       say`Now set every frame to unvoiced.`,
       show`The full teal bar fades out of the voicing row.``50%`((s) => {
         s.play(m.FadeOut(allBar));
@@ -137,7 +141,7 @@ export default defineChapter({
       say`Here is the sample with every frame unvoiced.`,
       embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
       say`Its mel distance is also about one tenth.`,
-      say`So a voicing override barely moves the wave, unlike the pitch or energy probes.`,
+      say`So a voicing override barely moves the wave, unlike the pitch probes.`,
     ];
   },
 });

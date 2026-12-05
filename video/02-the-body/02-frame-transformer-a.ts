@@ -49,7 +49,7 @@ export default defineChapter({
       }),
       say`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy.`,
       show`A grey box labelled frame transformer A grows under the strip. Three coloured arrows leave it.``50%`((s) => {
-        const box = chip("frame transformer A", "prosody curves", 0, -0.4, INK);
+        const box = chip("frame transformer A", "three curves", 0, -0.4, INK);
         const a1 = arrow([0, -1.1], [-3.2, -2.2], PITCH, 2);
         const a2 = arrow([0, -1.1], [0, -2.2], VOICE, 2);
         const a3 = arrow([0, -1.1], [3.2, -2.2], ENERGY, 2);

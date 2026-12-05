@@ -78,12 +78,14 @@ export default defineChapter({
     const gotBoxes = gotAlone.submobjects[0]!;
     const gotSymbols = gotAlone.submobjects[1]!.submobjects;
     gotSymbols[0]!.scale(2.5);
+    gotSymbols[2]!.scale(1.8); // ɒ reads small otherwise and can look like Latin p
     gotSymbols[4]!.scale(2.5);
     const zoomOrigin: m.Point = [frameX(durBox, KOKORO, GOT_START), (durBox.top + durBox.bottom) / 2];
     const zoomShift: m.Point = [durBox.left - zoomOrigin[0], 0];
     const zoom = KOKORO / GOT_FRAMES;
     const centers = gotBoxes.submobjects.map((b) => b.getCenter());
     const dEnters = m.Text("d", { fontSize: 40, color: INK }).moveTo([centers[4]![0], centers[4]![1]]);
+    let gotWord: m.Mobject;
 
     const wave3 = waveShape(T.peak, plot(1.15, 1.85), KOKORO);
     const audioName3 = name("audio", 1.5);
@@ -140,7 +142,7 @@ export default defineChapter({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,
-      show`The brace, the arrow, the wave row and the two row names leave. The token strip stays and zooms in on the tokens of got and its two spaces; the other boxes slide off the edges, and the five boxes fill the width. Each box gets its IPA symbol: a dot, ɡ, ɒ, t and a dot. The two dots are drawn larger so they read at 480p. Texts on screen: 5.``40%`((s) => {
+      show`The brace, the arrow, the wave row and the two row names leave. The token strip stays and zooms in on the tokens of got and its two spaces; the other boxes slide off the edges, and the five boxes fill the width. Each box gets its IPA symbol: a dot, ɡ, ɒ, t and a dot. A note above reads got. The two dots and the vowel are drawn larger so they read at 480p. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeOut(brace, braceArrow, wave1, audioName1, durationsName));
         s.play(
           stripLeft.animate.stretchAboutPoint(zoom, 0, zoomOrigin).shift(zoomShift),
@@ -148,7 +150,8 @@ export default defineChapter({
           m.Transform(stripGot.submobjects[0]!, gotBoxes),
         );
         s.remove(stripLeft, stripRight);
-        s.play(...gotSymbols.map((symbol) => m.FadeIn(symbol)));
+        gotWord = m.Text("got", { fontSize: 28, color: DIM }).moveTo([0, durBox.top + 0.55]);
+        s.play(...gotSymbols.map((symbol) => m.FadeIn(symbol)), m.FadeIn(gotWord));
       }),
       say`But Kokoro is one token late: each window holds the sound of the next token.`,
       show`Each symbol slides one box to the left, so each box now holds the symbol of the next token. The first dot fades out to the left as the others slide, and only then does the symbol d fade in at the right edge. Texts on screen: 5.``50%`((s) => {
@@ -165,7 +168,7 @@ export default defineChapter({
       say`Pitch labels come from Kokoro's own F0 curve on that audio.`,
       show`The five boxes and their symbols leave. Out of the Kokoro box, Kokoro's wave grows as a green outline, named audio. Under it a pitch plot opens. Texts on screen: 4.``40%`((s) => {
         s.play(
-          m.FadeOut(stripGot.submobjects[0]!, ...gotSymbols, dEnters),
+          m.FadeOut(stripGot.submobjects[0]!, ...gotSymbols, dEnters, gotWord),
           m.GrowFromPoint(wave3, kokoroOut),
           m.FadeIn(audioName3),
         );

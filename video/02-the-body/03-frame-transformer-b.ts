@@ -44,9 +44,11 @@ export default defineChapter({
         s.play(m.FadeIn(strip));
       }),
       say`The head receives that body input plus the three curves and writes the wave.`,
-      show`A dim head chip fades in on the far right.``25%`((s) => {
-        const head = chip("head", "wave out", 5.2, -1.5, DIM);
-        s.play(m.FadeIn(head));
+      show`An amber arrow from the 192 end into a dim head chip on the right; a thin note: + three curves.``40%`((s) => {
+        const head = chip("head", "wave out", 4.6, -1.2, DIM);
+        const into = arrow([2.6, -1.2], [3.1, -1.2], DIM, 2);
+        const tip = label("+ three curves", DIM, 16).moveTo([4.6, -2.0]);
+        s.play(m.GrowArrow(into), m.FadeIn(head, tip));
       }),
     ];
   },

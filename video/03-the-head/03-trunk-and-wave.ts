@@ -56,8 +56,9 @@ export default defineChapter({
     let trunkOut: m.Mobject;
     let assembled: m.Mobject;
 
-    // Harmonic bin indices for a schematic F0 ≈ 200 Hz on a 0–5 kHz strip (bin ≈ 10 × harmonic).
-    const harmIdx = [2, 5, 8, 11, 14, 17, 20];
+    // 0–12 kHz schematic: cut at 5/12 of the axis. Harmonics only left of the cut.
+    const CUT = Math.round((5 / 12) * N_BINS); // ≈ index 10
+    const harmIdx = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((i) => i < CUT);
 
     return [
       paragraph`Pitch and breath are structure in a row of frequency bins — lines at multiples of F0, and a floor between them — so the trunk edits that grid instead of writing each sample. For each frame the harmonic source already lights bins at F0, two F0, three F0, up to about five kilohertz. Those bins carry the source's own phase. Above the cut the source is empty.`({
@@ -71,17 +72,17 @@ export default defineChapter({
           { width: 2, opacity: 1 },
         );
         const left = label("0 Hz", DIM, 18).moveTo([BIN_LEFT, BIN_Y - BIN_H / 2 - 0.45]);
-        const mid = label("≈5 kHz cut", PITCH, 18).moveTo([binX(20), BIN_Y + BIN_H / 2 + 0.4]);
+        const mid = label("≈5 kHz cut", PITCH, 18).moveTo([binX(CUT), BIN_Y + BIN_H / 2 + 0.4]);
         const right = label("12 kHz", DIM, 18).moveTo([BIN_RIGHT, BIN_Y - BIN_H / 2 - 0.45]);
         const cut = m
-          .Line([binX(20), BIN_Y - BIN_H / 2], [binX(20), BIN_Y + BIN_H / 2])
+          .Line([binX(CUT), BIN_Y - BIN_H / 2], [binX(CUT), BIN_Y + BIN_H / 2])
           .setStroke(PITCH, { width: 2.5, opacity: 0.9 });
         why = m.VGroup(cells, axis, left, mid, right, cut);
         grid = cells;
         s.play(m.FadeIn(cells, axis, left, mid, right), m.Create(cut));
       }),
       say`The harmonic source lights bins at F0, two F0, three F0, up to about five kilohertz.`,
-      show`Amber bars grow in the harmonic slots. Bins above the cut stay empty.``75%`((s) => {
+      show`Amber bars grow in the harmonic slots left of the cut. Bins above the cut stay empty.``75%`((s) => {
         const bars = harmIdx.map((i, k) =>
           binRect(i, PITCH, 0.35 + 0.08 * (harmIdx.length - k), BIN_H * (0.95 - 0.08 * k)),
         );
@@ -123,12 +124,12 @@ export default defineChapter({
         harmonics = m.VGroup(harmonics, ticks);
       }),
       say`So each harmonic still follows F0 from frame to frame.`,
-      say`The aperiodic part puts a level in every bin — including between the lines — with a fixed phase table.`,
-      show`A faint violet floor fills the empty bins under the harmonics.``50%`((s) => {
+      say`The aperiodic part puts a level in every bin — including between the lines and above the cut — with a fixed phase table.`,
+      show`A faint violet floor fills every empty bin, including above the cut.``50%`((s) => {
         const between = m.VGroup(
           ...Array.from({ length: N_BINS }, (_, i) => i)
-            .filter((i) => !harmIdx.includes(i) && i <= 20)
-            .map((i) => binRect(i, PHASE, 0.35, 0.4 + 0.12 * Math.sin(i * 0.7))),
+            .filter((i) => !harmIdx.includes(i))
+            .map((i) => binRect(i, PHASE, 0.35, 0.35 + 0.12 * Math.sin(i * 0.7))),
         );
         s.play(m.FadeIn(between));
         assembled = m.VGroup(grid, harmonics, between);
@@ -139,28 +140,26 @@ export default defineChapter({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`,
-      show`Two faint copies of the bin row stack above and below — neighbouring frames — with labels frame t−1, t and t+1.``50%`((s) => {
+      show`The three chips leave. Two faint copies of the bin row stack above and below — neighbouring frames — with labels frame t−1, t and t+1.``50%`((s) => {
+        s.play(m.FadeOut(trunkOut));
         const up = assembled.copy().shift([0, 1.55]).setOpacity(0.35);
         const down = assembled.copy().shift([0, -1.55]).setOpacity(0.35);
         const tLabels = m.VGroup(
-          label("frame t−1", DIM, 14).moveTo([5.6, BIN_Y + 1.55]),
-          label("frame t", INK, 14).moveTo([5.6, BIN_Y]),
-          label("frame t+1", DIM, 14).moveTo([5.6, BIN_Y - 1.55]),
+          label("frame t−1", DIM, 16).moveTo([5.6, BIN_Y + 1.55]),
+          label("frame t", INK, 16).moveTo([5.6, BIN_Y]),
+          label("frame t+1", DIM, 16).moveTo([5.6, BIN_Y - 1.55]),
         );
         s.play(m.FadeIn(up, down, tLabels));
-        assembled = m.VGroup(assembled, up, down, tLabels);
+        assembled = m.VGroup(assembled, up, down, tLabels, why);
       }),
       say`The inverse STFT turns one frame's bins into a window, then hop three hundred with overlap-add keeps three hundred new samples.`,
-      show`The grid and the three chips leave. A green wave grows on the right: 300 samples. Under it: Hann · hop 300 · overlap-add.``100%`((s) => {
-        const w = m.Polyline(...sinePoints(-2.5, 5.5, -0.2, 0.55, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
-        const wName = label("300 samples / frame", WAVE, 22).moveTo([1.5, -1.1]);
-        const tip = label("Hann · hop 300 · overlap-add", DIM, 16).moveTo([1.5, -1.55]);
-        s.play(
-          m.FadeOut(why, assembled, trunkOut, { targetPosition: [1.5, -0.2], scale: 0.15 }),
-          m.Create(w, { runTime: 1.6 }),
-          m.FadeIn(wName, tip),
-        );
+      show`The grid leaves. A green wave grows: 300 samples. Under it: Hann · hop 300 · overlap-add.``100%`((s) => {
+        const w = m.Polyline(...sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
+        const wName = label("300 samples / frame", WAVE, 22).moveTo([0, -1.0]);
+        const tip = label("Hann · hop 300 · overlap-add", DIM, 18).moveTo([0, -1.55]);
+        s.play(m.FadeOut(assembled), m.Create(w, { runTime: 1.6 }), m.FadeIn(wName, tip));
       }),
+      say`A Hann window weights the edges; overlap-add blends the hops.`,
     ];
   },
 });

@@ -68,6 +68,7 @@ export default defineChapter({
       }),
       say`The five kilohertz cut is the highest harmonic the source may carry. Above it the trunk invents the sound.`,
       say`The harmonic count is about five thousand divided by F0 — about twenty-five at two hundred hertz.`,
+      say`Each harmonic starts at a fixed hashed phase, so the same pitch curve always makes the same source.`,
       show`A dim note under the stack: seeded phases · same F0 → same source.``30%`((s) => {
         const tip = label("seeded phases · same F0 → same source", DIM, 18).moveTo([1.0, -1.85]);
         s.play(m.FadeIn(tip));

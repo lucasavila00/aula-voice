@@ -237,8 +237,8 @@ export default defineChapter({
         s.play(m.FadeOut(strip2, arrowIn2, arrowOut2, wave2));
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
-      say`In short: tokens get lengths, Expand builds the frame timeline, the model predicts pitch, voicing and energy, and a head uses the frame timeline and those curves to write the wave.`,
-      say`Each probe kept that path and overrode one curve before the head. Same tokens give the same wave.`,
+      say`In short: tokens go into the model, and the model writes the wave.`,
+      say`Same tokens give the same wave.`,
     ];
   },
 });

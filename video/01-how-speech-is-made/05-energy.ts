@@ -64,7 +64,7 @@ export default defineChapter({
     const greyWave = waveShape(plain.peak, waveBox, total, DIM);
     const flatWaveLine = middleLine(flatWaveBox);
     const flatWave = waveShape(zeros, flatWaveBox, total);
-    const flatLabel = label("flat energy", flatWaveBox, flatWaveBox.top - 0.2);
+    const flatLabel = label("wave · flat energy", flatWaveBox, flatWaveBox.top - 0.2);
     const firstEnergy: m.Point = [frameX(energyBox, total, 0.5), energyY(energyBox, plain.energy[0]!)];
     const firstVoiced = plain.voiced.indexOf(1);
     const energyFeed = feed(firstEnergy, -5.5, middle(flatWaveBox) - 0.3, ENERGY);
