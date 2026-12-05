@@ -47,7 +47,7 @@ export default defineChapter({
         pitchChip = m.VGroup(pitchChip, a);
       }),
 
-      paragraph`The source is a sum of sines at F0, 2 F0, 3 F0, and so on, up to about five kilohertz. The five kilohertz cut is the highest harmonic the source is allowed to carry; above it the trunk must invent the sound. The count of harmonics is about five thousand divided by F0: about twenty-five at two hundred hertz, about one hundred at fifty hertz. Each harmonic starts at a fixed hashed phase, so the same pitch curve always makes the same source wave.`({
+      paragraph`The source is a sum of sines at F0, 2 F0, 3 F0, and so on, up to about five kilohertz. The five kilohertz cut is the highest harmonic the source is allowed to carry; above it there is no source — a later stack of layers, the trunk, will invent that part of the sound. The count of harmonics is about five thousand divided by F0: about twenty-five at two hundred hertz, about one hundred at fifty hertz. Each harmonic starts at a fixed phase, so the same pitch curve always makes the same source wave.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`The source is a sum of sines at F0, two F0, three F0, up to about five kilohertz.`,
@@ -66,11 +66,11 @@ export default defineChapter({
         source = m.VGroup(...waves, cut, cutLabel, count);
         s.play(m.LaggedStart(...waves.map((w) => m.Create(w)), { lagRatio: 0.2, runTime: 2.2 }), m.FadeIn(cut, cutLabel, count));
       }),
-      say`The five kilohertz cut is the highest harmonic the source may carry. Above it the trunk invents the sound.`,
+      say`The five kilohertz cut is the highest harmonic the source may carry. Above it there is no source — a later stack of layers, the trunk, will invent that part of the sound.`,
       say`The harmonic count is about five thousand divided by F0 — about twenty-five at two hundred hertz.`,
-      say`Each harmonic starts at a fixed hashed phase, so the same pitch curve always makes the same source.`,
-      show`A dim note under the stack: seeded phases · same F0 → same source.``30%`((s) => {
-        const tip = label("seeded phases · same F0 → same source", DIM, 18).moveTo([1.0, -1.85]);
+      say`Each harmonic starts at a fixed phase, so the same pitch curve always makes the same source.`,
+      show`A dim note under the stack: fixed phases · same F0 → same source.``30%`((s) => {
+        const tip = label("fixed phases · same F0 → same source", DIM, 18).moveTo([1.0, -1.85]);
         s.play(m.FadeIn(tip));
         source = m.VGroup(source, tip);
       }),

@@ -48,9 +48,9 @@ function lateGot(tokens: readonly Token[]): Token[] {
 
 export default defineChapter({
   heading: "Labels and data",
-  metaphor: "voicing from phoneme classes, and duration windows shifted onto each token's own sound.",
+  metaphor: "voicing from each token's sound class, and duration windows shifted onto each token's own sound.",
   rows: () => {
-    const voiceChip = chip("voicing from phonemes", [0, 2.2], 5.2, VOICE);
+    const voiceChip = chip("voicing from sound class", [0, 2.2], 5.4, VOICE);
     const voiceRules = m
       .Text("token class → frames · pause takes nearest sound · quiet stays off", {
         fontSize: 22,
@@ -76,11 +76,11 @@ export default defineChapter({
     const gotWord = m.Text("got", { fontSize: 26, color: DIM }).moveTo([0, 1.55]);
 
     return [
-      paragraph`Voicing labels come from the phonemes: each token's class (vowel, voiced consonant, unvoiced consonant, or pause) sets whether its frames are voiced. A pause takes the nearest sound; quiet frames stay unvoiced. Pitch values stay Kokoro's F0 on the frames that remain voiced.`({
+      paragraph`Voicing labels come from each token's sound class: vowel, voiced consonant, unvoiced consonant, or pause sets whether its frames are voiced. A pause takes the nearest sound; quiet frames stay unvoiced. Pitch values stay Kokoro's F0 on the frames that remain voiced.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/phonevoice.py"],
       }),
-      say`Voicing labels come from the phonemes.`,
-      show`A teal chip named voicing from phonemes fades in near the top.``40%`((s) => {
+      say`Voicing labels come from each token's sound class.`,
+      show`A teal chip named voicing from sound class fades in near the top.``40%`((s) => {
         s.play(m.FadeIn(voiceChip));
       }),
       say`Each token's class — vowel, voiced consonant, unvoiced consonant, or pause — sets whether those frames are voiced. A pause takes the nearest sound; quiet frames stay unvoiced.`,

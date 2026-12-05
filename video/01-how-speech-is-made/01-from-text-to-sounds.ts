@@ -126,7 +126,7 @@ export default defineChapter({
       s.play(m.Create(axis), m.FadeIn(timeLabel));
     }),
 
-    paragraph`The text becomes tokens before the model starts: one token for each sound, mark or space, with a pad at each end.`({
+    paragraph`The text becomes tokens before the model starts: one token for each sound, mark or space, with a blank pad token at each end so the model knows where the sentence starts and stops.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../README.md",
@@ -135,7 +135,7 @@ export default defineChapter({
         "../src/aula_voice/model.py",
       ],
     }),
-    say`Let us build it again, in order. First, the text.`,
+    say`First, the text.`,
     show`The five rows fade out, and the time axis stays. The sentence of the sample appears, one piece after another, in three pieces of three words above the empty stack.``25%`((s) => {
       s.play(m.FadeOut(stripReal, pitch, voicing, energy, wave), m.FadeIn(...english, { lagRatio: 0.4, runTime: 2 }));
     }),
@@ -144,8 +144,8 @@ export default defineChapter({
       s.play(m.FadeOut(...english), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
       s.play(m.FadeIn(tokensLabel));
     }),
-    say`A pad marks each end.`,
-    show`Two faint boxes slide in at the start and at the end of the strip, from outside it. They are the pads.``25%`((s) => {
+    say`A blank pad token marks each end of the strip, so the model knows where the sentence starts and stops.`,
+    show`Two faint boxes slide in at the start and at the end of the strip, from outside it. They are the blank pad tokens.``25%`((s) => {
       s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
 

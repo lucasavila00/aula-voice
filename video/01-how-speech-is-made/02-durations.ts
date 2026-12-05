@@ -147,9 +147,9 @@ export default defineChapter({
           "../docs/model.md",
         ],
       }),
-      say`Each box is a sound from the sentence — its phoneme character.`,
-      say`The duration predictor gives each of those characters a length. A pad marks each end.`,
-      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each sound, each box as wide as its length; wide boxes show their IPA character, narrow boxes stay empty so the glyph is not clipped; a faint pad box at each end``40%`((s) => {
+      say`Each box is one sound from the sentence — the character the front end wrote for that sound.`,
+      say`The duration predictor gives each of those characters a length. A blank pad token marks each end of the strip.`,
+      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each sound, each box as wide as its length; wide boxes show their IPA character, narrow boxes stay empty so the glyph is not clipped; a faint blank pad box at each end``40%`((s) => {
         s.play(
           m.Create(rulerLine),
           m.FadeIn(firstTick),

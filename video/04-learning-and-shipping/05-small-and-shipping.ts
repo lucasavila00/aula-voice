@@ -74,7 +74,7 @@ export default defineChapter({
     const out2 = arrow([-0.6, rowBottom], [0.5, rowBottom]);
 
     return [
-      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula ships a twenty-one point two megabyte file that stores most weights in half precision but keeps the text and duration side in full precision: on twenty-two probe texts, all-half-precision moved a token length on two texts, and this mix moved none — so word timing stays exact.`({
+      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula ships a twenty-one point two megabyte file that stores most weights in half precision but keeps the text and duration side in full precision: on twenty-two check sentences, a file with every weight in half precision changed a token length on two sentences, and this mix changed none — so word timing stays exact.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Kokoro has about eighty-two million parameters. This model is about nine million.`,
@@ -87,7 +87,7 @@ export default defineChapter({
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
-      say`On twenty-two probe texts, all-half-precision moved a token length on two texts. This mix moved none — so word timing stays exact.`,
+      say`On twenty-two check sentences, a file with every weight in half precision changed a token length on two sentences. This mix changed none — so word timing stays exact.`,
       show`Under the file chip, a note: 0 of 22 duration diffs · text side full precision.``40%`((s) => {
         const tip = m.Text("0 of 22 duration diffs · text side full precision", { fontSize: 20, color: "#808C98" }).moveTo([
           0,

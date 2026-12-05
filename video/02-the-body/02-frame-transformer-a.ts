@@ -69,7 +69,6 @@ export default defineChapter({
         s.play(m.FadeIn(v, e));
         curves = m.VGroup(curves, v, e);
       }),
-      say`So when the model predicts the three curves, that step is frame transformer A.`,
     ];
   },
 });

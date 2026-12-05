@@ -105,7 +105,7 @@ export default defineChapter({
         );
       }),
 
-      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. Voicing still reaches the head with the other curves, but these probes move the wave only a little: their mel distance from the plain sample — a measured distance between two spectrograms — is about 0.10, much smaller than the pitch probes.`({
+      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. Voicing still reaches the head with the other curves, but these overrides move the wave only a little: their mel distance from the plain sample — a measured distance between two spectrograms — is about 0.10, much smaller than a pitch override.`({
         sources: [
           "../src/aula_voice/model.py",
           "../docs/model.md",
@@ -141,7 +141,7 @@ export default defineChapter({
       say`Here is the sample with every frame unvoiced.`,
       embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
       say`Its mel distance is also about one tenth.`,
-      say`So a voicing override barely moves the wave, unlike the pitch probes.`,
+      say`So a voicing override barely moves the wave, unlike a pitch override.`,
     ];
   },
 });

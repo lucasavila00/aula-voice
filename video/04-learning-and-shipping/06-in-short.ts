@@ -51,10 +51,10 @@ export default defineChapter({
     const wave = waveShape(plain.peak, { left: 0.5, right: 5.0, bottom: -1.4, top: -0.0 }, total);
     const sameArrow = arrow([-1.3, -0.7], [0.3, -0.7]);
     const sameNote = m.Text("same tokens → same wave", { fontSize: 26, color: DIM }).moveTo([0, -2.3]);
-    const twangNote = m.Text("CPP 1.089 · small twang open", { fontSize: 22, color: LABEL }).moveTo([0, -3.0]);
+    const twangNote = m.Text("CPP 1.089 · small twang remains", { fontSize: 22, color: LABEL }).moveTo([0, -3.0]);
 
     return [
-      paragraph`The student is a small model distilled from Kokoro: it learns from the teacher's audio and labels, trains against that teacher, and ships as a twenty-one megabyte file that always gives the same wave for the same tokens. A small twang remains open on CPP.`({
+      paragraph`The student is a small model distilled from Kokoro: it learns from the teacher's audio and labels, trains against that teacher, and ships as a twenty-one point two megabyte file that always gives the same wave for the same tokens. A small twang remains on CPP.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "recap"],
       }),
       say`The student is a small model distilled from Kokoro.`,
@@ -62,12 +62,12 @@ export default defineChapter({
         s.play(m.FadeIn(kokoro, kokoroTitle, student, studentTitle));
         s.play(m.GrowArrow(teachArrow));
       }),
-      say`It ships as a twenty-one megabyte file that aula runs in the browser.`,
+      say`It ships as a twenty-one point two megabyte file that aula runs in the browser.`,
       show`An arrow grows into a chip named twenty-one point two megabytes. Texts on screen: 4.``40%`((s) => {
         s.play(m.GrowArrow(shipArrow), m.FadeIn(fileChip, fileLabel));
       }),
-      say`The same tokens always give the same wave — and a small twang remains open on CPP at one point zero eight nine.`,
-      show`At the bottom, the token strip of main-plain slides in from the left. An arrow takes it into the green wave. Notes: same tokens to same wave, and CPP one point zero eight nine, small twang open. Texts on screen: 6.``60%`((s) => {
+      say`The same tokens always give the same wave — and a small twang remains: CPP at one point zero eight nine.`,
+      show`At the bottom, the token strip of main-plain slides in from the left. An arrow takes it into the green wave. Notes: same tokens to same wave, and CPP one point zero eight nine, small twang remains. Texts on screen: 6.``60%`((s) => {
         s.play(m.FadeIn(strip, { shift: [-1, 0] }));
         s.play(m.GrowArrow(sameArrow), m.GrowFromEdge(wave, m.LEFT), m.FadeIn(sameNote, twangNote));
       }),

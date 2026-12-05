@@ -10,14 +10,14 @@ export default defineChapter({
   metaphor: "one strip from tokens to the one-hundred-ninety-two-number body input that feeds the head.",
   rows: () => {
     return [
-      paragraph`The body is everything before the head. Tokens go through the text encoder; durations set lengths; Expand builds the frame timeline. Frame transformer A predicts pitch, voicing and energy. Frame transformer B — the acoustic stack — writes the body input: one hundred ninety-two numbers per frame for the head.`({
+      paragraph`The body is everything before the head. Tokens go through the text encoder; durations set lengths; Expand builds the frame timeline. Frame transformer A predicts pitch, voicing and energy. Frame transformer B writes the body input: one hundred ninety-two numbers per frame for the head.`({
         sources: [NOTES, CODE],
       }),
-      say`Here is the body in short.`,
+      say`Expand, A and B, then the body input.`,
       show`Four chips in a row: Expand, A, B, body input 192. Arrows join them.``50%`((s) => {
         const e = chip("Expand", "frame timeline", -5.0, 0.5, TOKEN);
         const a = chip("A", "three curves", -1.7, 0.5, PITCH);
-        const b = chip("B", "acoustic stack", 1.6, 0.5, INK);
+        const b = chip("B", "mix → 192", 1.6, 0.5, INK);
         const h = chip("body input", "192 / frame", 5.0, 0.5, WAVE);
         const a1 = arrow([-3.4, 0.5], [-3.3, 0.5], DIM, 2);
         const a2 = arrow([-0.1, 0.5], [0.0, 0.5], DIM, 2);

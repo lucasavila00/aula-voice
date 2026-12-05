@@ -81,7 +81,7 @@ export default defineChapter({
     const angles = levels.map((_, i) => 0.4 + i * 0.55);
 
     return [
-      paragraph`The head writes the wave one frame at a time. For each frame it gets a body vector of one hundred ninety-two numbers — the body input from frame transformer B — plus the three curves: pitch, voicing and energy. Follow one frame from those numbers to three hundred new samples.`({
+      paragraph`The head writes the wave one frame at a time. For each frame it gets a body vector of one hundred ninety-two numbers — the body input from frame transformer B — plus the three curves: pitch, voicing and energy. Follow one frame from those numbers out to a short slice of the wave.`({
         sources: [NOTES, CODE, MODEL, BODY],
       }),
       say`The head writes the wave one frame at a time.`,
@@ -119,7 +119,7 @@ export default defineChapter({
         s.play(m.FadeIn(strip, tag, ticks));
         s.play(m.GrowArrow(into));
       }),
-      say`Follow one frame from those numbers to three hundred new samples.`,
+      say`Follow one frame from those numbers out to a short slice of the wave.`,
 
       paragraph`Inside the head that frame becomes a row of frequency bins — six hundred and one of them, twenty hertz apart from zero to twelve kilohertz. Each bin gets a magnitude and a phase: magnitude is how loud that band is, phase is the angle of its oscillation.`({
         sources: [NOTES, CODE, MODEL],
@@ -178,7 +178,7 @@ export default defineChapter({
         windowBar = m.VGroup(windowBar, out);
       }),
 
-      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by three quarters. A Hann window weights the edges; overlap-add blends them. Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`({
+      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by three quarters. A soft window weights the edges; overlap-add blends them. Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`Frames advance by a hop of three hundred samples — twelve and a half milliseconds.`,
@@ -206,7 +206,7 @@ export default defineChapter({
         s.play(m.LaggedStart(...wins.submobjects.map((w) => m.FadeIn(w)), { lagRatio: 0.2 }), m.FadeIn(hop, hopName, ov));
         windowBar = m.VGroup(wins, hop, hopName, ov);
       }),
-      say`Each new window overlaps the last by three quarters. A Hann window weights the edges; overlap-add blends them.`,
+      say`Each new window overlaps the last by three quarters. A soft window weights the edges; overlap-add blends them.`,
       show`The stacked windows dissolve into a green wave that grows from left to right in four grey hops of three hundred samples.``100%`((s) => {
         const w = m.Polyline(...sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const marks = m.VGroup(
