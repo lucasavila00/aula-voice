@@ -1,6 +1,6 @@
 # Notes: how the narrator makes speech
 
-The sources of the video "How Speech Is Made". Each paragraph of a chapter names the files below in `sources`. The paths start in `video/`, the folder where `aula check` runs. The code of `src/aula_voice/` on `main` and `docs/arch/run-6-arm-23.md` / `docs/adr/001-run-6-narrator-head.md` are the source of truth. Issue #64 is the request for the video. Where the code and the issue differ, the video follows the code.
+The sources of the video "How Speech Is Made". Each paragraph of a chapter names the files below in `sources`. The paths start in `video/`, the folder where `aula check` runs. The source of truth is the **current** code (`src/aula_voice/`) and `docs/model.md`. The arch note is cited only for mechanisms that still exist. Research history stays in the docs. Issue #64 is the request for the video.
 
 ## The model (`../src/aula_voice/model.py`, `../src/aula_voice/config.py`, `../docs/arch/run-6-arm-23.md`)
 

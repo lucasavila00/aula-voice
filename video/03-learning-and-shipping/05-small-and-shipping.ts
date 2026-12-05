@@ -71,11 +71,7 @@ export default defineChapter({
 
     return [
       paragraph`The student is about nine million parameters against Kokoro's eighty-two million. One quantized weight file of about twenty-one megabytes is what aula ships: its durations match full precision. Per-layer counts and the four-file SNR table live in the docs.`({
-        sources: [
-          "03-learning-and-shipping/notes.md",
-          "../docs/arch/run-6-arm-23.md",
-          "../docs/adr/001-run-6-narrator-head.md",
-        ],
+        sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Kokoro has about eighty-two million parameters. This model is about nine million.`,
       show`Two bars grow on one scale: Kokoro eighty-two million, running long; below it the model at about nine million, in amber.``100%`((s) => {
@@ -88,7 +84,7 @@ export default defineChapter({
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
       say`Its durations match full precision. That is why this file, not a smaller all-half one.`,
-      say`The model runs in a web browser. aula narrates with this release.`,
+      say`The model runs in a web browser. aula narrates with this model.`,
 
       paragraph`The model adds no random part, so the same tokens give the same wave.`({
         sources: [

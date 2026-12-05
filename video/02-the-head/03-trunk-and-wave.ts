@@ -11,133 +11,118 @@ import {
   paragraph,
   PHASE,
   PITCH,
-  VOICE,
   WAVE,
   sinePoints,
 } from "./kit.ts";
 
 const NOTES = "02-the-head/notes.md";
-const ARCH = "../docs/arch/run-6-arm-23.md";
-const ADR = "../docs/adr/001-run-6-narrator-head.md";
 const MODEL = "../docs/model.md";
+const CODE = "../src/aula_voice/model.py";
+const ARCH = "../docs/arch/run-6-arm-23.md";
+
+function stage(title: string, detail: string, x: number, y: number, color: m.Color = INK): m.Mobject {
+  const box = greyBox(x, y, 2.8, 1.2, 0.4);
+  return m.VGroup(box, label(title, color, 20).moveTo([x, y + 0.22]), label(detail, DIM, 16).moveTo([x, y - 0.28]));
+}
 
 export default defineChapter({
-  heading: "Trunk and wave",
+  heading: "One frame: trunk to wave",
   metaphor:
-    "pitch, voicing and energy meet a source at F0 in a ConvNeXt trunk; the trunk paints a spectrum with an aperiodic hatch, and an inverse STFT lays the green wave.",
+    "two doors into a ConvNeXt trunk, a spectrum of six hundred and one bins, then three hundred samples out of an inverse STFT.",
   rows: () => {
-    let bodyIn: m.Mobject;
-    let sourceIn: m.Mobject;
-    let trunk: m.Mobject;
+    let doors: m.Mobject;
+    let trunkBox: m.Mobject;
+    let outChips: m.Mobject;
     let spectrum: m.Mobject;
-    let wave: m.Mobject;
 
     return [
-      paragraph`The trunk is a ConvNeXt stack. It takes pitch, voicing, energy and the source, learns a smooth phase correction on top of that source, adds an aperiodic part, and an inverse STFT lays the wave.`({
-        sources: [NOTES, ARCH, ADR, MODEL],
+      paragraph`The trunk has two doors for the same frame. The first concatenates the body vector of one hundred ninety-two with the three condition numbers — one hundred ninety-five in — and a convolution lifts that to two hundred fifty-six channels. The second takes the one thousand eight hundred and three source features and lifts them to two hundred fifty-six, then adds them in.`({
+        sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The trunk has two doors.`,
-      show`A grey box labelled body fades in on the upper left. Three thin coloured arrows (amber pitch, teal voicing, blue energy) point into it from further left.``50%`((s) => {
-        const box = greyBox(-3.8, 1.3, 2.2, 1.1, 0.4);
-        const name = label("body", INK, 20).moveTo([-3.8, 1.3]);
-        const feeds = m.VGroup(
-          arrow([-5.6, 1.85], [-4.9, 1.55], PITCH, 2),
-          arrow([-5.6, 1.3], [-4.9, 1.3], VOICE, 2),
-          arrow([-5.6, 0.75], [-4.9, 1.05], ENERGY, 2),
-        );
-        const names = m.VGroup(
-          label("pitch", PITCH, 16).moveTo([-6.1, 1.85]),
-          label("voicing", VOICE, 16).moveTo([-6.15, 1.3]),
-          label("energy", ENERGY, 16).moveTo([-6.15, 0.75]),
-        );
-        bodyIn = m.VGroup(box, name, feeds, names);
-        s.play(m.FadeIn(box, name), m.Create(feeds), m.FadeIn(names));
+      say`The trunk has two doors for the same frame.`,
+      show`On the left, two chips fade in: body plus condition, 195 → 256, and source features, 1,803 → 256.``50%`((s) => {
+        const a = stage("body + condition", "195 → 256", -4.6, 1.3, INK);
+        const b = stage("source features", "1,803 → 256", -4.6, -0.5, PITCH);
+        doors = m.VGroup(a, b);
+        s.play(m.FadeIn(a, b));
       }),
-      say`One door takes pitch, voicing and energy. The other takes the source from the last chapter.`,
-      show`A second grey box labelled source fades in under the first. Three short violet and blue rails from the left enter it.``40%`((s) => {
-        const box = greyBox(-3.8, -0.6, 2.2, 1.1, 0.4);
-        const name = label("source", INK, 20).moveTo([-3.8, -0.6]);
-        const rails = m.VGroup(
-          ...[0.85, 0.1, -0.65].map((y, i) => {
-            const color = i === 0 ? ENERGY : PHASE;
-            return m
-              .Rectangle({ width: 1.2, height: 0.22 })
-              .setStroke(color, { width: 1.5, opacity: 1 })
-              .setFill(color, { opacity: 0.4 })
-              .moveTo([-5.6, y - 0.7]);
-          }),
+      say`Both meet as two hundred fifty-six channels at the trunk input.`,
+      show`Arrows from both chips meet a wide trunk box in the centre: 8 × ConvNeXt · 256.``50%`((s) => {
+        trunkBox = m.VGroup(
+          greyBox(1.2, 0.4, 3.8, 2.6, 0.4),
+          label("ConvNeXt trunk", INK, 24).moveTo([1.2, 0.85]),
+          label("8 blocks · 256 channels", DIM, 18).moveTo([1.2, 0.2]),
+          label("inner 768 · kernel 7", DIM, 16).moveTo([1.2, -0.25]),
         );
-        const into = arrow([-4.95, -0.6], [-4.9, -0.6], PHASE, 2);
-        sourceIn = m.VGroup(box, name, rails, into);
-        s.play(m.FadeIn(box, name), m.FadeIn(rails), m.GrowArrow(into));
-      }),
-      say`Both feed a ConvNeXt trunk in the middle — the same kind of stack as the old plain head, but now it starts from the source instead of inventing phase.`,
-      show`A wide grey trunk box grows at the centre, labelled ConvNeXt trunk. Two arrows run into it from body above and source below.``40%`((s) => {
-        const box = greyBox(1.0, 0.35, 3.6, 2.4, 0.4);
-        const name = label("ConvNeXt trunk", INK, 22).moveTo([1.0, 0.35]);
-        const a1 = arrow([-2.7, 1.3], [-0.85, 0.9], DIM, 2);
-        const a2 = arrow([-2.7, -0.6], [-0.85, -0.2], DIM, 2);
-        trunk = m.VGroup(box, name, a1, a2);
-        s.play(m.FadeIn(box, name), m.GrowArrow(a1), m.GrowArrow(a2));
+        const a1 = arrow([-3.15, 1.3], [-0.75, 0.9], DIM, 2);
+        const a2 = arrow([-3.15, -0.5], [-0.75, -0.1], PITCH, 2);
+        s.play(m.FadeIn(trunkBox), m.GrowArrow(a1), m.GrowArrow(a2));
+        trunkBox = m.VGroup(trunkBox, a1, a2);
       }),
 
-      paragraph`For each frequency the trunk makes a magnitude and a small phase correction. The output phase is that correction times the source phasor, so each harmonic still follows F0. An aperiodic part fills the sound between the harmonics; above about five kilohertz the head also makes its own sound.`({
-        sources: [NOTES, ARCH, ADR, MODEL],
+      paragraph`Eight ConvNeXt blocks run at two hundred fifty-six channels. The output layer writes three numbers for each of the six hundred and one bins: a log magnitude, a phase correction, and an aperiodic log magnitude — one thousand eight hundred and three numbers again.`({
+        sources: [NOTES, CODE, MODEL],
       }),
-      say`For each frequency the trunk makes a magnitude and a small phase correction.`,
-      show`Below the trunk, a schematic spectrum appears: a blue magnitude envelope over a row of violet phase ticks. An amber source phasor arrow sits on the right.``75%`((s) => {
-        const base = m.Line([-1.5, -2.0], [3.5, -2.0]).setStroke(FAINT, { width: 2, opacity: 1 });
+      say`Eight ConvNeXt blocks run at two hundred fifty-six channels.`,
+      say`The output layer writes three numbers for each of the six hundred and one bins: log magnitude, phase correction, aperiodic log magnitude.`,
+      show`Under the trunk, three small chips appear in a row: magnitude, phase Δ, aperiodic — each × 601.``50%`((s) => {
+        outChips = m.VGroup(
+          stage("magnitude", "× 601", -1.5, -2.0, ENERGY),
+          stage("phase Δ", "× 601", 1.2, -2.0, PHASE),
+          stage("aperiodic", "× 601", 3.9, -2.0, PHASE),
+        );
+        s.play(m.FadeIn(outChips));
+      }),
+
+      paragraph`The harmonic spectrum is the predicted magnitude, times a unit phasor of the phase correction, times the source phasor — so each harmonic still follows F0. The aperiodic spectrum is its own magnitude times a fixed phase table, not random noise. The two spectra add. An inverse STFT with window one thousand two hundred and hop three hundred turns that into three hundred new samples for the frame.`({
+        sources: [NOTES, CODE, MODEL, ARCH],
+      }),
+      say`The harmonic spectrum multiplies the predicted magnitude and phase correction by the source phasor, so each harmonic still follows F0.`,
+      show`The input chips and the three output chips leave. A schematic spectrum grows under the trunk: blue magnitude, violet ticks, amber source phasor.``75%`((s) => {
+        s.play(m.FadeOut(doors, outChips));
+        const base = m.Line([-2.0, -1.6], [3.2, -1.6]).setStroke(FAINT, { width: 2, opacity: 1 });
         const magPoints: m.Point[] = [];
-        for (let i = 0; i <= 24; i++) {
-          const t = i / 24;
-          const x = -1.5 + t * 5.0;
-          const y = -2.0 + 0.25 + 1.1 * Math.exp(-3 * t) * (0.6 + 0.4 * Math.sin(8 * t));
-          magPoints.push([x, y]);
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          magPoints.push([-2.0 + t * 5.2, -1.6 + 0.2 + 1.0 * Math.exp(-2.5 * t) * (0.55 + 0.45 * Math.sin(7 * t))]);
         }
         const mag = m.Polyline(...magPoints).setStroke(ENERGY, { width: 3, opacity: 1 });
         const ticks = m.VGroup(
-          ...Array.from({ length: 12 }, (_, i) => {
-            const x = -1.3 + i * 0.35;
-            return m.Line([x, -1.95], [x, -1.75]).setStroke(PHASE, { width: 2, opacity: 1 });
+          ...Array.from({ length: 10 }, (_, i) => {
+            const x = -1.8 + i * 0.45;
+            return m.Line([x, -1.55], [x, -1.35]).setStroke(PHASE, { width: 2, opacity: 1 });
           }),
         );
-        const cx: m.Point = [5.0, -1.2];
-        const phasor = arrow(cx, [cx[0]! + 0.55, cx[1]! + 0.35], PITCH, 3);
-        const ring = m.Circle({ radius: 0.4 }).setStroke(PITCH, { width: 2, opacity: 0.7 }).moveTo(cx);
-        const name = label("follows pitch", PITCH, 16).moveTo([5.0, -0.5]);
+        const cx: m.Point = [4.6, -0.9];
+        const phasor = arrow(cx, [cx[0]! + 0.5, cx[1]! + 0.3], PITCH, 3);
+        const ring = m.Circle({ radius: 0.35 }).setStroke(PITCH, { width: 2, opacity: 0.7 }).moveTo(cx);
+        const name = label("× source phasor", PITCH, 16).moveTo([4.6, -0.35]);
         spectrum = m.VGroup(base, mag, ticks, phasor, ring, name);
-        s.play(m.Create(base), m.Create(mag), m.FadeIn(ticks), m.FadeIn(ring, name), m.GrowArrow(phasor));
+        s.play(m.Create(base), m.Create(mag), m.FadeIn(ticks, ring, name), m.GrowArrow(phasor));
       }),
-      say`The output phase is that correction times the source, so each harmonic still follows the pitch.`,
-      say`An aperiodic part fills the sound between the harmonics. Above about five kilohertz, the head makes its own sound too.`,
-      show`A faint violet hatch pattern fades in under the magnitude envelope, labelled aperiodic. A dim note marks the high band: own sound.``50%`((s) => {
+      say`The aperiodic part uses a fixed phase table — breath and noise between the harmonics, with no random seed.`,
+      show`A violet hatch fades under the magnitude envelope, labelled aperiodic · fixed table.``40%`((s) => {
         const hatch = m.VGroup(
-          ...Array.from({ length: 10 }, (_, i) =>
+          ...Array.from({ length: 8 }, (_, i) =>
             m
-              .DashedLine([-1.4 + i * 0.45, -1.95], [-1.2 + i * 0.45, -1.35], { numDashes: 4 })
+              .DashedLine([-1.8 + i * 0.55, -1.55], [-1.55 + i * 0.55, -1.05], { numDashes: 3 })
               .setStroke(PHASE, { width: 1.5, opacity: 0.55 }),
           ),
         );
-        const name = label("aperiodic", PHASE, 16).moveTo([2.8, -2.45]);
-        const own = label("above ~5 kHz: own sound", DIM, 16).moveTo([1.0, -0.55]);
-        s.play(m.FadeIn(hatch), m.FadeIn(name, own));
-        spectrum = m.VGroup(spectrum, hatch, name, own);
+        const name = label("aperiodic · fixed table", PHASE, 16).moveTo([1.5, -2.15]);
+        s.play(m.FadeIn(hatch, name));
+        spectrum = m.VGroup(spectrum, hatch, name);
       }),
-      say`An inverse STFT turns that spectrum into the wave.`,
-      show`The spectrum and the trunk compress and become a green wave outline that draws left to right across the lower half of the frame. The left-side body and source stay faintly.``100%`((s) => {
-        const w = m.Polyline(...sinePoints(-2.5, 6.2, -2.2, 0.55, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
-        const wName = label("wave", WAVE, 22).moveTo([1.8, -2.95]);
-        wave = m.VGroup(w, wName);
-        s.play(m.FadeOut(spectrum, trunk, { targetPosition: [5.5, -2.2], scale: 0.15 }), m.Create(w, { runTime: 2 }), m.FadeIn(wName));
-      }),
-      say`There is no noise and no sampling. The same tokens give the same wave.`,
-      show`A second, identical green wave draws under the first: same tokens, same wave. The left-side body and source doors stay.``75%`((s) => {
-        const w2 = m
-          .Polyline(...sinePoints(-2.5, 6.2, -2.2, 0.55, 6))
-          .setStroke(WAVE, { width: 2.5, opacity: 0.45 })
-          .shift([0, -0.85]);
-        s.play(m.Create(w2, { runTime: 1.5 }), bodyIn.animate.setOpacity(0.55), sourceIn.animate.setOpacity(0.55));
-        wave = m.VGroup(wave, w2);
+      say`An inverse STFT turns that spectrum into three hundred new samples for the frame.`,
+      show`The spectrum and trunk compress into a green wave on the right: 300 samples. A note under it: hop 300 · overlap-add.``100%`((s) => {
+        const w = m.Polyline(...sinePoints(-1.5, 6.0, -2.3, 0.5, 5)).setStroke(WAVE, { width: 3.5, opacity: 1 });
+        const wName = label("300 samples", WAVE, 22).moveTo([2.2, -3.0]);
+        const tip = label("iSTFT hop 300 · overlap-add", DIM, 16).moveTo([2.2, -3.45]);
+        s.play(
+          m.FadeOut(spectrum, trunkBox, { targetPosition: [4, -2.3], scale: 0.2 }),
+          m.Create(w, { runTime: 1.8 }),
+          m.FadeIn(wName, tip),
+        );
       }),
     ];
   },

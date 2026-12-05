@@ -90,14 +90,14 @@ export default defineChapter({
       say`Here is the plain sample.`,
       embed`The plain sample, main-plain.wav, 2.7 seconds long, plays while the picture holds its pitch curve and its voicing bar.`("samples/main-plain.wav"),
 
-      paragraph`The same model that predicts pitch also predicts a voiced yes or no for each frame. This release has no rule that forces vowel frames to be voiced.`({
+      paragraph`The same model that predicts pitch also predicts a voiced yes or no for each frame. There is no rule that forces vowel frames to be voiced.`({
         sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py"],
       }),
       say`The same model that predicts pitch also predicts a voiced yes or no for each frame.`,
       show`The amber pitch curve turns grey, as the reference, and the teal bar stays: the picture is about voicing.``25%`((s) => {
         s.play(m.ReplacementTransform(plainCurve, greyCurve));
       }),
-      say`The vowel tokens of the sentence sit under the bar for context. This release has no rule that forces them voiced.`,
+      say`The vowel tokens of the sentence sit under the bar for context. There is no rule that forces them voiced.`,
       show`Under the teal bar, the violet boxes of the vowel tokens of the sentence fade in at their real lengths.``50%`((s) => {
         s.play(
           m.FadeIn(vowelName),
@@ -105,14 +105,13 @@ export default defineChapter({
         );
       }),
 
-      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. On this release the head's harmonic source follows pitch alone; voicing still enters the trunk, but the measured mel distance of these probes is about 0.10 — much smaller than the pitch or energy probes.`({
+      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. The head's harmonic source follows pitch alone; voicing still enters the trunk, but the measured mel distance of these probes is about 0.10 — much smaller than the pitch or energy probes.`({
         sources: [
           "../src/aula_voice/model.py",
           "../docs/model.md",
           "01-how-speech-is-made/curves.json",
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/samples.py",
-          "../docs/arch/run-6-arm-23.md",
         ],
       }),
       say`We override that yes or no before the head. Set every frame to voiced.`,
@@ -138,7 +137,7 @@ export default defineChapter({
       say`Here is the sample with every frame unvoiced.`,
       embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
       say`Its mel distance is also about one tenth.`,
-      say`On this head the source follows pitch alone, so the voicing override barely moves the wave.`,
+      say`The source follows pitch alone, so the voicing override barely moves the wave.`,
     ];
   },
 });

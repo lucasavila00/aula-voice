@@ -20,7 +20,6 @@ import {
 
 const T = teacher();
 const run6 = sample("teacher-run1");
-const run1 = sample("teacher-run2");
 const KOKORO = frames(T);
 const AXIS = frames(run6);
 
@@ -55,7 +54,6 @@ export default defineChapter({
     const kokoroTitle = m.Text("Kokoro", { fontSize: 30, color: INK }).moveTo([-5.4, 2.55]);
     const studentBox = structureBox(5.9, 2.55, 2.0, 1.1);
     const studentTitle = m.Text("student", { fontSize: 28, color: INK }).moveTo([5.9, 2.55]);
-    const runName = m.Text("this release", { fontSize: 22, color: DIM }).moveTo([5.9, 2.05]);
     const kokoroOut: m.Point = [-5.4, 2.0];
 
     const waveBox1 = plot(0.2, 1.7);
@@ -100,23 +98,17 @@ export default defineChapter({
     const arrow4 = m.Arrow([6.65, curveEnd[1]], [6.65, 2.0], { color: DIM, strokeWidth: 5, buff: 0 });
 
     const row1 = plot(0.6, 3.0);
-    const row2 = plot(-1.25, 1.15);
-    const row3 = plot(-3.1, -0.7);
+    const row2 = plot(-1.8, 0.6);
     const amber4 = pitchCurve(T.kokoro_hz, row1, AXIS, PITCH, 6);
     const base4 = baseline(row1);
     const baseRow2 = baseline(row2);
-    const baseRow3 = baseline(row3);
-    const run1Curve = pitchCurve(run1.hz, row2, AXIS, PITCH, 6);
-    const run6Curve = pitchCurve(run6.hz, row3, AXIS, PITCH, 6);
-    const run1Name = name("earlier run", 0.3, INK);
-    const run6Name = name("this release", -1.6, INK);
+    const studentCurve = pitchCurve(run6.hz, row2, AXIS, PITCH, 6);
+    const studentName = name("student", -0.2, INK);
 
     return [
-      paragraph`The student learns from a teacher model, Kokoro: from its audio, a duration for each token, and the pitch, voicing and energy of that audio. This video's student is the release. Tracker names, licenses and run inventories live in the docs.`({
+      paragraph`The student learns from a teacher model, Kokoro: from its audio, a duration for each token, and the pitch, voicing and energy of that audio. Tracker names and licenses live in the docs.`({
         sources: [
           "03-learning-and-shipping/notes.md",
-          "../docs/arch/run-6-arm-23.md",
-          "../docs/adr/001-run-6-narrator-head.md",
           "../docs/model.md",
           "../README.md",
         ],
@@ -124,10 +116,6 @@ export default defineChapter({
       say`The student learns from a teacher, not from people: a model called Kokoro.`,
       show`Below the heading, at the top, two boxes appear with a wide gap between them: Kokoro on the left, student on the right. Texts on screen: 2.``25%`((s) => {
         s.play(m.FadeIn(kokoroBox, kokoroTitle, studentBox, studentTitle));
-      }),
-      say`This video shows the release that ships.`,
-      show`The name this release appears under the student box. Texts on screen: 3.``25%`((s) => {
-        s.play(studentTitle.animate.shift([0, 0.25]), m.FadeIn(runName));
       }),
       say`Kokoro gives it audio, and a duration for each token. For one sentence: We walked along the river until it got dark.`,
       show`Two rows come out of the Kokoro box: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols, named durations. Texts on screen: 6.``75%`((s) => {
@@ -171,14 +159,10 @@ export default defineChapter({
         s.play(m.FadeIn(dEnters, { shift: [-1, 0] }));
       }),
 
-      paragraph`Early runs labelled pitch with a tracker on Kokoro's audio. This release uses Kokoro's own pitch curve instead. Tracker pathology lives in the docs.`({
-        sources: [
-          "03-learning-and-shipping/notes.md",
-          "../docs/model.md",
-          "../docs/adr/001-run-6-narrator-head.md",
-        ],
+      paragraph`Pitch labels come from Kokoro's own F0 curve on that audio. The curve feeds the student with the audio and the durations.`({
+        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
-      say`Early runs labelled pitch with a tracker on Kokoro's audio.`,
+      say`Pitch labels come from Kokoro's own F0 curve on that audio.`,
       show`The five boxes and their symbols leave. Out of the Kokoro box, Kokoro's wave grows as a green outline, named audio. Under it a pitch plot opens. Texts on screen: 4.``40%`((s) => {
         s.play(
           m.FadeOut(stripGot.submobjects[0]!, ...gotSymbols, dEnters),
@@ -187,41 +171,33 @@ export default defineChapter({
         );
         s.play(m.FadeIn(base1, pitchName));
       }),
-      say`This release uses Kokoro's own pitch curve instead.`,
+      say`The curve feeds the student with the audio and the durations.`,
       show`In the plot, Kokoro's own pitch curve draws in amber, with the name Kokoro beside it. A short grey line runs from the end of the curve to the gutter, where an arrow turns up into the student box. Texts on screen: 6.``40%`((s) => {
         s.play(m.Create(amber1), m.FadeIn(kokoroName));
         s.play(m.Create(lead));
         s.play(m.GrowArrow(arrow4));
       }),
 
-      paragraph`An earlier run learned from tracker labels; this release learned from Kokoro's own curve. Hear both against the teacher.`({
-        sources: [
-          "03-learning-and-shipping/notes.md",
-          "../docs/model.md",
-          "../src/aula_voice/samples.py",
-        ],
+      paragraph`Here is Kokoro's pitch for the sentence, and the student's own pitch on the same words.`({
+        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/samples.py"],
       }),
-      say`Here is an earlier run, from tracker labels.`,
-      show`The line and the arrow, the student box, and the Kokoro box leave. Kokoro's wave and its name leave with them. The amber pitch plot moves up and becomes the top of three pitch rows. Row 2 grows with the name earlier run, and its pitch curve draws in amber. Texts on screen: 5.``40%`((s) => {
-        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle, wave3, audioName3));
+      say`Here is Kokoro's pitch for the sentence.`,
+      show`The line and the arrow, the student box, and the Kokoro box leave. Kokoro's wave and its name leave with them. The amber pitch plot moves up and becomes the top of two pitch rows. Texts on screen: 4.``40%`((s) => {
+        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, kokoroBox, kokoroTitle, wave3, audioName3));
         s.play(
           m.Transform(amber1, amber4),
           m.Transform(base1, base4),
           pitchName.animate.moveTo([NAME_X, 0.9], { alignedEdge: m.LEFT }),
           kokoroName.animate.moveTo([NAME_X, 1.9], { alignedEdge: m.LEFT }),
         );
-        s.play(m.FadeIn(baseRow2, run1Name));
-        s.play(m.Create(run1Curve));
       }),
-      say`Here is that earlier sample.`,
-      embed`the file teacher-run2.wav plays, 2.9 seconds: the sample of an earlier run for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve; the third row is not drawn yet`("samples/teacher-run2.wav"),
-      say`Here is this release.`,
-      show`The third row grows with the name this release, and its pitch curve draws in amber. Texts on screen: 7.``40%`((s) => {
-        s.play(m.FadeIn(baseRow3, run6Name));
-        s.play(m.Create(run6Curve));
+      say`Here is the student on the same words.`,
+      show`The second row grows with the name student, and its pitch curve draws in amber. Texts on screen: 6.``40%`((s) => {
+        s.play(m.FadeIn(baseRow2, studentName));
+        s.play(m.Create(studentCurve));
       }),
-      say`Here is the release sample.`,
-      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of this release for the same sentence. The picture holds. It has no wave. The newest row is the third row, under the earlier run and Kokoro's pitch curve`("samples/teacher-run1.wav"),
+      say`Here is the student sample.`,
+      embed`the file teacher-run1.wav plays, 2.9 seconds: the student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`("samples/teacher-run1.wav"),
     ];
   },
 });

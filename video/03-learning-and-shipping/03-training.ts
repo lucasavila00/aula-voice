@@ -12,19 +12,9 @@ function row(label: string, value: string, y: number): { label: m.Mobject; value
   };
 }
 
-function chip(text: string, center: m.Point, width: number): m.Mobject {
-  const rect = m
-    .Rectangle({ width, height: 0.85 })
-    .setStroke(DIM, { width: 3, opacity: 1 })
-    .setFill(FAINT, { opacity: 0.35 })
-    .moveTo(center);
-  const label = m.Text(text, { fontSize: 26, color: INK }).moveTo(center);
-  return m.VGroup(rect, label);
-}
-
 export default defineChapter({
   heading: "Training",
-  metaphor: "a short recipe card: teacher data, the chosen head, when the GAN starts, then the release step.",
+  metaphor: "a short recipe card: teacher data, pitch labels, the source head, then a GAN mid-training.",
   rows: () => {
     const y0 = 1.8;
     const gap = 0.85;
@@ -34,15 +24,10 @@ export default defineChapter({
       row("head", "the source head from video 2", y0 - 2 * gap),
       row("GAN", "starts mid-training", y0 - 3 * gap),
     ];
-    const release = chip("v0.2.0 = arm 23 @ 50,000", [0, -1.5], 7.2);
 
     return [
-      paragraph`Training is a short recipe: about twenty-five hours of Kokoro teacher audio, Kokoro's own pitch labels, the chosen source head, and a GAN that starts mid-training. Loss weights, optimizer schedule, batch sizes and seeds live in the arch doc.`({
-        sources: [
-          "03-learning-and-shipping/notes.md",
-          "../docs/arch/run-6-arm-23.md",
-          "../docs/adr/001-run-6-narrator-head.md",
-        ],
+      paragraph`Training is a short recipe: about twenty-five hours of Kokoro teacher audio, Kokoro's own pitch labels, the source head from video two, and a GAN that starts mid-training. Loss weights, optimizer schedule, batch sizes and seeds live in the arch doc.`({
+        sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Training is one short recipe.`,
       say`The data is about twenty-five hours of Kokoro audio.`,
@@ -61,14 +46,9 @@ export default defineChapter({
       show`A fourth row: GAN, then starts mid-training.``40%`((s) => {
         s.play(m.FadeIn(rows[3]!.label, rows[3]!.value, rows[3]!.rule));
       }),
-      say`The release is arm twenty-three at fifty thousand steps.`,
-      show`The recipe rows leave. A large chip named v0.2.0 equals arm 23 at 50,000 fades in.``50%`((s) => {
-        s.play(m.FadeOut(...rows.flatMap((r) => [r.label, r.value, r.rule])));
-        s.play(m.FadeIn(release));
-      }),
       say`The rest of the schedule is in the docs.`,
-      show`A short amber note under the chip: schedule details → docs.``25%`((s) => {
-        const tip = m.Text("schedule details → docs", { fontSize: 22, color: PITCH }).moveTo([0, -2.4]);
+      show`A short amber note under the recipe: schedule details → docs.``25%`((s) => {
+        const tip = m.Text("schedule details → docs", { fontSize: 22, color: PITCH }).moveTo([0, -2.0]);
         s.play(m.FadeIn(tip));
       }),
     ];

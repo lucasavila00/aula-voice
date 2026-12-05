@@ -1,58 +1,54 @@
 # Notes: the head (convnext-src)
 
-The sources of the video "The Head". Each paragraph names the files below in `sources`. Paths start in `video/`, where `aula check` runs. The source of truth is ADR-001, the arch doc and the code on `main`.
+The sources of the video "The Head". Each paragraph names the files below in `sources`. Paths start in `video/`, where `aula check` runs. The source of truth is the current code (`../src/aula_voice/model.py`), the exported student config, and `../docs/model.md` where it describes the current design. Research history stays in the docs and is not spoken here.
 
-## Why the plain ConvNeXt head failed (`../docs/adr/001-run-6-narrator-head.md`)
+## Rates and sizes (exported `student_config`)
 
-- Runs 1 to 5 used a head of 8 ConvNeXt blocks, then magnitude and phase for each of 601 bins, then an inverse STFT (window 1,200, hop 300, 24 kHz).
-- On probe 0 ("It runs…"), from 0.111 s to 0.4 s: Kokoro had clean harmonic lines up to 5–7 kHz; run 1 at 100k broke above about 2.5 kHz; run 5 at 100k was thin and irregular above 3 kHz.
-- Energy above 4 kHz: Kokoro −19 dB; run 1 −12 dB; run 5 −21 dB.
-- A harmonic must move its phase by 2π × f × 300 / 24,000 from frame to frame. An error of 10 Hz is about 1/8 of a cycle; the overlap-add then smears the harmonic.
-- No loss sees this phase: mel, STFT magnitudes and the discriminators see magnitudes or short waveforms. Above about 2 kHz, one mel band holds many harmonics.
-- More steps did not help: run 5 from 10k to 100k did not change the 4–8 kHz band.
-- Band periodicity 4–8 kHz: runs 1 and 5 about 0.273 (below random phase 0.277); Kokoro 0.299.
-- The owner made this a gate: no release and no full run until the harmonics are fixed in a smoke run.
-- Harmonic-head arms (gain × source + aperiodic, with in-phase, seeded, minimum-phase and blend variants) fixed the lines on measures in places, but the owner's ear rejected them (roughness, hiss or buzz in the ADR). Phase loss alone on the plain ConvNeXt head (arm 13) still smeared "It runs".
+| Quantity | Value | Where |
+| --- | --- | --- |
+| Sample rate | **24,000** Hz | `Config.sample_rate` |
+| Hop | **300** samples = **12.5** ms | `Config.hop` |
+| Frames per second | **80** | sample_rate / hop |
+| Inverse-STFT window | **1,200** samples = **50** ms | `Config.istft_fft` (= `n_fft`) |
+| Frequency bins | **601** (= 1,200/2 + 1) | `ConvNeXtSourceHead.bins` |
+| Body channels | **192** | `Config.channels` |
+| Condition channels | **3** (pitch, voicing, energy) | `hard_prosody` / `decode` |
+| Head channels | **256** | `Config.head_channels` |
+| ConvNeXt blocks | **8** (inner **768**, kernel **7**) | `Config.head_blocks` |
+| Harmonic band limit | **0.2083** × 24 kHz ≈ **5,000** Hz | `Config.harmonic_limit` |
+| Pitch clamp | **50–600** Hz | `Config.f0_min` / `f0_max` |
+| Source phase | seeded (`hash32`) | `Config.source_phase` |
+| Aperiodic part | on (fixed phase table, 256 frames) | `Config.source_aperiodic` |
 
-## The chosen head: convnext-src (`../docs/arch/run-6-arm-23.md`, ADR Decision, `../docs/model.md`, `../src/aula_voice/model.py`)
+Frame t of the output covers samples `[t·300, (t+1)·300)` of the wave (`model.py` docstring).
 
-Release **v0.2.0** is run 6 **arm 23** at step **50,000**. Head flags:
+## Inputs to the head (`Student.decode` → `head(hidden, condition, mask)`)
 
-`--head convnext-src --source-phase seeded --source-aperiodic --harmonic-limit 0.2083`
+Per utterance of T frames:
 
-(with `--phase-loss 2.0` and `--gan-ratio 0.7` in training).
+1. **`hidden`** `[T, 192]` — output of frame transformer B (`acoustic_stack`), after adding `prosody_projection(condition)`.
+2. **`condition`** `[T, 3]` — pitch (log F0 / 200 Hz), voicing (0 or 1), energy (normalised log RMS).
 
-1. **Source.** Sum of harmonics at the predicted F0 (clamped to 50–600 Hz). Harmonic k starts at phase 2π·hash32(20261203 + k)/2³². Harmonics go up to **5 kHz** only (`harmonic_limit` 0.2083 × 24 kHz). The phase of F0 is summed in float64.
-2. **Source STFT.** Window 1,200, hop 300, 601 bins, frame for frame with the output. Bins above 5,040 Hz get no source. Features per bin: scaled log magnitude, cos and sin of the phase (3 × 601).
-3. **Trunk.** `head.embed` (195 → 256, kernel 7) takes body B plus pitch, voicing and energy. `head.source_in` (1,803 → 256) adds the source features. Then 8 ConvNeXt blocks (256 channels, inner 768, kernel 7), a layer norm and `head.out` (256 → 1,803).
-4. **Output spectrum.** For each bin: exp(log magnitude) × e^(i·phase correction) × the source phasor, plus exp(aperiodic log magnitude) × a fixed phase table (2π·hash32 of frame mod 256 and the bin). Magnitudes clipped at exp(6).
-5. **Inverse STFT** (window 1,200, hop 300) gives the audio.
+The source inside the head reads **only** `condition[..., 0]` (pitch). Voicing and energy still enter the trunk through `embed` and the acoustic stack.
 
-So the phase of each harmonic follows F0; the head learns a smooth correction. Above 5 kHz, and in the aperiodic part, the head makes its own sound. There is **no noise input** and **no sampling**: the same tokens give the same wave.
+## One frame through the machine (`ConvNeXtSourceHead`)
 
-## ONNX export (`../docs/model.md` Export + ONNX of convnext-src; ADR Consequences)
+1. **Pitch → F0.** `frequency(log_f0)` → Hz in 50–600.
+2. **Harmonic source.** `harmonic_train`: sum of harmonics 1…H at F0, each with fixed start phase `SEEDED_PHASES[k]`. H ≈ 5,000 / F0 (about **25** at 200 Hz, up to about **100** at 50 Hz). Output is a continuous wave at 24 kHz; for the STFT of frame t the window is **1,200** samples centred on that frame.
+3. **Source STFT.** `rfft` → **601** complex bins. Bins above ≈5,040 Hz are treated as empty (no source).
+4. **Source features.** Per bin: scaled log magnitude, cos(phase), sin(phase) → **1,803** = 3 × 601. Linear `source_in`: 1,803 → 256.
+5. **Body path.** `cat(hidden, condition)` → **195** → `embed` Conv1d → **256**. Add `source_in` features.
+6. **Trunk.** 8 ConvNeXt blocks at 256 channels → `out` → **1,803** = 3 × 601: log magnitude, phase correction, aperiodic log magnitude.
+7. **Spectrum.** Harmonic part = exp(log mag) × e^(i·correction) × source phasor. Aperiodic part = exp(aperiodic) × fixed table phase (frame mod 256, bin). Sum; magnitudes clipped at exp(6).
+8. **Inverse STFT.** `irfft` → 1,200 samples per frame; Hann window; overlap-add with hop 300; crop → **300** new samples for that frame (12.5 ms).
 
-- One ONNX graph, **opset 17**.
-- Inverse STFT as a **transposed convolution** with fixed weights (ONNX has no inverse STFT operator).
-- For **convnext-src**, only the **seeded** source exports.
-- Running phase of the fundamental: **CumSum** in float64.
-- Export parity check accepts about **50 dB** for this head (`EXPORT_MIN_SNR_DB_SOURCE`), against about **110 dB** for the plain ConvNeXt head.
+## Why each stage (mechanism, not history)
 
-## Size
+- **Harmonic source:** voiced speech is nearly periodic; locking phase to F0 keeps harmonics coherent across frames.
+- **Phase correction + magnitude (not a raw waveform):** the trunk edits a spectrum the ISTFT already knows how to turn into samples; it only learns a smooth change on top of the source phase.
+- **Aperiodic fixed table:** breath and noise between harmonics need magnitude freedom without a random seed (same tokens → same wave).
+- **ISTFT hop 300:** one frame in → 300 samples out; overlap-add makes the wave continuous and fast to compute.
 
-- Whole Student: **8,982,287** parameters (`docs/arch/run-6-arm-23.md`).
-- Head `head.*`: **4,452,363** parameters.
+## Left to the docs on purpose
 
-## The choice and what was rejected (ADR Decision, Alternatives, Consequences)
-
-- **Decision:** run 6 is arm 23 with the flags above; release v0.2.0 is that arm at 50,000 steps.
-- **Rejected (summary):** a loss or a larger head only (arm 13 still smeared; arm 15 cancelled); the harmonic head with any source phase; no GAN; a stronger GAN (0.2) on the harmonic head; arm 25 (more twang by CPP / ear pick for 23); arm 22 alone (close; 23 better on probe 5); stable source features (no f32 parity gain); a full source-filter / DDSP head; Kokoro's decoder (too large/slow); all-f16 weights (2 of 22 texts move by one frame).
-- **Consequences:** "It runs" is clean and low vowels stay as good as run 6's. Parity with PyTorch is about **50–76 dB**, not about **110 dB** as for the old head. The engine check must use this limit. The model is a little slower to train and has more parameters (the source input layer alone is about 462,000). All new flags are off by default.
-
-## How the work was run / lessons (ADR)
-
-- The owner's ear is the judge; numbers support it.
-- Same-step listening page for arm compares.
-- **RTX 2070** for smoke / renders / scores at **$0**; **RTX 4090** for training.
-- **CPP** predicted the twang; **HF pulse** and **RPD** did not.
-- Lessons spoken here: ask the ear early; change one thing at a time.
+Arms, rejected heads, release identity, export SNR tables, ONNX opset lists: ADR-001 / arch / `docs/model.md`.

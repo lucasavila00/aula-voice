@@ -1,17 +1,16 @@
 # Notes: learning and shipping
 
-The sources of the video "Learning and Shipping". Each paragraph names the files below in `sources`. Paths start in `video/`, where `aula check` runs. The source of truth is the arch doc, ADR-001, `docs/model.md` and the release config.
+The sources of the video "Learning and Shipping". Each paragraph names the files below in `sources`. Paths start in `video/`, where `aula check` runs. The source of truth is the **current** code, exported student config, `docs/model.md` and the arch note where they describe mechanisms that still exist. Research history (runs, arms, release gates) stays in the docs and is not spoken in the video.
 
-## The teacher (`../docs/arch/run-6-arm-23.md`, `../docs/model.md`, `../docs/adr/001-run-6-narrator-head.md`)
+## The teacher (`../docs/model.md`, arch Training, exported config)
 
-- The student of this video is **run 6**, **arm 23**, at step **50,000**, release **v0.2.0**.
+- The student of this video is the **current** model: head **`convnext-src`**, seeded source, aperiodic on, own-sound durations, vowel rule off.
 - It learns from **Kokoro v1.0**, voice **`bf_emma`** (Apache-2.0).
-- **Pitch labels (release):** `--pitch-labels kokoro` — F0 from Kokoro's own curve; voicing from the phonemes (`docs/model.md`).
-- **`Config.voiced_vowels`:** **false** (release `config.json`; empty `vowel_ids`).
+- **Pitch labels:** `--pitch-labels kokoro` — F0 from Kokoro's own curve; voicing from the phonemes (`docs/model.md`).
+- **`Config.voiced_vowels`:** **false** (empty `vowel_ids`).
 - **Durations:** data set `full-012-kokoro-f0-phonevoice-durfix`. **`Config.duration_labels`:** **`own-sound`** — each token's window holds that token's sound (the durfix set corrects Kokoro's one-token-late windows).
 - Labels in training also include Kokoro's audio for the mel / STFT / GAN losses (arch Training table).
-- **Label history:** runs 0–3 used a pitch tracker (pYIN or RMVPE) on Kokoro's audio; run 4 used Kokoro's own F0; run 5 kept Kokoro's pitch and took voicing from the phonemes; run 6 keeps those labels and the durfix set.
-- **Teacher samples in `curves.json` / `samples/`:** `teacher-kokoro` (Kokoro + pYIN + RMVPE curves); `teacher-run1` is **run 6 / v0.2.0** (file name kept for embeds); `teacher-run2` is **run 1 / v0.1.3**. Lengths: Kokoro 222 frames; run 6 plan 228; run 1 plan 227.
+- **Teacher samples in `curves.json` / `samples/`:** `teacher-kokoro` (Kokoro + tracker curves for docs); `teacher-run1` is the **current** student sample (file name kept for embeds). Lengths: Kokoro 222 frames; student plan 228.
 
 ## Duration word errors (`../docs/model.md`)
 
@@ -34,9 +33,9 @@ The sources of the video "Learning and Shipping". Each paragraph names the files
 | Seed | **20261201** |
 | Milestones | every 2,000 steps to 20k, then every 10,000 steps |
 
-Release **v0.2.0** is **arm 23** at step **50,000**. The scale continues toward 200k (ADR §10; open).
+Schedule detail tables stay in the arch doc; the video only speaks the recipe headline.
 
-## Metrics (`../docs/arch/run-6-arm-23-metrics.csv`, arch "Training metrics so far", ADR §6–§8)
+## Metrics (`../docs/arch/run-6-arm-23-metrics.csv`, arch "Training metrics so far")
 
 From the CSV (arm 23 milestones):
 

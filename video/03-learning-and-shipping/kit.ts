@@ -92,8 +92,8 @@ export interface TeacherSample {
  * The samples by name. Student samples: `main-plain`, `main-durations-equal`, `main-pitch-flat`,
  * `main-pitch-octave-up`, `main-pitch-octave-down`, `main-voicing-all`, `main-voicing-none`,
  * `main-energy-flat` (the sentence "She keeps the fresh bread on the top shelf."), `end-plain`,
- * `end-fall`, `end-rise` ("The train comes at six."), `teacher-run1` (run 6 / v0.2.0) and
- * `teacher-run2` (run 1 / v0.1.3) ("We walked along the river until it got dark."). The teacher:
+ * `end-fall`, `end-rise` ("The train comes at six."), `teacher-run1` (current student sample) and
+ * `teacher-run2` (older checkpoint sample, kept on disk). The teacher:
  * `teacher-kokoro`.
  */
 export type SampleName =

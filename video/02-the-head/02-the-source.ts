@@ -1,102 +1,113 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
 import {
+  arrow,
   DIM,
   FAINT,
+  greyBox,
   INK,
   label,
   paragraph,
   PITCH,
+  PHASE,
+  ENERGY,
   sinePoints,
 } from "./kit.ts";
 
 const NOTES = "02-the-head/notes.md";
-const ARCH = "../docs/arch/run-6-arm-23.md";
-const ADR = "../docs/adr/001-run-6-narrator-head.md";
 const MODEL = "../docs/model.md";
+const CODE = "../src/aula_voice/model.py";
+const ARCH = "../docs/arch/run-6-arm-23.md";
 
 export default defineChapter({
-  heading: "The source",
+  heading: "One frame: the source",
   metaphor:
-    "a stack of amber harmonic sines at the predicted pitch, cut off at five kilohertz, then read as a short-time spectrum the trunk can correct.",
+    "one pitch number becomes a short stack of harmonics, then six hundred and one spectrum bins the trunk can read.",
   rows: () => {
-    let f0Line: m.Mobject;
-    let harmonics: m.Mobject;
-    let limit: m.Mobject;
+    let pitchChip: m.Mobject;
+    let source: m.Mobject;
     let stft: m.Mobject;
 
     return [
-      paragraph`The chosen head starts from a seeded harmonic source at the predicted pitch, so phase follows F0 instead of being invented per frequency. Harmonics stop at about five kilohertz; above that cut the head will make its own sound later.`({
-        sources: [NOTES, ARCH, ADR, MODEL],
+      paragraph`Take one frame. Its pitch is a single number: log F0 against two hundred hertz, clamped so F0 stays between fifty and six hundred hertz. The head builds a harmonic source from that F0 alone — voicing and energy do not enter the source.`({
+        sources: [NOTES, CODE, MODEL],
       }),
-      say`The new head does not invent the phase of each harmonic from scratch.`,
-      show`An amber horizontal baseline fades in across the middle of the frame: the time axis of one voiced stretch. A short amber pulse mark sits at its left end.``25%`((s) => {
-        f0Line = m.Line([-5.5, 0], [5.5, 0]).setStroke(PITCH, { width: 3, opacity: 1 });
-        const pulse = m.Dot([-5.5, 0], { radius: 0.1, color: PITCH });
-        s.play(m.Create(f0Line), m.FadeIn(pulse));
-        f0Line = m.VGroup(f0Line, pulse);
+      say`Take one frame. Its pitch is a single number: log F0 against two hundred hertz.`,
+      show`An amber chip labelled pitch fades in on the left: one number per frame, F0 in 50 to 600 Hz.``40%`((s) => {
+        const box = greyBox(-4.8, 1.2, 3.2, 1.5, 0.4);
+        const t = label("pitch → F0", PITCH, 24).moveTo([-4.8, 1.45]);
+        const d = label("50–600 Hz", DIM, 18).moveTo([-4.8, 0.9]);
+        pitchChip = m.VGroup(box, t, d);
+        s.play(m.FadeIn(pitchChip));
       }),
-      say`It builds a sum of harmonics at the predicted pitch. The pitch itself is clamped to a spoken range, so the source stays on a real voice.`,
-      show`Five amber sine waves stack above and below the baseline, each faster than the one below: the fundamental and its multiples. They are schematic. The name pitch appears under the slowest.``100%`((s) => {
+      say`The head builds a harmonic source from that F0 alone.`,
+      show`An amber arrow grows from the pitch chip to the centre.``25%`((s) => {
+        const a = arrow([-3.15, 1.2], [-1.4, 0.4], PITCH, 3);
+        s.play(m.GrowArrow(a));
+        pitchChip = m.VGroup(pitchChip, a);
+      }),
+
+      paragraph`The source is a sum of sines at F0, 2 F0, 3 F0, and so on, up to about five kilohertz. At two hundred hertz that is about twenty-five harmonics; at fifty hertz, about one hundred. Each harmonic starts at a fixed hashed phase, so the same pitch curve always makes the same source wave.`({
+        sources: [NOTES, CODE, MODEL, ARCH],
+      }),
+      say`The source is a sum of sines at F0, two F0, three F0, up to about five kilohertz.`,
+      show`Five amber sine waves stack at the centre: the fundamental and its multiples. A cut line at the right marks 5 kHz.``100%`((s) => {
         const cycles = [1, 2, 3, 4, 5];
         const amps = [0.55, 0.4, 0.3, 0.22, 0.16];
         const waves = cycles.map((c, i) =>
-          m.Polyline(...sinePoints(-5.5, 5.5, 0, amps[i]!, c)).setStroke(PITCH, {
+          m.Polyline(...sinePoints(-1.2, 3.2, 0.2, amps[i]!, c)).setStroke(PITCH, {
             width: 2.5,
             opacity: 0.95 - i * 0.12,
           }),
         );
-        harmonics = m.VGroup(...waves);
-        const f0Name = label("pitch", PITCH, 22).moveTo([-4.8, -0.85]);
-        s.play(m.LaggedStart(...waves.map((w) => m.Create(w)), { lagRatio: 0.25, runTime: 2.5 }), m.FadeIn(f0Name));
-        harmonics = m.VGroup(harmonics, f0Name);
+        const cut = m.Line([2.4, -1.0], [2.4, 1.4]).setStroke(PITCH, { width: 3, opacity: 1 });
+        const cutLabel = label("≈5 kHz", PITCH, 18).moveTo([2.4, 1.7]);
+        const count = label("~25 harmonics at 200 Hz", DIM, 18).moveTo([1.0, -1.3]);
+        source = m.VGroup(...waves, cut, cutLabel, count);
+        s.play(m.LaggedStart(...waves.map((w) => m.Create(w)), { lagRatio: 0.2, runTime: 2.2 }), m.FadeIn(cut, cutLabel, count));
       }),
-      say`Those harmonics stop at about five kilohertz.`,
-      show`A vertical amber cut line drops at the right third of the stack. The two highest, faintest sines beyond it fade out. A label 5 kHz marks the cut.``40%`((s) => {
-        const xCut = 2.0;
-        const cut = m.Line([xCut, -1.4], [xCut, 1.4]).setStroke(PITCH, { width: 3, opacity: 1 });
-        const cutLabel = label("5 kHz", PITCH, 20).moveTo([xCut, 1.7]);
-        const muted = m
-          .Rectangle({ width: 3.2, height: 2.6 })
-          .setStroke(FAINT, { width: 0 })
-          .setFill(FAINT, { opacity: 0.35 })
-          .moveTo([(xCut + 5.5) / 2, 0]);
-        limit = m.VGroup(cut, cutLabel, muted);
-        s.play(m.Create(cut), m.FadeIn(cutLabel), m.FadeIn(muted));
-      }),
-      say`Because the source is locked to the pitch curve, each harmonic's phase follows F0.`,
-      show`A short dim note fades in under the stack: phase follows pitch.``25%`((s) => {
-        const tip = label("phase follows pitch", DIM, 22).moveTo([0, -2.0]);
+      say`At two hundred hertz that is about twenty-five harmonics. Each starts at a fixed hashed phase.`,
+      show`A dim note under the stack: seeded start phases · same F0 → same source.``30%`((s) => {
+        const tip = label("seeded phases · same F0 → same source", DIM, 18).moveTo([1.0, -1.85]);
         s.play(m.FadeIn(tip));
-        limit = m.VGroup(limit, tip);
+        source = m.VGroup(source, tip);
       }),
 
-      paragraph`A short-time Fourier transform reads that source frame by frame into features the trunk can correct. Above the cut there is no source — the trunk will fill that band later.`({
-        sources: [NOTES, ARCH, MODEL],
+      paragraph`A short-time Fourier transform reads that source with a window of one thousand two hundred samples — fifty milliseconds — centred on the frame. The result is six hundred and one complex bins. Bins above about five kilohertz have no source. For each bin the head keeps three numbers: the log magnitude, and the cosine and sine of the phase: one thousand eight hundred and three features in all.`({
+        sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`A short-time Fourier transform reads that source, frame by frame, into features the trunk can correct.`,
-      show`The sine stack compresses into a short schematic spectrum on the right: a few amber magnitude bars under a violet phase arc. The name STFT appears above it.``75%`((s) => {
+      say`A short-time Fourier transform reads that source with a window of one thousand two hundred samples.`,
+      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins appears above it.``75%`((s) => {
+        s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(
-          ...[0.9, 0.7, 0.55, 0.4, 0.25].map((h, i) =>
+          ...[0.95, 0.75, 0.55, 0.4, 0.28, 0.18].map((h, i) =>
             m
-              .Rectangle({ width: 0.35, height: h })
+              .Rectangle({ width: 0.32, height: h })
               .setStroke(PITCH, { width: 0 })
-              .setFill(PITCH, { opacity: 0.75 })
-              .moveTo([3.2 + i * 0.45, -0.9 + h / 2]),
+              .setFill(PITCH, { opacity: 0.8 })
+              .moveTo([4.0 + i * 0.4, -0.6 + h / 2]),
           ),
         );
-        const arc = m
-          .Arc({ radius: 0.7, startAngle: -0.4, angle: 1.2, arcCenter: [5.4, -0.4] })
-          .setStroke(INK, { width: 3, opacity: 0.8 });
-        const name = label("STFT → trunk", INK, 20).moveTo([4.2, 0.9]);
-        stft = m.VGroup(bars, arc, name);
-        s.play(m.FadeIn(bars, { lagRatio: 0.1 }), m.Create(arc), m.FadeIn(name));
+        const phase = m
+          .Arc({ radius: 0.55, startAngle: -0.5, angle: 1.4, arcCenter: [6.3, -0.2] })
+          .setStroke(PHASE, { width: 3, opacity: 0.9 });
+        const name = label("STFT · 601 bins", INK, 20).moveTo([5.0, 1.0]);
+        const win = label("window 1,200 samples", DIM, 16).moveTo([5.0, 0.55]);
+        stft = m.VGroup(bars, phase, name, win);
+        s.play(m.FadeIn(bars, { lagRatio: 0.08 }), m.Create(phase), m.FadeIn(name, win));
       }),
-      say`Above the five kilohertz cut there is no source. The head will make its own sound there later.`,
-      show`The muted region beyond the cut pulses once, and a dim note appears: no source above the cut.``40%`((s) => {
-        const note = label("no source above the cut", DIM, 18).moveTo([3.8, -2.0]);
+      say`For each bin: log magnitude, cosine of phase, sine of phase — one thousand eight hundred and three features.`,
+      show`Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
+        const box = greyBox(5.0, -1.7, 3.6, 0.9, 0.4);
+        const t = label("3 × 601 = 1,803 → trunk", ENERGY, 18).moveTo([5.0, -1.7]);
+        const feat = m.VGroup(box, t);
+        s.play(m.FadeIn(feat));
+        stft = m.VGroup(stft, feat);
+      }),
+      say`Those features are what the trunk will correct. Above the five kilohertz cut there is still no source — the trunk will fill that band itself.`,
+      show`A dim note at the bottom: no source above ≈5 kHz.``25%`((s) => {
+        const note = label("no source above ≈5 kHz", FAINT, 18).moveTo([0, -2.6]);
         s.play(m.FadeIn(note));
-        stft = m.VGroup(stft, note);
       }),
     ];
   },

@@ -1,5 +1,5 @@
 /** The kit of the video "The Head": its palette, its theme and the paragraph of the method.
- * This video is schematic (ADR and arch). It does not draw sample curves from curves.json. */
+ * Schematic machine drawings with real rates/shapes from the code. No sample curves from curves.json. */
 import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 

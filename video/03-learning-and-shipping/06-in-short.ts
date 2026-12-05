@@ -43,7 +43,7 @@ export default defineChapter({
     const kokoro = greyBox(-5.2, 1.8, 2.2, 0.9);
     const kokoroTitle = name("Kokoro", -5.2, 1.8);
     const student = greyBox(-1.8, 1.8, 2.0, 0.9);
-    const studentTitle = name("run 6", -1.8, 1.8);
+    const studentTitle = name("student", -1.8, 1.8);
     const teachArrow = arrow([-4.1, 1.8], [-2.8, 1.8]);
 
     const pitchBox: Box = { left: 0.2, right: 5.8, bottom: 1.2, top: 2.4 };
@@ -70,15 +70,11 @@ export default defineChapter({
     const sameNote = m.Text("same tokens → same wave", { fontSize: 24, color: DIM }).moveTo([0, -3.1]);
 
     return [
-      paragraph`The student of this video, run 6 at fifty thousand steps, learns from Kokoro's audio and from pitch and duration labels that no longer use a tracker.`({
-        sources: [
-          "03-learning-and-shipping/notes.md",
-          "../docs/arch/run-6-arm-23.md",
-          "../docs/model.md",
-        ],
+      paragraph`The student learns from Kokoro's audio and from pitch and duration labels taken from the teacher and from the phonemes.`({
+        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Here is the video in short. The student learns from Kokoro.`,
-      show`Two grey boxes fade in near the top: Kokoro on the left and run 6 on the right, with a grey arrow from teacher to student. Texts on screen: 3.``40%`((s) => {
+      show`Two grey boxes fade in near the top: Kokoro on the left and student on the right, with a grey arrow from teacher to student. Texts on screen: 3.``40%`((s) => {
         s.play(m.FadeIn(kokoro, kokoroTitle, student, studentTitle));
         s.play(m.GrowArrow(teachArrow));
       }),
@@ -87,14 +83,10 @@ export default defineChapter({
         s.play(m.Create(amber), m.FadeIn(pitchLabel));
       }),
 
-      paragraph`It trains with the arm 23 recipe to fifty thousand steps; CPP sits a little above Kokoro's, so a small twang remains open; the shipped file that aula uses is about twenty-one point two megabytes.`({
-        sources: [
-          "03-learning-and-shipping/notes.md",
-          "../docs/arch/run-6-arm-23.md",
-          "../docs/adr/001-run-6-narrator-head.md",
-        ],
+      paragraph`It trains with the recipe from the last chapter; CPP sits a little above Kokoro's, so a small twang remains open; the shipped file that aula uses is about twenty-one point two megabytes.`({
+        sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
-      say`Training follows the arm twenty-three recipe.`,
+      say`Training follows that short recipe.`,
       show`A chip named training fades in on the left under the teacher row. Texts on screen: 5.``40%`((s) => {
         s.play(m.FadeIn(trainChip, trainLabel));
       }),
