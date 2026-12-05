@@ -26,9 +26,9 @@ The sources of the video "Learning and Shipping". Each paragraph names the files
 | Labels | `--pitch-labels kokoro` |
 | Head flags | `--head convnext-src --source-phase seeded --source-aperiodic --harmonic-limit 0.2083` |
 | Loss weights | duration 1, pitch 2, pitch spread 2, voicing 1, energy 1, mel head 2, STFT 2, mel 10, phase 2.0 |
-| GAN | `--gan-ratio 0.7`, from step **8,000** with a ramp of 3,000 steps |
+| GAN | `--gan-ratio 0.7`, from step **8,000** with a ramp of 3,000 steps; **feature matching 30**; **2 crops of 8,192** samples |
 | Teacher forcing | held 3,000 steps, then ramped off over 7,000 |
-| Optimizer | AdamW, betas (0.8, 0.99), lr 3e-4, warmup 1,000, half-life 100,000, clip 10 |
+| Optimizer | AdamW, betas (0.8, 0.99), lr 3e-4, **warmup 1,000**, **half-life 100,000**, **gradient clip 10** |
 | Batch | at most 12,800 frames and 16 utterances |
 | Precision | bf16 on an RTX 4090 |
 | Seed | **20261201** |
@@ -51,19 +51,19 @@ From the CSV (arm 23 milestones):
 - The GAN starts at 8k, so mel and STFT **rise at 12k** and then fall again (arch).
 - **CPP** (cepstral peak prominence) is the measure that follows the owner's "twang". Above Kokoro's **1.049** is more twang. At 50k, arm 23 CPP is **1.089**.
 - A small twang remains open (ADR Decision).
-- **Expected quality** (`docs/model.md`): clearly better than tiny-voca; a bit below Kokoro (less consonant detail, flatter prosody in questions and long sentences). The video states the plan's target, not how a sample sounds.
+- **Expected quality** (`docs/model.md`): clearly better than tiny-voca; a bit below Kokoro (less consonant detail, flatter prosody in questions and long sentences). The largest risk is a **metallic** sound from adversarial training of a small head; the plan has a fallback. The video states the plan's target, not how a sample sounds.
 - **Pitch stress test** (`docs/model.md`): probe 0 measures pitch error and glide against Kokoro's F0 on fixed durations. It is a measure idea for this video, not a listening claim.
 
-## Weight files (arch "Weight files (v0.2.0)"; ADR Decision)
+## Weight files (arch "Weight files (v0.2.0)"; ADR §5 + Decision)
 
-| File | Bytes |
-| --- | ---: |
-| `model.safetensors` | 35,955,076 (all f32) |
-| `model.f16.safetensors` | 17,990,326 (all f16) |
-| `model.f16-text-fp32.safetensors` | **21,484,448** (~**21.2 MB**) — **aula uses this** |
-| `model.f16-text-prosody-fp32.safetensors` | 23,076,822 |
+| File | Bytes | Duration diffs (22 texts) | SNR median |
+| --- | ---: | ---: | ---: |
+| `model.safetensors` | 35,955,076 (all f32) | (reference) | – |
+| `model.f16.safetensors` | 17,990,326 (all f16) | **2 of 22** | **12.0 dB** |
+| `model.f16-text-fp32.safetensors` | **21,484,448** (~**21.2 MB**) — **aula uses this** | **0** | **9.3 dB** |
+| `model.f16-text-prosody-fp32.safetensors` | 23,076,822 | 0 | **66.2 dB** |
 
-The three f16 files give the same durations as f32. Math is in f32 in every case.
+The owner picked **f16 text-side f32** because durations match f32 and the ear treated the quants as equal (ADR §5). Math is in f32 in every case.
 
 ## Size and shipping
 

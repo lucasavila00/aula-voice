@@ -58,14 +58,15 @@ export default defineChapter({
     const twangNote = m.Text("50k CPP 1.089 · twang still open", { fontSize: 26, color: LABEL }).moveTo([0, -2.55]);
 
     const qualityBox = m
-      .Rectangle({ width: 10.5, height: 2.2 })
+      .Rectangle({ width: 10.5, height: 2.6 })
       .setStroke(DIM, { width: 3, opacity: 1 })
       .setFill(FAINT, { opacity: 0.3 })
-      .moveTo([0, 0.2]);
-    const qualityTitle = m.Text("expected quality (plan)", { fontSize: 28, color: INK }).moveTo([0, 0.85]);
-    const quality1 = m.Text("better than tiny-voca", { fontSize: 26, color: DIM }).moveTo([0, 0.25]);
-    const quality2 = m.Text("a bit below Kokoro", { fontSize: 26, color: DIM }).moveTo([0, -0.25]);
-    const stress = m.Text("pitch stress test: error and glide vs Kokoro F0", { fontSize: 24, color: PITCH }).moveTo([0, -1.2]);
+      .moveTo([0, 0.35]);
+    const qualityTitle = m.Text("expected quality (plan)", { fontSize: 28, color: INK }).moveTo([0, 1.15]);
+    const quality1 = m.Text("clearly better than tiny-voca", { fontSize: 26, color: DIM }).moveTo([0, 0.55]);
+    const quality2 = m.Text("a bit below Kokoro", { fontSize: 26, color: DIM }).moveTo([0, 0.05]);
+    const quality3 = m.Text("risk: metallic (small-head GAN) · plan has fallback", { fontSize: 22, color: LABEL }).moveTo([0, -0.5]);
+    const stress = m.Text("pitch stress test: error and glide vs Kokoro F0", { fontSize: 24, color: PITCH }).moveTo([0, -1.45]);
 
     return [
       paragraph`On arm 23, mel, STFT and CPP are scored at the milestones; the GAN starts at 8,000 steps, so mel and STFT rise at 12,000 and then fall again.`({
@@ -115,11 +116,11 @@ export default defineChapter({
         s.play(m.FadeIn(twangNote));
       }),
 
-      paragraph`The quality plan says the student should sit a bit below Kokoro; the pitch stress test on probe 0 measures pitch error and glide against Kokoro's F0, without claiming how a sample sounds.`({
+      paragraph`The quality plan says the student should be clearly better than tiny-voca and a bit below Kokoro; the largest risk is a metallic sound from adversarial training of a small head, and the plan has a fallback; the pitch stress test on probe 0 measures pitch error and glide against Kokoro's F0, without claiming how a sample sounds.`({
         sources: ["03-learning-and-shipping/notes.md", "../docs/model.md", "../docs/adr/001-run-6-narrator-head.md"],
       }),
-      say`The quality plan puts the student a bit below Kokoro.`,
-      show`The metric table leaves. A grey box named expected quality fades in, with two short lines: better than tiny-voca, a bit below Kokoro. Texts on screen: 4.``40%`((s) => {
+      say`The quality plan puts the student clearly better than tiny-voca, and a bit below Kokoro.`,
+      show`The metric table leaves. A grey box named expected quality fades in, with two short lines: clearly better than tiny-voca, a bit below Kokoro. Texts on screen: 4.``40%`((s) => {
         s.play(
           m.FadeOut(
             header,
@@ -131,8 +132,12 @@ export default defineChapter({
         );
         s.play(m.FadeIn(qualityBox, qualityTitle, quality1, quality2));
       }),
+      say`The largest risk is a metallic sound from adversarial training of a small head. The plan has a fallback.`,
+      show`A red risk line fades in inside the box: metallic risk from a small-head GAN, and that the plan has a fallback. Texts on screen: 5.``40%`((s) => {
+        s.play(m.FadeIn(quality3));
+      }),
       say`A pitch stress test on probe zero measures error and glide against Kokoro's own pitch curve.`,
-      show`Under the box, a short amber line names the pitch stress test. Texts on screen: 5.``40%`((s) => {
+      show`Under the box, a short amber line names the pitch stress test. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeIn(stress));
       }),
     ];

@@ -35,12 +35,12 @@ export default defineChapter({
       row("labels", "--pitch-labels kokoro", y0 - gap),
       row("head", "convnext-src · seeded · 5 kHz", y0 - 2 * gap),
       row("losses", "mel 10 · STFT 2 · phase 2", y0 - 3 * gap),
-      row("GAN", "ratio 0.7 from step 8,000", y0 - 4 * gap),
+      row("GAN", "ratio 0.7 · FM 30 · 2×8,192", y0 - 4 * gap),
       row("forcing", "hold 3k · ramp off 7k", y0 - 5 * gap),
-      row("AdamW", "lr 3e-4 · seed 20261201", y0 - 6 * gap),
+      row("AdamW", "lr 3e-4 · warm 1k · half 100k · clip 10", y0 - 6 * gap),
     ];
-    const batchLine = m.Text("batch ≤ 12,800 frames · 16 utterances · bf16 · RTX 4090", {
-      fontSize: 24,
+    const batchLine = m.Text("batch ≤ 12,800 frames · 16 utterances · bf16 · RTX 4090 · seed 20261201", {
+      fontSize: 22,
       color: DIM,
     }).moveTo([0, y0 - 7 * gap]);
 
@@ -73,7 +73,7 @@ export default defineChapter({
         s.play(m.FadeIn(rows[2]!.label, rows[2]!.value, rows[2]!.rule));
       }),
 
-      paragraph`Loss weights put mel at ten, STFT and phase at two; the GAN starts at step 8,000 with ratio 0.7 and a ramp of 3,000 steps; teacher forcing holds for 3,000 steps and then ramps off over 7,000.`({
+      paragraph`Loss weights put mel at ten, STFT and phase at two; the GAN starts at step 8,000 with ratio 0.7, a ramp of 3,000 steps, feature matching 30, and two crops of 8,192 samples; teacher forcing holds for 3,000 steps and then ramps off over 7,000.`({
         sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
       }),
       say`The losses weight mel at ten, and STFT and phase at two.`,
@@ -81,27 +81,29 @@ export default defineChapter({
         s.play(m.FadeIn(rows[3]!.label, rows[3]!.value, rows[3]!.rule));
       }),
       say`The GAN starts at step eight thousand, with ratio zero point seven.`,
-      show`A fifth row: GAN, then ratio zero point seven from step eight thousand. Texts on screen: 8.``40%`((s) => {
+      show`A fifth row: GAN, then ratio zero point seven, feature matching thirty, and two crops of eight thousand one hundred ninety-two. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeIn(rows[4]!.label, rows[4]!.value, rows[4]!.rule));
       }),
+      say`Feature matching is thirty, with two crops of eight thousand one hundred ninety-two samples.`,
       say`Teacher forcing holds for three thousand steps, then ramps off over seven thousand.`,
       show`A sixth row: forcing, then hold three thousand, ramp off seven thousand. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeIn(rows[5]!.label, rows[5]!.value, rows[5]!.rule));
       }),
 
-      paragraph`The optimizer is AdamW at learning rate 3e-4, seed 20261201, on an RTX 4090 in bf16, with a batch of at most 12,800 frames and 16 utterances. Release v0.2.0 is arm 23 at step 50,000.`({
+      paragraph`The optimizer is AdamW at learning rate 3e-4, warmup 1,000 steps, half-life 100,000, gradient clip 10, seed 20261201, on an RTX 4090 in bf16, with a batch of at most 12,800 frames and 16 utterances. Release v0.2.0 is arm 23 at step 50,000.`({
         sources: [
           "03-learning-and-shipping/notes.md",
           "../docs/arch/run-6-arm-23.md",
           "../docs/adr/001-run-6-narrator-head.md",
         ],
       }),
-      say`The optimizer is AdamW, at three times ten to the minus four, with seed twenty twenty-six twelve oh one.`,
-      show`A seventh row: AdamW, learning rate and seed. Texts on screen: 8.``40%`((s) => {
+      say`The optimizer is AdamW, at three times ten to the minus four.`,
+      show`A seventh row: AdamW, learning rate, warmup, half-life and clip. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeIn(rows[6]!.label, rows[6]!.value, rows[6]!.rule));
       }),
-      say`The batch is at most twelve thousand eight hundred frames and sixteen utterances, in bf16, on an RTX four thousand ninety.`,
-      show`A last line under the rows names the batch, bf16 and the RTX 4090. Texts on screen: 8.``40%`((s) => {
+      say`Warmup is one thousand steps. The half-life is one hundred thousand. The gradient clip is ten.`,
+      say`The batch is at most twelve thousand eight hundred frames and sixteen utterances, in bf16, on an RTX four thousand ninety, with seed twenty twenty-six twelve oh one.`,
+      show`A last line under the rows names the batch, bf16, the RTX 4090 and the seed. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeIn(batchLine));
       }),
       say`The release is arm twenty-three at fifty thousand steps.`,

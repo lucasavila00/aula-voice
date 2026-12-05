@@ -160,10 +160,32 @@ export default defineChapter({
         wave = m.VGroup(w, wName);
         s.play(m.FadeOut(spectrum, trunk, out, { targetPosition: [5.5, -2.2], scale: 0.15 }), m.Create(w, { runTime: 2 }), m.FadeIn(wName));
       }),
-      say`The head holds four million four hundred and fifty-two thousand three hundred and sixty-three parameters.`,
-      show`The count four million four hundred and fifty-two thousand three hundred and sixty-three fades in above the wave as a small label on the head path.``40%`((s) => {
-        sizeLabel = label("4,452,363 parameters", INK, 22).moveTo([1.8, 2.2]);
+
+      paragraph`The export is one ONNX graph at opset seventeen: the inverse STFT is a transposed convolution with fixed weights; for convnext-src only the seeded source exports; CumSum runs the phase of the fundamental in float sixty-four; the export parity check accepts about fifty decibels for this head, against about one hundred and ten for the plain ConvNeXt head.`({
+        sources: [NOTES, ARCH, ADR, MODEL],
+      }),
+      say`The release exports as one ONNX graph, at opset seventeen.`,
+      show`A small grey badge labelled ONNX · opset 17 fades in above the wave, near the left.``40%`((s) => {
+        const badge = greyBox(-1.2, 2.2, 2.8, 0.55, 0.35);
+        const t = label("ONNX · opset 17", INK, 20).moveTo([-1.2, 2.2]);
+        sizeLabel = m.VGroup(badge, t);
         s.play(m.FadeIn(sizeLabel));
+      }),
+      say`The inverse STFT is a transposed convolution with fixed weights, because ONNX has no inverse STFT operator.`,
+      say`For the conv next source head, only the seeded source exports. The running phase of the fundamental uses CumSum in float sixty-four.`,
+      say`The export parity check accepts about fifty decibels for this head, against about one hundred and ten for the plain ConvNeXt head.`,
+      show`Two short labels fade in under the ONNX badge: about 50 dB for this head, and about 110 dB for the plain ConvNeXt head.``50%`((s) => {
+        const a = label("~50 dB this head", ENERGY, 18).moveTo([2.6, 2.55]);
+        const b = label("~110 dB plain ConvNeXt", DIM, 18).moveTo([2.6, 1.95]);
+        s.play(m.FadeIn(a, b));
+        sizeLabel = m.VGroup(sizeLabel, a, b);
+      }),
+
+      say`The head holds four million four hundred and fifty-two thousand three hundred and sixty-three parameters.`,
+      show`The count four million four hundred and fifty-two thousand three hundred and sixty-three fades in above the wave as a small label on the head path, under the ONNX notes.``40%`((s) => {
+        const count = label("4,452,363 parameters", INK, 22).moveTo([1.8, 1.2]);
+        s.play(m.FadeIn(count));
+        sizeLabel = m.VGroup(sizeLabel, count);
       }),
       say`There is no noise input and no sampling. The same tokens give the same wave.`,
       show`A second, identical green wave draws under the first, from a copy of the same path: same tokens, same wave.``75%`((s) => {

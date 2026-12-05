@@ -9,10 +9,14 @@ export const paragraph = methodParagraph;
 
 export const lexicon: Lexicon = {
   aula: { phonemes: "ˈWlə" },
+  eSpeak: { say: "e speak" },
   Fourier: { say: "foo ree ay" },
   fp32: { say: "F P thirty-two" },
   fp16: { say: "F P sixteen" },
+  G2P: { say: "G two P" },
   mel: { say: "mell" },
+  misaki: { say: "mi sah kee" },
+  NG: { say: "N G" },
   PyTorch: { say: "pie torch" },
 };
 

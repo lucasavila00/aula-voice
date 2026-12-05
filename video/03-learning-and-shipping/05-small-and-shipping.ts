@@ -153,7 +153,7 @@ export default defineChapter({
       }),
       say`Small tables hold the rest.`,
 
-      paragraph`Release v0.2.0 ships four weight files; aula uses model.f16-text-fp32.safetensors at 21,484,448 bytes, about 21.2 megabytes. The three f16 files give the same durations as f32. The model runs in a web browser, and aula 0.8.0 narrates with aula-voice v0.2.0.`({
+      paragraph`Release v0.2.0 ships four weight files. All-f16 had 2 of 22 texts with other durations (SNR median 12.0 dB); f16 with the text side in f32 at 21.2 MB had 0 duration diffs (SNR 9.3 dB); text and prosody in f32 had SNR 66.2 dB. The owner picked text-side f32 because its durations match f32 and the ear treated the quants as equal. aula uses that file (21,484,448 bytes). The model runs in a web browser, and aula 0.8.0 narrates with aula-voice v0.2.0.`({
         sources: [
           "03-learning-and-shipping/notes.md",
           "../docs/arch/run-6-arm-23.md",
@@ -168,10 +168,14 @@ export default defineChapter({
           s.play(m.GrowFromEdge(weightBars[i]!, m.LEFT), m.FadeIn(weightNames[i]!, weightValues[i]!), { runTime: 1.2 });
         }
       }),
-      say`aula uses the f16 file with the text side in fp32: about twenty-one point two megabytes.`,
+      say`All f16 moved two of twenty-two texts by one frame, at a median SNR of twelve point oh decibels.`,
+      say`With the text side in f32, at twenty-one point two megabytes, no text changed its durations, at a median SNR of nine point three decibels.`,
+      say`With text and prosody in f32, the median SNR is sixty-six point two decibels.`,
+      say`The owner picked the text-side file in f32 because its durations match f32, and the owner's ear treated the quants as equal.`,
       show`The note aula uses this file fades in under the amber bar. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeIn(aulaUses));
       }),
+      say`aula uses that file: about twenty-one point two megabytes.`,
       say`That model runs in a web browser, and aula narrates its videos with this release.`,
 
       paragraph`The head adds no random part, and the rest of the model does not either, so the same tokens give the same wave. The sample script runs on one thread and writes a hash of each file in a manifest. Two runs on the same machine give the same files.`({

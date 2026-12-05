@@ -131,6 +131,45 @@ export default defineChapter({
       }),
       say`The engine must accept about fifty decibels for this head, not one hundred and ten.`,
       say`The source input layer alone adds about four hundred and sixty-two thousand parameters. New flags stay off by default, so old checkpoints load unchanged.`,
+
+      paragraph`How the work was run: the owner's ear is the judge; arms are compared on a same-step listening page; the RTX 2070 does smoke tests at zero dollars; the RTX 4090 trains; CPP predicted the twang, and HF pulse and RPD did not.`({
+        sources: [NOTES, ADR],
+      }),
+      say`The owner's ear is the judge. The numbers support it; they do not replace it.`,
+      show`The parity bars leave. Four short process chips fade in on a row: ear, same-step page, RTX 2070 smoke, RTX 4090 train. Texts on screen: 4.``75%`((s) => {
+        s.play(m.FadeOut(parity, spine.submobjects[0]!));
+        const names = ["ear is judge", "same-step page", "2070 smoke · $0", "4090 trains"];
+        const chips = names.map((n, i) => {
+          const x = -4.05 + i * 2.7;
+          const box = greyBox(x, 0.8, 2.4, 0.7, 0.35);
+          const t = label(n, INK, 16).moveTo([x, 0.8]);
+          return m.VGroup(box, t);
+        });
+        rejects = m.VGroup(...chips);
+        s.play(m.LaggedStart(...chips.map((c) => m.FadeIn(c, { shift: [0, 0.2] })), { lagRatio: 0.15, runTime: 2 }));
+      }),
+      say`Arms are compared on a same-step listening page.`,
+      say`Smoke tests ran on an RTX two thousand seventy at zero dollars. Training ran on an RTX four thousand ninety.`,
+      say`CPP predicted the twang. HF pulse and RPD did not.`,
+      show`Under the chips, two short notes fade in: CPP yes for the twang; HF pulse and RPD no. Texts on screen: 6.``40%`((s) => {
+        const yes = label("CPP → twang", WAVE, 20).moveTo([-2.2, -0.6]);
+        const no = label("HF pulse / RPD → no", FAULT, 20).moveTo([2.2, -0.6]);
+        s.play(m.FadeIn(yes, no));
+        rejects = m.VGroup(rejects, yes, no);
+      }),
+
+      paragraph`Lessons on process: ask the ear early, and change one thing at a time.`({
+        sources: [NOTES, ADR],
+      }),
+      say`Ask the ear early, and trust it over the measures.`,
+      show`The process chips leave. Two large lesson lines fade in at the centre: ask the ear early; change one thing at a time. Texts on screen: 2.``50%`((s) => {
+        s.play(m.FadeOut(rejects));
+        const a = label("ask the ear early", PITCH, 28).moveTo([0, 0.6]);
+        const b = label("change one thing at a time", ENERGY, 28).moveTo([0, -0.4]);
+        flags = m.VGroup(a, b);
+        s.play(m.FadeIn(a), m.FadeIn(b, { shift: [0, 0.2] }));
+      }),
+      say`Change one thing at a time.`,
     ];
   },
 });

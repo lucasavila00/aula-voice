@@ -23,7 +23,9 @@ export const lexicon: Lexicon = {
   RMVPE: { say: "R M V P E" },
   RTX: { say: "R T X" },
   safetensors: { say: "safe tensors" },
+  SNR: { say: "S N R" },
   STFT: { say: "S T F T" },
+  "tiny-voca": { say: "tiny voca" },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------

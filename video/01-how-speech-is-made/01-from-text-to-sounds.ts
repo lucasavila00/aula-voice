@@ -125,7 +125,7 @@ export default defineChapter({
       s.play(m.Create(axis), m.FadeIn(timeLabel));
     }),
 
-    paragraph`The text becomes tokens before the model starts. The front end is the one of Kokoro, a larger model: it turns the words into sounds, and gives each sound a token from its table, with a pad at each end.`({
+    paragraph`The text becomes tokens before the model starts. The front end is Kokoro's: misaki's British G2P with eSpeak NG en-gb for unknown words, then Kokoro's token table, with a pad at each end.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../README.md",
@@ -138,8 +138,8 @@ export default defineChapter({
     show`The five rows fade out, and the time axis stays. The sentence of the sample appears, one piece after another, in three pieces of three words above the empty stack.``25%`((s) => {
       s.play(m.FadeOut(stripReal, pitch, voicing, energy, wave), m.FadeIn(...english, { lagRatio: 0.4, runTime: 2 }));
     }),
-    say`The text becomes tokens before the model starts. The front end is the one of Kokoro, a larger model.`,
-    say`It turns the words into sounds, and gives each sound a token.`,
+    say`The text becomes tokens before the model starts. The front end is Kokoro's.`,
+    say`It is misaki's British G2P, with eSpeak NG for British English on unknown words, then Kokoro's token table.`,
     show`The three pieces of the sentence fade into a strip of hollow violet boxes with a thin outline: one box for each token, all of the same width (schematic), with no symbols inside. The label "tokens" appears at the right of the strip.``50%`((s) => {
       s.play(m.FadeOut(...english), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
       s.play(m.FadeIn(tokensLabel));
@@ -149,17 +149,26 @@ export default defineChapter({
       s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
 
-    paragraph`The model gives each token a length in frames. A frame is twelve and a half milliseconds, eighty in each second.`({
-      sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
+    paragraph`The model gives each token a length in frames. The audio is twenty-four kilohertz. A frame is three hundred samples, twelve and a half milliseconds, eighty in each second. One Kokoro duration frame of six hundred samples is exactly two student frames. The model input speed of one point oh keeps the predicted durations.`({
+      sources: [
+        "01-how-speech-is-made/notes.md",
+        "../docs/arch/run-6-arm-23.md",
+        "../docs/model.md",
+        "../src/aula_voice/model.py",
+        "../src/aula_voice/config.py",
+      ],
     }),
     say`Now the model starts. It gives each token a length. Each length is a number of frames.`,
     show`The boxes stretch and shrink from the same width to their real lengths, and they fill and their outline turns solid. The strip now fills the time axis, and the pad boxes keep their place at each end.``50%`((s) => {
       s.play(m.Transform(stripEqual, stripInner, { runTime: 3 }));
     }),
-    say`A frame is twelve and a half milliseconds. There are eighty frames in each second.`,
+    say`The audio is twenty-four kilohertz, Kokoro's rate.`,
+    say`A frame is three hundred samples: twelve and a half milliseconds. There are eighty frames in each second.`,
     show`Two ticks on the time axis mark the first second, with the label "1 s". The label "time" fades out.``25%`((s) => {
       s.play(m.FadeOut(timeLabel), m.Create(ticks), m.FadeIn(secondLabel));
     }),
+    say`One Kokoro duration frame of six hundred samples is exactly two student frames.`,
+    say`The model input called speed is one point oh when the durations stay as predicted.`,
 
     paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them and from the sounds of each frame.`({
       sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],

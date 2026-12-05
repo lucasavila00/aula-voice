@@ -8,18 +8,25 @@ export const paragraph = methodParagraph;
 export const lexicon: Lexicon = {
   aula: { phonemes: "ˈWlə" },
   ConvNeXt: { say: "conv next" },
+  CPP: { say: "C P P" },
+  CumSum: { say: "cum sum" },
   Fourier: { say: "foo ree ay" },
   STFT: { say: "S T F T" },
   iSTFT: { say: "inverse S T F T" },
   hash32: { say: "hash thirty-two" },
+  HF: { say: "H F" },
   kHz: { say: "kilohertz" },
   Hz: { say: "hertz" },
   F0: { say: "F zero" },
   dB: { say: "decibels" },
   aperiodic: { say: "ay periodic" },
+  ONNX: { say: "onix" },
+  opset: { say: "op set" },
   phasor: { say: "fay zor" },
   mel: { say: "mel" },
   PyTorch: { say: "pie torch" },
+  RPD: { say: "R P D" },
+  RTX: { say: "R T X" },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------

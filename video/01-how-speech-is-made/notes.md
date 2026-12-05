@@ -5,8 +5,10 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 ## The model (`../src/aula_voice/model.py`, `../src/aula_voice/config.py`, `../docs/arch/run-6-arm-23.md`)
 
 - The model is `Student`. It takes the tokens of Kokoro's token table, with a pad token at each end, and one voice, `bf_emma`.
+- **Front end:** Kokoro's own: **misaki** British G2P with **eSpeak NG** `en-gb` for unknown words, then Kokoro's token table (`docs/model.md`).
+- **Inputs:** token ids, voice, and **speed** (`docs/arch/run-6-arm-23.md`). Speed **1.0** keeps the predicted durations.
 - **Encoder:** a transformer gives one state to each token (`Student.encode`).
-- **Durations:** the duration predictor gives each token a number of frames, `round(expm1(output))`, at least one (`predict_durations`). A frame is 300 samples at 24 kHz: 12.5 ms, 80 frames each second. Release v0.2.0 uses **own-sound** duration labels (`Config.duration_labels`, `docs/model.md`): each token's window holds that token's sound (`full-012-…-durfix`).
+- **Durations:** the duration predictor gives each token a number of frames, `round(expm1(output))`, at least one (`predict_durations`). Audio is **24 kHz**. A frame is 300 samples at 24 kHz: 12.5 ms, 80 frames each second. One Kokoro duration frame (**600** samples) is exactly **two** student frames (`docs/model.md`). Release v0.2.0 uses **own-sound** duration labels (`Config.duration_labels`, `docs/model.md`): each token's window holds that token's sound (`full-012-…-durfix`).
 - **Expand:** each token state is repeated for as many frames as its duration (`expand`).
 - **Frame transformer A and the prosody head:** for each frame, three values: the log of the pitch against 200 Hz, a voiced logit and a normalised log energy. `hard_prosody` limits the pitch to log values from -2.0 to 1.5, makes the voicing 0 or 1 (logit above 0), and limits the energy.
 - **The vowel rule:** off for this release (`Config.voiced_vowels` false; empty `vowel_ids` in `config.json`). Voicing labels come from the phonemes (`docs/model.md`).

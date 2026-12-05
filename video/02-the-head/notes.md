@@ -30,6 +30,14 @@ Release **v0.2.0** is run 6 **arm 23** at step **50,000**. Head flags:
 
 So the phase of each harmonic follows F0; the head learns a smooth correction. Above 5 kHz, and in the aperiodic part, the head makes its own sound. There is **no noise input** and **no sampling**: the same tokens give the same wave.
 
+## ONNX export (`../docs/model.md` Export + ONNX of convnext-src; ADR Consequences)
+
+- One ONNX graph, **opset 17**.
+- Inverse STFT as a **transposed convolution** with fixed weights (ONNX has no inverse STFT operator).
+- For **convnext-src**, only the **seeded** source exports.
+- Running phase of the fundamental: **CumSum** in float64.
+- Export parity check accepts about **50 dB** for this head (`EXPORT_MIN_SNR_DB_SOURCE`), against about **110 dB** for the plain ConvNeXt head.
+
 ## Size
 
 - Whole Student: **8,982,287** parameters (`docs/arch/run-6-arm-23.md`).
@@ -40,3 +48,11 @@ So the phase of each harmonic follows F0; the head learns a smooth correction. A
 - **Decision:** run 6 is arm 23 with the flags above; release v0.2.0 is that arm at 50,000 steps.
 - **Rejected (summary):** a loss or a larger head only (arm 13 still smeared; arm 15 cancelled); the harmonic head with any source phase; no GAN; a stronger GAN (0.2) on the harmonic head; arm 25 (more twang by CPP / ear pick for 23); arm 22 alone (close; 23 better on probe 5); stable source features (no f32 parity gain); a full source-filter / DDSP head; Kokoro's decoder (too large/slow); all-f16 weights (2 of 22 texts move by one frame).
 - **Consequences:** "It runs" is clean and low vowels stay as good as run 6's. Parity with PyTorch is about **50–76 dB**, not about **110 dB** as for the old head. The engine check must use this limit. The model is a little slower to train and has more parameters (the source input layer alone is about 462,000). All new flags are off by default.
+
+## How the work was run / lessons (ADR)
+
+- The owner's ear is the judge; numbers support it.
+- Same-step listening page for arm compares.
+- **RTX 2070** for smoke / renders / scores at **$0**; **RTX 4090** for training.
+- **CPP** predicted the twang; **HF pulse** and **RPD** did not.
+- Lessons spoken here: ask the ear early; change one thing at a time.
