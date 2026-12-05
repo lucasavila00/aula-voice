@@ -29,6 +29,19 @@ phonevoice.py). The pitch values, the energy, the audio, the ids and the duratio
 
 copies a set with corrected durations (issue #81, see durfix.py): each token's window holds its own
 sound, not the sound of the next token. Only the durations change.
+
+The short clips of issue #111 (single words, headings, phrases of 2 to 4 words; scripts/short_texts.py):
+make them as their own set with no minimum length and an exact match for 1 or 2 words, give them the
+same labels, then join them to the base set (see merge.py):
+
+    uv run --frozen python -m aula_voice.data build --texts data/texts/short.jsonl --aula <aula clone> \
+        --out data/sets/short-013-kokoro-f0 --pitch-tracker kokoro --min-seconds 0 --exact-words 2
+    uv run --frozen python -m aula_voice.data phonevoice --set data/sets/short-013-kokoro-f0 \
+        --out data/sets/short-013-kokoro-f0-phonevoice
+    uv run --frozen python -m aula_voice.data durfix --set data/sets/short-013-kokoro-f0-phonevoice \
+        --out data/sets/short-013-kokoro-f0-phonevoice-durfix
+    uv run --frozen python -m aula_voice.data merge --set data/sets/full-012-kokoro-f0-phonevoice-durfix \
+        --part data/sets/short-013-kokoro-f0-phonevoice-durfix --out data/sets/full-013-...
 """
 
 import argparse
@@ -81,7 +94,8 @@ def main():
     build.add_argument("--texts", type=Path, required=True, help="JSONL text list: id, text, source, optional speed")
     build.add_argument("--aula", type=Path, required=True, help="a clone of aula: its projects/ are the test set")
     build.add_argument("--out", type=Path, required=True)
-    build.add_argument("--hours", type=float, required=True, help="make shards until the kept clips reach this")
+    build.add_argument("--hours", type=float,
+                       help="make shards until the kept clips reach this (left out: every text of the list)")
     build.add_argument("--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files (downloaded)")
     build.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     build.add_argument("--shard-size", type=int, default=256, help="texts per shard")
@@ -89,6 +103,9 @@ def main():
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
     build.add_argument("--workers", type=int, help="processes for the pitch tracker (default: CPUs - 2)")
+    build.add_argument("--exact-words", type=int, default=0,
+                       help="a text of this many words or fewer must match its transcript exactly (issue #111; "
+                       "0: off, the word error rate rule only)")
     add_tracker(build)
     again = commands.add_parser("relabel", help="copy a finished set with labels from another pitch tracker")
     again.add_argument("--set", type=Path, required=True, help="the finished set (it must have manifest.json)")
@@ -102,6 +119,10 @@ def main():
     fix = commands.add_parser("durfix", help="copy a set with durations on their own sound (issue #81)")
     fix.add_argument("--set", type=Path, required=True, help="a finished set with Kokoro's durations")
     fix.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
+    join = commands.add_parser("merge", help="join finished sets with the same labels into one set (issue #111)")
+    join.add_argument("--set", type=Path, required=True, help="the base set; its shards come first")
+    join.add_argument("--part", type=Path, action="append", required=True, help="a set to add (repeat for more)")
+    join.add_argument("--out", type=Path, required=True, help="the new set folder")
     check = commands.add_parser("verify", help="make the first clips again and compare their hashes")
     check.add_argument("--out", type=Path, required=True)
     check.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
@@ -126,6 +147,11 @@ def main():
 
         manifest = durfix_relabel(args.set, args.out)
         print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
+    elif args.command == "merge":
+        from .merge import merge
+
+        manifest = merge(args.set, args.part, args.out)
+        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "clips")}))
     elif args.command == "pack":
         from .pack import pack
 
@@ -147,6 +173,7 @@ def main():
             args.batch,
             pitch_tracker=args.pitch_tracker,
             rmvpe_dir=args.rmvpe,
+            exact_words=args.exact_words,
         )
     else:
         verify(args)

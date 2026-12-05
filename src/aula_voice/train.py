@@ -67,7 +67,7 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
         "pitch_labels", "source_phase", "head_fft",
-        "src_features", "source_aperiodic", "harmonic_limit")
+        "src_features", "source_aperiodic", "harmonic_limit", "switch_data")
 # `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic` and `harmonic_limit` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
@@ -332,8 +332,9 @@ class Trainer:
     def load(self, state):
         if state.get("format") != CHECKPOINT_FORMAT or state["config"] != self.config.to_dict():
             raise ValueError("the checkpoint has another format or model configuration")
-        if state["datasets"] != self.datasets:
-            raise ValueError("the checkpoint was trained on other data")
+        switched = state["datasets"] != self.datasets
+        if switched and not self.args.switch_data:
+            raise ValueError("the checkpoint was trained on other data (to go on with new data: --switch-data)")
         changed = sorted(k for k in set(state["recipe"]) | set(self.recipe)
                          if state["recipe"].get(k) != self.recipe.get(k))
         if changed:
@@ -347,7 +348,12 @@ class Trainer:
         for scaler, key in ((self.scaler, "scaler"), (self.critic_scaler, "critic_scaler")):
             if scaler.is_enabled() and state[key]:
                 scaler.load_state_dict(state[key])
-        self.sampler.load_state(state["sampler"])
+        if switched:
+            # The sampler's batches are clip numbers of the old data: the new data starts a new sampler.
+            self.log(json.dumps({"switch_data": {"step": state["step"], "from": state["datasets"],
+                                                 "to": self.datasets}}))
+        else:
+            self.sampler.load_state(state["sampler"])
         torch.set_rng_state(state["torch_rng"].cpu())
         if self.device.type == "cuda" and state["cuda_rng"] is not None:
             torch.cuda.set_rng_state(state["cuda_rng"].cpu(), self.device)
@@ -713,6 +719,10 @@ def parser():
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
+    p.add_argument("--switch-data", action="store_true",
+                   help="A resume may read a checkpoint trained on other data (issue #111: a set with more clips). "
+                        "All the state goes on (the step, the optimizers, the schedules, the critics), except the "
+                        "sampler, which starts again on the new data. The checkpoints after it hold the new data")
     # Saving and logs.
     p.add_argument("--save-minutes", type=float, default=10.0)
     p.add_argument("--keep", type=int, default=2, help="Checkpoints to keep")
