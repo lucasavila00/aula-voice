@@ -26,6 +26,11 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 - **A rented RTX 4090 (RunPod) is the fallback** if Colab does not work. The budget is $50. Stop and report before it runs out.
 - Never rent hardware or spend money without the owner's go for that step.
 
+## Videos
+
+- Explainer videos live under `video/`. Follow `video/SKILL.md` (aula-method plus this repo's extras).
+- No playlist pointers across videos, and no within-video chapter-structure pointers in narration, captions or on-screen text ("next chapter", "earlier in this video", "as we saw in chapter 2"). Open each chapter by content. Keep one "we'll get to this later" only when it stops a viewer on an unexplained term.
+
 ## Files
 
 - Never commit audio, datasets, checkpoints or model weights. They go in the ignored folders (`data/`, `runs/`, `checkpoints/`, `exports/`) or in a GitHub release.

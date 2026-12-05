@@ -136,7 +136,7 @@ export default defineChapter({
         s.play(m.GrowArrow(braceArrow));
       }),
 
-      paragraph`Kokoro's duration windows are one token late: the window of a token holds the sound of the next token. Training later fixes that; the next chapter covers the own-sound labels.`({
+      paragraph`Kokoro's duration windows are one token late: the window of a token holds the sound of the next token. Training later fixes that — do not get stuck on the lag here.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,

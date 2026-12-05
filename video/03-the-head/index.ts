@@ -10,16 +10,16 @@ export default defineProject({
   title: "The Head",
   theme,
   lexicon,
-  storyboard: `How the narrator's head works as one concrete machine, as the code is now (\`convnext-src\` in \`src/aula_voice/model.py\` and the exported student config). The video opens the head with real rates and shapes. No research history, arms, runs or release talk — that stays in the docs. \`03-the-head/notes.md\` lists the numbers.
+  storyboard: `How the narrator's head works as one concrete machine (\`convnext-src\` in \`src/aula_voice/model.py\`). No research history. \`03-the-head/notes.md\` lists the numbers.
 
-The machine (one frame):
-1. Terms first: the **body** is everything before the head; the **body input** is frame transformer B's \`[192]\` per frame (not the raw token embedding). Condition \`[3]\` = pitch, voicing, energy. Audio 24 kHz; 80 frames/s; hop 300 samples (12.5 ms).
-2. Source: harmonics at F0 up to ≈5 kHz (seeded start phases) → STFT window 1,200 → 601 bins → 1,803 features.
-3. Trunk: cat(body, condition) 195→256 + source features 1,803→256 → 8 ConvNeXt blocks → 3×601 (magnitude, phase correction, aperiodic).
-4. Spectrum = magnitude × phase-correction × source phasor + aperiodic × fixed table; iSTFT hop 300 → 300 samples for the frame.
+Chapter ideas:
+1. **One frame through the head** — body input 192 → a row of 601 bins (magnitude as height, phase as angle) → STFT of a 1,200-sample window → iSTFT → hop 300 with 4× overlap-add → 300 new samples.
+2. **The source** — pitch → harmonics at k·F0 up to ≈5 kHz → source STFT features.
+3. **Trunk to wave** — trunk fills magnitude, phase Δ, aperiodic on the bin grid; assemble; iSTFT out.
+4. **Why this machine** — recap.
 
-Colours: amber is pitch / F0 / the harmonic source; teal is voicing; blue is energy / magnitude; green is the wave; violet is phase / the aperiodic table; grey is structure; white is text.
+Colours: amber = pitch / F0 / harmonic source / hop; teal = voicing; blue = magnitude; green = wave; violet = phase / aperiodic; grey = structure; white = text.
 
-Sizes: drawings are schematic; spoken and on-screen numbers come from notes.md and the code.`,
+Sizes: schematic drawings; spoken numbers from notes.md and the code.`,
   chapters: [intoTheHead, theSource, trunkAndWave, whyThisMachine],
 });

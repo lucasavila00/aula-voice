@@ -143,7 +143,7 @@ export default defineChapter({
       s.play(m.FadeOut(...english), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
       s.play(m.FadeIn(tokensLabel));
     }),
-    say`A pad marks each end. The next chapter shows each sound's phoneme character and how long it lasts.`,
+    say`A pad marks each end.`,
     show`Two faint boxes slide in at the start and at the end of the strip, from outside it. They are the pads.``25%`((s) => {
       s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
@@ -167,7 +167,7 @@ export default defineChapter({
       s.play(m.FadeOut(timeLabel), m.Create(ticks), m.FadeIn(secondLabel));
     }),
 
-    paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave. Later chapters keep that path and override one curve before the head, one probe at a time.`({
+    paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave. A probe keeps that path and overrides one curve before the head.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
@@ -197,8 +197,7 @@ export default defineChapter({
     }),
     say`Here is the plain sample of this sentence, with no edit.`,
     embed`The file samples/main-plain.wav, the plain sample of the sentence "She keeps the fresh bread on the top shelf." It has no edit. It is 2.7 seconds long, and the stack of its five rows stays on screen.`("samples/main-plain.wav"),
-    say`The next chapters take this chain one step at a time.`,
-    say`In each probe chapter we keep the plan and override one input to the head, and we see what moves.`,
+    say`A probe keeps that path and overrides one input to the head.`,
     ];
   },
 });

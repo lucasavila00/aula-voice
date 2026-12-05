@@ -1,7 +1,6 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
 import {
-  arrow,
   DIM,
   ENERGY,
   FAINT,
@@ -9,160 +8,218 @@ import {
   INK,
   label,
   paragraph,
+  PHASE,
   PITCH,
-  VOICE,
   WAVE,
+  sinePoints,
 } from "./kit.ts";
 
 const NOTES = "03-the-head/notes.md";
 const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
+const BODY = "02-the-body/notes.md";
 
-function chip(title: string, detail: string, x: number, y: number, color: m.Color = INK): m.Mobject {
-  const box = greyBox(x, y, 3.6, 1.45, 0.4);
-  const t = label(title, color, 20).moveTo([x, y + 0.32]);
-  const d = label(detail, DIM, 16).moveTo([x, y - 0.32]);
-  return m.VGroup(box, t, d);
+const N = 16; // schematic bins (stand for 601)
+const LEFT = -5.0;
+const RIGHT = 4.2;
+const GRID_Y = 0.55;
+const H = 1.35;
+
+function xOf(i: number): number {
+  return LEFT + ((i + 0.5) / N) * (RIGHT - LEFT);
+}
+
+function emptyBin(i: number): m.Mobject {
+  const w = (RIGHT - LEFT) / N - 0.05;
+  return m
+    .Rectangle({ width: w, height: H })
+    .setStroke(FAINT, { width: 1.5, opacity: 1 })
+    .setFill(FAINT, { opacity: 0.12 })
+    .moveTo([xOf(i), GRID_Y]);
+}
+
+function magBar(i: number, level: number, color: m.Color = ENERGY): m.Mobject {
+  const w = (RIGHT - LEFT) / N - 0.08;
+  const h = Math.max(0.2, H * level);
+  return m
+    .Rectangle({ width: w, height: h })
+    .setStroke(color, { width: 1.5, opacity: 1 })
+    .setFill(color, { opacity: 0.55 })
+    .moveTo([xOf(i), GRID_Y - H / 2 + h / 2]);
+}
+
+function phaseTick(i: number, angle: number): m.Mobject {
+  const cx = xOf(i);
+  const cy = GRID_Y + H / 2 + 0.22;
+  const len = 0.22;
+  return m
+    .Arrow([cx, cy], [cx + len * Math.cos(angle), cy + len * Math.sin(angle)], {
+      buff: 0,
+      color: PHASE,
+      strokeWidth: 2.5,
+      tipLength: 0.1,
+    });
 }
 
 export default defineChapter({
-  heading: "The head as a box",
+  heading: "One frame through the head",
   metaphor:
-    "one grey box with a rate written on it: eighty frames a second in, three hundred samples per frame out, at twenty-four kilohertz.",
+    "one strip of body numbers becomes a row of frequency bins, then a short slice of wave that overlaps its neighbours.",
   rows: () => {
+    let body: m.Mobject;
     let head: m.Mobject;
-    let rates: m.Mobject;
-    let inputs: m.Mobject;
-    let outputs: m.Mobject;
+    let bins: m.Mobject;
+    let bars: m.Mobject;
+    let phases: m.Mobject;
+    let windowBar: m.Mobject;
+    let wave: m.Mobject;
+
+    const levels = [0.35, 0.55, 0.85, 0.7, 0.45, 0.3, 0.55, 0.4, 0.25, 0.5, 0.65, 0.35, 0.2, 0.15, 0.1, 0.08];
+    const angles = levels.map((_, i) => 0.4 + i * 0.55);
 
     return [
-      paragraph`The head is the box that writes the wave. Everything before it is the body: Expand, frame transformer A for the three curves, and frame transformer B for the one-hundred-ninety-two-number body input. This video opens only the head.`({
-        sources: [NOTES, CODE, MODEL, "02-the-body/notes.md"],
+      paragraph`The head writes the wave one frame at a time. For each frame it gets a body vector of one hundred ninety-two numbers — the body input from frame transformer B — plus the three curves. Follow one frame from those numbers to three hundred new samples.`({
+        sources: [NOTES, CODE, MODEL, BODY],
       }),
-      say`The head is the box that writes the wave.`,
-      show`A grey box labelled head fades in at the centre.``25%`((s) => {
-        head = m.VGroup(greyBox(0, 0.6, 3.2, 2.2, 0.45), label("head", INK, 32).moveTo([0, 0.6]));
+      say`The head writes the wave one frame at a time.`,
+      show`A grey head box grows at the centre.``25%`((s) => {
+        head = m.VGroup(greyBox(0, 1.6, 2.6, 1.3, 0.4), label("head", INK, 28).moveTo([0, 1.6]));
         s.play(m.FadeIn(head));
       }),
-      say`Everything before it is the body: Expand, frame transformer A for the three curves, and frame transformer B for the body input.`,
-      show`A faint strip on the left labelled body: Expand → A → B → 192. An arrow runs from it into the head.``50%`((s) => {
-        const strip = chip("body (before the head)", "Expand → A → B → 192", -5.0, 0.6, DIM);
-        const into = arrow([-3.15, 0.6], [-1.65, 0.6], DIM, 3);
-        inputs = m.VGroup(strip, into);
-        s.play(m.FadeIn(strip), m.GrowArrow(into));
-      }),
-      say`This video opens only the head.`,
-
-      paragraph`Audio is twenty-four kilohertz. One frame is three hundred samples: twelve and a half milliseconds, eighty frames each second. For each frame the head gets two things: a body vector of one hundred ninety-two numbers, and the three curves.`({
-        sources: [NOTES, CODE, MODEL, ARCH],
-      }),
-      say`Audio is twenty-four kilohertz. One frame is three hundred samples: twelve and a half milliseconds.`,
-      show`Under the head, two rate lines: 24 kHz · 80 frames / s, and 1 frame = 300 samples = 12.5 ms.``40%`((s) => {
-        const r1 = label("24 kHz · 80 frames / s", DIM, 18).moveTo([0, -0.75]);
-        const r2 = label("1 frame = 300 samples = 12.5 ms", DIM, 18).moveTo([0, -1.2]);
-        rates = m.VGroup(r1, r2);
-        s.play(m.FadeIn(rates));
-      }),
-
-      paragraph`The body vector is not the raw token embedding. Tokens were already expanded to a frame timeline and run through frame transformer B — the acoustic stack. That stack writes one hundred ninety-two numbers for each frame. We call that vector the body input to the head.`({
-        sources: [NOTES, CODE, MODEL, ARCH],
-      }),
-      say`The body vector is not the raw token embedding.`,
-      show`The left strip changes: body input, 192 per frame — from frame transformer B.``50%`((s) => {
-        const next = chip("body input", "192 · frame transformer B", -5.0, 1.4);
-        s.play(m.FadeOut(inputs));
-        const into = arrow([-3.15, 1.4], [-1.65, 0.9], DIM, 3);
-        inputs = m.VGroup(next, into);
-        s.play(m.FadeIn(next), m.GrowArrow(into));
-      }),
-      say`Tokens were already expanded to a frame timeline and run through frame transformer B. That stack writes one hundred ninety-two numbers for each frame.`,
-      say`We call that vector the body input to the head.`,
-
-      paragraph`With it come the three curves, the condition: pitch as log F0 against two hundred hertz, voicing as zero or one, and energy as a normalised log loudness. F0 means the fundamental frequency — how high the voice is.`({
-        sources: [NOTES, CODE, MODEL],
-      }),
-      say`With it come the three curves: pitch, voicing and energy.`,
-      show`Under the body chip, a condition chip fades in: pitch · voicing · energy. Three thin coloured arrows run into the head.``60%`((s) => {
-        const one = chip("condition × 3", "pitch · voicing · energy", -5.0, -0.5);
-        const a1 = arrow([-3.15, -0.2], [-1.65, 0.45], PITCH, 2);
-        const a2 = arrow([-3.15, -0.5], [-1.65, 0.6], VOICE, 2);
-        const a3 = arrow([-3.15, -0.8], [-1.65, 0.75], ENERGY, 2);
-        const block = m.VGroup(one, a1, a2, a3);
-        s.play(m.FadeIn(one), m.GrowArrow(a1), m.GrowArrow(a2), m.GrowArrow(a3));
-        inputs = m.VGroup(inputs, block);
-      }),
-      say`Pitch is log F0 against two hundred hertz. F0 means the fundamental frequency — how high the voice is.`,
-
-      paragraph`The head writes the wave with an inverse short-time Fourier transform. A short-time Fourier transform, or STFT, reads a short window of samples as frequency bins; the inverse STFT turns bins back into samples. The window is one thousand two hundred samples — fifty milliseconds. That length sets the frequency resolution: six hundred and one bins from zero to twelve kilohertz, spaced twenty hertz apart (one plus half of one thousand two hundred).`({
-        sources: [NOTES, CODE, MODEL],
-      }),
-      say`The head writes the wave with an inverse short-time Fourier transform.`,
-      show`On the right, a green chip fades in: wave out. An arrow grows out of the head into it.``40%`((s) => {
-        const out = arrow([1.65, 0.6], [3.15, 0.6], WAVE, 3);
-        const wave = chip("wave", "300 samples / frame", 5.0, 0.6, WAVE);
-        outputs = m.VGroup(out, wave);
-        s.play(m.GrowArrow(out), m.FadeIn(wave));
-      }),
-      say`An STFT reads a short window of samples as frequency bins. The inverse turns bins back into samples.`,
-      say`The window is one thousand two hundred samples — fifty milliseconds. That length sets how finely frequency is split.`,
-      show`The left chips and the rate lines under the head fade. A schematic window bar of 1,200 samples appears under the head, with the note 50 ms.``50%`((s) => {
-        s.play(inputs.animate.setOpacity(0.25), m.FadeOut(rates));
-        const bar = m
-          .Rectangle({ width: 5.5, height: 0.35 })
-          .setStroke(INK, { width: 2, opacity: 1 })
-          .setFill(FAINT, { opacity: 0.5 })
-          .moveTo([0, -1.55]);
-        const winName = label("window 1,200 samples = 50 ms", DIM, 18).moveTo([0, -2.05]);
-        outputs = m.VGroup(outputs, bar, winName);
-        s.play(m.FadeIn(bar, winName));
-      }),
-      say`That gives six hundred and one bins from zero to twelve kilohertz, spaced twenty hertz apart.`,
-      show`A frequency axis grows above the window: 601 bins · 20 Hz each.``40%`((s) => {
-        const axis = m.Line([-2.75, -0.95], [2.75, -0.95]).setStroke(DIM, { width: 2, opacity: 1 });
+      say`For each frame it gets a body vector of one hundred ninety-two numbers, plus the three curves.`,
+      show`A violet strip of body input grows on the left. An amber arrow runs into the head. Three thin coloured ticks of the curves sit under the strip.``75%`((s) => {
+        const strip = m.VGroup(
+          ...Array.from({ length: 8 }, (_, i) =>
+            m
+              .Rectangle({ width: 0.28, height: 0.9 })
+              .setStroke(PITCH, { width: 1.5, opacity: 1 })
+              .setFill(PITCH, { opacity: 0.35 })
+              .moveTo([-5.2 + i * 0.35, 1.6]),
+          ),
+        );
+        const tag = label("192", PITCH, 20).moveTo([-4.0, 2.35]);
         const ticks = m.VGroup(
-          ...Array.from({ length: 12 }, (_, i) => {
-            const x = -2.75 + (i / 11) * 5.5;
-            return m.Line([x, -0.95], [x, -0.8]).setStroke(DIM, { width: 1.5, opacity: 1 });
+          m.Line([-5.4, 0.85], [-2.6, 0.85]).setStroke(PITCH, { width: 3, opacity: 1 }),
+          m.Line([-5.4, 0.65], [-2.6, 0.65]).setStroke("#52B69C", { width: 3, opacity: 1 }),
+          m.Line([-5.4, 0.45], [-2.6, 0.45]).setStroke(ENERGY, { width: 3, opacity: 1 }),
+        );
+        const into = m.Arrow([-2.3, 1.6], [-1.35, 1.6], {
+          buff: 0,
+          color: PITCH,
+          strokeWidth: 3,
+          tipLength: 0.18,
+        });
+        body = m.VGroup(strip, tag, ticks, into);
+        s.play(m.FadeIn(strip, tag, ticks));
+        s.play(m.GrowArrow(into));
+      }),
+      say`Follow one frame from those numbers to three hundred new samples.`,
+
+      paragraph`Inside the head that frame becomes a row of frequency bins — six hundred and one of them, twenty hertz apart from zero to twelve kilohertz. Each bin gets a magnitude and a phase: magnitude is how loud that band is, phase is the angle of its oscillation.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Inside the head that frame becomes a row of frequency bins.`,
+      show`The body strip and the head leave. An empty row of bins grows across the middle — a schematic stand-in for six hundred and one.``50%`((s) => {
+        s.play(m.FadeOut(body, head));
+        const cells = m.VGroup(...Array.from({ length: N }, (_, i) => emptyBin(i)));
+        const title = label("601 bins · one frame", INK, 22).moveTo([0, GRID_Y + H / 2 + 0.7]);
+        bins = m.VGroup(cells, title);
+        s.play(m.FadeIn(cells, title));
+      }),
+      say`Six hundred and one bins, twenty hertz apart, from zero to twelve kilohertz.`,
+      show`Labels grow under the ends of the row: 0 Hz and 12 kHz. A note: 20 Hz apart.``40%`((s) => {
+        const a0 = label("0 Hz", DIM, 18).moveTo([LEFT, GRID_Y - H / 2 - 0.4]);
+        const a1 = label("12 kHz", DIM, 18).moveTo([RIGHT, GRID_Y - H / 2 - 0.4]);
+        const step = label("20 Hz apart", DIM, 18).moveTo([0, GRID_Y - H / 2 - 0.4]);
+        s.play(m.FadeIn(a0, a1, step));
+        bins = m.VGroup(bins, a0, a1, step);
+      }),
+      say`Each bin gets a magnitude and a phase.`,
+      show`Bars rise bin by bin — magnitude as height. A short violet arrow appears on each bar — phase as angle.``100%`((s) => {
+        const risen = levels.map((lv, i) => magBar(i, lv));
+        const arrows = angles.map((ang, i) => phaseTick(i, ang));
+        bars = m.VGroup(...risen);
+        phases = m.VGroup(...arrows);
+        s.play(m.LaggedStart(...risen.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.08, runTime: 2.2 }));
+        s.play(m.LaggedStart(...arrows.map((a) => m.GrowArrow(a)), { lagRatio: 0.06, runTime: 1.4 }));
+      }),
+
+      paragraph`Those bins are the short-time Fourier transform of a one-thousand-two-hundred-sample window — fifty milliseconds of the wave. The inverse transform turns the same bins back into that window of samples.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Those bins are the short-time Fourier transform of a one-thousand-two-hundred-sample window.`,
+      show`A long sample strip grows under the bins, then compresses upward into the bin row — window to spectrum.``100%`((s) => {
+        const strip = m
+          .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
+          .setStroke(WAVE, { width: 2, opacity: 1 })
+          .setFill(WAVE, { opacity: 0.2 })
+          .moveTo([0, -1.6]);
+        const wName = label("1,200 samples · 50 ms", WAVE, 18).moveTo([0, -2.15]);
+        windowBar = m.VGroup(strip, wName);
+        s.play(m.FadeIn(strip, wName));
+        s.play(strip.animate.moveTo([0, GRID_Y]).stretchToFitHeight(H).setOpacity(0.15), { runTime: 1.5 });
+        s.play(m.FadeOut(strip));
+      }),
+      say`Fifty milliseconds of the wave. The inverse turns the same bins back into that window of samples.`,
+      show`A sample strip grows back out under the bins — spectrum to window. The same window label stays.``75%`((s) => {
+        const out = m
+          .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
+          .setStroke(WAVE, { width: 2, opacity: 1 })
+          .setFill(WAVE, { opacity: 0.25 })
+          .moveTo([0, GRID_Y]);
+        s.play(m.FadeIn(out));
+        s.play(out.animate.moveTo([0, -1.6]).stretchToFitHeight(0.45), { runTime: 1.2 });
+        windowBar = m.VGroup(windowBar, out);
+      }),
+
+      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by three quarters. A Hann window weights the edges; overlap-add blends them. Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`({
+        sources: [NOTES, CODE, MODEL, ARCH],
+      }),
+      say`Frames advance by a hop of three hundred samples — twelve and a half milliseconds.`,
+      show`The bin row and its labels leave. Four overlapping window outlines stack, each shifted by one hop. An amber hop mark is one quarter of a window.``75%`((s) => {
+        s.play(m.FadeOut(bins, bars, phases, windowBar));
+        const baseY = 0.4;
+        const winW = 5.2;
+        const hopW = winW / 4;
+        const wins = m.VGroup(
+          ...[0, 1, 2, 3].map((k) =>
+            m
+              .Rectangle({ width: winW, height: 0.85 })
+              .setStroke(DIM, { width: 2, opacity: 0.55 + 0.1 * k })
+              .setFill(FAINT, { opacity: 0.12 })
+              .moveTo([-2.2 + k * hopW, baseY - k * 0.15]),
+          ),
+        );
+        const hop = m
+          .Rectangle({ width: hopW, height: 0.95 })
+          .setStroke(PITCH, { width: 3, opacity: 1 })
+          .setFill(PITCH, { opacity: 0.25 })
+          .moveTo([-2.2 + 1.5 * hopW, baseY - 0.2]);
+        const hopName = label("hop 300 · 12.5 ms", PITCH, 20).moveTo([0, -1.3]);
+        const ov = label("window 1,200 · four hops overlap", DIM, 18).moveTo([0, -1.8]);
+        s.play(m.LaggedStart(...wins.submobjects.map((w) => m.FadeIn(w)), { lagRatio: 0.2 }), m.FadeIn(hop, hopName, ov));
+        windowBar = m.VGroup(wins, hop, hopName, ov);
+      }),
+      say`Each new window overlaps the last by three quarters. A Hann window weights the edges; overlap-add blends them.`,
+      show`The stacked windows dissolve into a green wave that grows from left to right in four amber hops of three hundred samples.``100%`((s) => {
+        const w = m.Polyline(...sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
+        const marks = m.VGroup(
+          ...[0, 1, 2, 3].map((k) => {
+            const x = -5.0 + (k + 1) * 2.5;
+            return m.Line([x, -0.55], [x, 0.95]).setStroke(PITCH, { width: 2, opacity: 0.7 });
           }),
         );
-        const bins = label("601 bins · 20 Hz apart · 0–12 kHz", ENERGY, 16).moveTo([0, -0.55]);
-        s.play(m.Create(axis), m.FadeIn(ticks, bins));
-        outputs = m.VGroup(outputs, axis, ticks, bins);
+        const tip = label("300 new samples each hop", WAVE, 20).moveTo([0, -1.3]);
+        s.play(m.FadeOut(windowBar));
+        s.play(m.Create(w, { runTime: 2.2 }), m.FadeIn(marks, tip));
+        wave = m.VGroup(w, marks, tip);
       }),
-
-      paragraph`The hop is three hundred samples: how far the window slides each step. One model frame is one hop — twelve and a half milliseconds at twenty-four kilohertz — so the head writes three hundred new samples per frame. A Hann window shapes each frame; overlapping frames are added and divided by the window sum, so the joins stay smooth.`({
-        sources: [NOTES, CODE, MODEL],
-      }),
-      say`The hop is three hundred samples: how far the window slides each step.`,
-      show`A shorter amber hop mark of 300 samples slides along under the long window bar.``40%`((s) => {
-        const hop = m
-          .Rectangle({ width: 1.4, height: 0.5 })
-          .setStroke(PITCH, { width: 2, opacity: 1 })
-          .setFill(PITCH, { opacity: 0.25 })
-          .moveTo([-1.8, -1.55]);
-        const hopName = label("hop 300 = 12.5 ms = 1 frame", PITCH, 16).moveTo([0, -2.55]);
-        s.play(m.FadeIn(hop, hopName));
-        s.play(hop.animate.shift([2.2, 0]));
-        outputs = m.VGroup(outputs, hop, hopName);
-      }),
-      say`One model frame is one hop, so the head writes three hundred new samples per frame.`,
-      say`A Hann window shapes each frame. Overlapping frames are added and divided by the window sum, so the joins stay smooth.`,
-      show`Two faint overlapping window outlines blend into a short green wave stub on the right.``50%`((s) => {
-        const o1 = m
-          .Rectangle({ width: 2.2, height: 0.7 })
-          .setStroke(DIM, { width: 1.5, opacity: 0.7 })
-          .setFill(FAINT, { opacity: 0.2 })
-          .moveTo([3.6, -1.55]);
-        const o2 = o1.copy().shift([0.7, 0]);
-        const tip = label("Hann · overlap-add", WAVE, 16).moveTo([4.2, -2.3]);
-        s.play(m.FadeIn(o1, o2, tip));
-        outputs = m.VGroup(outputs, o1, o2, tip);
-      }),
-      say`The next chapters walk one frame through the inside: a pitch source, then a trunk that edits magnitude and phase in each bin.`,
-      show`A faint path under the picture: pitch → source → STFT → trunk → inverse STFT.``25%`((s) => {
-        const path = label("pitch → source → STFT → trunk → inverse STFT", FAINT, 16).moveTo([0, 2.0]);
-        s.play(m.FadeIn(path));
+      say`Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`,
+      show`A final note under the wave: 80 frames each second at 24 kHz.``25%`((s) => {
+        const tip = label("80 frames / s · 24 kHz", DIM, 18).moveTo([0, -1.9]);
+        s.play(m.FadeIn(tip));
+        wave = m.VGroup(wave, tip);
       }),
     ];
   },

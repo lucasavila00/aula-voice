@@ -73,7 +73,7 @@ export default defineChapter({
       paragraph`The student learns from Kokoro's audio and from pitch and duration labels taken from the teacher and from the phonemes.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
-      say`Here is the video in short. The student learns from Kokoro.`,
+      say`The student learns from Kokoro.`,
       show`Two grey boxes fade in near the top: Kokoro on the left and student on the right, with a grey arrow from teacher to student. Texts on screen: 3.``40%`((s) => {
         s.play(m.FadeIn(kokoro, kokoroTitle, student, studentTitle));
         s.play(m.GrowArrow(teachArrow));
@@ -83,7 +83,7 @@ export default defineChapter({
         s.play(m.Create(amber), m.FadeIn(pitchLabel));
       }),
 
-      paragraph`It trains with the recipe from the last chapter; CPP sits a little above Kokoro's, so a small twang remains open; the shipped file that aula uses is about twenty-one point two megabytes.`({
+      paragraph`It trains with a short recipe: Kokoro teacher audio, Kokoro's own pitch labels, the source head, and a GAN that starts mid-training; CPP sits a little above Kokoro's, so a small twang remains open; the shipped file that aula uses is about twenty-one point two megabytes.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Training follows that short recipe.`,

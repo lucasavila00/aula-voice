@@ -146,7 +146,7 @@ export default defineChapter({
           "../src/aula_voice/config.py",
         ],
       }),
-      say`Here is the video in short. First, the text.`,
+      say`First, the text.`,
       show`Layout of the chapter. The metaphor is a row of the objects, in the order that the video made them, each one drawn as in its own chapter: token strip, three curves, head, wave. The chain is one row, from left to right: token strip, three curves, head, wave. The strip, the curve column and the wave are each 3.2 units wide, with 218 frames across that width, so a frame has the same width in each (about 190 px at 480p for each object, against the 2.2 units of chapter 8, which already reads); the head box is 1 unit wide and 3.45 tall, tall enough to span the three curve rows and their baselines; the gaps are 0.55. The row is centred under the heading. First move: in the left column, the sentence of main-plain fades in, one line after another (not written on), as three stacked lines in font size 30, "She keeps the", "fresh bread on" and "the top shelf.". Nothing else is on screen. Texts on screen: 3.``25%`((s) => {
         s.play(m.LaggedStart(...lines.map((line) => m.FadeIn(line)), { lagRatio: 0.5, runTime: 2 }));
       }),

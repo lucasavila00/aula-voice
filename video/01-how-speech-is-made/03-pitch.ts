@@ -125,7 +125,7 @@ export default defineChapter({
       say`The sample one octave up.`,
       embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
 
-      paragraph`Pitch, voicing and energy go into the head to make the wave. Each probe in this chapter overrode only the predicted pitch before that path.`({
+      paragraph`Pitch, voicing and energy go into the head to make the wave. Each pitch edit overrode only the predicted pitch before that path.`({
         sources: [NOTES, MODEL, SAMPLES],
       }),
       say`Pitch, voicing and energy go into the head to make the wave.`,
