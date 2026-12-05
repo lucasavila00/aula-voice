@@ -13,14 +13,14 @@ export default defineChapter({
     let path: m.Mobject;
 
     return [
-      paragraph`Frame transformer B — also called the acoustic stack — takes the frame timeline from Expand and the three curves from A. It mixes them into one vector of one hundred ninety-two numbers for each frame. That vector is the body input to the head. It is not the raw token embedding; the tokens already passed the encoder, Expand and A.`({
+      paragraph`Frame transformer B takes the frame timeline from Expand and the three curves from A. It mixes them into one vector of one hundred ninety-two numbers for each frame. That vector is the body input to the head. It is not the raw token embedding; the tokens already passed the encoder, Expand and A.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`Frame transformer B — also called the acoustic stack — takes the frame timeline and the three curves.`,
+      say`Frame transformer B takes the frame timeline and the three curves.`,
       show`Two chips on the left: Expand timeline, and pitch · voicing · energy. Arrows into a centre box: frame transformer B.``60%`((s) => {
         const t = chip("Expand timeline", "one state / frame", -4.8, 1.2, TOKEN);
         const c = chip("three curves", "pitch · voicing · energy", -4.8, -0.6, PITCH);
-        const b = chip("frame transformer B", "acoustic stack", 1.0, 0.3, INK);
+        const b = chip("frame transformer B", "mix → 192", 1.0, 0.3, INK);
         const a1 = arrow([-3.15, 1.2], [-0.65, 0.6], DIM, 2);
         const a2 = arrow([-3.15, -0.6], [-0.65, 0.0], PITCH, 2);
         path = m.VGroup(t, c, b, a1, a2);

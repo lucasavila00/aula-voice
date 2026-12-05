@@ -154,13 +154,13 @@ export default defineChapter({
         assembled = m.VGroup(assembled, up, down, tLabels);
       }),
       say`The inverse STFT turns one frame's bins into a window, then hop three hundred with overlap-add keeps three hundred new samples.`,
-      show`The grid leaves. A green wave grows: 300 samples. Under it: Hann · hop 300 · overlap-add.``100%`((s) => {
+      show`The grid leaves. A green wave grows: 300 samples. Under it: soft window · hop 300 · overlap-add.``100%`((s) => {
         const w = m.Polyline(...sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const wName = label("300 samples / frame", WAVE, 22).moveTo([0, -1.0]);
-        const tip = label("Hann · hop 300 · overlap-add", DIM, 18).moveTo([0, -1.55]);
+        const tip = label("soft window · hop 300 · overlap-add", DIM, 18).moveTo([0, -1.55]);
         s.play(m.FadeOut(assembled), m.Create(w, { runTime: 1.6 }), m.FadeIn(wName, tip));
       }),
-      say`A Hann window weights the edges; overlap-add blends the hops.`,
+      say`A soft window weights the edges; overlap-add blends the hops.`,
     ];
   },
 });

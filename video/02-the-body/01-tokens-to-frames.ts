@@ -28,8 +28,6 @@ export default defineChapter({
         strip = m.VGroup(...chips);
         s.play(m.FadeIn(...chips));
       }),
-      say`Tokens, lengths, Expand, then the two frame transformers.`,
-
       paragraph`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens. The duration predictor gives each token a length in frames. A frame is twelve and a half milliseconds — eighty make a second.`({
         sources: [NOTES, CODE, MODEL],
       }),
