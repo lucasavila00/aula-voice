@@ -138,12 +138,12 @@ export default defineChapter({
     show`The five rows fade out, and the time axis stays. The sentence of the sample appears, one piece after another, in three pieces of three words above the empty stack.``25%`((s) => {
       s.play(m.FadeOut(stripReal, pitch, voicing, energy, wave), m.FadeIn(...english, { lagRatio: 0.4, runTime: 2 }));
     }),
-    say`The text becomes tokens before the model starts.`,
-    show`The three pieces of the sentence fade into a strip of hollow violet boxes with a thin outline: one box for each token, all of the same width (schematic), with no symbols inside. The label "tokens" appears at the right of the strip.``50%`((s) => {
+    say`The text becomes sound tokens before the model starts — one character for each sound, mark or space.`,
+    show`The three pieces of the sentence fade into a strip of hollow violet boxes with a thin outline: one box for each sound token, all of the same width (schematic), with no symbols inside yet. The label "tokens" appears at the right of the strip.``50%`((s) => {
       s.play(m.FadeOut(...english), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
       s.play(m.FadeIn(tokensLabel));
     }),
-    say`One token for each sound, mark or space. A pad marks each end.`,
+    say`A pad marks each end. The next chapter shows each sound's phoneme character and how long it lasts.`,
     show`Two faint boxes slide in at the start and at the end of the strip, from outside it. They are the pads.``25%`((s) => {
       s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
