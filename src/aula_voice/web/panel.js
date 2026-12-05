@@ -137,13 +137,14 @@ const Panel = (() => {
       const f = await load(src).finally(() => { if (play.want === want) play.busy = false; });
       if (play.want !== want) return;   // a later click won
       if (box && box.src !== src) setBox(carry && carry.src === src ? moved(box, carry.keep, f) : null);
-      // The zoom of the view carries over by the same rule; another sample without the rule shows all of it.
+      // The zoom of the view carries over by the same rule. Another sample without the rule keeps the same
+      // seconds: the zoom holds still, at the same position and size.
       if (st.src !== src && view) {
         const old = carry && carry.src === src && done.get(carry.from);
-        if (old) {
-          const clamp = t => Math.max(0, Math.min(f.dur, t)), a = clamp(carry.keep(view.t0, old, f));
-          setView(a, Math.max(a + MIN_VIEW, clamp(carry.keep(view.t1, old, f))), f.dur);
-        } else setView(0, Infinity);
+        const clamp = t => Math.max(0, Math.min(f.dur, t));
+        const keep = old ? (t => carry.keep(t, old, f)) : (t => t);
+        const a = clamp(keep(view.t0));
+        setView(a, Math.max(a + MIN_VIEW, clamp(keep(view.t1))), f.dur);
       }
       carry = null;
       if (!start) {
@@ -191,10 +192,15 @@ const Panel = (() => {
       onChange(s);
       overAll();
     }
+    // One animation loop at most: each play calls tick, so a new call cancels the loop that runs. Before, every
+    // seek started one more loop, and many clicks on the timeline made the page slow.
+    let frame = 0;
     function tick() {
+      cancelAnimationFrame(frame);
+      frame = 0;
       page();
       overAll();
-      if (st.playing) requestAnimationFrame(tick);
+      if (st.playing) frame = requestAnimationFrame(tick);
     }
     // When the playhead leaves a zoomed view, the view goes to the page that has it (not while the bar is dragged).
     function page() {

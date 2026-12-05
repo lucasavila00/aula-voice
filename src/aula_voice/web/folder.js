@@ -38,7 +38,6 @@
     selected.forEach(s => bySrc.get(s).closest('td').classList.add('selected'));
     show();
   }
-  const toggleGroup = srcs => select(srcs, !srcs.every(s => selected.includes(s)));
   document.getElementById('clear').onclick = () => select(selected, false);
 
   // ---- The grid. ----
@@ -48,12 +47,6 @@
     if (st.src === b.dataset.src && st.playing) panel.pause(); else play(b.dataset.src, 0);
   });
   $$('input.sel').forEach(c => c.onchange = () => select([c.closest('td').querySelector('button').dataset.src], c.checked));
-  $$('th.item').forEach(th => th.onclick = () => toggleGroup($$('button[data-src]', th.closest('tr')).map(b => b.dataset.src)));
-  $$('th.variant').forEach(th => th.onclick = () => {
-    const n = +th.dataset.col;
-    toggleGroup($$('tr').map(r => r.children[n] && r.children[n].querySelector('button[data-src]')).filter(Boolean)
-      .map(b => b.dataset.src));
-  });
 
   // ---- Keys (Space and Escape are the panel's). ----
   document.addEventListener('keydown', ev => {

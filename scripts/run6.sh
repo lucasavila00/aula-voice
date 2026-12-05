@@ -1,25 +1,30 @@
 #!/bin/bash
-# Run 6 (issue #81) on an RTX 4090 pod: run 5's recipe (run 1's ConvNeXt head, the same losses and settings,
-# bf16, --pitch-labels kokoro), 100,000 steps, on the set full-012-kokoro-f0-phonevoice-durfix: run 5's set with
-# the durations on their own sound (src/aula_voice/data/durfix.py). The audio, the pitch and the voicing are the
-# bytes of run 5's set; only the durations change. The model's config.json says duration_labels "own-sound".
+# Run 6 on an RTX 4090 pod: the next model of issue #84, with every approved part and nothing else.
+# - Run 5's recipe: pitch labels from Kokoro's F0 curve, voicing from the phonemes (--pitch-labels kokoro).
+# - The set full-012-kokoro-f0-phonevoice-durfix: run 5's set with the durations on their own sound. The
+#   model's config.json says duration_labels "own-sound".
+# - The ConvNeXt head with a seeded harmonic source as input (convnext-src), the phase loss, an aperiodic part
+#   and the source only up to 5 kHz, with GAN ratio 0.7 (APPROVED below): the flags of arm 23
+#   (23-src-aperiodic-limit5k), the owner's pick on issue #101.
+# The approved arguments are fixed here. EXTRA adds arguments on top (for example a fix from issue #101), and
+# changes the model: use it only with the owner's go.
 #
 # Copy the set's tar and its .sha256 to the pod first, then:
 #     bash run6.sh /workspace/full-012-kokoro-f0-phonevoice-durfix.tar
 # Run it again after a stop: it skips what is done, and training resumes from the last checkpoint in out/.
 #
-# Settings (environment): B the work folder (/workspace/run6), REF the aula-voice branch or commit
-# (dur-labels), STEPS (100000), ARGS more arguments for aula_voice.train (none; for example
-# "--head harmonic" on a branch that has the harmonic head of issue #78).
+# Settings (environment): B the work folder (/workspace/run6), REF the aula-voice branch or commit (main),
+# STEPS (100000), EXTRA more arguments for aula_voice.train (none).
 set -euo pipefail
 TAR=${1:?usage: bash run6.sh <path of full-012-kokoro-f0-phonevoice-durfix.tar>}
 B=${B:-/workspace/run6}
-REF=${REF:-dur-labels}
+REF=${REF:-main}
 STEPS=${STEPS:-100000}
-ARGS=${ARGS:-}
+APPROVED="--head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic --harmonic-limit 0.2083"
+EXTRA=${EXTRA:-}
 SET=$B/data/full-012-kokoro-f0-phonevoice-durfix
 mkdir -p "$B"
-echo "START $(date -u +%T)"
+echo "START $(date -u +%T) APPROVED=[$APPROVED] EXTRA=[$EXTRA]"
 
 if [ ! -f "$SET/manifest.json" ]; then
   [ "$(cut -d' ' -f1 "$TAR.sha256")" = "$(sha256sum "$TAR" | cut -d' ' -f1)" ] || { echo "SHA_BAD"; exit 12; }
@@ -44,9 +49,9 @@ GROUP=gpu; [ "$DRIVER" -ge 580 ] || GROUP=gpu-cu12
 
 cd "$B/code"
 set +e
-# shellcheck disable=SC2086  # ARGS is a list of arguments
+# shellcheck disable=SC2086  # APPROVED and EXTRA are lists of arguments
 PYTHONUNBUFFERED=1 .venv/bin/python -m aula_voice.train --data "$SET" --out "$B/out" --pitch-labels kokoro \
-  --steps "$STEPS" --precision bf16 --latest-every 1000 --save-minutes 60 $ARGS >> "$B/train.log" 2>&1
+  --steps "$STEPS" --precision bf16 --latest-every 1000 --save-minutes 60 $APPROVED $EXTRA >> "$B/train.log" 2>&1
 CODE=$?
 echo "RUN6_EXIT=$CODE $(date -u +%T)"
 exit $CODE

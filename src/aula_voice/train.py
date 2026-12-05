@@ -26,7 +26,8 @@ check every `--sample-every` steps. `--head-only-mel` is the fallback of the pla
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
 `--head source-filter` trains tiny-voca's source-filter head in place of the ConvNeXt head, with all else
 the same (run 3, issue #45). `--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
-(issue #78). These two heads have no ONNX export, so the export check is skipped for them.
+(issue #78). `--head convnext-src` gives that source to the ConvNeXt head as input (issue #90). These heads
+have no ONNX export, so the export check is skipped for them.
 """
 
 import argparse
@@ -48,9 +49,11 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import HEADS, SOURCE_PHASES, Config
+from .config import HEADS, SOURCE_PHASES, SRC_FEATURES, Config
+from .export import EXPORTABLE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import Discriminators, FrameMel, SpectralLoss, discriminator_loss, generator_gan_loss, masked_mean
+from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
+                     masked_mean)
 from .model import Student
 
 CHECKPOINT_FORMAT = 1
@@ -63,8 +66,9 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
-        "pitch_labels", "source_phase")
-# `head`, `aperiodic_cap` and `source_phase` are in the model configuration, which a resume also checks; out
+        "pitch_labels", "source_phase", "head_fft",
+        "src_features", "source_aperiodic", "harmonic_limit")
+# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic` and `harmonic_limit` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
@@ -72,6 +76,11 @@ LATEST = "latest.pt"
 # A relative rule: the float32 rounding difference grows with trained weights (an absolute 1e-4 held only
 # on random weights; run 1 at step 100,000 has 8e-4, at 71 dB or more).
 EXPORT_MIN_SNR_DB = 60.0
+# The head convnext-src (issue #90) has its own rule. Its output phase and its input features follow the
+# running phase of the source, so a rounding difference in F0 or in the source's STFT moves its output much
+# more: the same PyTorch model gives 59 to 76 dB between the CPU and CUDA (no TF32) on the same input, and
+# its ONNX graph gives 54 to 75 dB against PyTorch on validation clips of the 12k milestone of arm 14.
+EXPORT_MIN_SNR_DB_SOURCE = 50.0
 
 
 def snr_db(reference, other):
@@ -93,8 +102,11 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False):
+    def __init__(self, config, head_only=False, phase_loss=0.0):
         super().__init__()
+        # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
+        self.phase_loss = phase_loss
+        self.phase = PhaseLoss()
         self.model = Student(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
@@ -153,6 +165,11 @@ class TrainingSystem(nn.Module):
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
         loss = sum(weights[name] * value for name, value in terms.items())
+        if self.phase_loss:
+            # Not in `reconstruction`: the adversarial scale stays as without the phase loss.
+            phase_if, phase_gd = self.phase(wave, batch["wave"], lengths * c.hop)
+            terms.update(phase=(phase_if + phase_gd) / 2, phase_if=phase_if, phase_gd=phase_gd)
+            loss = loss + self.phase_loss * terms["phase"]
         with torch.no_grad():
             predicted_frames = m.predict_durations(hidden, token_mask, speeds).sum(1)
             terms.update(
@@ -240,7 +257,11 @@ def duration_labels(data) -> str:
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
+        if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
+            raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
+                                 head_fft=args.head_fft, src_features=args.src_features,
+                                 source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
@@ -257,7 +278,7 @@ class Trainer:
             log(json.dumps({"warning": "no validation clips: validating on training clips"}))
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
-        self.system = TrainingSystem(c, head_only=args.head_only_mel).to(self.device)
+        self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss).to(self.device)
         self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
@@ -274,6 +295,8 @@ class Trainer:
         self.sampler = BucketSampler(self.train_set.lengths, args.batch_frames, args.max_batch, args.seed)
         self.recipe = {k: v for k, v in vars(args).items() if k not in FREE}
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
+        if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
+            del self.recipe["phase_loss"]
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
         self.step, self.nonfinite = 0, 0
         self.out = Path(args.out)
@@ -470,8 +493,9 @@ class Trainer:
                 for name, probability in (("teacher_forced", 1.0), ("predicted", 0.0)):
                     with self.autocast():
                         _, metrics, _ = system.objective(batch, probability, self.recipe["weights"])
-                    for key in ("mel", "stft"):
-                        totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
+                    for key in ("mel", "stft", "phase"):
+                        if key in metrics:
+                            totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
                 for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "voicing_accuracy",
                             "duration_length_ratio", "duration_length_error"):
                     if key in metrics:
@@ -506,7 +530,7 @@ class Trainer:
 
     def export_check(self):
         """Export to ONNX with `aula_voice.export` and compare with PyTorch on the CPU."""
-        if self.system.head_only or self.config.head != "convnext":
+        if self.system.head_only or self.config.head not in EXPORTABLE:
             return {}
         import onnxruntime as ort
 
@@ -533,7 +557,8 @@ class Trainer:
                 else:
                     worst, lowest = math.inf, -math.inf
         return {"export_durations_equal": same, "export_max_abs_diff": worst, "export_snr_db": lowest,
-                "export_pass": same and lowest >= EXPORT_MIN_SNR_DB,
+                "export_pass": same and lowest >= (EXPORT_MIN_SNR_DB_SOURCE if self.config.head == "convnext-src"
+                                                   else EXPORT_MIN_SNR_DB),
                 "export_seconds": round(time.monotonic() - began, 1)}
 
     # --- the loop ------------------------------------------------------------------------------
@@ -656,7 +681,8 @@ def parser():
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
                    help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
-                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78)")
+                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78); convnext-src: the "
+                        "ConvNeXt head with that source's STFT as input and its phase as the base (issue #90)")
     p.add_argument("--aperiodic-cap", type=float, default=0.0,
                    help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "
                         "level of the source (Config.aperiodic_cap; 0: no limit)")
@@ -667,8 +693,23 @@ def parser():
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs)")
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
-                   help="--head harmonic: the start phases of the source's harmonics: pulse (all 0) or seeded "
+                   help="--head harmonic or convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")
+    p.add_argument("--src-features", default="phase", choices=SRC_FEATURES,
+                   help="--head convnext-src: the source features of the trunk: phase (arm 14: the cosine and sine "
+                        "of the source phase) or stable (of its phase step from frame to frame, issue #99)")
+    p.add_argument("--source-aperiodic", action="store_true",
+                   help="--head convnext-src: add an aperiodic part with a fixed phase table to the head's output "
+                        "(Config.source_aperiodic, issue #101)")
+    p.add_argument("--harmonic-limit", type=float, default=Config.harmonic_limit,
+                   help="The band limit of the source, as a fraction of the sample rate (Config.harmonic_limit; "
+                        "0.47: 11.3 kHz). Above it, the head convnext-src has no source phase (issue #101)")
+    p.add_argument("--head-fft", type=int, default=0,
+                   help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
+                        "0: n_fft, 1,200). The hop stays 300")
+    p.add_argument("--phase-loss", type=float, default=0.0,
+                   help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
+                        "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
     p.add_argument("--head-only-mel", action="store_true",
                    help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
