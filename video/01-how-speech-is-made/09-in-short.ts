@@ -255,8 +255,8 @@ export default defineChapter({
         s.play(m.FadeOut(strip2, arrowIn2, arrowOut2, wave2));
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
-      say`The next video opens the head.`,
-      say`The one after that covers the teacher, the training and the weight files.`,
+      say`The next video opens the body — Expand and the two frame transformers.`,
+      say`Then the head. Then the teacher, the training and the weight files.`,
     ];
   },
 });

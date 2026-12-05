@@ -17,6 +17,7 @@ export const lexicon: Lexicon = {
   HF: { say: "H F" },
   kHz: { say: "kilohertz" },
   Hz: { say: "hertz" },
+  Hann: { say: "han" },
   F0: { say: "F zero" },
   dB: { say: "decibels" },
   aperiodic: { say: "ay periodic" },

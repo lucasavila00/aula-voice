@@ -24,7 +24,7 @@ The listening page (`python -m aula_voice.listen site`) uses the same player pan
 
 ## The video "How Speech Is Made"
 
-`video/` holds three aula projects (aula-method `NN-` order): `01-how-speech-is-made/` (pipeline from tokens to wave), `02-the-head/` (`convnext-src` and ADR-001), and `03-learning-and-shipping/` (teacher, training, metrics, weight files). They use release v0.2.0. Pictures in the pipeline video draw real curves from `curves.json`; `python -m aula_voice.samples` makes the curves and WAVs with the pinned checkpoint. Packages are `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` 0.8.0 in `video/package.json`. From `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula check the-head`, `pnpm aula check learning-and-shipping`, `pnpm aula web .`.
+`video/` holds four aula projects (aula-method `NN-` order): `01-how-speech-is-made/` (pipeline from tokens to wave), `02-the-body/` (Expand and the two frame transformers), `03-the-head/` (`convnext-src` as a concrete machine), and `04-learning-and-shipping/` (teacher, training, metrics, weight files). They use release v0.2.0. Pictures in the pipeline video draw real curves from `curves.json`; `python -m aula_voice.samples` makes the curves and WAVs with the pinned checkpoint. Packages are `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` 0.8.0 in `video/package.json`. From `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula check the-body`, `pnpm aula check the-head`, `pnpm aula check learning-and-shipping`, `pnpm aula web .`.
 
 ## f16 weights (lossy, for a decision)
 

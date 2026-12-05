@@ -81,7 +81,7 @@ export default defineChapter({
     const energyName = label("energy", energyBox, DIM);
 
     return [
-      paragraph`After expand, the model predicts pitch, voicing and energy for each frame from the frame timeline. Pitch is how high the voice is. The curve is drawn on an axis in octaves, and only where the sister voicing prediction marks the frame voiced.`({
+      paragraph`After expand, the model predicts pitch, voicing and energy for each frame from the frame timeline. Pitch is how high the voice is. Inside the model that number is log F0 against two hundred hertz; this picture draws it on an axis in octaves so a doubling is one equal step, and only where the sister voicing prediction marks the frame voiced.`({
         sources: [NOTES, MODEL],
       }),
       say`After expand, the model predicts pitch, voicing and energy for each frame.`,
@@ -90,7 +90,7 @@ export default defineChapter({
         s.play(m.FadeIn(mainStrip, pitchName));
         s.play(m.Create(plain, { runTime: 2 }));
       }),
-      say`Height is in octaves. One octave is a doubling.`,
+      say`Inside the model, pitch is log F0 against two hundred hertz. Height on this picture is in octaves. One octave is a doubling.`,
       show`Three faint horizontal rungs cross the plot at one hundred, two hundred and four hundred hertz, each with its number at the left. They are one equal step apart.``100%`((s) => {
         s.play(m.FadeIn(rung200));
         s.play(m.FadeIn(rung400));
@@ -140,7 +140,7 @@ export default defineChapter({
         s.play(m.FadeIn(voicing, voicingName, energyFloor), m.Create(energy, { runTime: 1.5 }), m.FadeIn(energyName));
       }),
       say`In each edit we overrode only the predicted pitch before the head.`,
-      say`The next video opens the head.`,
+      say`The next video opens the body — everything before the head.`,
     ];
   },
 });

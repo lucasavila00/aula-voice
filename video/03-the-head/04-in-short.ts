@@ -14,7 +14,7 @@ import {
   sinePoints,
 } from "./kit.ts";
 
-const NOTES = "02-the-head/notes.md";
+const NOTES = "03-the-head/notes.md";
 const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 

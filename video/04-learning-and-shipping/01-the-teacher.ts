@@ -108,7 +108,7 @@ export default defineChapter({
     return [
       paragraph`The student learns from a teacher model, Kokoro: from its audio, a duration for each token, and the pitch, voicing and energy of that audio. Tracker names and licenses live in the docs.`({
         sources: [
-          "03-learning-and-shipping/notes.md",
+          "04-learning-and-shipping/notes.md",
           "../docs/model.md",
           "../README.md",
         ],
@@ -137,7 +137,7 @@ export default defineChapter({
       }),
 
       paragraph`Kokoro's duration windows are one token late: the window of a token holds the sound of the next token. Training later fixes that; the next chapter covers the own-sound labels.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,
       show`The brace, the arrow, the wave row and the two row names leave. The token strip stays and zooms in on the tokens of got and its two spaces; the other boxes slide off the edges, and the five boxes fill the width. Each box gets its IPA symbol: a dot, ɡ, ɒ, t and a dot. The two dots are drawn larger so they read at 480p. Texts on screen: 5.``40%`((s) => {
@@ -160,7 +160,7 @@ export default defineChapter({
       }),
 
       paragraph`Pitch labels come from Kokoro's own F0 curve on that audio. The curve feeds the student with the audio and the durations.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Pitch labels come from Kokoro's own F0 curve on that audio.`,
       show`The five boxes and their symbols leave. Out of the Kokoro box, Kokoro's wave grows as a green outline, named audio. Under it a pitch plot opens. Texts on screen: 4.``40%`((s) => {
@@ -179,7 +179,7 @@ export default defineChapter({
       }),
 
       paragraph`Here is Kokoro's pitch for the sentence, and the student's own pitch on the same words.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/samples.py"],
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/samples.py"],
       }),
       say`Here is Kokoro's pitch for the sentence.`,
       show`The line and the arrow, the student box, and the Kokoro box leave. Kokoro's wave and its name leave with them. The amber pitch plot moves up and becomes the top of two pitch rows. Texts on screen: 4.``40%`((s) => {

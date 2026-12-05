@@ -9,8 +9,9 @@ The sources of the video "The Head". Each paragraph names the files below in `so
 | Sample rate | **24,000** Hz | `Config.sample_rate` |
 | Hop | **300** samples = **12.5** ms | `Config.hop` |
 | Frames per second | **80** | sample_rate / hop |
-| Inverse-STFT window | **1,200** samples = **50** ms | `Config.istft_fft` (= `n_fft`) |
-| Frequency bins | **601** (= 1,200/2 + 1) | `ConvNeXtSourceHead.bins` |
+| Inverse-STFT window | **1,200** samples = **50** ms (Hann) | `Config.istft_fft` (= `n_fft`); `hann` |
+| Frequency bins | **601** (= 1,200/2 + 1), **20 Hz** apart (0–12 kHz) | `sample_rate / n_fft` |
+| Hop / overlap | **300** samples; overlap **900** (75%) | hop; overlap-add in `istft_crop` |
 | Body channels | **192** | `Config.channels` |
 | Condition channels | **3** (pitch, voicing, energy) | `hard_prosody` / `decode` |
 | Head channels | **256** | `Config.head_channels` |
@@ -26,7 +27,7 @@ Frame t of the output covers samples `[t·300, (t+1)·300)` of the wave (`model.
 
 **"Body" in this video** means two related things, introduced in order:
 
-1. **The body of the model** — everything before the head: token embeddings, text encoder, duration predictor, expand, frame transformer A (prosody), frame transformer B (`acoustic_stack`). Not the head.
+1. **The body of the model** — everything before the head: token embeddings, text encoder, duration predictor, expand, frame transformer A (prosody), frame transformer B (`acoustic_stack`). Not the head. Video 2 ("The Body") teaches this path end to end.
 2. **The body input to the head** — the per-frame vector `hidden` `[T, 192]` that B writes. It is **not** the raw token embedding. Tokens were expanded to a frame timeline; A predicted the curves; B mixes the expanded timeline with `prosody_projection(condition)` and outputs 192 numbers per frame (`Student.decode`).
 
 Per utterance of T frames into `head(...)`:

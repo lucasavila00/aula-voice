@@ -14,7 +14,7 @@ import {
   sinePoints,
 } from "./kit.ts";
 
-const NOTES = "02-the-head/notes.md";
+const NOTES = "03-the-head/notes.md";
 const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
@@ -47,7 +47,7 @@ export default defineChapter({
         pitchChip = m.VGroup(pitchChip, a);
       }),
 
-      paragraph`The source is a sum of sines at F0, 2 F0, 3 F0, and so on, up to about five kilohertz. At two hundred hertz that is about twenty-five harmonics; at fifty hertz, about one hundred. Each harmonic starts at a fixed hashed phase, so the same pitch curve always makes the same source wave.`({
+      paragraph`The source is a sum of sines at F0, 2 F0, 3 F0, and so on, up to about five kilohertz. The five kilohertz cut is the highest harmonic the source is allowed to carry; above it the trunk must invent the sound. The count of harmonics is about five thousand divided by F0: about twenty-five at two hundred hertz, about one hundred at fifty hertz. Each harmonic starts at a fixed hashed phase, so the same pitch curve always makes the same source wave.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`The source is a sum of sines at F0, two F0, three F0, up to about five kilohertz.`,
@@ -61,23 +61,24 @@ export default defineChapter({
           }),
         );
         const cut = m.Line([2.4, -1.0], [2.4, 1.4]).setStroke(PITCH, { width: 3, opacity: 1 });
-        const cutLabel = label("≈5 kHz", PITCH, 18).moveTo([2.4, 1.7]);
+        const cutLabel = label("≈5 kHz cut", PITCH, 18).moveTo([2.4, 1.7]);
         const count = label("~25 harmonics at 200 Hz", DIM, 18).moveTo([1.0, -1.3]);
         source = m.VGroup(...waves, cut, cutLabel, count);
         s.play(m.LaggedStart(...waves.map((w) => m.Create(w)), { lagRatio: 0.2, runTime: 2.2 }), m.FadeIn(cut, cutLabel, count));
       }),
-      say`At two hundred hertz that is about twenty-five harmonics. Each starts at a fixed hashed phase.`,
-      show`A dim note under the stack: seeded start phases · same F0 → same source.``30%`((s) => {
+      say`The five kilohertz cut is the highest harmonic the source may carry. Above it the trunk invents the sound.`,
+      say`The harmonic count is about five thousand divided by F0 — about twenty-five at two hundred hertz.`,
+      show`A dim note under the stack: seeded phases · same F0 → same source.``30%`((s) => {
         const tip = label("seeded phases · same F0 → same source", DIM, 18).moveTo([1.0, -1.85]);
         s.play(m.FadeIn(tip));
         source = m.VGroup(source, tip);
       }),
 
-      paragraph`A short-time Fourier transform reads that source with a window of one thousand two hundred samples — fifty milliseconds — centred on the frame. The result is six hundred and one complex bins. Bins above about five kilohertz have no source. For each bin the head keeps three numbers: the log magnitude, and the cosine and sine of the phase: one thousand eight hundred and three features in all.`({
+      paragraph`The STFT of that source uses the same window as the inverse: one thousand two hundred samples, so again six hundred and one bins at twenty hertz. For each bin the head keeps three numbers — log magnitude and the cosine and sine of the phase — one thousand eight hundred and three features for the trunk. Bins above the five kilohertz cut have no source.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`A short-time Fourier transform — the STFT from chapter one — reads that source with a window of one thousand two hundred samples.`,
-      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins appears above it.``75%`((s) => {
+      say`The STFT of that source uses the same one-thousand-two-hundred-sample window, so again six hundred and one bins at twenty hertz.`,
+      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins · 20 Hz appears above it.``75%`((s) => {
         s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(
           ...[0.95, 0.75, 0.55, 0.4, 0.28, 0.18].map((h, i) =>
@@ -91,23 +92,18 @@ export default defineChapter({
         const phase = m
           .Arc({ radius: 0.55, startAngle: -0.5, angle: 1.4, arcCenter: [6.3, -0.2] })
           .setStroke(PHASE, { width: 3, opacity: 0.9 });
-        const name = label("STFT · 601 bins", INK, 20).moveTo([5.0, 1.0]);
-        const win = label("window 1,200 samples", DIM, 16).moveTo([5.0, 0.55]);
+        const name = label("STFT · 601 bins · 20 Hz", INK, 18).moveTo([5.0, 1.0]);
+        const win = label("same window 1,200", DIM, 16).moveTo([5.0, 0.55]);
         stft = m.VGroup(bars, phase, name, win);
         s.play(m.FadeIn(bars, { lagRatio: 0.08 }), m.Create(phase), m.FadeIn(name, win));
       }),
-      say`For each bin: log magnitude, cosine of phase, sine of phase — one thousand eight hundred and three features.`,
+      say`For each bin: log magnitude, cosine of phase, sine of phase — one thousand eight hundred and three features for the trunk.`,
       show`Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
         const box = greyBox(5.0, -1.7, 3.6, 0.9, 0.4);
         const t = label("3 × 601 = 1,803 → trunk", ENERGY, 18).moveTo([5.0, -1.7]);
         const feat = m.VGroup(box, t);
         s.play(m.FadeIn(feat));
         stft = m.VGroup(stft, feat);
-      }),
-      say`Those features feed the trunk — the ConvNeXt stack inside the head that edits the spectrum. Above the five kilohertz cut there is still no source — the trunk will fill that band itself.`,
-      show`A dim note at the bottom: no source above ≈5 kHz.``25%`((s) => {
-        const note = label("no source above ≈5 kHz", FAINT, 18).moveTo([0, -2.6]);
-        s.play(m.FadeIn(note));
       }),
     ];
   },

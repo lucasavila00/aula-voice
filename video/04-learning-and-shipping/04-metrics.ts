@@ -29,7 +29,7 @@ export default defineChapter({
 
     return [
       paragraph`One measure, CPP, tracks a remaining "twang" risk: the student sits a little above Kokoro, so a small twang remains open. Full mel/STFT milestone tables live in the arch CSV.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
       }),
       say`One measure tracks a remaining risk: twang.`,
       show`A red-framed box named CPP tracks twang fades in, with a short line that the student sits a little above Kokoro, so a small twang is still open.``50%`((s) => {
@@ -41,7 +41,7 @@ export default defineChapter({
       }),
 
       paragraph`The quality bar is simple: clearly better than a tiny vocoder baseline, a bit below the teacher, and the ear decides. Metallic-GAN risk detail and stress-test numbers live in the docs.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`The quality bar is simple.`,
       show`The CPP box leaves. A grey quality box fades in: better than a tiny vocoder baseline, a bit below the teacher.``50%`((s) => {

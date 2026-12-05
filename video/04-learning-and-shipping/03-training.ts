@@ -21,13 +21,13 @@ export default defineChapter({
     const rows = [
       row("data", "~25 h of Kokoro audio", y0),
       row("labels", "Kokoro's own pitch curve", y0 - gap),
-      row("head", "the source head from video 2", y0 - 2 * gap),
+      row("head", "the source head from video 3", y0 - 2 * gap),
       row("GAN", "starts mid-training", y0 - 3 * gap),
     ];
 
     return [
-      paragraph`Training is a short recipe: about twenty-five hours of Kokoro teacher audio, Kokoro's own pitch labels, the source head from video two, and a GAN that starts mid-training. Loss weights, optimizer schedule, batch sizes and seeds live in the arch doc.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
+      paragraph`Training is a short recipe: about twenty-five hours of Kokoro teacher audio, Kokoro's own pitch labels, the source head from video three, and a GAN — a second network that scores how real the wave looks — that starts mid-training. Loss weights, optimizer schedule, batch sizes and seeds live in the arch doc.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Training is one short recipe.`,
       say`The data is about twenty-five hours of Kokoro audio.`,
@@ -38,11 +38,11 @@ export default defineChapter({
       show`A second row: labels, then Kokoro's own pitch curve.``40%`((s) => {
         s.play(m.FadeIn(rows[1]!.label, rows[1]!.value, rows[1]!.rule));
       }),
-      say`The head is the source head from the last video.`,
-      show`A third row: head, then the source head from video 2.``40%`((s) => {
+      say`The head is the source head from video three.`,
+      show`A third row: head, then the source head from video 3.``40%`((s) => {
         s.play(m.FadeIn(rows[2]!.label, rows[2]!.value, rows[2]!.rule));
       }),
-      say`A GAN starts mid-training to sharpen the wave.`,
+      say`A GAN — a second network that scores how real the wave looks — starts mid-training to sharpen the wave.`,
       show`A fourth row: GAN, then starts mid-training.``40%`((s) => {
         s.play(m.FadeIn(rows[3]!.label, rows[3]!.value, rows[3]!.rule));
       }),

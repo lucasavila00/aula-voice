@@ -15,7 +15,7 @@ import {
   sinePoints,
 } from "./kit.ts";
 
-const NOTES = "02-the-head/notes.md";
+const NOTES = "03-the-head/notes.md";
 const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
@@ -60,24 +60,25 @@ export default defineChapter({
         trunkBox = m.VGroup(trunkBox, a1, a2);
       }),
 
-      paragraph`Eight ConvNeXt blocks run at two hundred fifty-six channels. The output layer writes three numbers for each of the six hundred and one bins: a log magnitude, a phase correction, and an aperiodic log magnitude — one thousand eight hundred and three numbers again.`({
+      paragraph`Eight ConvNeXt blocks run at two hundred fifty-six channels. The output layer writes three numbers for each of the six hundred and one bins: a log magnitude — how loud that twenty-hertz band is — a phase correction — how to nudge the source's phase so the harmonic stays locked — and an aperiodic log magnitude for breath and noise between the lines.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Eight ConvNeXt blocks run at two hundred fifty-six channels.`,
-      say`The output layer writes three numbers for each of the six hundred and one bins: log magnitude, phase correction, aperiodic log magnitude.`,
+      say`For each bin the trunk writes three numbers.`,
       show`Under the trunk, three small chips appear in a row: magnitude, phase Δ, aperiodic — each × 601.``50%`((s) => {
         outChips = m.VGroup(
-          stage("magnitude", "× 601", -1.5, -2.0, ENERGY),
-          stage("phase Δ", "× 601", 1.2, -2.0, PHASE),
-          stage("aperiodic", "× 601", 3.9, -2.0, PHASE),
+          stage("magnitude", "how loud · × 601", -1.5, -2.0, ENERGY),
+          stage("phase Δ", "nudge · × 601", 1.2, -2.0, PHASE),
+          stage("aperiodic", "breath · × 601", 3.9, -2.0, PHASE),
         );
         s.play(m.FadeIn(outChips));
       }),
+      say`Magnitude is how loud that twenty-hertz band is. Phase correction nudges the source's phase so the harmonic stays locked. Without phase, the bins would not line up as a wave.`,
 
-      paragraph`The harmonic spectrum is the predicted magnitude, times a small phase correction, times the source's own phase — written as a unit complex number, a phasor — so each harmonic still follows F0. The aperiodic spectrum is the non-harmonic part: breath and noise between the lines, with its own magnitude and a fixed phase table, not random noise. The two spectra add. An inverse STFT with window one thousand two hundred and hop three hundred turns that into three hundred new samples for the frame.`({
+      paragraph`The harmonic spectrum is the predicted magnitude, times the phase correction, times the source's own phase — so each harmonic still follows F0. The aperiodic spectrum is the non-harmonic part, with a fixed phase table, not random noise. The two spectra add. The inverse STFT — same Hann window, hop three hundred, overlap-add — turns that into three hundred new samples for the frame.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The harmonic spectrum multiplies the predicted magnitude and phase correction by the source's phase, so each harmonic still follows F0.`,
+      say`The harmonic spectrum multiplies magnitude and phase correction by the source's phase, so each harmonic still follows F0.`,
       show`The input chips and the three output chips leave. A schematic spectrum grows under the trunk: blue magnitude, violet ticks, amber source phase arrow.``75%`((s) => {
         s.play(m.FadeOut(doors, outChips));
         const base = m.Line([-2.0, -1.6], [3.2, -1.6]).setStroke(FAINT, { width: 2, opacity: 1 });
@@ -100,7 +101,7 @@ export default defineChapter({
         spectrum = m.VGroup(base, mag, ticks, phasor, ring, name);
         s.play(m.Create(base), m.Create(mag), m.FadeIn(ticks, ring, name), m.GrowArrow(phasor));
       }),
-      say`The aperiodic part is the non-harmonic sound — breath and noise between the lines — with a fixed phase table and no random seed.`,
+      say`The aperiodic part is breath and noise between the lines, with a fixed phase table and no random seed.`,
       show`A violet hatch fades under the magnitude envelope, labelled aperiodic · fixed table.``40%`((s) => {
         const hatch = m.VGroup(
           ...Array.from({ length: 8 }, (_, i) =>
@@ -113,11 +114,11 @@ export default defineChapter({
         s.play(m.FadeIn(hatch, name));
         spectrum = m.VGroup(spectrum, hatch, name);
       }),
-      say`An inverse STFT turns that spectrum into three hundred new samples for the frame.`,
+      say`The inverse STFT — Hann window, hop three hundred, overlap-add — turns that spectrum into three hundred new samples.`,
       show`The spectrum and trunk compress into a green wave on the right: 300 samples. A note under it: hop 300 · overlap-add.``100%`((s) => {
         const w = m.Polyline(...sinePoints(-1.5, 6.0, -2.3, 0.5, 5)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const wName = label("300 samples", WAVE, 22).moveTo([2.2, -3.0]);
-        const tip = label("iSTFT hop 300 · overlap-add", DIM, 16).moveTo([2.2, -3.45]);
+        const tip = label("Hann · hop 300 · overlap-add", DIM, 16).moveTo([2.2, -3.45]);
         s.play(
           m.FadeOut(spectrum, trunkBox, { targetPosition: [4, -2.3], scale: 0.2 }),
           m.Create(w, { runTime: 1.8 }),

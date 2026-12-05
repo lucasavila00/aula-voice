@@ -55,17 +55,17 @@ export default defineChapter({
     const shiftArrow = m.Arrow([0, -0.35], [0, -0.95], { color: DIM, strokeWidth: 5, buff: 0.05 });
 
     return [
-      paragraph`Pitch labels come from Kokoro's own F0 curve. Voicing comes from the phonemes. The vowel rule is off. Tracker names and flag inventories live in the docs.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
+      paragraph`Pitch labels come from Kokoro's own F0 curve. Voicing comes from the phonemes. The vowel rule — an optional clamp that forced every vowel frame voiced — is off in this model. Tracker names and flag inventories live in the docs.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Pitch labels come from Kokoro's own F0 curve.`,
       show`Kokoro's amber pitch curve draws on a short plot. A dim note under it: pitch from the teacher, voicing from the phonemes.``50%`((s) => {
         s.play(m.FadeIn(basePitch, pitchTitle), m.Create(amber), m.FadeIn(note));
       }),
-      say`Voicing comes from the phonemes. The vowel rule stays off.`,
+      say`Voicing comes from the phonemes. The vowel rule — which would force every vowel voiced — stays off.`,
 
       paragraph`Kokoro's duration windows are one token late. Training uses own-sound labels so each token's window holds that token's sound. Aligners and millisecond medians live in the docs.`({
-        sources: ["03-learning-and-shipping/notes.md", "../docs/model.md"],
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
       say`Kokoro's duration windows are one token late.`,
       show`The pitch plot leaves. A chip named own-sound durations fades in. Below it, a late token strip appears.``50%`((s) => {
