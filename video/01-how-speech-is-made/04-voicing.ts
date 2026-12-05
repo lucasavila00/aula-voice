@@ -105,8 +105,15 @@ export default defineChapter({
         );
       }),
 
-      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
-        sources: ["../src/aula_voice/model.py", "../docs/model.md", "01-how-speech-is-made/curves.json", "01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py"],
+      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. On this release the head's harmonic source follows pitch alone; voicing still enters the trunk, but the measured mel distance of these probes is about 0.10 — much smaller than the pitch or energy probes.`({
+        sources: [
+          "../src/aula_voice/model.py",
+          "../docs/model.md",
+          "01-how-speech-is-made/curves.json",
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/samples.py",
+          "../docs/arch/run-6-arm-23.md",
+        ],
       }),
       say`We override that yes or no before the head. Set every frame to voiced.`,
       show`The vowel boxes and the plain teal bar leave. A new teal bar fills the whole row from left to right, under the grey reference curve.``50%`((s) => {
@@ -119,6 +126,7 @@ export default defineChapter({
       }),
       say`Here is the sample with every frame voiced.`,
       embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`("samples/main-voicing-all.wav"),
+      say`Its mel distance from the plain sample is about one tenth.`,
       say`Now set every frame to unvoiced.`,
       show`The full teal bar fades out of the voicing row.``50%`((s) => {
         s.play(m.FadeOut(allBar));
@@ -129,6 +137,8 @@ export default defineChapter({
       }),
       say`Here is the sample with every frame unvoiced.`,
       embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
+      say`Its mel distance is also about one tenth.`,
+      say`On this head the source follows pitch alone, so the voicing override barely moves the wave.`,
     ];
   },
 });

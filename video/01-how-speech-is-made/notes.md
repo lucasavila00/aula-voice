@@ -28,7 +28,8 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 - `curves.json` holds the pitch in Hz (`null` where unvoiced), voicing, energy, wave peak per frame, and tokens with start/length. The first frame of a sample is 4 frames before the first token (0.05 s).
 - Edits in `samples.py` keep the plan's hidden / prosody path and **override** one input of the head (or the durations) in `speak()` before `decode`: pitch, voicing or energy. They are probes that show the head consumes that curve as an input. Flat pitch = mean predicted pitch on voiced frames. Octave = add ±12 semitones in log space. End bend = linear change on the last 32 voiced frames.
 - **Measured mel distances** (mean abs log-mel vs the plain sample of the same sentence), on this checkpoint and these sentences: pitch flat **0.46**, octave up **0.40**, octave down **0.35**, voicing all **0.10**, voicing none **0.10**, energy flat **0.30**; end fall **0.19**, end rise **0.24** (rounded to two decimals in narration).
-- The video plays samples with `embed`. The WAV files are in `01-how-speech-is-made/samples/` with SHA-256 in `manifest.json` (`tests/test_video_samples.py`).
+- **Voicing on `convnext-src`:** the override is applied correctly in `speak()` (ones / zeros before `decode`). The harmonic **source** reads only `condition[..., 0]` (pitch); it ignores voicing. Voicing still reaches `prosody_projection` and the head trunk. The wave changes, but weakly (mel ≈ 0.10; SNR vs plain ≈ 15–17 dB). Pitch and energy overrides move the wave much more. The older `HarmonicHead` gated the aperiodic part with voicing (`voiced_limit`); this release's head does not. The chapter reports that small mel distance; it does not claim a whisper or a clear audible change.
+- The video plays samples with `embed`. The WAV files are in `01-how-speech-is-made/samples/` with SHA-256 in `manifest.json` (`tests/test_video_samples.py`). Override samples must stay clear of the plain sample by a minimum mel distance (`tests/test_video_samples.py`).
 - The project builds with published `@beff/aula` **0.8.0** (`video/package.json`).
 
 ## Facts measured on the regenerated samples (v0.2.0)
@@ -41,5 +42,5 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 
 - ADR-001 chooses run 6 / v0.2.0 with head `convnext-src`. **This video set follows that release** (not run 1 / v0.1.3).
 - The issue and older README said "about 8.5M parameters". The release Student has **8,982,287** (about 9.0 million).
-- The issue says voicing "all frames unvoiced (a whisper)". The video does not describe the sound; it reports mel distance only.
+- The issue says voicing "all frames unvoiced (a whisper)". That is false for this head: the samples are not whispers. The video reports the measured mel distance (~0.10) and that the source follows pitch alone.
 - Do not quote the README status line "Nothing is trained yet" or "Kokoro or tiny-voca today".

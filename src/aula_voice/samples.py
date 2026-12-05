@@ -256,6 +256,8 @@ def student_samples(model, batch):
     add("pitch-flat", "One pitch on all voiced frames: the mean of the predicted pitch.", pitch=flat_pitch(base))
     add("pitch-octave-up", "The pitch is one octave higher on all voiced frames.", pitch=shifted_pitch(base, OCTAVE))
     add("pitch-octave-down", "The pitch is one octave lower on all voiced frames.", pitch=shifted_pitch(base, -OCTAVE))
+    # On convnext-src the source ignores voiced (pitch only); the override still reaches
+    # prosody_projection and the trunk, so the wave moves a little (mel ≈ 0.10 on v0.2.0).
     add("voicing-all", "All frames are voiced, also the consonants and the pauses.", voiced=np.ones_like(base.voiced))
     add("voicing-none", "No frame is voiced.", voiced=np.zeros_like(base.voiced))
     add("energy-flat", "One energy on all voiced frames: the median of their predicted energy.",
