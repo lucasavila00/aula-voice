@@ -2,6 +2,7 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import {
   arrow,
+  DIM,
   FAINT,
   FAULT,
   greyBox,
@@ -32,11 +33,11 @@ export default defineChapter({
     const SPEC: Box = { left: -5.8, right: -2.6, bottom: -0.4, top: 1.6 };
 
     return [
-      paragraph`The old head invented phase per frequency, so the high harmonics smeared and blocked the release.`({
+      paragraph`The plain head of runs one to five invented phase per frequency, so high harmonics smeared and blocked the release.`({
         sources: [NOTES, ADR],
       }),
       say`Here is this video in short.`,
-      show`On the left, a small grey head of eight blocks appears with a frequency strip beside it: amber lines solid below a red break, dashed above. The name plain head sits under it.``75%`((s) => {
+      show`On the left, a small grey head appears with a frequency strip beside it: amber lines solid below a red break, dashed above. The name plain head sits under it.``75%`((s) => {
         const head = greyBox(-5.9, 0.6, 1.3, 1.6, 0.4);
         const headName = label("plain", INK, 18).moveTo([-5.9, 0.6]);
         const lines = harmonicLines(SPEC, 5, 0.4, PITCH, FAULT);
@@ -44,12 +45,12 @@ export default defineChapter({
         plain = m.VGroup(head, headName, lines, title);
         s.play(m.FadeIn(head, headName), m.Create(lines), m.FadeIn(title));
       }),
-      say`The old head broke the high harmonics. That blocked the release.`,
+      say`The plain head broke the high harmonics. The losses never saw the phase drift.`,
 
-      paragraph`The new head starts from a harmonic source at the predicted pitch, cut at five kilohertz; the trunk corrects phase and adds an aperiodic part, then an inverse STFT lays the wave.`({
+      paragraph`The chosen head feeds a seeded harmonic source at the predicted pitch, cut at about five kilohertz, through a ConvNeXt trunk that corrects phase and adds an aperiodic part, then an inverse STFT.`({
         sources: [NOTES, ARCH],
       }),
-      say`The new head starts from a source at the predicted pitch.`,
+      say`The chosen head starts from a seeded source at the predicted pitch.`,
       show`In the centre, three amber sine stubs stack, with a cut mark at five kilohertz, feeding a small grey trunk box. A violet aperiodic hatch sits under the trunk.``25%`((s) => {
         const waves = m.VGroup(
           ...[1, 2, 3].map((c, i) =>
@@ -74,12 +75,12 @@ export default defineChapter({
         source = m.VGroup(waves, cut, into, trunk, trunkName, hatch, title);
         s.play(m.Create(waves), m.FadeIn(cut, into, trunk, trunkName, hatch, title));
       }),
-      say`Above five kilohertz, and in the aperiodic part, the head makes its own sound.`,
+      say`The trunk learns a smooth phase correction. Above five kilohertz, and in the aperiodic part, it makes its own sound.`,
 
-      paragraph`Arm twenty-three at fifty thousand steps is the release; the owner's ear chose it.`({
+      paragraph`Arm twenty-three at fifty thousand steps is release v0.2.0. The owner's ear chose it over the alternatives.`({
         sources: [NOTES, ADR],
       }),
-      say`Arm twenty-three at fifty thousand steps is the release.`,
+      say`Arm twenty-three at fifty thousand steps is the release. The ear chose it.`,
       show`On the right, a short amber spine labelled arm 23 grows, with a green v0.2.0 badge under it, and a green wave drawing out to the right.``25%`((s) => {
         const spine = m.Line([3.6, -0.3], [3.6, 1.5]).setStroke(PITCH, { width: 4, opacity: 1 });
         const name = label("arm 23", PITCH, 20).moveTo([3.6, 1.8]);
@@ -94,20 +95,14 @@ export default defineChapter({
         chosen = m.VGroup(spine, name, badge, badgeText, w, title);
         s.play(m.Create(spine), m.FadeIn(name, badge, badgeText), m.Create(w), m.FadeIn(title));
       }),
-      say`The owner's ear chose it.`,
 
       paragraph`The recap ends on the plain head, the source into the trunk, and the chosen arm, side by side.`({
         sources: ["recap"],
       }),
       say`That is the head: why the plain one failed, how the source and trunk work, and which arm shipped.`,
-      show`The three groups stay side by side at a readable size: plain head on the left, source into trunk in the centre, arm twenty-three and the wave on the right. No new object appears. A faint underline passes under all three.``40%`((s) => {
+      show`The three groups stay side by side at a readable size. A faint underline passes under all three.``40%`((s) => {
         const underline = m.Line([-6.2, -1.4], [6.4, -1.4]).setStroke(FAINT, { width: 2, opacity: 1 });
-        s.play(
-          m.Create(underline),
-          plain.animate.setOpacity(1),
-          source.animate.setOpacity(1),
-          chosen.animate.setOpacity(1),
-        );
+        s.play(m.Create(underline));
       }),
     ];
   },

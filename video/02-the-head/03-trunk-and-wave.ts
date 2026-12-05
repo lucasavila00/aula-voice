@@ -24,7 +24,7 @@ const MODEL = "../docs/model.md";
 export default defineChapter({
   heading: "Trunk and wave",
   metaphor:
-    "pitch, voicing and energy meet a source at F0 in a grey trunk; the trunk paints a spectrum with an aperiodic hatch, and an inverse STFT lays the green wave.",
+    "pitch, voicing and energy meet a source at F0 in a ConvNeXt trunk; the trunk paints a spectrum with an aperiodic hatch, and an inverse STFT lays the green wave.",
   rows: () => {
     let bodyIn: m.Mobject;
     let sourceIn: m.Mobject;
@@ -33,7 +33,7 @@ export default defineChapter({
     let wave: m.Mobject;
 
     return [
-      paragraph`The trunk takes pitch, voicing, energy and the source, paints a spectrum with an aperiodic part, and an inverse STFT lays the wave. Above about five kilohertz, and in that aperiodic part, the head makes its own sound.`({
+      paragraph`The trunk is a ConvNeXt stack. It takes pitch, voicing, energy and the source, learns a smooth phase correction on top of that source, adds an aperiodic part, and an inverse STFT lays the wave.`({
         sources: [NOTES, ARCH, ADR, MODEL],
       }),
       say`The trunk has two doors.`,
@@ -71,20 +71,20 @@ export default defineChapter({
         sourceIn = m.VGroup(box, name, rails, into);
         s.play(m.FadeIn(box, name), m.FadeIn(rails), m.GrowArrow(into));
       }),
-      say`Both feed a trunk in the middle.`,
-      show`A wide grey trunk box grows at the centre, labelled trunk. Two arrows run into it from body above and source below.``40%`((s) => {
+      say`Both feed a ConvNeXt trunk in the middle — the same kind of stack as the old plain head, but now it starts from the source instead of inventing phase.`,
+      show`A wide grey trunk box grows at the centre, labelled ConvNeXt trunk. Two arrows run into it from body above and source below.``40%`((s) => {
         const box = greyBox(1.0, 0.35, 3.6, 2.4, 0.4);
-        const name = label("trunk", INK, 24).moveTo([1.0, 0.35]);
+        const name = label("ConvNeXt trunk", INK, 22).moveTo([1.0, 0.35]);
         const a1 = arrow([-2.7, 1.3], [-0.85, 0.9], DIM, 2);
         const a2 = arrow([-2.7, -0.6], [-0.85, -0.2], DIM, 2);
         trunk = m.VGroup(box, name, a1, a2);
         s.play(m.FadeIn(box, name), m.GrowArrow(a1), m.GrowArrow(a2));
       }),
 
-      paragraph`The trunk learns a smooth phase correction on top of the source. An aperiodic part fills the sound between the harmonics; above about five kilohertz the head also makes its own sound. An inverse STFT turns that spectrum into the wave.`({
+      paragraph`For each frequency the trunk makes a magnitude and a small phase correction. The output phase is that correction times the source phasor, so each harmonic still follows F0. An aperiodic part fills the sound between the harmonics; above about five kilohertz the head also makes its own sound.`({
         sources: [NOTES, ARCH, ADR, MODEL],
       }),
-      say`The trunk learns a smooth phase correction on top of the source.`,
+      say`For each frequency the trunk makes a magnitude and a small phase correction.`,
       show`Below the trunk, a schematic spectrum appears: a blue magnitude envelope over a row of violet phase ticks. An amber source phasor arrow sits on the right.``75%`((s) => {
         const base = m.Line([-1.5, -2.0], [3.5, -2.0]).setStroke(FAINT, { width: 2, opacity: 1 });
         const magPoints: m.Point[] = [];
@@ -108,6 +108,7 @@ export default defineChapter({
         spectrum = m.VGroup(base, mag, ticks, phasor, ring, name);
         s.play(m.Create(base), m.Create(mag), m.FadeIn(ticks), m.FadeIn(ring, name), m.GrowArrow(phasor));
       }),
+      say`The output phase is that correction times the source, so each harmonic still follows the pitch.`,
       say`An aperiodic part fills the sound between the harmonics. Above about five kilohertz, the head makes its own sound too.`,
       show`A faint violet hatch pattern fades in under the magnitude envelope, labelled aperiodic. A dim note marks the high band: own sound.``50%`((s) => {
         const hatch = m.VGroup(

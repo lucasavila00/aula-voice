@@ -45,7 +45,7 @@ export default defineChapter({
         .moveTo([(x0 + x1) / 2, (HEAD.top + HEAD.bottom) / 2]);
 
     return [
-      paragraph`The old head had to invent phase for each frequency on its own. Harmonics smeared, and that blocked the release.`({
+      paragraph`Runs one to five used a plain head that invented magnitude and phase for every frequency on its own. High harmonics smeared. That blocked the release.`({
         sources: [NOTES, ADR],
       }),
       say`This video opens the head that video one left as a grey box.`,
@@ -54,7 +54,7 @@ export default defineChapter({
         headLabel = label("head", INK, 26).moveTo([(HEAD.left + HEAD.right) / 2, (HEAD.top + HEAD.bottom) / 2]);
         s.play(m.FadeIn(headParts), m.FadeIn(headLabel));
       }),
-      say`The old head painted magnitude and phase for every frequency, then turned that into a wave.`,
+      say`Runs one to five used a plain head. For every frequency it painted a magnitude and a phase, then turned that into a wave.`,
       show`A grey arrow grows from the head to the right. A faint frequency strip appears: a vertical axis labelled frequency, from low at the bottom to high at the top.``50%`((s) => {
         outArrow = arrow([HEAD.right + 0.05, 0.2], [SPEC.left - 0.15, 0.2]);
         const axisLine = m.Line([SPEC.left, SPEC.bottom], [SPEC.left, SPEC.top]).setStroke(DIM, { width: 3, opacity: 1 });
@@ -78,7 +78,7 @@ export default defineChapter({
         kokoroLines = m.VGroup(...lines);
         s.play(m.Create(kokoroLines, { runTime: 1.5 }));
       }),
-      say`With the old head, those lines broke in the high part of the strip.`,
+      say`With the plain head, those lines broke in the high part of the strip. More training steps did not fix it.`,
       show`The amber lines transform: each stays solid on the left of a break mark near the middle of the strip, then turns into a red dashed segment on the right. A thin red tick marks the break.``100%`((s) => {
         studentLines = harmonicLines(SPEC, 8, 0.42, PITCH, FAULT);
         breakMark = m
@@ -93,7 +93,7 @@ export default defineChapter({
         breakMark = m.VGroup(breakMark, breakLabel);
       }),
 
-      paragraph`Each harmonic must advance its phase by a fixed step from frame to frame. A small pitch error becomes a smear, and the training losses never see that phase.`({
+      paragraph`Each harmonic must advance its phase by a fixed step from frame to frame. A small pitch error becomes a smear on the line. The training losses never see that phase — they look at magnitudes and short waveforms.`({
         sources: [NOTES, ADR, MODEL],
       }),
       say`Each harmonic must advance its phase by a fixed step from frame to frame.`,
@@ -118,8 +118,8 @@ export default defineChapter({
         phaseDots = m.VGroup(ring, ...dots, stepArrow);
         s.play(m.FadeIn(phaseDots));
       }),
-      say`A small pitch error becomes a smear on the line. The losses never see that phase.`,
-      show`A red arc overshoots the next violet dot, and a red smear blot spreads over the right side of the head's output: the phase fault becomes a smear on the line.``40%`((s) => {
+      say`A small pitch error becomes a smear on the line.`,
+      show`A red arc overshoots the next violet dot, and a red smear blot spreads over the right side of the head's output.``40%`((s) => {
         const smearBlob = m
           .Ellipse({ width: 1.6, height: 0.7 })
           .setStroke(FAULT, { width: 0 })
@@ -136,11 +136,12 @@ export default defineChapter({
         smear = m.VGroup(smearBlob, overshoot);
         s.play(m.Create(overshoot), m.FadeIn(smearBlob));
       }),
+      say`The losses never see that phase. They look at magnitudes and short waveforms.`,
 
-      paragraph`That smear blocked the release. The next chapters show the head that fixed it.`({
+      paragraph`The owner made this a gate: no release until the harmonics were fixed. Early attempts that only added a phase loss, or swapped in a pulse harmonic head, still failed the ear.`({
         sources: [NOTES, ADR],
       }),
-      say`That smear blocked the release. The next chapters show the head that fixed it.`,
+      say`The owner made this a gate: no release until the harmonics were fixed.`,
       show`A red gate line drops across the head box, blocking the path out to the right. The phase circle and smear fade out. The gate stays.``50%`((s) => {
         gate = m
           .Line([HEAD.right + 0.02, HEAD.bottom - 0.2], [HEAD.right + 0.02, HEAD.top + 0.2])
@@ -149,6 +150,8 @@ export default defineChapter({
         s.play(m.Create(gate), m.FadeIn(gateLabel), m.FadeOut(phaseDots, smear));
         gate = m.VGroup(gate, gateLabel);
       }),
+      say`A phase loss alone still smeared the first word. A pulse harmonic head fixed lines on some measures, but the ear rejected it.`,
+      say`The next chapters show the head that passed that gate.`,
     ];
   },
 });

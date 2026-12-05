@@ -18,14 +18,15 @@ const MODEL = "../docs/model.md";
 export default defineChapter({
   heading: "The source",
   metaphor:
-    "a stack of amber harmonic sines at the predicted pitch, cut off at five kilohertz, so phase follows F0 instead of being invented per frequency.",
+    "a stack of amber harmonic sines at the predicted pitch, cut off at five kilohertz, then read as a short-time spectrum the trunk can correct.",
   rows: () => {
     let f0Line: m.Mobject;
     let harmonics: m.Mobject;
     let limit: m.Mobject;
+    let stft: m.Mobject;
 
     return [
-      paragraph`The new head starts from a harmonic source at the predicted pitch, so phase follows F0 instead of being invented per frequency.`({
+      paragraph`The chosen head starts from a seeded harmonic source at the predicted pitch, so phase follows F0 instead of being invented per frequency. Harmonics stop at about five kilohertz; above that cut the head will make its own sound later.`({
         sources: [NOTES, ARCH, ADR, MODEL],
       }),
       say`The new head does not invent the phase of each harmonic from scratch.`,
@@ -35,7 +36,7 @@ export default defineChapter({
         s.play(m.Create(f0Line), m.FadeIn(pulse));
         f0Line = m.VGroup(f0Line, pulse);
       }),
-      say`It builds a sum of harmonics at the predicted pitch.`,
+      say`It builds a sum of harmonics at the predicted pitch. The pitch itself is clamped to a spoken range, so the source stays on a real voice.`,
       show`Five amber sine waves stack above and below the baseline, each faster than the one below: the fundamental and its multiples. They are schematic. The name pitch appears under the slowest.``100%`((s) => {
         const cycles = [1, 2, 3, 4, 5];
         const amps = [0.55, 0.4, 0.3, 0.22, 0.16];
@@ -64,10 +65,38 @@ export default defineChapter({
         s.play(m.Create(cut), m.FadeIn(cutLabel), m.FadeIn(muted));
       }),
       say`Because the source is locked to the pitch curve, each harmonic's phase follows F0.`,
-      show`A short dim note fades in under the stack: phase follows pitch. The baseline, harmonics and cut stay.``25%`((s) => {
+      show`A short dim note fades in under the stack: phase follows pitch.``25%`((s) => {
         const tip = label("phase follows pitch", DIM, 22).moveTo([0, -2.0]);
         s.play(m.FadeIn(tip));
         limit = m.VGroup(limit, tip);
+      }),
+
+      paragraph`A short-time Fourier transform reads that source frame by frame into features the trunk can correct. Above the cut there is no source — the trunk will fill that band later.`({
+        sources: [NOTES, ARCH, MODEL],
+      }),
+      say`A short-time Fourier transform reads that source, frame by frame, into features the trunk can correct.`,
+      show`The sine stack compresses into a short schematic spectrum on the right: a few amber magnitude bars under a violet phase arc. The name STFT appears above it.``75%`((s) => {
+        const bars = m.VGroup(
+          ...[0.9, 0.7, 0.55, 0.4, 0.25].map((h, i) =>
+            m
+              .Rectangle({ width: 0.35, height: h })
+              .setStroke(PITCH, { width: 0 })
+              .setFill(PITCH, { opacity: 0.75 })
+              .moveTo([3.2 + i * 0.45, -0.9 + h / 2]),
+          ),
+        );
+        const arc = m
+          .Arc({ radius: 0.7, startAngle: -0.4, angle: 1.2, arcCenter: [5.4, -0.4] })
+          .setStroke(INK, { width: 3, opacity: 0.8 });
+        const name = label("STFT → trunk", INK, 20).moveTo([4.2, 0.9]);
+        stft = m.VGroup(bars, arc, name);
+        s.play(m.FadeIn(bars, { lagRatio: 0.1 }), m.Create(arc), m.FadeIn(name));
+      }),
+      say`Above the five kilohertz cut there is no source. The head will make its own sound there later.`,
+      show`The muted region beyond the cut pulses once, and a dim note appears: no source above the cut.``40%`((s) => {
+        const note = label("no source above the cut", DIM, 18).moveTo([3.8, -2.0]);
+        s.play(m.FadeIn(note));
+        stft = m.VGroup(stft, note);
       }),
     ];
   },
