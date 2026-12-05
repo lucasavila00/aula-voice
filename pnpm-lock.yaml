@@ -21,12 +21,35 @@ importers:
         specifier: ^24.0.0
         version: 24.43.1(bare-buffer@3.7.4)
 
+  video:
+    dependencies:
+      '@beff/aula':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@beff/aula-cli':
+        specifier: 0.8.1
+        version: 0.8.1
+      '@beff/aula-method':
+        specifier: 0.8.1
+        version: 0.8.1
+    devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+
 packages:
 
   '@beff/aula-cli@0.8.1':
     resolution: {integrity: sha512-rn6q+7Yji2AnF05E/3FqSMZkR1g/VxcwFFqCoR2+kQLzaVWfY59dDCHKomtqv8ZLeEGCUOeVpbgABbTAqzqfXQ==}
     engines: {node: '>=24'}
     hasBin: true
+
+  '@beff/aula-method@0.8.1':
+    resolution: {integrity: sha512-GJxHtmfMnZHciYD8SKJNT9wYRLy6UeKUakylU/sYieW9K2N7hYnrF6SOUCfnsVLY6yy7CI2XjZbSYipshppa0Q==}
+    engines: {node: '>=24'}
 
   '@beff/aula@0.8.1':
     resolution: {integrity: sha512-aEh3pB0mapUtybr09IIL1jBi/j/KtmKQX3mpu/EFTxNAMxT+4rjj1ZNF94I//n/qwII35nDxovHlDVF9mw6wqA==}
@@ -67,8 +90,8 @@ packages:
   '@tootallnate/quickjs-emscripten@0.23.0':
     resolution: {integrity: sha512-C5Mc6rdnsaJDjO3UpGW/CQTHtCKaYlScZTly4JIu97Jxo/odCiH0ITnDXSJPTOrEKk/ycSZ0AOgTmkDtkOsvIA==}
 
-  '@types/node@26.6.11':
-    resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
+  '@types/node@24.19.4':
+    resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
 
   '@types/yauzl@2.10.3':
     resolution: {integrity: sha512-oJoftv0LSuaDZE3Le4DbKX+KS9G36NzOeSap90UIK0yMA/NhKJhqlSGtNDORNRaIbQfzjXDrQa0ytJ6mNRGz/Q==}
@@ -404,8 +427,13 @@ packages:
   typed-query-selector@2.12.4:
     resolution: {integrity: sha512-lF6/OY655DSWZeuNovde8TZhju6QyC0Xtav57b07oZQ1EQvfSowA3+WfLEhvFJOc9sVfAtW5hie1lGIppOqbpQ==}
 
-  undici-types@8.9.0:
-    resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
+
+  undici-types@7.24.6:
+    resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
   webdriver-bidi-protocol@0.4.1:
     resolution: {integrity: sha512-ARrjNjtWRRs2w4Tk7nqrf2gBI0QXWuOmMCx2hU+1jUt6d00MjMxURrhxhGbrsoiZKJrhTSTzbIrc554iKI10qw==}
@@ -457,6 +485,10 @@ snapshots:
       '@beff/aula': 0.8.1
       esbuild-wasm: 0.28.2
 
+  '@beff/aula-method@0.8.1':
+    dependencies:
+      '@beff/aula': 0.8.1
+
   '@beff/aula@0.8.1':
     dependencies:
       mathjax-full: 3.2.2
@@ -498,13 +530,13 @@ snapshots:
 
   '@tootallnate/quickjs-emscripten@0.23.0': {}
 
-  '@types/node@26.6.11':
+  '@types/node@24.19.4':
     dependencies:
-      undici-types: 8.9.0
+      undici-types: 7.24.6
 
   '@types/yauzl@2.10.3':
     dependencies:
-      '@types/node': 26.6.11
+      '@types/node': 24.19.4
     optional: true
 
   '@xmldom/xmldom@0.9.12': {}
@@ -750,7 +782,7 @@ snapshots:
       '@protobufjs/path': 1.1.2
       '@protobufjs/pool': 1.1.0
       '@protobufjs/utf8': 1.1.2
-      '@types/node': 26.6.11
+      '@types/node': 24.19.4
       long: 5.3.2
 
   proxy-agent@6.5.0:
@@ -877,7 +909,9 @@ snapshots:
 
   typed-query-selector@2.12.4: {}
 
-  undici-types@8.9.0: {}
+  typescript@5.9.3: {}
+
+  undici-types@7.24.6: {}
 
   webdriver-bidi-protocol@0.4.1: {}
 

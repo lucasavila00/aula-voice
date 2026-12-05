@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - bench
+  - video
 minimumReleaseAgeExclude:
   - '@beff/aula'
   - '@beff/aula-cli'

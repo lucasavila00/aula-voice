@@ -1,0 +1,19 @@
+{
+  "name": "aula-voice-video",
+  "private": true,
+  "description": "The aula video that explains how the narrator makes speech (issue #64).",
+  "type": "module",
+  "scripts": {
+    "aula": "aula",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@beff/aula": "0.8.1",
+    "@beff/aula-cli": "0.8.1",
+    "@beff/aula-method": "0.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

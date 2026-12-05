@@ -11,6 +11,8 @@ __pycache__/
 /checkpoints/
 /exports/
 *.wav
+!/video/01-how-speech-is-made/samples/*.wav
+!/video/03-learning-and-shipping/samples/*.wav
 *.flac
 *.mp3
 *.onnx

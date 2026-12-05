@@ -1,0 +1,89 @@
+import { defineChapter, m, say, show } from "@beff/aula";
+
+import {
+  arrow,
+  DIM,
+  FAINT,
+  greyBox,
+  INK,
+  label,
+  paragraph,
+  PHASE,
+  PITCH,
+  WAVE,
+  sinePoints,
+} from "./kit.ts";
+
+const NOTES = "03-the-head/notes.md";
+const MODEL = "../docs/model.md";
+const CODE = "../src/aula_voice/model.py";
+
+export default defineChapter({
+  heading: "Why this machine",
+  metaphor:
+    "one causal chain: voiced speech is nearly periodic, so lock phase to pitch, let the trunk edit a spectrum, and let an inverse STFT lay the samples — the same tokens give the same wave.",
+  rows: () => {
+    let chain: m.Mobject;
+
+    return [
+      paragraph`Voiced speech is nearly periodic. A harmonic source locked to F0 keeps each partial's phase coherent from frame to frame. Without that lock, the trunk would have to invent phase per bin, and small errors would smear the high harmonics across the hop.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Voiced speech is nearly periodic.`,
+      show`An amber chip labelled harmonic source fades in on the left, with a short note: phase locked to F0.``40%`((s) => {
+        const box = greyBox(-4.2, 1.2, 3.6, 1.4, 0.4);
+        const t = label("harmonic source", PITCH, 24).moveTo([-4.2, 1.45]);
+        const d = label("phase locked to F0", DIM, 18).moveTo([-4.2, 0.9]);
+        chain = m.VGroup(box, t, d);
+        s.play(m.FadeIn(chain));
+      }),
+      say`Without that lock, the trunk would invent phase per bin, and small errors would smear the high harmonics.`,
+      show`A dim note under the chip: lock first, then edit.``25%`((s) => {
+        const tip = label("lock first, then edit", DIM, 18).moveTo([-4.2, 0.15]);
+        s.play(m.FadeIn(tip));
+        chain = m.VGroup(chain, tip);
+      }),
+
+      paragraph`So the trunk does not predict a raw waveform. It predicts a magnitude and a small phase correction on top of the source phase, plus an aperiodic magnitude for breath and noise between the lines. An inverse STFT already knows how to turn that spectrum into samples: window one thousand two hundred, hop three hundred, overlap-add. That path is fast, and with a fixed aperiodic table and no noise input, the same tokens give the same wave.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`So the trunk does not predict a raw waveform.`,
+      show`An arrow grows into a centre chip: magnitude + phase Δ + aperiodic.``40%`((s) => {
+        const a = arrow([-2.35, 1.2], [-0.6, 1.2], DIM, 3);
+        const box = greyBox(1.2, 1.2, 4.0, 1.4, 0.4);
+        const t = label("spectrum edit", INK, 24).moveTo([1.2, 1.45]);
+        const d = label("magnitude · phase Δ · aperiodic", PHASE, 16).moveTo([1.2, 0.9]);
+        const mid = m.VGroup(a, box, t, d);
+        s.play(m.GrowArrow(a), m.FadeIn(box, t, d));
+        chain = m.VGroup(chain, mid);
+      }),
+      say`It predicts a magnitude and a small phase correction on the source, plus an aperiodic magnitude for breath and noise.`,
+      say`An inverse STFT already knows how to turn that spectrum into samples.`,
+      show`An arrow grows into a green wave on the right: iSTFT → 300 samples.``50%`((s) => {
+        const a = arrow([3.25, 1.2], [4.2, 1.2], WAVE, 3);
+        const w = m.Polyline(...sinePoints(4.3, 6.5, 1.2, 0.4, 3)).setStroke(WAVE, { width: 3, opacity: 1 });
+        const name = label("iSTFT → 300", WAVE, 18).moveTo([5.4, 0.5]);
+        s.play(m.GrowArrow(a), m.Create(w), m.FadeIn(name));
+        chain = m.VGroup(chain, a, w, name);
+      }),
+      say`With a fixed aperiodic table and no noise input, the same tokens give the same wave.`,
+      show`A second identical green wave draws under the first. A note under the chain: same tokens → same wave.``60%`((s) => {
+        const w2 = m
+          .Polyline(...sinePoints(4.3, 6.5, 1.2, 0.4, 3))
+          .setStroke(WAVE, { width: 2.5, opacity: 0.45 })
+          .shift([0, -0.7]);
+        const note = label("same tokens → same wave", DIM, 20).moveTo([0.5, -1.0]);
+        s.play(m.Create(w2), m.FadeIn(note));
+      }),
+
+      paragraph`In one line: body input and curves in, harmonic source from pitch, STFT features into a ConvNeXt trunk, spectrum out, inverse STFT to three hundred samples per frame at twenty-four kilohertz.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`In one line: body input and curves in, source from pitch, trunk edits the spectrum, inverse STFT writes the wave.`,
+      show`A faint recap strip across the bottom: 192+3 → source → 601 bins → trunk → 300 samples.``40%`((s) => {
+        const strip = label("192+3 → source → 601 bins → trunk → 300 samples", FAINT, 18).moveTo([0.5, -2.0]);
+        s.play(m.FadeIn(strip));
+      }),
+    ];
+  },
+});
