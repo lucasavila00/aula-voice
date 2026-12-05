@@ -146,7 +146,7 @@ export default defineChapter({
     return [
     paragraph`The text becomes tokens, and the model gives each token a length in frames.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../src/aula_voice/text.py",
         "../src/aula_voice/model.py",
         "../src/aula_voice/config.py",
@@ -169,7 +169,7 @@ export default defineChapter({
 
     paragraph`For each frame the model makes three curves, pitch, voicing and energy, and a head makes the wave from them and from the sounds of each frame.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
         "../src/aula_voice/config.py",
       ],
@@ -201,9 +201,9 @@ export default defineChapter({
         s.play(m.GrowFromEdge(wave, m.LEFT), m.FadeIn(waveName), { runTime: 1.5 });
       }),
 
-    paragraph`This model, run 1, is the student of a teacher, Kokoro, whose audio and token lengths it copies. It is small. On the same machine, with the same checkpoint and PyTorch, the same tokens give the same wave.`({
+    paragraph`This model, run 6 at fifty thousand steps (release v0.2.0), is the student of a teacher, Kokoro, whose audio and token lengths it copies. It is small. On the same machine, with the same checkpoint and PyTorch, the same tokens give the same wave.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../README.md",
         "../docs/model.md",
         "../src/aula_voice/model.py",
@@ -231,7 +231,7 @@ export default defineChapter({
         s.play(m.GrowArrow(kokoroArrow));
       }),
     say`It copies the audio of Kokoro, and the length of each token.`,
-    say`It is small, about eight point four million parameters.`,
+    say`It is small, about nine million parameters.`,
     show`The Kokoro box, its name and its arrow fade out, and nothing else changes: the model stands alone, with the token strip at its left and the wave at its right. Texts on screen: 3.``40%`((s) => {
         s.play(m.FadeOut(kokoroBox, kokoroTitle, kokoroArrow));
       }),

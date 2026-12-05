@@ -1,0 +1,43 @@
+# Notes: how the narrator makes speech
+
+The sources of the video "How Speech Is Made". Each paragraph of a chapter names the files below in `sources`. The paths start in `video/`, the folder where `aula check` runs. The code of `src/aula_voice/` on `main` and `docs/arch/run-6-arm-23.md` / `docs/adr/001-run-6-narrator-head.md` are the source of truth. Issue #64 is the request for the video. Where the code and the issue differ, the video follows the code.
+
+## The model (`../src/aula_voice/model.py`, `../src/aula_voice/config.py`, `../docs/arch/run-6-arm-23.md`)
+
+- The model is `Student`. It takes the tokens of Kokoro's token table, with a pad token at each end, and one voice, `bf_emma`.
+- **Encoder:** a transformer gives one state to each token (`Student.encode`).
+- **Durations:** the duration predictor gives each token a number of frames, `round(expm1(output))`, at least one (`predict_durations`). A frame is 300 samples at 24 kHz: 12.5 ms, 80 frames each second. Release v0.2.0 uses **own-sound** duration labels (`Config.duration_labels`, `docs/model.md`): each token's window holds that token's sound (`full-012-…-durfix`).
+- **Expand:** each token state is repeated for as many frames as its duration (`expand`).
+- **Frame transformer A and the prosody head:** for each frame, three values: the log of the pitch against 200 Hz, a voiced logit and a normalised log energy. `hard_prosody` limits the pitch to log values from -2.0 to 1.5, makes the voicing 0 or 1 (logit above 0), and limits the energy.
+- **The vowel rule:** off for this release (`Config.voiced_vowels` false; empty `vowel_ids` in `config.json`). Voicing labels come from the phonemes (`docs/model.md`).
+- **Frame transformer B and the head:** frame transformer B takes the state of A and the three values. The head is **`convnext-src`** (ADR-001, arch doc): it gets the STFT of a seeded harmonic source at F0, plus an aperiodic part, then an inverse STFT. Video 2 covers the head. This video treats the head as the grey box that turns the three curves into the wave.
+- **No noise:** the same tokens and the same values give the same wave (arch: "The output is the same on every run: no noise input, no sampling.").
+- **Size:** `parameter_counts` on the release Student gives **8,982,287** parameters: embeddings 35,328; text encoder 1,588,864; duration predictor 123,777; frame transformer A with prosody 795,971; frame transformer B 1,985,984; head **4,452,363**. The fp32 weights file is 35,955,076 bytes. aula ships **`model.f16-text-fp32.safetensors`** (21,484,448 bytes ≈ 21.2 MB). Video 3 covers the weight files.
+- aula narrates its videos with this model: aula-voice is the only narrator of aula (aula main + release notes for aula 0.8.0 / aula-voice v0.2.0).
+
+## The checkpoint (`../src/aula_voice/samples.py`, `RELEASE`)
+
+- The samples use release **`v0.2.0`** (run 6, arm 23, step 50,000, head `convnext-src`). Pinned SHA-256: `model.safetensors` `03bdd37a34c50ec7a9b0668bdeb22ec8db0c42eb430a1c49bbdc9c09d4a7c91d`, `config.json` `340eefd2b52b2b3579ff9305414b614cd59437af92952d7815b1dc136e93680d`.
+- `teacher-run2` in the samples is release **v0.1.3** (the older ConvNeXt head), for a same-sentence comparison. Video 3 uses that contrast; this pipeline video mainly uses `main-*` and `end-*`.
+
+## The samples (`../src/aula_voice/samples.py`, `curves.json`)
+
+- `python -m aula_voice.samples` runs the model on three sentences that are not in aula's `projects/`: "She keeps the fresh bread on the top shelf." (main), "The train comes at six." (end) and "We walked along the river until it got dark." (teacher).
+- `curves.json` holds the pitch in Hz (`null` where unvoiced), voicing, energy, wave peak per frame, and tokens with start/length. The first frame of a sample is 4 frames before the first token (0.05 s).
+- Edits change one input of the head, or the durations (same edit set as before).
+- **Measured mel distances** (mean abs log-mel vs the plain sample of the same sentence), on this checkpoint and these sentences: pitch flat **0.46**, octave up **0.40**, octave down **0.35**, voicing all **0.10**, voicing none **0.10**, energy flat **0.30**; end fall **0.19**, end rise **0.24** (rounded to two decimals in narration).
+- The video plays samples with `embed`. The WAV files are in `01-how-speech-is-made/samples/` with SHA-256 in `manifest.json` (`tests/test_video_samples.py`).
+- The project builds with published `@beff/aula` **0.8.0** (`video/package.json`).
+
+## Facts measured on the regenerated samples (v0.2.0)
+
+- **main-plain:** 218 frames; **91** voiced, in **7** pieces. Flat pitch on voiced frames: **183.7 Hz**.
+- **end-plain / fall / rise:** last voiced pitch **155.7 / 110.1 / 247.2 Hz** (fall −6 semitones, rise +8 over the last 32 voiced frames).
+- **Teacher lengths:** Kokoro 222 frames of pitch labels; student (v0.2.0) plan 228 frames; older student (v0.1.3) 227 frames.
+
+## Where the code and issue 64 differ
+
+- ADR-001 chooses run 6 / v0.2.0 with head `convnext-src`. **This video set follows that release** (not run 1 / v0.1.3).
+- The issue and older README said "about 8.5M parameters". The release Student has **8,982,287** (about 9.0 million).
+- The issue says voicing "all frames unvoiced (a whisper)". The video does not describe the sound; it reports mel distance only.
+- Do not quote the README status line "Nothing is trained yet" or "Kokoro or tiny-voca today".

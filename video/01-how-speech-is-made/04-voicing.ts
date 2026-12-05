@@ -107,8 +107,8 @@ export default defineChapter({
     return [
     paragraph`Voicing is a yes or no for each frame, and the pitch curve is drawn only on the voiced frames.`({
       sources: [
-        "how-speech-is-made/notes.md",
-        "how-speech-is-made/curves.json",
+        "01-how-speech-is-made/notes.md",
+        "01-how-speech-is-made/curves.json",
         "../src/aula_voice/model.py",
         "../src/aula_voice/samples.py",
       ],
@@ -131,15 +131,15 @@ export default defineChapter({
     say`Here is the plain sample.`,
     embed`The plain sample, main-plain.wav, 2.7 seconds long, plays while the picture holds its pitch curve and its voicing bar.`("samples/main-plain.wav"),
 
-    paragraph`The model makes a voiced score for each frame, a rule raises the score of every vowel frame, and hard_prosody turns each score into one if it is above zero, and zero if not.`({
-      sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "how-speech-is-made/notes.md"],
+    paragraph`The model makes a voiced score for each frame, and hard_prosody turns each score into one if it is above zero, and zero if not. This release has no vowel rule: Config.voiced_vowels is off.`({
+      sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "01-how-speech-is-made/notes.md"],
     }),
     say`The model makes a voiced score for each frame.`,
     show`The amber pitch curve turns grey, as the reference, and the teal bar stays: the picture is about voicing.``25%`((s) => {
       s.play(m.ReplacementTransform(plainCurve, greyCurve));
     }),
-    say`A rule raises the score of every vowel frame to at least two.`,
-    show`Under the teal bar, the violet boxes of the vowel tokens of the sentence fade in at their real lengths. Each box lies fully under a teal bar.``50%`((s) => {
+    say`The vowel tokens of the sentence sit under the bar for context. They do not force voicing on this release.`,
+    show`Under the teal bar, the violet boxes of the vowel tokens of the sentence fade in at their real lengths.``50%`((s) => {
       s.play(
         m.FadeIn(vowelName),
         m.LaggedStart(...vowels[0].submobjects.map((box) => m.FadeIn(box)), { lagRatio: 0.4 }),
@@ -149,7 +149,7 @@ export default defineChapter({
     say`Then each score becomes one if it is above zero, and zero if not.`,
 
     paragraph`The model gets the voicing as zero or one, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
-      sources: ["../src/aula_voice/model.py", "../docs/model.md", "how-speech-is-made/curves.json", "how-speech-is-made/notes.md"],
+      sources: ["../src/aula_voice/model.py", "../docs/model.md", "01-how-speech-is-made/curves.json", "01-how-speech-is-made/notes.md"],
     }),
     say`The rest of the model gets this zero or one. Set every frame to voiced.`,
     show`The vowel boxes and the plain teal bar leave. A new teal bar fills the whole row from left to right, under the grey reference curve.``50%`((s) => {
@@ -175,8 +175,8 @@ export default defineChapter({
 
     paragraph`In this sentence, both voicing edits move the mel distance less than a flat pitch does.`({
       sources: [
-        "how-speech-is-made/notes.md",
-        "how-speech-is-made/curves.json",
+        "01-how-speech-is-made/notes.md",
+        "01-how-speech-is-made/curves.json",
         "../src/aula_voice/samples.py",
         "../src/aula_voice/config.py",
       ],
@@ -197,18 +197,18 @@ export default defineChapter({
     show`A horizontal axis grows to the right from the foot of the grey line, named mel distance, and the names of three empty rows fade in beside the line: all voiced, none voiced, flat pitch.``25%`((s) => {
       s.play(m.GrowFromEdge(axis, m.LEFT), m.FadeIn(axisName, ...names));
     }),
-    say`All voiced is zero point zero eight.`,
-    show`A short teal bar grows from zero in the first row, to the real length of 0.08, and its value fades in at its end.``50%`((s) => {
+    say`All voiced is zero point one zero.`,
+    show`A teal bar grows from zero in the first row, to the real length of 0.10, and its value fades in at its end.``50%`((s) => {
       s.play(m.GrowFromEdge(bars[0], m.LEFT));
       s.play(m.FadeIn(values[0]));
     }),
-    say`None voiced is zero point two three.`,
-    show`A longer teal bar grows in the second row, to 0.23, on the same scale, and its value fades in at its end.``50%`((s) => {
+    say`None voiced is also zero point one zero on this checkpoint and sentence.`,
+    show`A teal bar of the same length grows in the second row, to 0.10, on the same scale, and its value fades in at its end.``50%`((s) => {
       s.play(m.GrowFromEdge(bars[1], m.LEFT));
       s.play(m.FadeIn(values[1]));
     }),
-    say`A flat pitch, the edit of the last chapter, is zero point three seven.`,
-    show`A longer amber bar grows in the third row, to 0.37, and its value fades in at its end. It is longer than both teal bars.``50%`((s) => {
+    say`A flat pitch, the edit of the last chapter, is zero point four six.`,
+    show`A longer amber bar grows in the third row, to 0.46, and its value fades in at its end. It is longer than both teal bars.``50%`((s) => {
       s.play(m.GrowFromEdge(bars[2], m.LEFT));
       s.play(m.FadeIn(values[2]));
     }),

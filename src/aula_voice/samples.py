@@ -11,8 +11,9 @@ or the energy. Each sample is one WAV file (16 bit, 24 kHz) in OUT, with a JSON 
 
 The model has no noise input, so each run gives the same files on one machine: the same
 checkpoint, the same PyTorch, the same thread count (the script uses one thread). The checkpoint is
-the pinned run 1 release (`RELEASE`), downloaded into `exports/` when it is missing. Kokoro and the
-two pitch trackers (pYIN and RMVPE) make the teacher sample: Kokoro's files come from `data/kokoro`.
+the pinned run 6 release (`RELEASE`, v0.2.0 / arm 23 / convnext-src), downloaded into `exports/`
+when it is missing. Kokoro and the two pitch trackers (pYIN and RMVPE) make the teacher sample:
+Kokoro's files come from `data/kokoro`.
 
 The files in OUT are not committed (`exports/` is ignored). `--curves FILE` also writes the curves
 of all samples as one small JSON file for the video project (`video/`): that is data, not audio.
@@ -40,13 +41,13 @@ CONFIG = Config()
 SAMPLE_RATE = CONFIG.sample_rate
 HOP = CONFIG.hop
 
-# Run 1 at step 300,000 (aula's pin): the raw fp32 weights and their settings.
+# Run 6 arm 23 at step 50,000 (aula's pin, release v0.2.0): fp32 weights and settings.
 RELEASE = {
-    "tag": "v0.1.3",
-    "url": "https://github.com/lucasavila00/aula-voice/releases/download/v0.1.3/",
+    "tag": "v0.2.0",
+    "url": "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.0/",
     "files": {
-        "model.safetensors": "122b3602c825f3ae23e23d44239da3641d14fb83bedec230f8e23952836b9e20",
-        "config.json": "e71a54f3a27ca153fd2cea9470395889cbc86cd6d66476ffbcf3918087443c6d",
+        "model.safetensors": "03bdd37a34c50ec7a9b0668bdeb22ec8db0c42eb430a1c49bbdc9c09d4a7c91d",
+        "config.json": "340eefd2b52b2b3579ff9305414b614cd59437af92952d7815b1dc136e93680d",
     },
 }
 
@@ -279,8 +280,8 @@ def end_samples(model, batch):
 
 
 def teacher_samples(model, batch, kokoro_dir, rmvpe_dir, run2=None):
-    """Kokoro, run 1 and (with a checkpoint) run 2 on one sentence, and the pitch labels of Kokoro's audio:
-    Kokoro's own F0 curve, and the two trackers that labelled runs 1 and 2 (pYIN, RMVPE)."""
+    """Kokoro, the pinned student and (with a checkpoint) an older student on one sentence, plus the
+    pitch labels of Kokoro's audio: Kokoro's own F0 curve, and the trackers pYIN and RMVPE."""
     import torch
 
     from .data import prosody
@@ -317,13 +318,18 @@ def teacher_samples(model, batch, kokoro_dir, rmvpe_dir, run2=None):
         })
     }
     base = plan(model, batch)
-    out["run1"] = sample(base, speak(model, base), "Run 1 at 300,000 steps (the release), on its own plan.")
+    # Keep the file name teacher-run1.wav for the pinned student so existing embeds keep working
+    # until chapters are rewritten; the label is the current release.
+    out["run1"] = sample(
+        base,
+        speak(model, base),
+        f"Run 6 / arm 23 at 50,000 steps (release {RELEASE['tag']}), on its own plan.",
+    )
     if run2:
         other = student_from_checkpoint(torch.load(run2, map_location="cpu", weights_only=True))
         plan2 = plan(other, batch)
-        out["run2"] = sample(plan2, speak(other, plan2), "Run 2 (RMVPE pitch labels), on its own plan.")
+        out["run2"] = sample(plan2, speak(other, plan2), "An older student checkpoint, on its own plan.")
     return out
-
 
 # --- the files -------------------------------------------------------------------------------------
 

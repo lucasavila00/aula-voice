@@ -163,7 +163,7 @@ export default defineChapter({
     return [
       paragraph`Each training of the student is a run; the student of this video is run 1, at 300,000 training steps. In run 1 the student learns from another model, Kokoro: from its audio and a duration for each token, and it learns the pitch, voicing and energy of that audio.`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../docs/model.md",
           "../README.md",
           "../src/aula_voice/data/kokoro.py",
@@ -198,7 +198,7 @@ export default defineChapter({
       }),
 
       paragraph`Kokoro's duration windows are one token late: the window of a token holds the sound of the next token. aula voice measured this against the voicing of RMVPE, a pitch tracker.`({
-        sources: ["how-speech-is-made/notes.md", "../src/aula_voice/data/phonevoice.py", "../docs/model.md"],
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/data/phonevoice.py", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,
       show`The brace, the arrow, the wave row, the two row names and the two small labels beside the Kokoro box leave. The token strip stays: it is Kokoro's whole strip of 49 boxes, 222 frames, with no symbols. It zooms in on frames 120 to 138, the tokens of got and its two spaces; the other 44 boxes slide off the left and right edges of the screen, and the five boxes keep the strip's height and fill the width, as wide as their windows. Build detail: tokenStrip places boxes by token.start, so a five-box strip built alone takes the five tokens with starts shifted by -120 and total = 18, and replaces the whole strip. Each box has the symbol of its token inside, as the kit's token strip draws it, at font size 40: a dot for a space, ɡ, ɒ, t and a dot for a space. The symbols are real IPA text. The two dots are drawn at 2.5 times the symbol size so that they read as a mark at 480p. Texts on screen: 8.``40%`((s) => {
@@ -222,7 +222,7 @@ export default defineChapter({
 
       paragraph`In run 1 a pitch tracker, pYIN, measured a pitch curve on Kokoro's audio; against Kokoro's own pitch curve, pYIN has gaps and its last stretch ends before Kokoro's, and RMVPE, the tracker of run 2, jumps above it at its last frame and then stops; run 4 learns from Kokoro's own curve and uses no tracker.`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../docs/model.md",
           "../src/aula_voice/data/prosody.py",
           "../src/aula_voice/data/kokoro.py",
@@ -266,7 +266,7 @@ export default defineChapter({
 
       paragraph`The pitch curves of run 1 (pYIN) and of run 2 (RMVPE, a local checkpoint of 100,000 steps) have gaps too, where their voicing is off; Kokoro's own curve keeps going where the wave is almost flat; run 5 keeps Kokoro's pitch and takes the voicing from the sounds of the tokens.`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../docs/model.md",
           "../src/aula_voice/data/phonevoice.py",
           "../src/aula_voice/listen.py",

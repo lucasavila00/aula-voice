@@ -5,7 +5,7 @@ import json
 import wave
 from pathlib import Path
 
-SAMPLES = Path(__file__).resolve().parents[1] / "video" / "how-speech-is-made" / "samples"
+SAMPLES = Path(__file__).resolve().parents[1] / "video" / "01-how-speech-is-made" / "samples"
 MANIFEST = json.loads((SAMPLES / "manifest.json").read_text())
 
 

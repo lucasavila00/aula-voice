@@ -112,7 +112,7 @@ export default defineChapter({
 
         return [
     paragraph`The video asks how a small model makes speech. This model is a narrator for aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
-      sources: ["how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
+      sources: ["01-how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
     }),
     say`How does a small model make speech?`,
     show`The stack of "main-plain" draws in from the left, five rows on one time axis, from top to bottom: the token strip, the pitch curve, the voicing bar, the energy curve and the wave, with no labels yet.``100%`((s) => {
@@ -127,7 +127,7 @@ export default defineChapter({
 
     paragraph`The text becomes tokens before the model starts. The front end is the one of Kokoro, a larger model: it turns the words into sounds, and gives each sound a token from its table, with a pad at each end.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../README.md",
         "../docs/model.md",
         "../src/aula_voice/text.py",
@@ -150,7 +150,7 @@ export default defineChapter({
     }),
 
     paragraph`The model gives each token a length in frames. A frame is twelve and a half milliseconds, eighty in each second.`({
-      sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
+      sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
     }),
     say`Now the model starts. It gives each token a length. Each length is a number of frames.`,
     show`The boxes stretch and shrink from the same width to their real lengths, and they fill and their outline turns solid. The strip now fills the time axis, and the pad boxes keep their place at each end.``50%`((s) => {
@@ -162,7 +162,7 @@ export default defineChapter({
     }),
 
     paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them and from the sounds of each frame.`({
-      sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
+      sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
     }),
     say`For each frame, the model makes three values. The first is pitch, how high the voice is. We draw it only where the frame is voiced: where the voice is on, as in a vowel.`,
     show`The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {

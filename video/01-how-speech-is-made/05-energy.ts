@@ -108,7 +108,7 @@ export default defineChapter({
 
     return [
       paragraph`The model gives each frame one number, its energy.`({
-        sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
       }),
       say`The third curve is energy: one number for each frame, how loud the frame is, on a log scale.`,
       show`A baseline and the word energy appear. The blue energy curve of the plain sample is drawn from left to right and keeps its place.``100%`((s) => {
@@ -118,7 +118,7 @@ export default defineChapter({
       }),
 
       paragraph`The energy curve and the largest value of the wave in each frame mostly go up and down together, and both fall low at the end.`({
-        sources: ["how-speech-is-made/notes.md", "how-speech-is-made/curves.json"],
+        sources: ["01-how-speech-is-made/notes.md", "01-how-speech-is-made/curves.json"],
       }),
       say`Under it is the wave, the sound that comes out.`,
       show`A thin middle line grows under the energy plot, on the same time axis, with the word wave. The green wave of the plain sample opens from it, left to right, mirrored around the line.``100%`((s) => {
@@ -138,7 +138,7 @@ export default defineChapter({
       embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`("samples/main-plain.wav"),
 
       paragraph`One edit makes every voiced frame use one energy. The head makes a new wave from the same pitch and voicing and the new energy. The wave is mostly lower where the energy was above the median and mostly taller where it was below, and the unvoiced frames change much less.`({
-        sources: ["how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "how-speech-is-made/curves.json"],
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
       }),
       say`Now one change. Take the voiced frames.`,
       show`A teal voicing bar grows from the left under the energy plot, one bar for each voiced stretch.``50%`((s) => {
@@ -173,7 +173,7 @@ export default defineChapter({
       }),
 
       paragraph`The distance from the plain sample is larger for the flat energy edit than for the flat pitch and the voiced-everywhere edits, in this sentence.`({
-        sources: ["how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "how-speech-is-made/curves.json"],
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
       }),
       say`Here is the ${pronounce("mel", { say: "mell" })} distance again, a gap between spectrograms and not between sounds, for three edits of this sentence.`,
       show`The plots leave. A faint mark at zero, a baseline and the words mel distance appear. Three bars grow to the right from the mark, one in each row, to the real length of their distance: a blue bar for flat energy, an amber bar for flat pitch and a teal bar for all frames voiced. Each row has its name at the left and its number at the end of its bar.``75%`((s) => {
@@ -182,7 +182,7 @@ export default defineChapter({
         s.play(m.FadeIn(axisName, ...names), ...bars.map((b) => m.GrowFromEdge(b, m.LEFT)), { runTime: 2 });
         s.play(m.FadeIn(...numbers), { runTime: 0.5 });
       }),
-      say`Flat energy has the largest of the three, zero point five seven. Flat pitch has zero point three seven, and all frames voiced has zero point zero eight.`,
+      say`Flat energy is zero point three zero. Flat pitch has zero point four six, and all frames voiced has zero point one zero.`,
     ];
   },
 });

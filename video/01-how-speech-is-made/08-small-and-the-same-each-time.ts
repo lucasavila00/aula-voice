@@ -123,7 +123,7 @@ export default defineChapter({
 
     return [
       paragraph`The model has 8,366,006 parameters, against 82 million for Kokoro, and the head is the biggest part. The bars show the parts to the same scale.`({
-        sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../README.md"],
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../README.md"],
       }),
       say`Kokoro, the larger model, has eighty-two million parameters. This model is small: about eight point four million.`,
       show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, about ten times the model, drawn to scale: it runs past the whole model and off the right edge of the frame, with no end and no gap; below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
@@ -151,7 +151,7 @@ export default defineChapter({
 
       paragraph`The weights of this checkpoint are 33.5 megabytes at fp32, about 17 megabytes if stored at fp16. The model runs in a web browser, and aula narrates its videos with this release (v0.1.3).`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../src/aula_voice/export.py",
           "../docs/model.md",
           "../README.md",
@@ -176,7 +176,7 @@ export default defineChapter({
 
       paragraph`The head adds no random part, and the rest of the model does not either, so the same tokens give the same wave. The sample script runs on one thread and writes a hash of each file in a manifest. Two runs on the same machine give the same files.`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
           "../src/aula_voice/samples.py",
           "../tests/test_samples.py",

@@ -156,7 +156,7 @@ export default defineChapter({
     return [
       paragraph`The duration predictor gives each token a whole number of frames, and the model repeats the state of the token for that many frames.`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
           "../src/aula_voice/config.py",
         ],
@@ -195,8 +195,8 @@ export default defineChapter({
 
       paragraph`One change: every token between the pads gets the same length, as near as whole frames allow, and both samples have the same number of frames.`({
         sources: [
-          "how-speech-is-made/notes.md",
-          "how-speech-is-made/curves.json",
+          "01-how-speech-is-made/notes.md",
+          "01-how-speech-is-made/curves.json",
           "../src/aula_voice/samples.py",
         ],
       }),
@@ -224,8 +224,8 @@ export default defineChapter({
 
       paragraph`The pitch, voicing and energy curves have another shape in time when only the lengths change: in the plain sample pitch and voicing end before the two long boxes and the energy falls to its floor inside the first, and with equal lengths pitch and voicing go on to near the end and the energy falls to its floor only in the last fifteen frames.`({
         sources: [
-          "how-speech-is-made/notes.md",
-          "how-speech-is-made/curves.json",
+          "01-how-speech-is-made/notes.md",
+          "01-how-speech-is-made/curves.json",
           "../src/aula_voice/model.py",
           "../src/aula_voice/samples.py",
           "../src/aula_voice/data/prosody.py",
@@ -266,8 +266,8 @@ export default defineChapter({
 
       paragraph`The head makes the wave from the curves. The wave of the plain sample goes flat inside its last two tokens before the end pad, which are very long here, and the wave of the equal sample runs almost to the end.`({
         sources: [
-          "how-speech-is-made/notes.md",
-          "how-speech-is-made/curves.json",
+          "01-how-speech-is-made/notes.md",
+          "01-how-speech-is-made/curves.json",
           "../src/aula_voice/model.py",
         ],
       }),
@@ -292,9 +292,9 @@ export default defineChapter({
 
       paragraph`The lengths are numbers that the model predicts, and they set where each token sits in time.`({
         sources: [
-          "how-speech-is-made/notes.md",
+          "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
-          "how-speech-is-made/curves.json",
+          "01-how-speech-is-made/curves.json",
         ],
       }),
       say`The model predicts each length. Change the lengths, and the same token lands at another frame.`,

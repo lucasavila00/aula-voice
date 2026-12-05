@@ -210,7 +210,7 @@ export default defineChapter({
     return [
     paragraph`The head takes the state of frame transformer B and the three values, and it gives the wave.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
         "../docs/model.md",
       ],
@@ -257,7 +257,7 @@ export default defineChapter({
 
     paragraph`For each frame, the head gives a magnitude and a phase for each of 601 sine waves, its frequencies.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
         "../src/aula_voice/config.py",
         "../docs/model.md",
@@ -314,7 +314,7 @@ export default defineChapter({
 
     paragraph`An inverse STFT adds the sines of each frame into one piece of wave, and the overlapping pieces add up to the wave, with no random part added.`({
       sources: [
-        "how-speech-is-made/notes.md",
+        "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
         "../src/aula_voice/config.py",
         "../docs/model.md",

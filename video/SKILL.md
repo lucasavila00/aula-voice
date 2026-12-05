@@ -1,13 +1,17 @@
 ---
 name: aula-voice-video
-description: Make or change the aula video "How Speech Is Made" in this repository (video/how-speech-is-made), with the aula method.
+description: Make or change the aula-voice explainer videos in this repository (video/01-how-speech-is-made, video/02-the-head, video/03-learning-and-shipping), with the aula method.
 ---
 
-Follow the aula skill: `video/node_modules/@beff/aula-method/SKILL.md` (with `RULES.md` and `REVIEW.md` next to it). The version in `video/package.json` is the published one. This file adds only what is about this video.
+Follow the aula skill: `video/node_modules/@beff/aula-method/SKILL.md` (with `RULES.md` and `REVIEW.md` next to it). The version in `video/package.json` is the published one (`@beff/aula-method` 0.8.0). This file adds only what is about these videos.
 
-- **Where things are:** the project is `video/how-speech-is-made/`. Run each command in `video/` as `pnpm aula <command> how-speech-is-made`. The kit is `how-speech-is-made/kit.ts`: the palette, the theme, the reader of the data and the drawings of the recurring objects. The data is `how-speech-is-made/curves.json`, made by `python -m aula_voice.samples` (`src/aula_voice/samples.py`). The kit and the data are not edited in a chapter.
-- **Sources:** the files of this repository, as paths from `video/`: `how-speech-is-made/notes.md` (the claims and the numbers, with the code that gives each one) and the code it names (`../src/aula_voice/model.py` and the others). A paragraph names the files of its claims. The recap has `["recap"]`. The code of `main` is the source of truth. Issue 64 is only the request.
-- **Rules:** the project guide `how-speech-is-made/GUIDE.md` adds rules. Read it with the method's `RULES.md`.
-- **Rubric, extra items (blocking):** a curve or a token strip that does not come from `curves.json` (a made-up curve is a defect); a sentence that says the viewer hears or listens to a sample (the video has no audio); a claim about how a sample sounds that no source measures; a number that differs from `notes.md`.
+- **Where things are:** three project folders under `video/`, ordered for `aula web` with the `NN-` prefix (the project name drops the prefix):
+  - `01-how-speech-is-made/` — pipeline from tokens to wave (run 6 / v0.2.0).
+  - `02-the-head/` — the `convnext-src` head and why (ADR-001).
+  - `03-learning-and-shipping/` — teacher, training, metrics, weight files.
+  Run each command in `video/` as `pnpm aula <command> <project>` (for example `pnpm aula check how-speech-is-made`). Each project has its own `kit.ts`, `notes.md`, `GUIDE.md` and chapter modules. Shared sample curves come from `python -m aula_voice.samples` (`src/aula_voice/samples.py`); WAVs that a project embeds live in that project's `samples/`.
+- **Sources:** files of this repository, as paths from `video/`: each project's `notes.md` and the code or docs it names (`../src/aula_voice/…`, `../docs/arch/run-6-arm-23.md`, `../docs/adr/001-run-6-narrator-head.md`, `../docs/model.md`). A paragraph names the files of its claims. The recap has `["recap"]`. The code and docs of `main` are the source of truth. Issue 64 is only the request for the first video.
+- **Rules:** each project's `GUIDE.md` adds rules. Read it with the method's `RULES.md`. Use `paragraph` from `@beff/aula-method` (via the kit), not the core `paragraph()` of `@beff/aula`.
+- **Rubric, extra items (blocking):** a curve or a token strip that does not come from `curves.json` when the picture claims real data; a sentence that says the viewer hears or listens to a sample; a claim about how a sample sounds that no source measures; a number that differs from that project's `notes.md` or from the cited docs.
 - **Step 4, text gate:** none.
-- **Step 9, watch gate:** the owner watches the video in `pnpm aula web how-speech-is-made` on the branch of the pull request, and decides.
+- **Step 9, watch gate:** the owner watches in `pnpm aula web .` (or each project) on the pull-request branch, and decides.

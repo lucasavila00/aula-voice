@@ -17,7 +17,7 @@ import {
   voicingBar,
 } from "./kit.ts";
 
-const NOTES = "how-speech-is-made/notes.md";
+const NOTES = "01-how-speech-is-made/notes.md";
 const MODEL = "../src/aula_voice/model.py";
 const CONFIG = "../src/aula_voice/config.py";
 const SAMPLES = "../src/aula_voice/samples.py";
@@ -59,7 +59,8 @@ export default defineChapter({
     const down = curve(sample("main-pitch-octave-down").hz, PITCH);
 
     const lastEndX = frameX(PLOT, TOTAL, main.hz.findLastIndex((v) => v !== null) + 1);
-    const flatLabel = at(text("184.7 Hz", PITCH), [lastEndX + 0.2, hzY(PLOT, 184.7)], m.LEFT);
+    const flatHz = 183.7;
+    const flatLabel = at(text(`${flatHz} Hz`, PITCH), [lastEndX + 0.2, hzY(PLOT, flatHz)], m.LEFT);
 
     const tallest = main.hz.reduce<number>((best, v, i) => (v !== null && v > (main.hz[best] ?? 0) ? i : best), main.hz.findIndex((v) => v !== null));
     const tallestX = frameX(PLOT, TOTAL, tallest + 0.5);
@@ -84,9 +85,9 @@ export default defineChapter({
     const rise = curve(sample("end-rise").hz, PITCH);
     const endX = frameX(PLOT, TOTAL, lastBent + 1) + 0.15;
     const endLabel = (hz: number, color: m.Color) => at(text(`${hz} Hz`, color), [endX, hzY(PLOT, hz)], m.LEFT);
-    const plainEnd = endLabel(109, DIM);
-    const fallEnd = endLabel(77, PITCH);
-    const riseEnd = endLabel(173, PITCH);
+    const plainEnd = endLabel(156, DIM);
+    const fallEnd = endLabel(110, PITCH);
+    const riseEnd = endLabel(247, PITCH);
 
     const smallPitch: Box = { left: PLOT.left, right: PLOT.right, bottom: 0.57, top: PLOT.top };
     const voicingBox: Box = { left: PLOT.left, right: PLOT.right, bottom: -0.1, top: 0.3 };
@@ -137,8 +138,8 @@ export default defineChapter({
         s.bringToBack(grey);
         s.play(m.Transform(plain, flat));
       }),
-      say`Every voiced frame gets the mean height, one hundred eighty-four point seven hertz.`,
-      show`The text 184.7 Hz appears at the right end of the flat line.``25%`((s) => {
+      say`Every voiced frame gets the mean height, one hundred eighty-three point seven hertz.`,
+      show`The text 183.7 Hz appears at the right end of the flat line.``25%`((s) => {
         s.play(m.FadeIn(flatLabel));
       }),
       say`The sample with flat pitch.`,
@@ -166,30 +167,30 @@ export default defineChapter({
         s.play(m.FadeOut(plain, arrowUp), m.ReplacementTransform(grey, endPlain), m.ReplacementTransform(mainStrip, endStrip), { runTime: 1.5 });
       }),
       say`We change only its end: the last thirty-two voiced frames, four tenths of a second of voice.`,
-      show`A bracket under the new curve covers the last thirty-two voiced frames, from the first of them to the last (frames 47 to 110, found from the data), so it also covers the gaps between them. Its text is 32 voiced frames.``40%`((s) => {
+      show`A bracket under the new curve covers the last thirty-two voiced frames, from the first of them to the last (frames 46 to 88, found from the data), so it also covers the gaps between them. Its text is 32 voiced frames.``40%`((s) => {
         s.play(m.FadeIn(bracket, bracketLabel));
       }),
       say`Here is its plain sample.`,
       embed`The plain sample of the short sentence, file end-plain.wav, 2.1 seconds, while its plain pitch curve and the bracket stay on screen.`("samples/end-plain.wav"),
-      say`A fall of six semitones, in a straight line, ends at seventy-seven hertz.`,
-      show`The plain curve turns grey. An amber copy of it bends down in a straight line over the voiced frames of the bracket, from the plain value to the text 77 Hz at its last voiced frame. Before the bracket the two curves are the same.``40%`((s) => {
+      say`A fall of six semitones, in a straight line, ends at one hundred ten hertz.`,
+      show`The plain curve turns grey. An amber copy of it bends down in a straight line over the voiced frames of the bracket, from the plain value to the text 110 Hz at its last voiced frame. Before the bracket the two curves are the same.``40%`((s) => {
         s.add(endGrey);
         s.bringToBack(endGrey);
         s.play(m.Transform(endPlain, fall), m.FadeIn(fallEnd));
       }),
-      say`The plain curve ends at one hundred nine.`,
-      show`The text 109 Hz sits at the end of the grey curve.``25%`((s) => {
+      say`The plain curve ends at one hundred fifty-six.`,
+      show`The text 156 Hz sits at the end of the grey curve.``25%`((s) => {
         s.play(m.FadeIn(plainEnd));
       }),
       say`The sample with the fall.`,
-      embed`The sample with the fall at the end, file end-fall.wav, 2.1 seconds, while the falling curve to 77 Hz stays on screen.`("samples/end-fall.wav"),
-      say`A rise of eight semitones ends at one hundred seventy-three.`,
-      show`A second amber copy bends up in the same way over the voiced frames of the bracket, to the text 173 Hz at its last voiced frame, and the first copy stays.``25%`((s) => {
+      embed`The sample with the fall at the end, file end-fall.wav, 2.1 seconds, while the falling curve to 110 Hz stays on screen.`("samples/end-fall.wav"),
+      say`A rise of eight semitones ends at two hundred forty-seven.`,
+      show`A second amber copy bends up in the same way over the voiced frames of the bracket, to the text 247 Hz at its last voiced frame, and the first copy stays.``25%`((s) => {
         s.add(endRise);
         s.play(m.Transform(endRise, rise), m.FadeIn(riseEnd));
       }),
       say`And the sample with the rise.`,
-      embed`The sample with the rise at the end, file end-rise.wav, 2.1 seconds, while the rising curve to 173 Hz stays on screen next to the falling one.`("samples/end-rise.wav"),
+      embed`The sample with the rise at the end, file end-rise.wav, 2.1 seconds, while the rising curve to 247 Hz stays on screen next to the falling one.`("samples/end-rise.wav"),
 
       paragraph`The head receives three curves, and each edit changes one of them.`({
         sources: [NOTES, MODEL],
