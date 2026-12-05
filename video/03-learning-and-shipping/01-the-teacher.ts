@@ -20,11 +20,11 @@ import {
 } from "./kit.ts";
 
 const T = teacher();
-const run1 = sample("teacher-run1");
-const run2 = sample("teacher-run2");
-/** Kokoro's sentence has 222 frames; the student's plans have 227. */
+const run6 = sample("teacher-run1");
+const run1 = sample("teacher-run2");
+/** Kokoro's sentence has 222 frames; run 6 has 228; run 1 has 227. */
 const KOKORO = frames(T);
-const AXIS = frames(run1);
+const AXIS = frames(run6);
 
 const LEFT = -5.1;
 const RIGHT = 5.8;
@@ -50,20 +50,19 @@ const GOT = T.tokens.slice(FIRST, FIRST + 5);
 
 export default defineChapter({
   heading: "The teacher",
-  metaphor: "a student who learns from a teacher, with a note-taker between them whose notes can differ from the teacher's work.",
+  metaphor:
+    "a student who learns from a teacher, with a note-taker between them whose notes can differ from the teacher's work.",
   rows: () => {
-    // The two boxes of the chapter.
     const kokoroBox = structureBox(-5.4, 2.55, 2.9, 1.1);
     const kokoroTitle = m.Text("Kokoro v1.0", { fontSize: 30, color: INK }).moveTo([-5.4, 2.55]);
     const voiceTag = m.Text("bf_emma", { fontSize: 24, color: DIM }).moveTo([-3.7, 2.8], { alignedEdge: m.LEFT });
     const licenseTag = m.Text("Apache-2.0", { fontSize: 24, color: DIM }).moveTo([-3.7, 2.3], { alignedEdge: m.LEFT });
     const studentBox = structureBox(5.9, 2.55, 2.0, 1.1);
     const studentTitle = m.Text("student", { fontSize: 28, color: INK }).moveTo([5.9, 2.55]);
-    const runName = m.Text("run 1", { fontSize: 24, color: DIM }).moveTo([5.9, 2.2]);
-    const runName4 = m.Text("run 4", { fontSize: 24, color: DIM }).moveTo([5.9, 2.2]);
+    const runName = m.Text("run 6", { fontSize: 24, color: DIM }).moveTo([5.9, 2.2]);
+    const releaseName = m.Text("v0.2.0", { fontSize: 22, color: DIM }).moveTo([5.9, 1.85]);
     const kokoroOut: m.Point = [-5.4, 2.0];
 
-    // Paragraph 1: Kokoro's wave and token strip.
     const waveBox1 = plot(0.2, 1.7);
     const durBox = plot(-1.5, -0.3);
     const wave1 = waveShape(T.peak, waveBox1, KOKORO);
@@ -77,7 +76,6 @@ export default defineChapter({
     });
     const braceArrow = m.Arrow(brace.getTip(), [6.65, 2.0], { color: DIM, strokeWidth: 5, buff: 0.05 });
 
-    // Paragraph 2: the zoom on "got". The five boxes are built alone, so their starts are shifted.
     const gotAlone = tokenStrip(
       GOT.map((t) => ({ ...t, start: t.start - GOT_START })),
       durBox,
@@ -94,7 +92,6 @@ export default defineChapter({
     const centers = gotBoxes.submobjects.map((b) => b.getCenter());
     const dEnters = m.Text("d", { fontSize: 40, color: INK }).moveTo([centers[4]![0], centers[4]![1]]);
 
-    // Paragraph 3: the pitch plots under Kokoro's wave.
     const wave3 = waveShape(T.peak, plot(1.15, 1.85), KOKORO);
     const audioName3 = name("audio", 1.5);
     const plot1 = plot(-1.0, 2.0);
@@ -132,7 +129,6 @@ export default defineChapter({
     const pyinRing = ring(plot1, 152.5, 161, 86, 161);
     const rmvpeRing = ring(plot2, 151.5, 156.5, 141, 200);
 
-    // Paragraph 4: three pitch rows on one axis of 227 frames.
     const wave4 = waveShape(T.peak, plot(2.35, 3.05), AXIS);
     wave4.setZIndex(-0.5);
     const kokoroAudioName = name("Kokoro audio", 2.7, INK, 22);
@@ -144,11 +140,11 @@ export default defineChapter({
     const baseRow2 = baseline(row2);
     const baseRow3 = baseline(row3);
     const run1Curve = pitchCurve(run1.hz, row2, AXIS, PITCH, 6);
-    const run2Curve = pitchCurve(run2.hz, row3, AXIS, PITCH, 6);
+    const run6Curve = pitchCurve(run6.hz, row3, AXIS, PITCH, 6);
     const run1Name = name("run 1", 0.3, INK);
-    const run1Source = name("pYIN", -0.2, DIM, 24);
-    const run2Name = name("run 2", -1.6, INK);
-    const run2Source = name("RMVPE", -2.1, DIM, 24);
+    const run1Source = name("v0.1.3", -0.2, DIM, 24);
+    const run6Name = name("run 6", -1.6, INK);
+    const run6Source = name("v0.2.0", -2.1, DIM, 24);
     const tintLeft = frameX(row1, AXIS, 154);
     const tintRight = frameX(row1, AXIS, 161);
     const tintTop = 3.05;
@@ -161,25 +157,25 @@ export default defineChapter({
     tint.setZIndex(-1);
 
     return [
-      paragraph`Each training of the student is a run; the student of this video is run 1, at 300,000 training steps. In run 1 the student learns from another model, Kokoro: from its audio and a duration for each token, and it learns the pitch, voicing and energy of that audio.`({
+      paragraph`Each training of the student is a run; the student of this video is run 6, arm 23, at 50,000 training steps (release v0.2.0). It learns from another model, Kokoro: from its audio and a duration for each token, and it learns the pitch, voicing and energy of that audio.`({
         sources: [
-          "01-how-speech-is-made/notes.md",
+          "03-learning-and-shipping/notes.md",
+          "../docs/arch/run-6-arm-23.md",
+          "../docs/adr/001-run-6-narrator-head.md",
           "../docs/model.md",
           "../README.md",
-          "../src/aula_voice/data/kokoro.py",
-          "../src/aula_voice/samples.py",
         ],
       }),
       say`The student learns from a teacher, not from people: a model called Kokoro. Its voice is ${pronounce("bf_emma", { say: "B F Emma" })}, and its license is Apache two point oh.`,
       show`Below the heading, at the top, two boxes appear with a wide gap between them: the box Kokoro v1.0 on the left, with bf_emma and Apache-2.0 beside it, and the box student on the right. Texts on screen: 4.``25%`((s) => {
         s.play(m.FadeIn(kokoroBox, kokoroTitle, voiceTag, licenseTag, studentBox, studentTitle));
       }),
-      say`Each training is a run. This video shows run 1, at three hundred thousand training steps.`,
-      show`The name run 1 appears under the student box. Texts on screen: 5.``25%`((s) => {
-        s.play(studentTitle.animate.shift([0, 0.25]), m.FadeIn(runName));
+      say`Each training is a run. This video shows run 6, arm twenty-three, at fifty thousand training steps, release v zero point two point oh.`,
+      show`The name run 6 appears under the student box, and v0.2.0 under that. Texts on screen: 6.``25%`((s) => {
+        s.play(studentTitle.animate.shift([0, 0.35]), m.FadeIn(runName, releaseName));
       }),
       say`Kokoro gives it audio, and a duration for each token. For one sentence: We walked along the river until it got dark.`,
-      show`Two rows come out of the Kokoro box and fill the width below it, the wave first and then the strip, each with a short name at its left: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols in them, named durations. Both are real data of the sentence. Texts on screen: 7.``75%`((s) => {
+      show`Two rows come out of the Kokoro box and fill the width below it, the wave first and then the strip, each with a short name at its left: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols in them, named durations. Both are real data of the sentence. Texts on screen: 8.``75%`((s) => {
         s.play(m.GrowFromPoint(wave1, kokoroOut), m.FadeIn(audioName1), { runTime: 2 });
         s.play(
           m.GrowFromPoint(stripLeft, kokoroOut),
@@ -192,13 +188,13 @@ export default defineChapter({
       say`Here is the Kokoro sample.`,
       embed`the file teacher-kokoro.wav plays, 2.8 seconds: the sample of Kokoro for the sentence. The picture holds, with Kokoro's wave at the top, named audio, and Kokoro's token strip under it`("samples/teacher-kokoro.wav"),
       say`The student learns to copy both, and the pitch, voicing and energy of the audio.`,
-      show`A brace closes the two rows at their right end. An arrow goes from the brace up into the student box. Texts on screen: 7.``40%`((s) => {
+      show`A brace closes the two rows at their right end. An arrow goes from the brace up into the student box. Texts on screen: 8.``40%`((s) => {
         s.play(m.FadeIn(brace));
         s.play(m.GrowArrow(braceArrow));
       }),
 
       paragraph`Kokoro's duration windows are one token late: the window of a token holds the sound of the next token. aula voice measured this against the voicing of RMVPE, a pitch tracker.`({
-        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/data/phonevoice.py", "../docs/model.md"],
+        sources: ["03-learning-and-shipping/notes.md", "../src/aula_voice/data/phonevoice.py", "../docs/model.md"],
       }),
       say`Take the word got. Each token has a window of frames.`,
       show`The brace, the arrow, the wave row, the two row names and the two small labels beside the Kokoro box leave. The token strip stays: it is Kokoro's whole strip of 49 boxes, 222 frames, with no symbols. It zooms in on frames 120 to 138, the tokens of got and its two spaces; the other 44 boxes slide off the left and right edges of the screen, and the five boxes keep the strip's height and fill the width, as wide as their windows. Build detail: tokenStrip places boxes by token.start, so a five-box strip built alone takes the five tokens with starts shifted by -120 and total = 18, and replaces the whole strip. Each box has the symbol of its token inside, as the kit's token strip draws it, at font size 40: a dot for a space, ɡ, ɒ, t and a dot for a space. The symbols are real IPA text. The two dots are drawn at 2.5 times the symbol size so that they read as a mark at 480p. Texts on screen: 8.``40%`((s) => {
@@ -220,14 +216,12 @@ export default defineChapter({
         s.play(m.FadeIn(dEnters, { shift: [-1, 0] }));
       }),
 
-      paragraph`In run 1 a pitch tracker, pYIN, measured a pitch curve on Kokoro's audio; against Kokoro's own pitch curve, pYIN has gaps and its last stretch ends before Kokoro's, and RMVPE, the tracker of run 2, jumps above it at its last frame and then stops; run 4 learns from Kokoro's own curve and uses no tracker.`({
+      paragraph`Earlier runs used a pitch tracker on Kokoro's audio: pYIN in run 1, RMVPE in run 2; against Kokoro's own pitch curve, pYIN has gaps and its last stretch ends before Kokoro's, and RMVPE jumps above it at its last frame and then stops; run 4 learns from Kokoro's own curve and uses no tracker.`({
         sources: [
-          "01-how-speech-is-made/notes.md",
+          "03-learning-and-shipping/notes.md",
           "../docs/model.md",
           "../src/aula_voice/data/prosody.py",
           "../src/aula_voice/data/kokoro.py",
-          "../src/aula_voice/samples.py",
-          "../src/aula_voice/listen.py",
         ],
       }),
       say`In run 1, a tracker called pYIN measured the pitch on Kokoro's audio.`,
@@ -258,23 +252,23 @@ export default defineChapter({
         s.play(m.Create(rmvpeRing));
       }),
       say`Run 4 learns from Kokoro's own curve instead. No tracker.`,
-      show`The red curves, the second plot and their names leave. The amber pitch curve stays, and a short grey line runs from the end of the amber curve (frame 160) right to the gutter, where an arrow turns up into the student box, so the arrow does not cross the wave row. As the arrow arrives, the name under the student box changes from run 1 to run 4. Texts on screen: 6.``40%`((s) => {
+      show`The red curves, the second plot and their names leave. The amber pitch curve stays, and a short grey line runs from the end of the amber curve (frame 160) right to the gutter, where an arrow turns up into the student box, so the arrow does not cross the wave row. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeOut(red1, red2, amberCopy, baseCopy, pyinName, rmvpeName, rmvpeRing));
         s.play(m.Create(lead));
-        s.play(m.GrowArrow(arrow4), m.Transform(runName, runName4));
+        s.play(m.GrowArrow(arrow4));
       }),
 
-      paragraph`The pitch curves of run 1 (pYIN) and of run 2 (RMVPE, a local checkpoint of 100,000 steps) have gaps too, where their voicing is off; Kokoro's own curve keeps going where the wave is almost flat; run 5 keeps Kokoro's pitch and takes the voicing from the sounds of the tokens.`({
+      paragraph`The pitch curve of run 1 (release v0.1.3, from tracker labels) has gaps too, where its voicing is off; Kokoro's own curve keeps going where the wave is almost flat; run 5 keeps Kokoro's pitch and takes the voicing from the sounds of the tokens; run 6, this release, keeps those labels.`({
         sources: [
-          "01-how-speech-is-made/notes.md",
+          "03-learning-and-shipping/notes.md",
           "../docs/model.md",
           "../src/aula_voice/data/phonevoice.py",
-          "../src/aula_voice/listen.py",
+          "../src/aula_voice/samples.py",
         ],
       }),
-      say`Here are run 1, from pYIN, and run 2, from RMVPE.`,
-      show`The line and the arrow, the student box with run 4, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Kokoro's wave and its name audio leave with the box it came out of: from here to the run 2 sample, no wave is on screen, so no wave can be taken for the sample that plays. Then plot 1 moves up into the space the Kokoro box left, and shrinks to the top of three pitch rows; the time axis of the plot moves from 222 to 227 frames, so Kokoro's curve is rebuilt with total = 227 and is about 2% narrower. Row 2 grows from a baseline() rule in the space the RMVPE plot left, and as it grows the name of the row comes in with it: run 1 with pYIN under it, so the name is there before the curve draws. Row 3 is not drawn yet: it comes with the run 2 curve. All rows share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 2, then 4.``40%`((s) => {
-        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, kokoroBox, kokoroTitle, wave3, audioName3));
+      say`Here is run 1, release v zero point one point three, from tracker labels.`,
+      show`The line and the arrow, the student box with run 6, and the Kokoro box leave first, and the Kokoro box is gone before anything moves. Kokoro's wave and its name audio leave with the box it came out of: from here to the run 6 sample, no wave is on screen, so no wave can be taken for the sample that plays. Then plot 1 moves up into the space the Kokoro box left, and shrinks to the top of three pitch rows; the time axis of the plot moves from 222 to 228 frames, so Kokoro's curve is rebuilt with total = 228 and is about 3% narrower. Row 2 grows from a baseline() rule, and as it grows the name of the row comes in with it: run 1 with v0.1.3 under it, so the name is there before the curve draws. Row 3 is not drawn yet: it comes with the run 6 curve. All rows share this axis, so a frame has the same width everywhere, and each curve keeps its own timing. Texts on screen: 2, then 4.``40%`((s) => {
+        s.play(m.FadeOut(lead, arrow4, studentBox, studentTitle, runName, releaseName, kokoroBox, kokoroTitle, wave3, audioName3));
         s.play(
           m.Transform(amber1, amber4),
           m.Transform(base1, base4),
@@ -288,16 +282,16 @@ export default defineChapter({
         s.play(m.Create(run1Curve));
       }),
       say`Here is the run 1 sample.`,
-      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 1 for the same sentence. The picture holds. It has no wave. The newest row is the second row, the pitch curve of run 1, under Kokoro's pitch curve; the third row is not drawn yet`("samples/teacher-run1.wav"),
-      say`Run 2 has gaps too. It is a local checkpoint of one hundred thousand steps.`,
-      show`The third row grows from a baseline() rule, with the names of run 2 and RMVPE beside it, and the pitch curve of run 2 draws in it in amber. Run 2 is a local checkpoint of 100,000 steps, not a release; run 1 is 300,000 steps, said earlier in the chapter. Texts on screen: 6.``40%`((s) => {
-        s.play(m.FadeIn(baseRow3, run2Name, run2Source));
-        s.play(m.Create(run2Curve));
+      embed`the file teacher-run2.wav plays, 2.9 seconds: the sample of run 1 / v0.1.3 for the same sentence. The picture holds. It has no wave. The newest row is the second row, the pitch curve of run 1, under Kokoro's pitch curve; the third row is not drawn yet`("samples/teacher-run2.wav"),
+      say`Run 6 is this release, at fifty thousand steps.`,
+      show`The third row grows from a baseline() rule, with the names of run 6 and v0.2.0 beside it, and the pitch curve of run 6 draws in it in amber. Texts on screen: 6.``40%`((s) => {
+        s.play(m.FadeIn(baseRow3, run6Name, run6Source));
+        s.play(m.Create(run6Curve));
       }),
-      say`Here is the run 2 sample.`,
-      embed`the file teacher-run2.wav plays, 2.9 seconds: the sample of run 2 for the same sentence. The picture holds. It has no wave. The newest row is the third row, the pitch curve of run 2, under the curve of run 1 and Kokoro's pitch curve`("samples/teacher-run2.wav"),
-      say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead.`,
-      show`Kokoro's wave comes back at the top, as a green outline, named Kokoro audio (the wave of the teacher, on the axis of 227 frames, as before the rows of the runs). A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Kokoro's dip near frame 29, at the k of walked, is real data: the kit draws the 11 Hz value there on the 60 Hz floor of the axis, so it is a real plunge of the curve and not a mistake of the drawing; it is not marked. Texts on screen: 7.``12%`((s) => {
+      say`Here is the run 6 sample.`,
+      embed`the file teacher-run1.wav plays, 2.9 seconds: the sample of run 6 / v0.2.0 for the same sentence. The picture holds. It has no wave. The newest row is the third row, the pitch curve of run 6, under the curve of run 1 and Kokoro's pitch curve`("samples/teacher-run1.wav"),
+      say`Kokoro's own curve keeps going where its wave is almost flat. Run 5 keeps Kokoro's pitch, and takes the voicing from the sounds of the tokens instead. Run 6 keeps those labels.`,
+      show`Kokoro's wave comes back at the top, as a green outline, named Kokoro audio (the wave of the teacher, on the axis of 228 frames). A thin tint covers the last frames of Kokoro's curve, 154 to 160 (about 3% of the width, where the wave peak is 0.03 or less), behind the wave and row 1 only, with no text: in rows 2 and 3 these frames are student timing. The tint appears on this sentence, which names the flat wave. Texts on screen: 7.``12%`((s) => {
         s.play(m.FadeIn(wave4, kokoroAudioName), m.FadeIn(tint));
       }),
     ];

@@ -1,45 +1,42 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
-import { DIM, INK, WAVE, frames, paragraph, sample, tokenStrip, waveShape } from "./kit.ts";
+import { DIM, INK, PITCH, WAVE, frames, paragraph, sample, tokenStrip, waveShape } from "./kit.ts";
 
 const NAME_SIZE = 26;
 const BAR_HEIGHT = 0.42;
 const BAR_LEFT = -4.4;
-/** The length of the whole model (8,366,006 parameters) in frame units: every bar below is on this scale. */
+/** The length of the whole model (8,982,287 parameters) in frame units. */
 const MODEL_LENGTH = 4.5;
-const PER_PARAMETER = MODEL_LENGTH / 8_366_006;
+const TOTAL_PARAMS = 8_982_287;
+const PER_PARAMETER = MODEL_LENGTH / TOTAL_PARAMS;
 
 function barLength(parameters: number): number {
   return parameters * PER_PARAMETER;
 }
 
-/** A grey bar that starts at `BAR_LEFT` and is `length` long, at height `y`. */
-function bar(length: number, y: number): m.Mobject {
+function bar(length: number, y: number, color: m.Color = DIM): m.Mobject {
   return m
     .Rectangle({ width: length, height: BAR_HEIGHT })
-    .setStroke(DIM, { width: 0 })
-    .setFill(DIM, { opacity: 0.85 })
+    .setStroke(color, { width: 0 })
+    .setFill(color, { opacity: 0.85 })
     .moveTo([BAR_LEFT + length / 2, y]);
 }
 
-/** The name of a bar, to its left and right-aligned on it. */
 function name(text: string, y: number): m.Mobject {
   return m.Text(text, { fontSize: NAME_SIZE, color: INK }).moveTo([BAR_LEFT - 0.25, y]).alignTo([BAR_LEFT - 0.25, y], m.RIGHT);
 }
 
-/** A text at the right end of a bar. */
-function value(text: string, length: number, y: number): m.Mobject {
-  return m.Text(text, { fontSize: NAME_SIZE, color: INK }).moveTo([BAR_LEFT + length + 0.25, y]).alignTo([BAR_LEFT + length + 0.25, y], m.LEFT);
+function value(text: string, length: number, y: number, color: m.Color = INK): m.Mobject {
+  return m.Text(text, { fontSize: NAME_SIZE, color }).moveTo([BAR_LEFT + length + 0.25, y]).alignTo([BAR_LEFT + length + 0.25, y], m.LEFT);
 }
 
-/** A box with a text inside it: a file, or a manifest. */
 function labelledBox(text: string, center: m.Point, width: number): m.Mobject {
   const rect = m
     .Rectangle({ width, height: 0.7 })
     .setStroke(DIM, { width: 3, opacity: 1 })
     .setFill(DIM, { opacity: 0.15 })
     .moveTo(center);
-  const label = m.Text(text, { fontSize: 22, color: INK }).moveTo(center);
+  const label = m.Text(text, { fontSize: 20, color: INK }).moveTo(center);
   return m.VGroup(rect, label);
 }
 
@@ -47,46 +44,53 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
   return m.Arrow(from, to, { buff: 0, color: DIM, strokeWidth: 5, tipLength: 0.22 });
 }
 
+/** Weight-file bars share one byte scale capped so the largest fits. */
+const MAX_BYTES = 35_955_076;
+const BYTE_LENGTH = 5.8;
+
+function byteBar(bytes: number, y: number, color: m.Color = DIM): m.Mobject {
+  return bar((bytes / MAX_BYTES) * BYTE_LENGTH, y, color);
+}
+
 export default defineChapter({
-  heading: "Small and the same each time",
+  heading: "Small and shipping",
   metaphor:
-    "a scale drawing: bars as long as the parts of the model. Then the bars leave, the whole model is one grey box, and the same tokens go through it to one wave. Two short ideas, one after the other.",
+    "a scale drawing: bars as long as the parts of the model, then four weight-file bars, then the same tokens through one box to one wave.",
   rows: () => {
-    // The sizes: parameters, from `parameter_counts` of model.py. The bars are drawn to scale.
     const KOKORO = 82_000_000;
     const parts = [
       { name: "encoder", parameters: 1_588_864 },
       { name: "duration", parameters: 123_777 },
       { name: "frame A", parameters: 795_971 },
       { name: "frame B", parameters: 1_985_984 },
-      { name: "head", parameters: 3_836_082 },
+      { name: "head", parameters: 4_452_363 },
     ];
     const kokoroY = 1.9;
     const modelY = 1.1;
     const partY = (index: number) => 0.15 - index * 0.75;
 
-    // The Kokoro bar is 82M against 8.4M, about 9.8 times the model bar (58.8 units, to the same scale). The frame ends
-    // 11.5 units from the bar start, so the bar is drawn from the left to 3 units past the right edge, with no end
-    // and no gap: the part in the frame is to scale, and the bar goes on off the frame.
     const kokoroBar = bar(Math.min(barLength(KOKORO), 11.5 + 3), kokoroY);
     const kokoroName = name("Kokoro 82M", kokoroY);
-    const modelBar = bar(barLength(8_366_006), modelY);
-    const modelName = name("model 8.4M", modelY);
+    const modelBar = bar(barLength(TOTAL_PARAMS), modelY);
+    const modelName = name("model 9.0M", modelY);
 
     const partBars = parts.map((part, index) => bar(barLength(part.parameters), partY(index)));
     const partNames = parts.map((part, index) => name(part.name, partY(index)));
 
-    // The weights file: the model bar stays, as fp32, and fp16 is about half as long.
-    const weightsY = 0.4;
-    const fp32Name = name("fp32", weightsY);
-    const fp32Value = value("33.5 MB", barLength(8_366_006), weightsY);
-    const fp16Length = barLength(8_366_006) * (17 / 33.5);
-    const fp16Y = -0.5;
-    const fp16Bar = bar(fp16Length, fp16Y);
-    const fp16Name = name("fp16", fp16Y);
-    const fp16Value = value("17 MB", fp16Length, fp16Y);
+    const weights = [
+      { name: "f32", bytes: 35_955_076, label: "36.0 MB", y: 1.6 },
+      { name: "f16", bytes: 17_990_326, label: "18.0 MB", y: 0.7 },
+      { name: "f16+text fp32", bytes: 21_484_448, label: "21.2 MB", y: -0.2, accent: true },
+      { name: "f16+prosody", bytes: 23_076_822, label: "23.1 MB", y: -1.1 },
+    ] as const;
 
-    // The model as one box, between the tokens and the wave.
+    const weightBars = weights.map((w) => byteBar(w.bytes, w.y, "accent" in w && w.accent ? PITCH : DIM));
+    const weightNames = weights.map((w) => name(w.name, w.y));
+    const weightValues = weights.map((w, i) =>
+      value(w.label, (w.bytes / MAX_BYTES) * BYTE_LENGTH, w.y, "accent" in w && w.accent ? PITCH : INK),
+    );
+    const aulaUses = m.Text("aula uses this file", { fontSize: 24, color: PITCH }).moveTo([0, -1.9]);
+
     const plain = sample("main-plain");
     const total = frames(plain);
     const rowTop = 0.5;
@@ -122,11 +126,11 @@ export default defineChapter({
     const equals = m.Text("=", { fontSize: 44, color: INK }).moveTo([5.7, middle]);
 
     return [
-      paragraph`The model has 8,366,006 parameters, against 82 million for Kokoro, and the head is the biggest part. The bars show the parts to the same scale.`({
-        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../README.md"],
+      paragraph`The model has 8,982,287 parameters, against 82 million for Kokoro, and the head is the biggest part at 4,452,363. The bars show the parts to the same scale.`({
+        sources: ["03-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../src/aula_voice/model.py"],
       }),
-      say`Kokoro, the larger model, has eighty-two million parameters. This model is small: about eight point four million.`,
-      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, about ten times the model, drawn to scale: it runs past the whole model and off the right edge of the frame, with no end and no gap; below it the whole model, 8,366,006 parameters. Each has its name and value at its left: Kokoro 82M, model 8.4M.``100%`((s) => {
+      say`Kokoro, the larger model, has eighty-two million parameters. This model is small: about nine million.`,
+      show`two grey bars grow from the left edge, on one scale: first Kokoro, 82 million parameters, about nine times the model, drawn to scale: it runs past the whole model and off the right edge of the frame, with no end and no gap; below it the whole model, 8,982,287 parameters. Each has its name and value at its left: Kokoro 82M, model 9.0M.``100%`((s) => {
         s.play(m.GrowFromEdge(kokoroBar, m.LEFT), m.FadeIn(kokoroName), { runTime: 3.1 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.8 });
       }),
@@ -143,49 +147,46 @@ export default defineChapter({
         s.play(m.GrowFromEdge(partBars[2]!, m.LEFT), m.FadeIn(partNames[2]!), { runTime: 1.5 });
         s.play(m.GrowFromEdge(partBars[3]!, m.LEFT), m.FadeIn(partNames[3]!), { runTime: 1.5 });
       }),
-      say`Then the head. It has about three point eight million, the biggest of these parts.`,
-      show`a fifth part bar grows below them, on the same scale, in grey like the other part bars: 3,836,082 parameters, longer than any other part bar. Its name, head, is at its left.``100%`((s) => {
+      say`Then the head. It has about four point five million, the biggest of these parts.`,
+      show`a fifth part bar grows below them, on the same scale, in grey like the other part bars: 4,452,363 parameters, longer than any other part bar. Its name, head, is at its left.``100%`((s) => {
         s.play(m.GrowFromEdge(partBars[4]!, m.LEFT), m.FadeIn(partNames[4]!), { runTime: 2.5 });
       }),
       say`Small tables hold the rest.`,
 
-      paragraph`The weights of this checkpoint are 33.5 megabytes at fp32, about 17 megabytes if stored at fp16. The model runs in a web browser, and aula narrates its videos with this release (v0.1.3).`({
+      paragraph`Release v0.2.0 ships four weight files; aula uses model.f16-text-fp32.safetensors at 21,484,448 bytes, about 21.2 megabytes. The three f16 files give the same durations as f32. The model runs in a web browser, and aula 0.8.0 narrates with aula-voice v0.2.0.`({
         sources: [
-          "01-how-speech-is-made/notes.md",
-          "../src/aula_voice/export.py",
-          "../docs/model.md",
-          "../README.md",
+          "03-learning-and-shipping/notes.md",
+          "../docs/arch/run-6-arm-23.md",
           "../docs/adr/001-run-6-narrator-head.md",
+          "../docs/model.md",
         ],
       }),
-      say`In fp32, each number takes four bytes. The weights come to thirty-three and a half megabytes.`,
-      show`Kokoro and the five part bars leave. The model bar moves down a little and stays, now as the weights in fp32: its name changes to fp32, and its label is 33.5 MB at its right end. The few small tables, 35,328 parameters, are not drawn.``100%`((s) => {
-        s.play(
-          m.FadeOut(kokoroBar, kokoroName, modelName, ...partBars, ...partNames),
-          modelBar.animate.shift([0, weightsY - modelY]),
-          m.FadeIn(fp32Name),
-        );
-        s.play(m.FadeIn(fp32Value));
+      say`The release holds four weight files.`,
+      show`Kokoro and the five part bars leave, and the model bar leaves with them. Four grey bars grow, one under another, on a shared byte scale: f32 at about thirty-six megabytes, all f16 at about eighteen, f16 with the text side in fp32 at twenty-one point two, and f16 with text and prosody in fp32 at about twenty-three. Their names are at the left and their sizes at the right. The aula file is amber.``100%`((s) => {
+        s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName, ...partBars, ...partNames));
+        for (let i = 0; i < weightBars.length; i++) {
+          s.play(m.GrowFromEdge(weightBars[i]!, m.LEFT), m.FadeIn(weightNames[i]!, weightValues[i]!), { runTime: 1.2 });
+        }
       }),
-      say`In fp16, each number takes two bytes, so the same weights are about seventeen megabytes.`,
-      show`a second grey bar grows below the first, from the same left edge, about half as long (17 against 33.5). Its name, fp16, is at its left, and its label is 17 MB.``100%`((s) => {
-        s.play(m.GrowFromEdge(fp16Bar, m.LEFT), m.FadeIn(fp16Name), { runTime: 2.5 });
-        s.play(m.FadeIn(fp16Value));
+      say`aula uses the f16 file with the text side in fp32: about twenty-one point two megabytes.`,
+      show`The note aula uses this file fades in under the amber bar. Texts on screen: 8.``40%`((s) => {
+        s.play(m.FadeIn(aulaUses));
       }),
       say`That model runs in a web browser, and aula narrates its videos with this release.`,
 
       paragraph`The head adds no random part, and the rest of the model does not either, so the same tokens give the same wave. The sample script runs on one thread and writes a hash of each file in a manifest. Two runs on the same machine give the same files.`({
         sources: [
-          "01-how-speech-is-made/notes.md",
+          "03-learning-and-shipping/notes.md",
+          "../docs/arch/run-6-arm-23.md",
           "../src/aula_voice/model.py",
           "../src/aula_voice/samples.py",
           "../tests/test_samples.py",
         ],
       }),
       say`Now the whole model is one box. Its head adds no random part, and the rest does not either.`,
-      show`the fp16 bar leaves. The long fp32 bar turns into a grey box named model, in the middle of the picture, and its label leaves with it.``100%`((s) => {
-        s.play(m.FadeOut(fp16Bar, fp16Name, fp16Value, fp32Value));
-        s.play(m.Transform(modelBar, modelBox), m.FadeOut(fp32Name), m.FadeIn(boxName));
+      show`the four weight bars and their labels leave. A grey box named model grows in the middle of the picture.``100%`((s) => {
+        s.play(m.FadeOut(...weightBars, ...weightNames, ...weightValues, aulaUses));
+        s.play(m.FadeIn(modelBox, boxName));
       }),
       say`Give it the tokens of a sentence.`,
       show`the token strip of the sample main-plain, as the kit draws it from curves.json, slides in from the left edge of the picture. An arrow takes it into the box.``100%`((s) => {

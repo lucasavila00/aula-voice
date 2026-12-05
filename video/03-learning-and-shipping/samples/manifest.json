@@ -1,0 +1,31 @@
+{
+  "checkpoint": {
+    "files": {
+      "config.json": "340eefd2b52b2b3579ff9305414b614cd59437af92952d7815b1dc136e93680d",
+      "model.safetensors": "03bdd37a34c50ec7a9b0668bdeb22ec8db0c42eb430a1c49bbdc9c09d4a7c91d"
+    },
+    "release": "v0.2.0"
+  },
+  "hop": 300,
+  "older_student": {
+    "files": {
+      "config.json": "e71a54f3a27ca153fd2cea9470395889cbc86cd6d66476ffbcf3918087443c6d",
+      "model.safetensors": "122b3602c825f3ae23e23d44239da3641d14fb83bedec230f8e23952836b9e20"
+    },
+    "release": "v0.1.3"
+  },
+  "sample_rate": 24000,
+  "sentences": {
+    "end": "The train comes at six.",
+    "main": "She keeps the fresh bread on the top shelf.",
+    "teacher": "We walked along the river until it got dark."
+  },
+  "threads": 1,
+  "torch": "2.15.0+cpu",
+  "version": 1,
+  "files": {
+    "teacher-kokoro.wav": "55fa42000f5b2a08ebee35cba95716cf35ca7104b4d8b417f54b73a2d837139e",
+    "teacher-run1.wav": "77018984ed918fbfa507574eb0f38b6054cecc37508b1bca1be883e15e50b970",
+    "teacher-run2.wav": "0f9159f14ddacbbaa62869b54e3daab800c0fc2e6381b2e6e43b254610ccec89"
+  }
+}
