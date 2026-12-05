@@ -59,5 +59,5 @@ The sources of the video "How Speech Is Made". Each paragraph of a chapter names
 - ADR-001 (`docs/adr/001-run-6-narrator-head.md`) chooses run 6 / v0.2.0 with head `convnext-src`. This video stays on run 1 / v0.1.3 and the default ConvNeXt head; its samples and numbers are of that checkpoint.
 - The issue, `README.md` (line 3) and `docs/model.md` say "about 8.5M parameters". `parameter_counts` gives 8,366,006: about 8.4 million.
 - The issue says voicing "all frames unvoiced (a whisper)". The mel distance of this edit is small (0.23, less than a flat pitch, 0.37): the spectrogram changes little (see above). The video does not describe the sound.
-- The issue says the video plays the samples. It does, with `embed` (aula#556). The project builds with published `@beff/aula` 0.7.0 (`video/package.json`).
+- The issue says the video plays the samples. It does, with `embed` (aula#556). The project builds with published `@beff/aula` 0.8.0 (`video/package.json`).
 - The issue says "Kokoro, run 1 and run 2". Run 2 is not in a release, so its sample comes from a local checkpoint.
