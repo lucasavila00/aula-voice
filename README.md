@@ -24,7 +24,7 @@ The listening page (`python -m aula_voice.listen site`) uses the same player pan
 
 ## The video "How Speech Is Made"
 
-`video/` is an aula project folder (`video/01-how-speech-is-made/`) that explains how the model makes speech: the lengths of the sounds, then the pitch, voicing and energy of each frame, then the head that makes the wave. The pictures draw the real curves of short samples in which one part changes. The data is `video/01-how-speech-is-made/curves.json`. `python -m aula_voice.samples` makes it, and the audio files of the samples, with the release checkpoint (pinned by SHA-256) and the same bytes each run. The chapters play those samples with `embed`. The video uses the published packages `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method`, in `video/package.json`. Run its commands in `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula web how-speech-is-made`.
+`video/` holds three aula projects (aula-method `NN-` order): `01-how-speech-is-made/` (pipeline from tokens to wave), `02-the-head/` (`convnext-src` and ADR-001), and `03-learning-and-shipping/` (teacher, training, metrics, weight files). They use release v0.2.0. Pictures in the pipeline video draw real curves from `curves.json`; `python -m aula_voice.samples` makes the curves and WAVs with the pinned checkpoint. Packages are `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` 0.8.0 in `video/package.json`. From `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula check the-head`, `pnpm aula check learning-and-shipping`, `pnpm aula web .`.
 
 ## f16 weights (lossy, for a decision)
 

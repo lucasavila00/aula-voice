@@ -154,14 +154,16 @@ export default defineChapter({
     );
 
     return [
-      paragraph`The duration predictor gives each token a whole number of frames, and the model repeats the state of the token for that many frames.`({
+      paragraph`The duration predictor gives each token a whole number of frames, and the model repeats the state of the token for that many frames. This release trains on own-sound duration labels: each token's window holds that token's sound.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
           "../src/aula_voice/config.py",
+          "../docs/model.md",
         ],
       }),
       say`The duration predictor gives each token a length. A pad token marks each end.`,
+      say`This release uses own-sound labels: each token's window holds that token's sound.`,
       show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each token, each box as wide as its length, with a faint pad box at each end``40%`((s) => {
         s.play(
           m.Create(rulerLine),

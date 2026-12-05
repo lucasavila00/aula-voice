@@ -212,7 +212,7 @@ export default defineChapter({
         "../tests/test_samples.py",
       ],
     }),
-    say`This model is the student, run one.`,
+    say`This model is the student, run six, at fifty thousand steps.`,
       show`As in chapter 8, the model becomes one box, in this order. First the three curves slide to the right into the head box, which is at the right of the curve column (centre x about 1.9), and fade out as they enter it. Then the head box moves left to the centre, between the strip and the wave (x = 0), and grows into the model box: a grey outline of 3 px and a faint grey fill, the look of chapter 8's model box (and of chapter 1's head box that it grows from), 1.4 wide and 3.8 tall, with its top above the row and its body under it (room for a second row). Its name head changes to model, at size 26. The names pitch, voicing and energy, the three lines into the head, the dashed line and the baselines leave with the curves. The model box takes in everything before the head. At the same time, the grey arrow of the strip grows longer until it enters the left side of the box, at the height of the strip, and the short arrow of the wave grows longer from the right side of the box to the left end of the wave. The names head and model cross-fade while they travel with the box. Texts on screen: 3.``100%`((s) => {
         s.play(m.FadeOut(pitch, voicing, energy, pitchName, voicingName, energyName, bases, feeds, dashed, { shift: [0.9, 0] }), { runTime: 1.6 });
         const travel: m.Point = [MODEL.x - HEAD.x, MODEL.y - headMid];
@@ -254,6 +254,8 @@ export default defineChapter({
         s.play(m.FadeOut(strip2, arrowIn2, arrowOut2, wave2));
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
+    say`The next video opens the head.`,
+    say`The one after that covers the teacher, the training and the weight files.`,
     ];
   },
 });
