@@ -1,3 +1,6 @@
 packages:
   - packages/*
   - bench
+minimumReleaseAgeExclude:
+  - '@beff/aula'
+  - '@beff/aula-cli'
