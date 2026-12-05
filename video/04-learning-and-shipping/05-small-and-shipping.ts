@@ -5,9 +5,10 @@ import { DIM, INK, PITCH, WAVE, frames, paragraph, sample, tokenStrip, waveShape
 const NAME_SIZE = 26;
 const BAR_HEIGHT = 0.5;
 const BAR_LEFT = -4.4;
-const MODEL_LENGTH = 4.5;
+/** Right edge of the longest bar (inside the frame). Both bars share one scale from BAR_LEFT. */
+const BAR_RIGHT = 6.4;
 const TOTAL_PARAMS = 8_982_287;
-const PER_PARAMETER = MODEL_LENGTH / TOTAL_PARAMS;
+const KOKORO_PARAMS = 82_000_000;
 
 function bar(length: number, y: number, color: m.Color = DIM): m.Mobject {
   return m
@@ -29,14 +30,16 @@ export default defineChapter({
   heading: "Small and shipping",
   metaphor: "a size comparison, one shipped file, then the same tokens through one box to one wave.",
   rows: () => {
-    const KOKORO = 82_000_000;
     const kokoroY = 1.4;
     const modelY = 0.3;
     const fileY = -0.6;
 
-    const kokoroBar = bar(Math.min(TOTAL_PARAMS * PER_PARAMETER * (KOKORO / TOTAL_PARAMS), 11.5), kokoroY);
+    // One scale: Kokoro fills BAR_LEFT→BAR_RIGHT; the student is TOTAL/KOKORO of that (~1/9).
+    const kokoroLength = BAR_RIGHT - BAR_LEFT;
+    const modelLength = kokoroLength * (TOTAL_PARAMS / KOKORO_PARAMS);
+    const kokoroBar = bar(kokoroLength, kokoroY);
     const kokoroName = name("Kokoro 82M", kokoroY);
-    const modelBar = bar(TOTAL_PARAMS * PER_PARAMETER, modelY, PITCH);
+    const modelBar = bar(modelLength, modelY, PITCH);
     const modelName = name("model ~9M", modelY);
 
     const fileBox = m
