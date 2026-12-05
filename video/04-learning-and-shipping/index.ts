@@ -20,7 +20,7 @@ Recurring objects (the kit draws each one, from \`curves.json\`):
 - The wave: a green mirrored outline of peaks.
 - Structure boxes: grey outlines for Kokoro, the student, the model and the weight files.
 - Size bars: grey bars to the scale of the whole model (8,982,287 parameters).
-- Metric ideas: CPP / twang and a short quality bar (tables stay in the docs).
+- Metric ideas: CPP / twang and a short quality bar.
 
 Colours: amber is pitch (and Kokoro's own F0), red is a tracker's label curve, teal is voicing, blue is energy, green is the wave, violet is tokens, grey is structure and plain references, white is text.
 

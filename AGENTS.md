@@ -29,7 +29,8 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 ## Videos
 
 - Explainer videos live under `video/`. Follow `video/SKILL.md` (aula-method plus this repo's extras).
-- No playlist pointers across videos, and no within-video chapter-structure pointers in narration, captions or on-screen text ("next chapter", "earlier in this video", "as we saw in chapter 2"). Open each chapter by content. Keep one "we'll get to this later" only when it stops a viewer on an unexplained term.
+- No playlist pointers across videos, and no within-video chapter-structure pointers in narration, captions or on-screen text ("next chapter", "earlier in this video", "as we saw in chapter 2"). Open each chapter by content. Keep one "we'll get to this later" only when it stops a viewer on an unexplained term. No external-material pointers ("in the docs", "→ docs", "see the repo"): delete them; do not relocate or apologize for what the video skips.
+
 
 ## Files
 

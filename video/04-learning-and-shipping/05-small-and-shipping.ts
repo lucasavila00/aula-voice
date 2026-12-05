@@ -32,7 +32,7 @@ export default defineChapter({
     const KOKORO = 82_000_000;
     const kokoroY = 1.4;
     const modelY = 0.3;
-    const fileY = -1.0;
+    const fileY = -0.6;
 
     const kokoroBar = bar(Math.min(TOTAL_PARAMS * PER_PARAMETER * (KOKORO / TOTAL_PARAMS), 11.5), kokoroY);
     const kokoroName = name("Kokoro 82M", kokoroY);
@@ -71,7 +71,7 @@ export default defineChapter({
     const out2 = arrow([-0.6, rowBottom], [0.5, rowBottom]);
 
     return [
-      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. One quantized weight file of about twenty-one megabytes is what aula ships: its durations match full precision. Per-layer counts and the four-file SNR table live in the docs.`({
+      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula ships a twenty-one point two megabyte file that stores most weights in half precision but keeps the text and duration side in full precision: on twenty-two probe texts, all-half-precision moved a token length on two texts, and this mix moved none — so word timing stays exact.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Kokoro has about eighty-two million parameters. This model is about nine million.`,
@@ -79,22 +79,22 @@ export default defineChapter({
         s.play(m.GrowFromEdge(kokoroBar, m.LEFT), m.FadeIn(kokoroName), { runTime: 2.5 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.5 });
       }),
-      say`aula ships one quantized file of about twenty-one point two megabytes.`,
+      say`aula ships a twenty-one point two megabyte file: most weights in half precision, the text and duration side in full precision.`,
       show`The size bars leave. A single amber file chip fades in: 21.2 MB, aula uses this file.``50%`((s) => {
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
-      say`Its durations match full precision. That is why this file, not a smaller one that stores every weight in half precision.`,
-      show`Under the file chip, a note: durations = full precision, not half-precision.``40%`((s) => {
-        const tip = m.Text("durations = full precision · not half-precision", { fontSize: 20, color: "#808C98" }).moveTo([
+      say`On twenty-two probe texts, all-half-precision moved a token length on two texts. This mix moved none — so word timing stays exact.`,
+      show`Under the file chip, a note: 0 of 22 duration diffs · text side full precision.``40%`((s) => {
+        const tip = m.Text("0 of 22 duration diffs · text side full precision", { fontSize: 20, color: "#808C98" }).moveTo([
           0,
           fileY - 1.0,
         ]);
         fileTips = m.VGroup(tip);
         s.play(m.FadeIn(tip));
       }),
-      say`The model runs in a web browser. aula narrates with this model.`,
-      show`A second note: runs in the browser · aula narrates with it.``30%`((s) => {
+      say`The model runs in a web browser. aula narrates with it.`,
+      show`A second note: browser · aula narrates with it.``30%`((s) => {
         const tip = m.Text("browser · aula narrates with it", { fontSize: 20, color: "#808C98" }).moveTo([0, fileY - 1.55]);
         fileTips = m.VGroup(fileTips, tip);
         s.play(m.FadeIn(tip));
@@ -118,7 +118,7 @@ export default defineChapter({
         s.play(m.GrowArrow(in1));
         s.play(m.GrowArrow(out1), m.GrowFromEdge(wave1, m.LEFT));
       }),
-      say`The same tokens give the same wave.`,
+      say`The same tokens give the same wave — no sampling, no noise input.`,
       show`A copy of the strip settles in a second row. A second wave grows out under the first, the same shape.``100%`((s) => {
         s.play(m.TransformFromCopy(strip1, strip2));
         s.play(m.GrowArrow(in2));

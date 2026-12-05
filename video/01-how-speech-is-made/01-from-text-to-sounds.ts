@@ -126,7 +126,7 @@ export default defineChapter({
       s.play(m.Create(axis), m.FadeIn(timeLabel));
     }),
 
-    paragraph`The text becomes tokens before the model starts: one token for each sound, mark or space, with a pad at each end. The front-end details live with the teacher docs.`({
+    paragraph`The text becomes tokens before the model starts: one token for each sound, mark or space, with a pad at each end.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../README.md",
@@ -149,7 +149,7 @@ export default defineChapter({
       s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
 
-    paragraph`The model embeds the tokens with a voice, then predicts how long each token lasts, in frames. A frame is twelve and a half milliseconds — eighty make a second. Sample rate and speed flags live in the docs.`({
+    paragraph`The model embeds the tokens with a voice, then predicts how long each token lasts, in frames. A frame is twelve and a half milliseconds — eighty make a second.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../docs/arch/run-6-arm-23.md",

@@ -8,12 +8,9 @@ import {
   LABEL,
   paragraph,
   PITCH,
-  pitchCurve,
   sample,
-  teacher,
   tokenStrip,
   waveShape,
-  type Box,
 } from "./kit.ts";
 
 const NAME_SIZE = 26;
@@ -35,78 +32,44 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
 
 export default defineChapter({
   heading: "In short",
-  metaphor: "the chain of this video in one row: teacher, labels, training, metrics, then a small model that ships the same wave each time.",
+  metaphor: "one closing picture: a small deterministic student distilled from Kokoro.",
   rows: () => {
-    const T = teacher();
     const plain = sample("main-plain");
     const total = frames(plain);
-    const kokoro = greyBox(-5.2, 1.8, 2.2, 0.9);
-    const kokoroTitle = name("Kokoro", -5.2, 1.8);
-    const student = greyBox(-1.8, 1.8, 2.0, 0.9);
-    const studentTitle = name("student", -1.8, 1.8);
-    const teachArrow = arrow([-4.1, 1.8], [-2.8, 1.8]);
+    const kokoro = greyBox(-4.8, 1.6, 2.4, 1.0);
+    const kokoroTitle = name("Kokoro", -4.8, 1.6);
+    const student = greyBox(0.2, 1.6, 2.4, 1.0);
+    const studentTitle = name("student ~9M", 0.2, 1.6);
+    const teachArrow = arrow([-3.5, 1.6], [-1.1, 1.6]);
+    const fileChip = greyBox(4.6, 1.6, 2.8, 1.0, 0.25);
+    const fileLabel = m.Text("21.2 MB", { fontSize: 26, color: PITCH }).moveTo([4.6, 1.6]);
+    const shipArrow = arrow([1.5, 1.6], [3.1, 1.6]);
 
-    const pitchBox: Box = { left: 0.2, right: 5.8, bottom: 1.2, top: 2.4 };
-    const amber = pitchCurve(T.kokoro_hz, pitchBox, frames(T), PITCH, 4);
-    const pitchLabel = m.Text("labels", { fontSize: 24, color: PITCH }).moveTo([3.0, 2.65]);
-
-    const trainChip = greyBox(-5.0, -0.2, 3.2, 1.0);
-    const trainLabel = name("training", -5.0, -0.2);
-    const metricChip = greyBox(-0.8, -0.2, 3.2, 1.0);
-    const metricLabel = name("metrics", -0.8, -0.2);
-    const cppMark = m.Text("CPP · twang open", { fontSize: 22, color: LABEL }).moveTo([-0.8, -0.85]);
-
-    const model = greyBox(4.2, -0.2, 2.0, 1.4);
-    const modelLabel = name("9.0M", 4.2, -0.2);
-    const shipArrow = arrow([0.9, -0.2], [3.2, -0.2]);
-    const fileChip = greyBox(4.2, -2.0, 3.6, 0.8);
-    const fileLabel = m.Text("21.2 MB · aula", { fontSize: 24, color: PITCH }).moveTo([4.2, -2.0]);
-
-    const strip = tokenStrip(plain.tokens, { left: -6.2, right: -2.6, bottom: -2.3, top: -1.8 }, total, {
+    const strip = tokenStrip(plain.tokens, { left: -5.5, right: -1.5, bottom: -1.0, top: -0.4 }, total, {
       symbols: false,
     });
-    const wave = waveShape(plain.peak, { left: -1.8, right: 1.8, bottom: -2.55, top: -1.55 }, total);
-    const sameArrow = arrow([-2.5, -2.05], [-1.9, -2.05]);
-    const sameNote = m.Text("same tokens → same wave", { fontSize: 24, color: DIM }).moveTo([0, -3.1]);
+    const wave = waveShape(plain.peak, { left: 0.5, right: 5.0, bottom: -1.4, top: -0.0 }, total);
+    const sameArrow = arrow([-1.3, -0.7], [0.3, -0.7]);
+    const sameNote = m.Text("same tokens → same wave", { fontSize: 26, color: DIM }).moveTo([0, -2.3]);
+    const twangNote = m.Text("CPP 1.089 · small twang open", { fontSize: 22, color: LABEL }).moveTo([0, -3.0]);
 
     return [
-      paragraph`The student learns from Kokoro's audio and from pitch and duration labels taken from the teacher and from the phonemes.`({
-        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
+      paragraph`The student is a small model distilled from Kokoro: it learns from the teacher's audio and labels, trains against that teacher, and ships as a twenty-one megabyte file that always gives the same wave for the same tokens. A small twang remains open on CPP.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "recap"],
       }),
-      say`The student learns from Kokoro.`,
-      show`Two grey boxes fade in near the top: Kokoro on the left and student on the right, with a grey arrow from teacher to student. Texts on screen: 3.``40%`((s) => {
+      say`The student is a small model distilled from Kokoro.`,
+      show`Two grey boxes fade in: Kokoro on the left, student about nine million on the right, with an arrow between them. Texts on screen: 3.``40%`((s) => {
         s.play(m.FadeIn(kokoro, kokoroTitle, student, studentTitle));
         s.play(m.GrowArrow(teachArrow));
       }),
-      say`Its labels are Kokoro's own pitch curve, with phoneme voicing, and own-sound durations.`,
-      show`To the right of the student box, Kokoro's amber pitch curve draws in a short plot named labels. Texts on screen: 4.``50%`((s) => {
-        s.play(m.Create(amber), m.FadeIn(pitchLabel));
+      say`It ships as a twenty-one megabyte file that aula runs in the browser.`,
+      show`An arrow grows into a chip named twenty-one point two megabytes. Texts on screen: 4.``40%`((s) => {
+        s.play(m.GrowArrow(shipArrow), m.FadeIn(fileChip, fileLabel));
       }),
-
-      paragraph`It trains with a short recipe: Kokoro teacher audio, Kokoro's own pitch labels, the source head, and a GAN that starts mid-training; CPP sits a little above Kokoro's, so a small twang remains open; the shipped file that aula uses is about twenty-one point two megabytes.`({
-        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
-      }),
-      say`Training follows that short recipe.`,
-      show`A chip named training fades in on the left under the teacher row. Texts on screen: 5.``40%`((s) => {
-        s.play(m.FadeIn(trainChip, trainLabel));
-      }),
-      say`Cepstral peak prominence, CPP, tracks a small remaining twang.`,
-      show`A chip named metrics fades in beside it, with CPP and twang open under it. Texts on screen: 6.``40%`((s) => {
-        s.play(m.FadeIn(metricChip, metricLabel, cppMark));
-      }),
-      say`The model is about nine million parameters. aula ships a twenty-one megabyte file.`,
-      show`An arrow grows from the metrics chip into a box named 9.0M. Under that box, a chip named 21.2 MB aula fades in. Texts on screen: 8.``50%`((s) => {
-        s.play(m.GrowArrow(shipArrow), m.FadeIn(model, modelLabel));
-        s.play(m.FadeIn(fileChip, fileLabel));
-      }),
-
-      paragraph`The recap ends on the same tokens giving the same wave.`({
-        sources: ["recap"],
-      }),
-      say`The same tokens give the same wave.`,
-      show`At the bottom, the token strip of main-plain slides in from the left. An arrow takes it into the green wave of the same sample. A short note under them says same tokens to same wave. The teacher row and the metric chips stay. Texts on screen: 8.``50%`((s) => {
+      say`The same tokens always give the same wave — and a small twang remains open on CPP at one point zero eight nine.`,
+      show`At the bottom, the token strip of main-plain slides in from the left. An arrow takes it into the green wave. Notes: same tokens to same wave, and CPP one point zero eight nine, small twang open. Texts on screen: 6.``60%`((s) => {
         s.play(m.FadeIn(strip, { shift: [-1, 0] }));
-        s.play(m.GrowArrow(sameArrow), m.GrowFromEdge(wave, m.LEFT), m.FadeIn(sameNote));
+        s.play(m.GrowArrow(sameArrow), m.GrowFromEdge(wave, m.LEFT), m.FadeIn(sameNote, twangNote));
       }),
     ];
   },
