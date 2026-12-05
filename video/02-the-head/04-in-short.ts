@@ -44,7 +44,7 @@ export default defineChapter({
         chain = m.VGroup(chain, tip);
       }),
 
-      paragraph`So the trunk does not predict a raw waveform. It predicts a magnitude and a small phase correction on top of the source phasor, plus an aperiodic magnitude for breath and noise between the lines. An inverse STFT already knows how to turn that spectrum into samples: window one thousand two hundred, hop three hundred, overlap-add. That path is fast, and with a fixed aperiodic table and no noise input, the same tokens give the same wave.`({
+      paragraph`So the trunk does not predict a raw waveform. It predicts a magnitude and a small phase correction on top of the source phase, plus an aperiodic magnitude for breath and noise between the lines. An inverse STFT already knows how to turn that spectrum into samples: window one thousand two hundred, hop three hundred, overlap-add. That path is fast, and with a fixed aperiodic table and no noise input, the same tokens give the same wave.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`So the trunk does not predict a raw waveform.`,
@@ -76,10 +76,10 @@ export default defineChapter({
         s.play(m.Create(w2), m.FadeIn(note));
       }),
 
-      paragraph`In one line: body and curves in, harmonic source from pitch, STFT features into a ConvNeXt trunk, spectrum out, inverse STFT to three hundred samples per frame at twenty-four kilohertz.`({
+      paragraph`In one line: body input and curves in, harmonic source from pitch, STFT features into a ConvNeXt trunk, spectrum out, inverse STFT to three hundred samples per frame at twenty-four kilohertz.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`In one line: body and curves in, source from pitch, trunk edits the spectrum, inverse STFT writes the wave.`,
+      say`In one line: body input and curves in, source from pitch, trunk edits the spectrum, inverse STFT writes the wave.`,
       show`A faint recap strip across the bottom: 192+3 → source → 601 bins → trunk → 300 samples.``40%`((s) => {
         const strip = label("192+3 → source → 601 bins → trunk → 300 samples", FAINT, 18).moveTo([0.5, -2.0]);
         s.play(m.FadeIn(strip));

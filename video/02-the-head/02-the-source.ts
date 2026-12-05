@@ -76,7 +76,7 @@ export default defineChapter({
       paragraph`A short-time Fourier transform reads that source with a window of one thousand two hundred samples — fifty milliseconds — centred on the frame. The result is six hundred and one complex bins. Bins above about five kilohertz have no source. For each bin the head keeps three numbers: the log magnitude, and the cosine and sine of the phase: one thousand eight hundred and three features in all.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`A short-time Fourier transform reads that source with a window of one thousand two hundred samples.`,
+      say`A short-time Fourier transform — the STFT from chapter one — reads that source with a window of one thousand two hundred samples.`,
       show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins appears above it.``75%`((s) => {
         s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(
@@ -104,7 +104,7 @@ export default defineChapter({
         s.play(m.FadeIn(feat));
         stft = m.VGroup(stft, feat);
       }),
-      say`Those features are what the trunk will correct. Above the five kilohertz cut there is still no source — the trunk will fill that band itself.`,
+      say`Those features feed the trunk — the ConvNeXt stack inside the head that edits the spectrum. Above the five kilohertz cut there is still no source — the trunk will fill that band itself.`,
       show`A dim note at the bottom: no source above ≈5 kHz.``25%`((s) => {
         const note = label("no source above ≈5 kHz", FAINT, 18).moveTo([0, -2.6]);
         s.play(m.FadeIn(note));

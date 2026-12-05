@@ -3,6 +3,7 @@
 Rules for this video, with the rules of the aula method. A rule here that replaces a rule of the method names it.
 
 1. **One machine.** The video is a walkthrough of the current `convnext-src` head as it exists in `src/aula_voice/model.py` and the exported student config. Every picture is a stage of that machine. No research history, no arms, no runs, no release names, no gating stories — on screen or in narration.
+1b. **Define before use.** Introduce plain-language definitions before jargon: body / body input, F0, STFT / inverse STFT, trunk, aperiodic, phasor (as "source phase").
 2. **Real numbers.** Rates, shapes and counts come from `notes.md` (itself from the code). Say spoken numbers as words (Scripts 5). On-screen labels may show digits (`192`, `601`, `300`) as data.
 3. **Schematic pictures.** Draw the machine schematically. Do not invent measured sample curves. Mark schematic drawings by form (thin, dashed or faint) when the mark is not measured data.
 4. **No sound claims.** Do not say how a sample sounds. Do not write "you hear", "natural", "robotic".

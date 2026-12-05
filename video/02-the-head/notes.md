@@ -24,12 +24,17 @@ Frame t of the output covers samples `[t·300, (t+1)·300)` of the wave (`model.
 
 ## Inputs to the head (`Student.decode` → `head(hidden, condition, mask)`)
 
-Per utterance of T frames:
+**"Body" in this video** means two related things, introduced in order:
 
-1. **`hidden`** `[T, 192]` — output of frame transformer B (`acoustic_stack`), after adding `prosody_projection(condition)`.
-2. **`condition`** `[T, 3]` — pitch (log F0 / 200 Hz), voicing (0 or 1), energy (normalised log RMS).
+1. **The body of the model** — everything before the head: token embeddings, text encoder, duration predictor, expand, frame transformer A (prosody), frame transformer B (`acoustic_stack`). Not the head.
+2. **The body input to the head** — the per-frame vector `hidden` `[T, 192]` that B writes. It is **not** the raw token embedding. Tokens were expanded to a frame timeline; A predicted the curves; B mixes the expanded timeline with `prosody_projection(condition)` and outputs 192 numbers per frame (`Student.decode`).
 
-The source inside the head reads **only** `condition[..., 0]` (pitch). Voicing and energy still enter the trunk through `embed` and the acoustic stack.
+Per utterance of T frames into `head(...)`:
+
+1. **`hidden`** `[T, 192]` — body input (frame transformer B / `acoustic_stack` output).
+2. **`condition`** `[T, 3]` — pitch (log F0 / 200 Hz), voicing (0 or 1), energy (normalised log RMS). F0 = fundamental frequency.
+
+The source inside the head reads **only** `condition[..., 0]` (pitch). Voicing and energy still enter the trunk through `embed` (concatenated with `hidden`).
 
 ## One frame through the machine (`ConvNeXtSourceHead`)
 

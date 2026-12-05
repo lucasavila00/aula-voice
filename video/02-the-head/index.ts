@@ -15,7 +15,7 @@ export default defineProject({
 This is video 2 of three. Video 1 is the pipeline from tokens to wave. Video 3 covers the teacher, training, metrics and weight files.
 
 The machine (one frame):
-1. Inputs: body \`[192]\` from the acoustic stack + condition \`[3]\` (pitch, voicing, energy). Audio 24 kHz; 80 frames/s; hop 300 samples (12.5 ms).
+1. Terms first: the **body** is everything before the head; the **body input** is frame transformer B's \`[192]\` per frame (not the raw token embedding). Condition \`[3]\` = pitch, voicing, energy. Audio 24 kHz; 80 frames/s; hop 300 samples (12.5 ms).
 2. Source: harmonics at F0 up to ≈5 kHz (seeded start phases) → STFT window 1,200 → 601 bins → 1,803 features.
 3. Trunk: cat(body, condition) 195→256 + source features 1,803→256 → 8 ConvNeXt blocks → 3×601 (magnitude, phase correction, aperiodic).
 4. Spectrum = magnitude × phase-correction × source phasor + aperiodic × fixed table; iSTFT hop 300 → 300 samples for the frame.

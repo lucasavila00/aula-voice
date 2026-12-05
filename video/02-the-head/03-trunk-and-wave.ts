@@ -36,12 +36,12 @@ export default defineChapter({
     let spectrum: m.Mobject;
 
     return [
-      paragraph`The trunk has two doors for the same frame. The first concatenates the body vector of one hundred ninety-two with the three condition numbers — one hundred ninety-five in — and a convolution lifts that to two hundred fifty-six channels. The second takes the one thousand eight hundred and three source features and lifts them to two hundred fifty-six, then adds them in.`({
+      paragraph`The trunk is the ConvNeXt stack inside the head. It has two doors for the same frame. The first concatenates the body input of one hundred ninety-two with the three condition numbers — one hundred ninety-five in — and a convolution lifts that to two hundred fifty-six channels. The second takes the one thousand eight hundred and three source features and lifts them to two hundred fifty-six, then adds them in.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The trunk has two doors for the same frame.`,
-      show`On the left, two chips fade in: body plus condition, 195 → 256, and source features, 1,803 → 256.``50%`((s) => {
-        const a = stage("body + condition", "195 → 256", -4.6, 1.3, INK);
+      say`The trunk is the ConvNeXt stack inside the head. It has two doors for the same frame.`,
+      show`On the left, two chips fade in: body input plus condition, 195 → 256, and source features, 1,803 → 256.``50%`((s) => {
+        const a = stage("body input + curves", "195 → 256", -4.6, 1.3, INK);
         const b = stage("source features", "1,803 → 256", -4.6, -0.5, PITCH);
         doors = m.VGroup(a, b);
         s.play(m.FadeIn(a, b));
@@ -74,11 +74,11 @@ export default defineChapter({
         s.play(m.FadeIn(outChips));
       }),
 
-      paragraph`The harmonic spectrum is the predicted magnitude, times a unit phasor of the phase correction, times the source phasor — so each harmonic still follows F0. The aperiodic spectrum is its own magnitude times a fixed phase table, not random noise. The two spectra add. An inverse STFT with window one thousand two hundred and hop three hundred turns that into three hundred new samples for the frame.`({
+      paragraph`The harmonic spectrum is the predicted magnitude, times a small phase correction, times the source's own phase — written as a unit complex number, a phasor — so each harmonic still follows F0. The aperiodic spectrum is the non-harmonic part: breath and noise between the lines, with its own magnitude and a fixed phase table, not random noise. The two spectra add. An inverse STFT with window one thousand two hundred and hop three hundred turns that into three hundred new samples for the frame.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The harmonic spectrum multiplies the predicted magnitude and phase correction by the source phasor, so each harmonic still follows F0.`,
-      show`The input chips and the three output chips leave. A schematic spectrum grows under the trunk: blue magnitude, violet ticks, amber source phasor.``75%`((s) => {
+      say`The harmonic spectrum multiplies the predicted magnitude and phase correction by the source's phase, so each harmonic still follows F0.`,
+      show`The input chips and the three output chips leave. A schematic spectrum grows under the trunk: blue magnitude, violet ticks, amber source phase arrow.``75%`((s) => {
         s.play(m.FadeOut(doors, outChips));
         const base = m.Line([-2.0, -1.6], [3.2, -1.6]).setStroke(FAINT, { width: 2, opacity: 1 });
         const magPoints: m.Point[] = [];
@@ -96,11 +96,11 @@ export default defineChapter({
         const cx: m.Point = [4.6, -0.9];
         const phasor = arrow(cx, [cx[0]! + 0.5, cx[1]! + 0.3], PITCH, 3);
         const ring = m.Circle({ radius: 0.35 }).setStroke(PITCH, { width: 2, opacity: 0.7 }).moveTo(cx);
-        const name = label("× source phasor", PITCH, 16).moveTo([4.6, -0.35]);
+        const name = label("× source phase", PITCH, 16).moveTo([4.6, -0.35]);
         spectrum = m.VGroup(base, mag, ticks, phasor, ring, name);
         s.play(m.Create(base), m.Create(mag), m.FadeIn(ticks, ring, name), m.GrowArrow(phasor));
       }),
-      say`The aperiodic part uses a fixed phase table — breath and noise between the harmonics, with no random seed.`,
+      say`The aperiodic part is the non-harmonic sound — breath and noise between the lines — with a fixed phase table and no random seed.`,
       show`A violet hatch fades under the magnitude envelope, labelled aperiodic · fixed table.``40%`((s) => {
         const hatch = m.VGroup(
           ...Array.from({ length: 8 }, (_, i) =>
