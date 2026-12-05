@@ -22,14 +22,14 @@ export default defineChapter({
       row("predicts", "durations · pitch · voicing · energy · wave", y0),
       row("compares to", "Kokoro audio + labels (~25 h)", y0 - gap),
       row("losses", "mel · STFT · pitch · duration · …", y0 - 2 * gap),
-      row("GAN", "from step 8,000 · scores realism", y0 - 3 * gap),
+      row("GAN", "later · scores realism", y0 - 3 * gap),
     ];
     const ganNote = m
       .Text("second network · pushes the wave toward natural sound", { fontSize: 22, color: WAVE })
       .moveTo([0, -2.35]);
 
     return [
-      paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech. Reconstruction losses (mel, STFT, pitch, duration and the rest) pull the student toward the teacher. From step eight thousand, a GAN — a second network that scores how real short crops of the wave look — starts and ramps up, so the student also learns to fool that judge.`({
+      paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech. Reconstruction losses (mel, STFT, pitch, duration and the rest) pull the student toward the teacher. Later, a GAN — a second network that scores how real short crops of the wave look — starts and ramps up, so the student also learns to fool that judge.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`The student predicts durations, pitch, voicing, energy and the wave.`,
@@ -44,8 +44,8 @@ export default defineChapter({
       show`A third row: losses, then mel, STFT, pitch, duration and more.``40%`((s) => {
         s.play(m.FadeIn(rows[2]!.label, rows[2]!.value, rows[2]!.rule));
       }),
-      say`From step eight thousand, a GAN starts: a second network that scores how real short crops of the wave look, so the student also learns to fool that judge.`,
-      show`A fourth row: GAN, then from step eight thousand, scores realism. A green note under the card: second network, pushes the wave toward natural sound.``50%`((s) => {
+      say`Later, a GAN starts: a second network that scores how real short crops of the wave look, so the student also learns to fool that judge.`,
+      show`A fourth row: GAN, then later, scores realism. A green note under the card: second network, pushes the wave toward natural sound.``50%`((s) => {
         s.play(m.FadeIn(rows[3]!.label, rows[3]!.value, rows[3]!.rule));
         s.play(m.FadeIn(ganNote));
       }),

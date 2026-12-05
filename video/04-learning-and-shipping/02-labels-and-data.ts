@@ -88,10 +88,10 @@ export default defineChapter({
         s.play(m.FadeIn(voiceRules));
       }),
 
-      paragraph`Kokoro's raw duration windows are one token late against its audio: the window of token i holds the sound of token i + 1 — a known StyleTTS 2 aligner offset. A student that learns those windows gets word times about forty-five milliseconds late and about seven tenths of a second of silence after the last sound. Training uses own-sound labels: each window is shifted onto that token's own sound.`({
+      paragraph`Kokoro's raw duration windows are one token late against its audio: the window of token i holds the sound of token i + 1. A student that learns those windows gets word times about forty-five milliseconds late and about seven tenths of a second of silence after the last sound. Training uses own-sound labels: each window is shifted onto that token's own sound.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/durfix.py"],
       }),
-      say`Kokoro's raw duration windows are one token late against its audio: the window of a token holds the sound of the next token — a known StyleTTS 2 aligner offset.`,
+      say`Kokoro's raw duration windows are one token late against its audio: the window of a token holds the sound of the next token.`,
       show`The voicing chip leaves. A chip named own-sound durations fades in. Below it, the five boxes of got appear with late IPA: each box shows the next token's symbol. A label reads Kokoro raw.``75%`((s) => {
         s.play(m.FadeOut(voiceChip, voiceRules));
         s.play(m.FadeIn(ownSound, gotWord));

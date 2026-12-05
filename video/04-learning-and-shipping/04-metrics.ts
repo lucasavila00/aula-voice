@@ -23,27 +23,29 @@ export default defineChapter({
       .setFill(FAINT, { opacity: 0.3 })
       .moveTo([0, -0.9]);
     const qualityTitle = m.Text("target", { fontSize: 28, color: INK }).moveTo([0, -0.35]);
-    const quality1 = m.Text("clearly better than tiny-voca", { fontSize: 26, color: DIM }).moveTo([0, -0.95]);
+    const quality1 = m
+      .Text("clearly better than tiny-voca (small, rough voices)", { fontSize: 24, color: DIM })
+      .moveTo([0, -0.95]);
     const quality2 = m.Text("a bit below Kokoro", { fontSize: 26, color: DIM }).moveTo([0, -1.5]);
 
     return [
-      paragraph`Twang is a metallic or nasal ring in the voice. Cepstral peak prominence — CPP — rises with that ring. Kokoro sits at one point zero four nine; the student at fifty thousand steps sits at one point zero eight nine, so a small twang remains open.`({
+      paragraph`Twang is a metallic or nasal ring in the voice. Cepstral peak prominence — CPP — rises with that ring. Kokoro sits at one point zero four nine; the student at fifty thousand steps sits at one point zero eight nine — a small gap that means a slightly stronger metallic ring than the teacher.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
       }),
       say`Twang is a metallic or nasal ring in the voice.`,
       show`A red-framed box fades in: CPP, cepstral peak prominence, with a line that higher means more twang.``50%`((s) => {
         s.play(m.FadeIn(cppBox, cppTitle, cppBody));
       }),
-      say`Cepstral peak prominence, or CPP, rises with that ring. Kokoro sits at one point zero four nine. The student at fifty thousand steps sits at one point zero eight nine — a small twang remains open.`,
+      say`Cepstral peak prominence, or CPP, rises with that ring. Kokoro sits at one point zero four nine. The student at fifty thousand steps sits at one point zero eight nine — a small gap that means a slightly stronger metallic ring than the teacher.`,
       show`Under the line, the two numbers: Kokoro one point zero four nine, student one point zero eight nine.``40%`((s) => {
         s.play(m.FadeIn(cppNums));
       }),
 
-      paragraph`The quality target is clearly better than the tiny-voca baseline, and a bit below Kokoro — less consonant detail, flatter prosody on questions and long sentences.`({
-        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
+      paragraph`The quality target is clearly better than tiny-voca — a much smaller open model with rough voices — and a bit below Kokoro: less consonant detail, flatter prosody on questions and long sentences.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../README.md"],
       }),
-      say`The quality target is clearly better than the tiny-voca baseline, and a bit below Kokoro.`,
-      show`The CPP box leaves. A grey target box fades in: clearly better than tiny-voca, a bit below Kokoro.``50%`((s) => {
+      say`The quality target is clearly better than tiny-voca — a much smaller open model with rough voices — and a bit below Kokoro.`,
+      show`The CPP box leaves. A grey target box fades in: clearly better than tiny-voca with rough voices, a bit below Kokoro.``50%`((s) => {
         s.play(m.FadeOut(cppBox, cppTitle, cppBody, cppNums));
         s.play(m.FadeIn(qualityBox, qualityTitle, quality1, quality2));
       }),

@@ -92,7 +92,7 @@ export default defineChapter({
         s.play(m.GrowFromPoint(wave1, kokoroOut), m.FadeIn(audioName1), { runTime: 2 });
         s.play(m.GrowFromPoint(strip, kokoroOut), m.FadeIn(durationsName), { runTime: 2 });
       }),
-      say`Kokoro on that sentence — the wave and the duration strip you see.`,
+      say`This is Kokoro's reading of that sentence — the wave the student will try to match.`,
       embed`the file teacher-kokoro.wav plays, 2.8 seconds: the sample of Kokoro for the sentence. The picture holds, with Kokoro's wave at the top, named audio, and Kokoro's token strip under it`("samples/teacher-kokoro.wav"),
       say`The student learns to match that audio, those durations, and the pitch, voicing and energy of the wave.`,
       show`A brace closes the two rows at their right end. An arrow goes from the brace up into the student box. Texts on screen: 6.``40%`((s) => {
@@ -135,7 +135,7 @@ export default defineChapter({
         s.play(m.FadeIn(baseRow2, studentName));
         s.play(m.Create(studentCurve));
       }),
-      say`The student on the same sentence — its pitch is the lower amber curve.`,
+      say`Compare the student on the same words — its pitch is the lower amber curve — to Kokoro's rises and falls above.`,
       embed`the file teacher-run1.wav plays, 2.9 seconds: the current student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`("samples/teacher-run1.wav"),
     ];
   },
