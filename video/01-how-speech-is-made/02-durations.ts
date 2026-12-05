@@ -81,12 +81,6 @@ export default defineChapter({
         .setStroke(TOKEN, { width: 2, opacity: 1 })
         .setFill(TOKEN, { opacity: 0.25 })
         .moveTo([item.center, LIFT_Y]);
-      const dividers = m.VGroup(
-        ...Array.from({ length: item.frames - 1 }, (_, k) => {
-          const dividerX = item.center - width / 2 + (k + 1) * CELL;
-          return line([dividerX, LIFT_Y - 0.5], [dividerX, LIFT_Y + 0.5], TOKEN);
-        }),
-      );
       const token = plain.tokens[item.index]!;
       const stripBottom = ROW1 + EARLY;
       const guides = m.VGroup(
@@ -94,17 +88,14 @@ export default defineChapter({
         line([x(token.start + token.frames), stripBottom], [item.center + width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
       );
       const symbol = text(item.word, [item.center, LIFT_Y - 1.25], INK, 30);
-      const count = text(`${item.frames} frames`, [item.center, LIFT_Y - 0.8]);
-      return { ...item, big, dividers, guides, symbol, count, small: boxesOf(strip1)[item.index]! };
+      return { ...item, big, guides, symbol, small: boxesOf(strip1)[item.index]! };
     });
 
-    // Second row starts on ROW2. Fade plain→equal rather than Transform: morphing IPA into
-    // narrow slots trips "tiny text".
+    // Second row on ROW2. Equal strip is boxes only (narrow slots); plain keeps IPA.
     const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW2), TOTAL, { symbols: true }));
-    const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: true }));
+    const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: false }));
     const label2 = drop(text("plain", [-6.25, ROW2 + 0.25]));
     const label2Equal = drop(text("equal", [-6.25, ROW2 + 0.25]));
-    const total = drop(m.VGroup(bracket(0, TOTAL, 0.6), text("218 frames", [x(TOTAL / 2), 0.3])));
 
     const pitchLabel = text("pitch", [-6.25, (PITCH_BOX.top + PITCH_BOX.bottom) / 2]);
     const voicingLabel = text("voicing", [-6.25, (VOICING_BOX.top + VOICING_BOX.bottom) / 2]);
@@ -126,19 +117,11 @@ export default defineChapter({
     const equalPitch = pitchCurve(equal.hz, PITCH_BOX, TOTAL, PITCH);
     const equalVoicing = voicingBar(equal.voiced, VOICING_BOX, TOTAL, VOICE).setFill(VOICE, { opacity: 1 });
     const equalEnergy = energyCurve(equal.energy, ENERGY_BOX, TOTAL, ENERGY);
-    const lastVoiced = (voiced: number[]) => voiced.length - voiced.slice().reverse().findIndex((v) => v > 0.5);
-    const plainEnd = line([x(lastVoiced(plain.voiced)), 2.78], [x(lastVoiced(plain.voiced)), ENERGY_BOX.bottom - 0.1], DIM, 2, 1);
-    const equalEnd = line([x(lastVoiced(equal.voiced)), 2.78], [x(lastVoiced(equal.voiced)), ENERGY_BOX.bottom - 0.1], VOICE, 2, 1);
 
     const wave1 = waveShape(plain.peak, WAVE_BOX_1, TOTAL);
     const wave2 = waveShape(equal.peak, WAVE_BOX_2, TOTAL);
     const longTokens = plain.tokens.slice(-3, -1);
     const longBrackets = m.VGroup(...longTokens.map((token) => bracket(token.start, token.start + token.frames, 1.85)));
-    // Place the two frame counts on separate rows so the narrow adjacent boxes do not overlap.
-    const longNumbers = m.VGroup(
-      text(`${longTokens[0]!.frames} frames`, [x(longTokens[0]!.start + longTokens[0]!.frames / 2), 1.56], DIM, 20),
-      text(`${longTokens[1]!.frames} frames`, [x(longTokens[1]!.start + longTokens[1]!.frames / 2), 1.2], DIM, 20),
-    );
 
     const JOIN = SMALL_B;
     const joinA = plain.tokens[JOIN]!;
