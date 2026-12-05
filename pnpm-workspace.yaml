@@ -4,3 +4,4 @@ packages:
 minimumReleaseAgeExclude:
   - '@beff/aula'
   - '@beff/aula-cli'
+  - '@beff/aula-method'
