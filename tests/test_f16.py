@@ -7,6 +7,7 @@ from aula_voice.config import Config
 from aula_voice.f16 import (
     F16_WEIGHTS,
     MIXED_WEIGHTS,
+    TEXT_PROSODY_SIDE,
     TEXT_SIDE,
     compare,
     dequantize,
@@ -94,3 +95,25 @@ def test_the_half_model_speaks_with_the_same_number_of_tokens(tmp_path):
     assert len(full_frames) == len(half_frames) == 9
     assert full_wave.dtype == half_wave.dtype == np.float32
     assert abs(full_wave.size - half_wave.size) <= 300 * 9
+
+
+def test_the_prosody_side_keeps_the_pitch_of_fp32():
+    """With the text side and the prosody in float32, the durations and the pitch, voicing and energy of every
+    frame are the same as fp32; with the text side only, the durations are, but the prosody moves."""
+    torch.manual_seed(0)
+    model = Student(Config(head="convnext-src", source_phase="seeded")).eval()
+    ids = torch.randint(16, 170, (1, 30), generator=torch.Generator().manual_seed(1))
+    ids[0, 0] = ids[0, -1] = 0
+
+    def prosody(m):
+        with torch.inference_mode():
+            hidden, mask = m.encode(ids, torch.tensor([30]), torch.tensor([0]))
+            durations = m.predict_durations(hidden, mask)
+            frames, frame_mask, _, _ = m.expand(hidden, durations, mask, torch.tensor([0]))
+            return durations, m.predict_prosody(frames, frame_mask)[1]
+
+    durations, reference = prosody(model)
+    kept_durations, kept = prosody(half_model(model, TEXT_PROSODY_SIDE))
+    text_durations, text = prosody(half_model(model, TEXT_SIDE))
+    assert torch.equal(kept_durations, durations) and torch.equal(kept, reference)
+    assert torch.equal(text_durations, durations) and not torch.equal(text, reference)

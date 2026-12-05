@@ -11,9 +11,13 @@ Outputs
     durations  int64 [1, N]    frames per token, of `hop` (300) samples
 
 ONNX has no inverse STFT, so the graph does it as a matrix product with the inverse-DFT basis, an
-overlap-add of four shifted quarters, and a division by the window sum. The basis is built in the
+overlap-add of the shifted hops (four for the default head), and a division by the window sum. The basis is built in the
 graph from its formula at run time (cos and sin of an integer product), so it adds no bytes to the
 file.
+
+The head "convnext-src" (issue #90) also has its source in the graph (`SourceGraph`): the harmonics with the
+seeded start phases at the F0 of the condition, and their STFT. The graph computes them from its inputs,
+with the start phases as 226 stored numbers; there is no noise.
 """
 
 import argparse
@@ -24,10 +28,13 @@ from pathlib import Path
 import torch
 from torch import nn
 
+from torch.nn import functional as F
+
 from .config import Config
-from .model import Student, hann, istft_crop
+from .model import NOISE_FRAMES, SEEDED_PHASES, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
+EXPORTABLE = ("convnext", "convnext-src")
 OUTPUTS = ("audio", "durations")
 
 
@@ -65,6 +72,112 @@ def inverse_dft_basis(n_fft, zero):
     return torch.cat((weight * torch.cos(angle), -weight * torch.sin(angle)))
 
 
+def forward_dft_basis(size, zero):
+    """[size, 2 * bins]: columns that turn a frame into the real and imaginary parts of its one-sided
+    spectrum (torch.fft.rfft). Built in the graph from its formula, as `inverse_dft_basis`."""
+    bins = size // 2 + 1
+    n = torch.arange(size)[:, None] + zero
+    k = torch.arange(bins)[None, :]
+    angle = (2 * math.pi / size) * torch.remainder(n * k, size).to(torch.float32)
+    return torch.cat((torch.cos(angle), -torch.sin(angle)), dim=1)
+
+
+class SourceGraph(nn.Module):
+    """The source of the head "convnext-src" in the graph, for one utterance: the same numbers as
+    ConvNeXtSourceHead.source and .source_spectrum with the seeded start phases (model.harmonic_train).
+
+    - The pitch curve: log F0 interpolated from frame to frame, sample by sample, in float64; the phase of
+      the fundamental is its running sum (CumSum in float64), reduced to [0, 2 pi).
+    - The harmonics: a fixed count, enough for the lowest F0 (f0_min). A harmonic above the band limit gets
+      the weight 0, so it adds exactly 0: the sum is that of harmonic_train, in the same order.
+    - The STFT: the frames of istft_crop (whole hops), the Hann window, and a DFT as a matrix product.
+    - The features of the head and the unit phasor of each bin (ConvNeXtSourceHead.source_features).
+    It is a module, so its nodes are named "/source/..." in the graph: to_fp16 keeps them in float32.
+    """
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = c = config
+        if c.source_phase != "seeded":
+            raise ValueError("only the seeded source of the head convnext-src exports to ONNX")
+        self.top = math.ceil(c.harmonic_limit * c.sample_rate / c.f0_min)
+        if self.top >= len(SEEDED_PHASES):
+            raise ValueError("f0_min too low for the table of start phases")
+
+    def wave(self, f0):
+        """f0 [1, T] in Hz to the source [1, T * hop] (model.harmonic_train with SEEDED_PHASES)."""
+        c = self.config
+        knots = torch.log(f0.double().clamp_min(1.0))
+        following = torch.cat((knots[:, 1:], knots[:, -1:]), dim=1)
+        weight = torch.arange(c.hop, dtype=torch.float64) / c.hop
+        frequency = torch.exp(knots[..., None] * (1 - weight) + following[..., None] * weight).reshape(1, -1)
+        theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / c.sample_rate, dim=1), 2 * math.pi)
+        harmonics = (c.harmonic_limit * c.sample_rate / frequency).clamp_min(1.0)
+        theta, harmonics = theta.float(), harmonics.float()
+        wave = torch.zeros_like(theta)
+        for k in range(1, self.top + 1):
+            wave = wave + (harmonics - (k - 1)).clamp(0.0, 1.0) * torch.cos(k * theta + SEEDED_PHASES[k])
+        return wave * torch.sqrt(2.0 / harmonics)
+
+    def forward(self, log_f0, zero):
+        """log(F0 / reference) [1, T] (the pitch of the condition) to (features [1, T, 3 * bins], phasor
+        real, phasor imaginary [1, T, bins]). The Hz are computed here (as SourcedHead.frequency), so that
+        to_fp16 keeps them in float32 too."""
+        c = self.config
+        f0 = (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
+        size, hop = c.istft_fft, c.hop
+        parts, pad = size // hop, (size - hop) // 2
+        chunks = F.pad(self.wave(f0), (pad, pad)).reshape(1, -1, hop)   # [1, T + parts - 1, hop]
+        last = chunks.shape[1] - (parts - 1)
+        segments = torch.cat([chunks[:, k:last + k] for k in range(parts)], dim=-1)   # [1, T, size]
+        window = hann(size) + zero[0].to(torch.float32)
+        # The DFT in float64: the phase of a weak bin (between harmonics, where the head may still put sound)
+        # then follows torch.fft.rfft as closely as its own rounding allows.
+        spectrum = (segments * window).double() @ forward_dft_basis(size, zero).double()
+        real, imaginary = spectrum.float().split(size // 2 + 1, dim=-1)
+        magnitude = torch.sqrt(real.square() + imaginary.square())
+        band = source_band(c)
+        if band is not None:   # above a lowered band limit: no source (model.source_band)
+            magnitude = magnitude * (~band).to(torch.float32)
+        some = magnitude > 1e-7
+        norm = magnitude.clamp_min(1e-7)
+        phasor_real = torch.where(some, real / norm, torch.ones_like(real))
+        phasor_imaginary = torch.where(some, imaginary / norm, torch.zeros_like(imaginary))
+        log_magnitude = (torch.log(magnitude + 1e-4) + 4) / 5
+        angle_real, angle_imaginary = phasor_real, phasor_imaginary
+        if c.src_features == "stable":   # the phase step from the frame before (1 and 0 in the first frame)
+            step_real = phasor_real[:, 1:] * phasor_real[:, :-1] + phasor_imaginary[:, 1:] * phasor_imaginary[:, :-1]
+            step_imaginary = phasor_imaginary[:, 1:] * phasor_real[:, :-1] - phasor_real[:, 1:] * phasor_imaginary[:, :-1]
+            angle_real = torch.cat((torch.ones_like(phasor_real[:, :1]), step_real), dim=1)
+            angle_imaginary = torch.cat((torch.zeros_like(phasor_imaginary[:, :1]), step_imaginary), dim=1)
+        features = torch.cat((log_magnitude, angle_real, angle_imaginary), dim=-1)
+        return features, phasor_real, phasor_imaginary
+
+
+def head_spectrum(head, source, hidden, condition, zero):
+    """The real and imaginary parts of the head's spectrum, with real arithmetic only (no complex type in
+    the graph). `source` is the SourceGraph of the head "convnext-src", else None."""
+    if source is None:
+        return head.spectrum(hidden, condition, None)
+    assert isinstance(head, ConvNeXtSourceHead)
+    features, phasor_real, phasor_imaginary = source(condition[..., 0], zero)
+    log_magnitude, phase, *aperiodic = head.trunk(hidden, condition, None,
+                                                  extra=head.source_in(features)).split(head.bins, -1)
+    magnitude = torch.exp(log_magnitude.clamp(max=6.0))
+    real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
+    real, imaginary = real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
+    if aperiodic:   # Config.source_aperiodic: the fixed phase table, row t mod NOISE_FRAMES for frame t
+        rows = torch.remainder(torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1, NOISE_FRAMES)
+        level = torch.exp(aperiodic[0].clamp(max=6.0))
+        real = real + level * head.noise.real.index_select(0, rows)
+        imaginary = imaginary + level * head.noise.imag.index_select(0, rows)
+    return real, imaginary
+
+
+def source_graph(model):
+    return SourceGraph(model.config) if model.config.head == "convnext-src" else None
+
+
 class Exportable(nn.Module):
     """The whole model. With `given_durations`, the graph takes the durations as a fourth input
     (it still runs the duration predictor): the speed check uses Kokoro's durations, so a model with
@@ -74,6 +187,7 @@ class Exportable(nn.Module):
         super().__init__()
         self.model = model
         self.given_durations = given_durations
+        self.source = source_graph(model)
 
     def forward(self, input_ids, voice, speed, given=None):
         m = self.model
@@ -99,10 +213,10 @@ class Exportable(nn.Module):
         voiced = (torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1]) > 0).to(prosody.dtype)
         condition = torch.stack((prosody[..., 0].clamp(-2.0, 1.5), voiced, prosody[..., 2].clamp(-4.5, 3.0)), dim=-1)
         acoustic = m.acoustic_stack(prosody_hidden + m.prosody_projection(condition), None)
-        real, imaginary = m.head.spectrum(acoustic, condition, None)
         zero = input_ids[0, :1, None] * 0
-        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.n_fft, zero)
-        window = hann(c.n_fft) + zero[0].to(torch.float32)
+        real, imaginary = head_spectrum(m.head, self.source, acoustic, condition, zero)
+        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
+        window = hann(c.istft_fft) + zero[0].to(torch.float32)
         audio = istft_crop(frames, window, c.hop, total)
         return audio, durations
 
@@ -113,13 +227,14 @@ class HeadOnly(nn.Module):
     def __init__(self, model):
         super().__init__()
         self.model = model
+        self.source = source_graph(model)
 
     def forward(self, hidden, condition):
         c = self.model.config
-        real, imaginary = self.model.head.spectrum(hidden, condition, None)
         zero = torch.zeros_like(condition[0, :1, :1]).long()
-        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.n_fft, zero)
-        window = hann(c.n_fft) + zero[0].to(torch.float32)
+        real, imaginary = head_spectrum(self.model.head, self.source, hidden, condition, zero)
+        frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
+        window = hann(c.istft_fft) + zero[0].to(torch.float32)
         return istft_crop(frames, window, c.hop, hidden.shape[1])
 
 
@@ -141,12 +256,12 @@ def example_inputs(length=40):
 
 
 def export(model, path, opset=17, given_durations=False):
-    if model.config.head != "convnext":
+    if model.config.head not in EXPORTABLE:
         # The source-filter head (issue #45) is a test of the head in PyTorch only. Its graph needs the
         # fixed noise as a stored constant or an input, and the STFT filters; that is not done. The harmonic
         # head (issue #78) needs the pulse train and a forward DFT in the graph; that is done only after the
         # owner's pass on its smoke run.
-        raise ValueError("only the ConvNeXt head exports to ONNX")
+        raise ValueError("only the ConvNeXt heads (convnext, convnext-src) export to ONNX")
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     inputs, names = example_inputs(), list(INPUTS)
@@ -166,7 +281,9 @@ def to_fp16(source, target):
     from onnxruntime.transformers.float16 import convert_float_to_float16
 
     model = onnx.load(str(source))
-    keep = [n.name for n in model.graph.node if n.op_type in ("Cos", "Sin", "Exp", "Div", "Pad", "Mod")]
+    # The source of the head convnext-src stays in float32 (a phase k x theta needs more than fp16).
+    keep = [n.name for n in model.graph.node
+            if n.op_type in ("Cos", "Sin", "Exp", "Div", "Pad", "Mod") or n.name.startswith("/source/")]
     half = convert_float_to_float16(model, keep_io_types=True, node_block_list=keep)
     onnx.save(half, str(target))
     return target
