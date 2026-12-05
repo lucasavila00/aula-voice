@@ -156,17 +156,15 @@ export default defineChapter({
     );
 
     return [
-      paragraph`The duration predictor gives each token a whole number of frames. Expand repeats each token's encoder state for that many frames, marks each frame's place inside its token, and adds the voice again; that frame sequence is what the next net reads to predict pitch, voicing and energy. This release trains on own-sound duration labels: each token's window holds that token's sound.`({
+      paragraph`The duration predictor gives each token a length in frames. Expand builds a frame timeline from those lengths; from that timeline the model predicts pitch, voicing and energy.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
-          "../src/aula_voice/config.py",
           "../docs/model.md",
         ],
       }),
-      say`The duration predictor gives each token a length. A pad token marks each end.`,
-      say`This release uses own-sound labels: each token's window holds that token's sound.`,
-      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each token, each box as wide as its length and labelled with its IPA symbol from curves.json, with a faint pad box at each end``40%`((s) => {
+      say`The duration predictor gives each token a length. A pad marks each end.`,
+      show`the token strip of the plain sample grows from left to right along a ruler, one violet box for each token, each box as wide as its length and labelled with its IPA symbol, with a faint pad box at each end``40%`((s) => {
         s.play(
           m.Create(rulerLine),
           m.FadeIn(firstTick),
@@ -177,29 +175,20 @@ export default defineChapter({
       say`Here is the plain sample.`,
       embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`("samples/main-plain.wav"),
       say`A length is a whole number of frames.`,
-      say`A frame is twelve and a half milliseconds, so eighty make a second.`,
-      show`two ticks of the ruler, at eighty and at one hundred sixty frames, are marked with one second and two seconds``25%`((s) => {
+      show`two ticks of the ruler, at one second and two seconds``25%`((s) => {
         s.play(m.FadeIn(secondTicks), m.FadeIn(secondLabels));
       }),
-      say`Expand repeats the state of each token for that many frames.`,
-      show`two boxes of the strip, the two-frame box of the first ð (frame 38) and the six-frame box of the vowel in fresh, lift out of the strip and grow larger, with thin lines from their origin in the strip, labelled with their symbols ð and ɛ, real IPA text``30%`((s) => {
+      say`Expand builds a frame timeline from those lengths.`,
+      show`two boxes of the strip lift out and grow larger, with thin lines from their place in the strip, labelled with their symbols``30%`((s) => {
         s.play(
           ...lifted.map((item) => m.TransformFromCopy(item.small, item.big)),
           ...lifted.map((item) => m.FadeIn(item.guides)),
           m.FadeIn(...lifted.map((item) => item.symbol)),
         );
       }),
-      say`Two here, six here.`,
-      show`a divider splits each lifted box into its frames, two cells and six cells, with their numbers below``40%`((s) => {
-        s.play(
-          ...lifted.map((item) => m.Create(item.dividers)),
-          m.FadeIn(...lifted.map((item) => item.count)),
-        );
-      }),
-      say`Expand also marks each frame's place inside its token, and adds the voice again.`,
-      say`That frame sequence is what the next net reads to predict pitch, voicing and energy.`,
+      say`That timeline is what the next net reads to predict pitch, voicing and energy.`,
 
-      paragraph`One change: every token between the pads gets the same length, as near as whole frames allow, and both samples have the same number of frames.`({
+      paragraph`Change only the lengths: every token between the pads gets the same length. Expand rebuilds the timeline, so the three curves are predicted again.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "01-how-speech-is-made/curves.json",
@@ -210,107 +199,71 @@ export default defineChapter({
       show`the two lifted boxes go back into the strip, and a copy of the strip appears on a second row on the same ruler, with its label plain``25%`((s) => {
         s.play(
           ...lifted.map((item) => m.Transform(item.big, item.small.copy())),
-          ...lifted.flatMap((item) => [m.FadeOut(item.dividers), m.FadeOut(item.guides), m.FadeOut(item.symbol), m.FadeOut(item.count)]),
+          ...lifted.flatMap((item) => [m.FadeOut(item.guides), m.FadeOut(item.symbol)]),
         );
         s.remove(...lifted.map((item) => item.big));
         s.play(m.FadeIn(strip2, label2));
       }),
-      say`Every token between the pads gets the same length, as near as whole frames allow: four or five.`,
+      say`Every token between the pads gets the same length.`,
       show`the boxes of the second row change width until all the boxes between the pads are equal, while the boxes of the first row stay as they are, and the label of the second row changes to equal``20%`((s) => {
         // Fade, do not Transform: morphing IPA glyphs into the equal-width boxes creates mid-tween tiny text.
         s.play(m.FadeOut(strip2), m.Transform(label2, label2Equal));
         s.remove(strip2);
         s.play(m.FadeIn(strip2Equal));
       }),
-      say`The pads keep theirs.`,
-      say`Both rows are two hundred eighteen frames long.`,
-      show`a bracket spans the full width of both rows, from the first frame to the last, with its number of frames``25%`((s) => {
-        s.play(m.Create(total.submobjects[0]!), m.FadeIn(total.submobjects[1]!));
-      }),
       say`Here is the sample with equal lengths.`,
       embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`("samples/main-durations-equal.wav"),
 
-      paragraph`When only the lengths change, expand rebuilds the frame sequence, so the prosody head predicts pitch, voicing and energy again on that new timeline; that is why the three curves have another shape. In the plain sample pitch and voicing end before the two long boxes and the energy falls to its floor inside the first, and with equal lengths pitch and voicing go on to near the end and the energy falls to its floor only in the last fifteen frames.`({
+      paragraph`Equal lengths rebuild the timeline, so pitch, voicing and energy are predicted again. The head then remakes the wave from those curves.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "01-how-speech-is-made/curves.json",
           "../src/aula_voice/model.py",
           "../src/aula_voice/samples.py",
-          "../src/aula_voice/data/prosody.py",
         ],
       }),
-      say`What changes when only the lengths change?`,
-      say`Equal lengths rebuild the frame sequence. The next net predicts pitch, voicing and energy again on that new timeline.`,
-      show`the bracket fades out, the ruler and the two rows move up, and three empty plots appear below them on the same ruler, one for pitch, one for voicing and one for energy, each with a baseline and faint ticks at one and two seconds``40%`((s) => {
+      say`Equal lengths rebuild the timeline. The curves are predicted again on that new timeline.`,
+      show`the ruler and the two rows move up, and three empty plots appear below them on the same ruler, one for pitch, one for voicing and one for energy``40%`((s) => {
         const up: m.Point = [0, -EARLY];
         s.play(
-          m.FadeOut(total),
           ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1, label2, strip2Equal].map((item) => item.animate.shift(up)),
         );
         s.play(m.FadeIn(axes), m.FadeIn(plotLabels));
       }),
-      say`Those three curves are predicted per frame from the expanded states.`,
-      show`the grey pitch curve of the plain sample draws from left to right in the pitch plot``50%`((s) => {
+      say`Here are the three curves of the plain sample, then of the equal sample.`,
+      show`the grey curves of the plain sample draw, then the equal sample draws on top in amber, teal and blue``60%`((s) => {
         s.play(m.Create(plainCurves.submobjects[0]!));
-      }),
-      say`Voicing is one or zero for each frame, and the pitch line is drawn only on the frames with one.`,
-      show`the grey voicing bars of the plain sample appear from left to right in the voicing plot, under the gaps of the pitch line``40%`((s) => {
         s.play(m.FadeIn(plainCurves.submobjects[1]!, { lagRatio: 0.15 }));
-      }),
-      say`Energy is one number for each frame.`,
-      show`the grey energy curve of the plain sample draws from left to right in the energy plot``50%`((s) => {
         s.play(m.Create(plainCurves.submobjects[2]!));
-      }),
-      say`In the plain sample, pitch and voicing end before the two wide boxes,`,
-      show`a grey line marks the end of the last voiced frame of the plain sample, from the first row down through the three plots``25%`((s) => {
-        s.play(m.Create(plainEnd));
-      }),
-      say`and the energy falls to its floor inside the first.`,
-      say`With equal lengths, the curves are predicted again on the new timeline: pitch and voicing go on to near the end, and the energy falls to its floor only in the last fifteen frames.`,
-      show`the curves of the equal sample draw from left to right on the grey curves, pitch in amber, voicing in teal and energy in blue, and a teal line marks the end of its last voiced frame``60%`((s) => {
         s.play(m.Create(equalPitch), m.FadeIn(equalVoicing, { lagRatio: 0.15 }), m.Create(equalEnergy));
-        s.play(m.Create(equalEnd));
-      }),
-
-      paragraph`The head makes the wave from the curves. The wave of the plain sample goes flat inside its last two tokens before the end pad, which are very long here, and the wave of the equal sample runs almost to the end.`({
-        sources: [
-          "01-how-speech-is-made/notes.md",
-          "01-how-speech-is-made/curves.json",
-          "../src/aula_voice/model.py",
-        ],
       }),
       say`From the curves, the head makes the wave.`,
-      show`the plots, the curves and the two lines fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {
+      show`the plots and the curves fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {
         s.play(
-          m.FadeOut(axes, plotLabels, plainCurves, equalPitch, equalVoicing, equalEnergy, plainEnd, equalEnd),
+          m.FadeOut(axes, plotLabels, plainCurves, equalPitch, equalVoicing, equalEnergy),
           strip2Equal.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
           label2.animate.shift([0, ROW2_WITH_WAVES - ROW2]),
         );
         s.play(m.DrawBorderThenFill(wave1), m.DrawBorderThenFill(wave2));
       }),
-      say`In the plain sample the wave goes flat inside the last two tokens before the end pad.`,
-      show`a bracket under the last two boxes of the first row, the f box and the full stop box just before the end pad, between the row and its wave``25%`((s) => {
+      say`In the plain sample the wave goes flat inside the last two long tokens. With equal lengths, the wave runs almost to the end.`,
+      show`a bracket under the last two boxes of the first row, between the row and its wave``25%`((s) => {
         s.play(m.FadeIn(longBrackets));
       }),
-      say`Seven frames and four.`,
-      show`the numbers of frames, seven and four, appear under the two brackets, on separate rows so they do not overlap``25%`((s) => {
-        s.play(m.FadeIn(longNumbers));
-      }),
-      say`With equal lengths, each token has four or five frames, and the wave runs almost to the end.`,
 
-      paragraph`The lengths are numbers that the model predicts, and they set where each token sits in time.`({
+      paragraph`The model predicts each length. Change the lengths, and the same token lands at another place in time.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
           "01-how-speech-is-made/curves.json",
         ],
       }),
-      say`The model predicts each length. Change the lengths, and the same token lands at another frame.`,
-      show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the symbol ɛ, real IPA text, beside the lines``40%`((s) => {
+      say`The model predicts each length. Change the lengths, and the same token lands at another place in time.`,
+      show`the bracket and the waves fade out, the ruler and the first row move down to the middle, the second row sits below them, and two thin lines join the box of the vowel in fresh in the first row to its box in the second row, and the symbol ɛ beside the lines``40%`((s) => {
         // Fade strip IPA first so the join ɛ is not sitting on neighbouring phonemes.
-        const stripLabels = m.VGroup(strip1.submobjects[1]!, strip2Equal.submobjects[1]!);
-        s.play(m.FadeOut(longBrackets, longNumbers, wave1, wave2, stripLabels));
-        s.remove(...stripLabels.submobjects);
+        const strip1Labels = strip1.submobjects[1]!;
+        s.play(m.FadeOut(longBrackets, wave1, wave2, strip1Labels));
+        s.remove(strip1Labels);
         s.play(
           ...[rulerLine, firstTick, secondTicks, secondLabels, label1, strip1].map((item) => item.animate.shift([0, FINAL_SHIFT])),
           strip2Equal.animate.shift([0, FINAL_ROW2 - ROW2_WITH_WAVES]),
