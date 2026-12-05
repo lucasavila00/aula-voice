@@ -13,18 +13,25 @@
 #     bash run6.sh /workspace/full-012-kokoro-f0-phonevoice-durfix.tar
 # Run it again after a stop: it skips what is done, and training resumes from the last checkpoint in out/.
 #
+# The set is named by its tar: <name>.tar unpacks to $B/data/<name>. To go on with the same run on a new set
+# with the same labels (issue #111: full-013, full-012 and short clips), give the new tar and SWITCH_DATA=1:
+#     SWITCH_DATA=1 bash run6.sh /workspace/full-013-kokoro-f0-phonevoice-durfix-short.tar
+# The step, the optimizers, the schedules and the critics go on; only the sampler starts again on the new
+# data (train.py --switch-data). Keep SWITCH_DATA=1 on later restarts of that run: it changes nothing then.
+#
 # Settings (environment): B the work folder (/workspace/run6), REF the aula-voice branch or commit (main),
-# STEPS (100000), EXTRA more arguments for aula_voice.train (none).
+# STEPS (100000), EXTRA more arguments for aula_voice.train (none), SWITCH_DATA (0; 1: --switch-data).
 set -euo pipefail
-TAR=${1:?usage: bash run6.sh <path of full-012-kokoro-f0-phonevoice-durfix.tar>}
+TAR=${1:?usage: bash run6.sh <path of the set tar, for example full-012-kokoro-f0-phonevoice-durfix.tar>}
 B=${B:-/workspace/run6}
 REF=${REF:-main}
 STEPS=${STEPS:-100000}
 APPROVED="--head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic --harmonic-limit 0.2083"
 EXTRA=${EXTRA:-}
-SET=$B/data/full-012-kokoro-f0-phonevoice-durfix
+SWITCH=""; [ "${SWITCH_DATA:-0}" = 1 ] && SWITCH="--switch-data"
+SET=$B/data/$(basename "$TAR" .tar)
 mkdir -p "$B"
-echo "START $(date -u +%T) APPROVED=[$APPROVED] EXTRA=[$EXTRA]"
+echo "START $(date -u +%T) SET=$SET APPROVED=[$APPROVED] EXTRA=[$EXTRA] SWITCH=[$SWITCH]"
 
 if [ ! -f "$SET/manifest.json" ]; then
   [ "$(cut -d' ' -f1 "$TAR.sha256")" = "$(sha256sum "$TAR" | cut -d' ' -f1)" ] || { echo "SHA_BAD"; exit 12; }
@@ -49,9 +56,9 @@ GROUP=gpu; [ "$DRIVER" -ge 580 ] || GROUP=gpu-cu12
 
 cd "$B/code"
 set +e
-# shellcheck disable=SC2086  # APPROVED and EXTRA are lists of arguments
+# shellcheck disable=SC2086  # APPROVED, EXTRA and SWITCH are lists of arguments
 PYTHONUNBUFFERED=1 .venv/bin/python -m aula_voice.train --data "$SET" --out "$B/out" --pitch-labels kokoro \
-  --steps "$STEPS" --precision bf16 --latest-every 1000 --save-minutes 60 $APPROVED $EXTRA >> "$B/train.log" 2>&1
+  --steps "$STEPS" --precision bf16 --latest-every 1000 --save-minutes 60 $APPROVED $EXTRA $SWITCH >> "$B/train.log" 2>&1
 CODE=$?
 echo "RUN6_EXIT=$CODE $(date -u +%T)"
 exit $CODE

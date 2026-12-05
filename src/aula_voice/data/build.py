@@ -18,7 +18,8 @@ For each text of a shard, in order:
    one Kokoro run (above 510 tokens);
 3. run Kokoro: the audio and each token's duration; refuse clips outside 1-15 s;
 4. screen it with Whisper: refuse it above 15% word error rate, after the fixed comparison of
-   screen.py (one error is allowed in a text of fewer than 7 words);
+   screen.py (one error is allowed in a text of fewer than 7 words). With `exact_words` N (the short
+   clips of issue #111), a text of N words or fewer must match its transcript with no error;
 5. label it: pitch, voicing and energy at hop 300. The pitch tracker is pYIN on the CPU (the
    default), or RMVPE on the device (`pitch_tracker="rmvpe"`, rmvpe.py, issue #33). With
    `pitch_tracker="kokoro"` (issue #63) there is no tracker: the pitch is Kokoro's own F0 curve, an
@@ -46,6 +47,9 @@ Each kept row has the SHA-256 of its text, of its ids and durations (`labels_sha
 prosody and of its audio. Only the text and labels hashes are expected to be the same on every
 machine. The audio, and so the prosody, are the same bytes on one machine and device, but not
 between the CPU and CUDA or between GPU models (see kokoro.py).
+
+Without `hours` (None), the build makes every shard of the list, and the set is complete when they
+are all done. The short clips of issue #111 are made so (merge.py joins them to a finished set).
 
 The test set is applied again when the manifest is made: a kept clip whose text is now too close to
 a cue of aula's `projects/` is left out of the manifest. So new chapters in aula do not make the
@@ -177,8 +181,11 @@ def pitch_settings(pitch_tracker: str) -> dict | None:
     raise ValueError(f"unknown pitch tracker {pitch_tracker!r}")
 
 
-def settings(min_seconds: float, max_seconds: float, shard_size: int, pitch_tracker: str = "pyin") -> dict:
-    """What makes a shard: a shard made with other settings is made again."""
+def settings(
+    min_seconds: float, max_seconds: float, shard_size: int, pitch_tracker: str = "pyin", exact_words: int = 0
+) -> dict:
+    """What makes a shard: a shard made with other settings is made again. `exact_words` is in the
+    settings only when it is on, so the sets made before it stay valid."""
     pitch = pitch_settings(pitch_tracker)
     return {
         "format": FORMAT,
@@ -188,6 +195,7 @@ def settings(min_seconds: float, max_seconds: float, shard_size: int, pitch_trac
         "validation_share": VALIDATION_SHARE,
         "max_wer": MAX_WER,
         "short_words": SHORT_WORDS,
+        **({"exact_words": exact_words} if exact_words else {}),
         "normalization": NORMALIZATION,
         "min_seconds": min_seconds,
         "max_seconds": max_seconds,
@@ -343,7 +351,7 @@ def make_shard(
             wer = errors / max(words, 1)
             raw = compared["raw_errors"] / max(compared["raw_words"], 1)
             item[0].update(heard=transcript, wer=round(wer, 4), errors=errors, words=words, raw_wer=round(raw, 4))
-            if refused(errors, words):
+            if refused(errors, words, made.get("exact_words", 0)):
                 item[0]["reason"] = f"wer: {wer:.3f}"
                 item[4].cancel()
         waiting.clear()
@@ -474,7 +482,7 @@ def shard_texts_sha(rows: list[dict]) -> str:
 def ensure(
     out: Path,
     texts: Path,
-    hours: float,
+    hours: float | None,
     aula: Path,
     kokoro_dir: Path = Path("data/kokoro"),
     device: str = "cuda",
@@ -488,15 +496,17 @@ def ensure(
     log=print,
     pitch_tracker: str = "pyin",
     rmvpe_dir: Path = Path("data/rmvpe"),
+    exact_words: int = 0,
 ) -> dict:
-    """Make sure `out` holds the first `hours` of kept clips of `texts`; return the manifest."""
+    """Make sure `out` holds the first `hours` of kept clips of `texts` (None: every text); return
+    the manifest."""
     out = Path(out)
     rows = read_texts(Path(texts))
     testset = testset or TestSet.from_aula(Path(aula))
-    made = settings(min_seconds, max_seconds, shard_size, pitch_tracker)
+    made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words)
     own_tools = tools is None
     tools = tools or Tools(Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir))
-    goal = hours * 3600
+    goal = float("inf") if hours is None else hours * 3600
     shards, total, made_now = [], 0.0, 0
     try:
         for number, start in enumerate(range(0, len(rows), shard_size)):
@@ -583,6 +593,7 @@ def kept_seconds(directory: Path, testset: TestSet) -> float:
 
 
 def write_manifest(out: Path, shards: list, goal: float, made: dict, testset: TestSet, made_now: int) -> dict:
+    """`goal` in seconds; infinite: every shard of the list (`shards` holds them all, so it is complete)."""
     clips = Counter()
     hours = Counter()
     refused = Counter()
@@ -606,9 +617,9 @@ def write_manifest(out: Path, shards: list, goal: float, made: dict, testset: Te
     manifest = {
         "settings": made,
         "testset": testset.origin,
-        "goal_hours": goal / 3600,
+        "goal_hours": None if goal == float("inf") else goal / 3600,
         "hours": round(sum(hours.values()), 4),
-        "complete": sum(hours.values()) * 3600 >= goal,
+        "complete": goal == float("inf") or sum(hours.values()) * 3600 >= goal,
         "shards": len(shards),
         "shard_dirs": [str(d.relative_to(out)) for _, d, _ in shards],
         "made_now": made_now,

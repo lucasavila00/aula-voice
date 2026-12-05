@@ -21,6 +21,10 @@ to the rules makes the shards again.
 
 A clip is refused above 15% word error rate. A text of fewer than 7 words may have one error
 (one error in 6 words is 17%).
+
+Short clips (issue #111): a word error rate is not a good measure of one or two words, and one
+error in one word is the whole text. With `exact_words` N > 0, a text of N words or fewer must match
+the transcript exactly, after the same fixed comparison: no error. A longer text keeps the rule above.
 """
 
 import re
@@ -74,8 +78,11 @@ def word_error_rate(reference: list[str], hypothesis: list[str]) -> float:
     return edit_distance(reference, hypothesis) / len(reference)
 
 
-def refused(errors: int, words: int) -> bool:
-    """The screen's rule: more than 15% of the words wrong, but one error in a short text is allowed."""
+def refused(errors: int, words: int, exact_words: int = 0) -> bool:
+    """The screen's rule: more than 15% of the words wrong, but one error in a short text is allowed.
+    A text of `exact_words` words or fewer must have no error (0: no such rule)."""
+    if words <= exact_words:
+        return errors > 0
     if words < SHORT_WORDS and errors <= 1:
         return False
     return errors > MAX_WER * max(words, 1)
