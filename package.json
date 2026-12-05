@@ -6,8 +6,6 @@
     "test": "pnpm -r --if-present test"
   },
   "dependencies": {
-    "@beff/aula": "catalog:",
-    "@beff/aula-cli": "catalog:",
-    "@beff/aula-method": "catalog:"
+    "@beff/aula-cli": "0.8.0"
   }
 }

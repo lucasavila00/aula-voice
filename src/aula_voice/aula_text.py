@@ -5,15 +5,13 @@ run time. So it does not phonemize in Python. It runs aula's text path in Node, 
 many texts: misaki's British G2P with eSpeak NG (Kokoro's own front end, ported to Rust in aula's
 engine, byte-equal to Python misaki 0.9.4), batches of at most 510, and Kokoro's token table.
 
-The pin: aula's CLI is the npm package `@beff/aula-cli`. Its version lives in one place: the
-pnpm catalog in `pnpm-workspace.yaml` (with the lock file). The root `package.json` and any
-workspace package (for example `video/`) take that version with `catalog:`. Install once at the
-root with `pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names the resolved version.
-A change of the pin changes the shard settings, so the shards are made again.
+The pin: aula's CLI is the npm package `@beff/aula-cli`, at one version in the root `package.json`
+and in `pnpm-lock.yaml` (issue #56). Install it once, at the root of this repository, with
+`pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names it. A change of the pin changes
+the shard settings, so the shards are made again.
 """
 
 import json
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -23,34 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]  # the repository: package.json and n
 NODE_MAJOR = 24
 
 
-def _catalog_version(name: str) -> str | None:
-    """The version of `name` in the default pnpm catalog, or None."""
-    text = (ROOT / "pnpm-workspace.yaml").read_text()
-    # catalog: then indented "'@scope/pkg': x.y.z" or '"@scope/pkg": x.y.z'
-    in_catalog = False
-    for line in text.splitlines():
-        if re.match(r"^catalog:\s*$", line):
-            in_catalog = True
-            continue
-        if in_catalog:
-            if line and not line[0].isspace():
-                break
-            m = re.match(
-                r"^\s+['\"]?" + re.escape(name) + r"['\"]?\s*:\s*['\"]?([^'\"]+)['\"]?\s*$",
-                line,
-            )
-            if m:
-                return m.group(1).strip()
-    return None
-
-
 def _pin() -> str:
     version = json.loads((ROOT / "package.json").read_text())["dependencies"][PACKAGE]
-    if version == "catalog:" or version.startswith("catalog:"):
-        resolved = _catalog_version(PACKAGE)
-        if resolved is None:
-            raise RuntimeError(f"{PACKAGE} is not in the pnpm catalog of pnpm-workspace.yaml")
-        version = resolved
     return f"{PACKAGE}@{version}"
 
 

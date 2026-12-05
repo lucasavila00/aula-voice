@@ -34,11 +34,11 @@ The release holds only the fp32 master weights, and aula's engine keeps exact fp
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
 
 - Python: `pyproject.toml` and `uv.lock`. Install with `uv sync --locked`, and run with `uv run --frozen`. The groups `cpu` (the default), `gpu` (CUDA 13) and `gpu-cu12` (CUDA 12) hold torch and ONNX Runtime. Use one of them, for example `uv sync --locked --no-default-groups --group gpu --group dev`. The groups `pitch` and `run0` hold the tools of one script each.
-- Node: `package.json`, `pnpm-workspace.yaml` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 24 or newer). This also installs aula's text code, the npm package `@beff/aula-cli`, for `aula tokens`. Every `@beff/aula*` package takes its version from the pnpm catalog in `pnpm-workspace.yaml` (`catalog:` in each `package.json`), so the repo has one version of each.
+- Node: `package.json` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 24 or newer). This also installs aula's text code, the npm package `@beff/aula-cli`, for `aula tokens`.
 - The test set comes from a clone of aula at a commit SHA (`--aula`).
 - GitHub Actions: each `uses:` names a commit SHA, with the version in a comment.
 
-To change a version, edit `pyproject.toml` or the catalog in `pnpm-workspace.yaml`, then run `uv lock` or `pnpm install`, and commit the lock file.
+To change a version, edit `pyproject.toml` or `package.json`, then run `uv lock` or `pnpm install`, and commit the lock file.
 
 ## License
 
