@@ -1,3 +1,11 @@
 packages:
   - packages/*
   - bench
+catalog:
+  '@beff/aula': 0.8.0
+  '@beff/aula-cli': 0.8.0
+  '@beff/aula-method': 0.8.0
+minimumReleaseAgeExclude:
+  - '@beff/aula'
+  - '@beff/aula-cli'
+  - '@beff/aula-method'
