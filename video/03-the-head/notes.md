@@ -27,7 +27,7 @@ Frame t of the output covers samples `[t·300, (t+1)·300)` of the wave (`model.
 
 **"Body" in this video** means two related things, introduced in order:
 
-1. **The body of the model** — everything before the head: token embeddings, text encoder, duration predictor, expand, frame transformer A (prosody), frame transformer B (`acoustic_stack`). Not the head. Video 2 ("The Body") teaches this path end to end.
+1. **The body of the model** — everything before the head: token embeddings, text encoder, duration predictor, expand, frame transformer A (prosody), frame transformer B (`acoustic_stack`). Not the head.
 2. **The body input to the head** — the per-frame vector `hidden` `[T, 192]` that B writes. It is **not** the raw token embedding. Tokens were expanded to a frame timeline; A predicted the curves; B mixes the expanded timeline with `prosody_projection(condition)` and outputs 192 numbers per frame (`Student.decode`).
 
 Per utterance of T frames into `head(...)`:

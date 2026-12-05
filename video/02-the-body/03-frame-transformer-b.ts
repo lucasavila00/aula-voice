@@ -5,7 +5,6 @@ import { arrow, chip, DIM, INK, label, paragraph, PITCH, TOKEN, WAVE } from "./k
 const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 const MODEL = "../docs/model.md";
-const V1 = "01-how-speech-is-made/notes.md";
 
 export default defineChapter({
   heading: "Frame transformer B",
@@ -36,17 +35,17 @@ export default defineChapter({
       }),
       say`That vector is the body input to the head. It is not the raw token embedding.`,
 
-      paragraph`So the body end to end is: tokens with a voice into the text encoder, durations, Expand to frames, frame transformer A for the three curves, frame transformer B for the one-hundred-ninety-two-number body input. The head — the next video — receives that body input plus the three curves and writes the wave.`({
-        sources: [NOTES, CODE, MODEL, V1],
+      paragraph`So the body end to end is: tokens with a voice into the text encoder, durations, Expand to frames, frame transformer A for the three curves, frame transformer B for the one-hundred-ninety-two-number body input. The head receives that body input plus the three curves and writes the wave.`({
+        sources: [NOTES, CODE, MODEL],
       }),
       say`So the body end to end is tokens, encoder, durations, Expand, A for the curves, B for the body input.`,
       show`A faint strip across the bottom: tokens → encoder → durations → Expand → A → B → 192.``40%`((s) => {
         const strip = label("tokens → encoder → durations → Expand → A → B → 192", DIM, 18).moveTo([0, -2.4]);
         s.play(m.FadeIn(strip));
       }),
-      say`The head — the next video — receives that body input plus the three curves and writes the wave.`,
+      say`The head receives that body input plus the three curves and writes the wave.`,
       show`A dim head chip fades in on the far right.``25%`((s) => {
-        const head = chip("head", "next video", 5.2, -1.5, DIM);
+        const head = chip("head", "wave out", 5.2, -1.5, DIM);
         s.play(m.FadeIn(head));
       }),
     ];

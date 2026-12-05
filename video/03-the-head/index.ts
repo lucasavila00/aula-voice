@@ -10,12 +10,10 @@ export default defineProject({
   title: "The Head",
   theme,
   lexicon,
-  storyboard: `How the narrator's head works as one concrete machine, as the code is now (\`convnext-src\` in \`src/aula_voice/model.py\` and the exported student config). Video 1 left the head as a grey box; video 2 opened the body that feeds it; this video opens the head with real rates and shapes. No research history, arms, runs or release talk — that stays in the docs. \`03-the-head/notes.md\` lists the numbers.
-
-This is video 3 of four. Video 1 is the pipeline from tokens to wave. Video 2 ("The Body") opens Expand and the two frame transformers. Video 4 covers the teacher, training, metrics and weight files.
+  storyboard: `How the narrator's head works as one concrete machine, as the code is now (\`convnext-src\` in \`src/aula_voice/model.py\` and the exported student config). The video opens the head with real rates and shapes. No research history, arms, runs or release talk — that stays in the docs. \`03-the-head/notes.md\` lists the numbers.
 
 The machine (one frame):
-1. Terms first: the **body** is everything before the head (video 2); the **body input** is frame transformer B's \`[192]\` per frame (not the raw token embedding). Condition \`[3]\` = pitch, voicing, energy. Audio 24 kHz; 80 frames/s; hop 300 samples (12.5 ms).
+1. Terms first: the **body** is everything before the head; the **body input** is frame transformer B's \`[192]\` per frame (not the raw token embedding). Condition \`[3]\` = pitch, voicing, energy. Audio 24 kHz; 80 frames/s; hop 300 samples (12.5 ms).
 2. Source: harmonics at F0 up to ≈5 kHz (seeded start phases) → STFT window 1,200 → 601 bins → 1,803 features.
 3. Trunk: cat(body, condition) 195→256 + source features 1,803→256 → 8 ConvNeXt blocks → 3×601 (magnitude, phase correction, aperiodic).
 4. Spectrum = magnitude × phase-correction × source phasor + aperiodic × fixed table; iSTFT hop 300 → 300 samples for the frame.

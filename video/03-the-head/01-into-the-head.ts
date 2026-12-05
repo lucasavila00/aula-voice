@@ -18,7 +18,6 @@ const NOTES = "03-the-head/notes.md";
 const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
-const V1 = "01-how-speech-is-made/notes.md";
 
 function chip(title: string, detail: string, x: number, y: number, color: m.Color = INK): m.Mobject {
   const box = greyBox(x, y, 3.6, 1.45, 0.4);
@@ -38,17 +37,17 @@ export default defineChapter({
     let outputs: m.Mobject;
 
     return [
-      paragraph`Video one left the head as a grey box. Video two opened the body that feeds it: Expand, frame transformer A for the three curves, and frame transformer B for the one-hundred-ninety-two-number body input. This video opens only the head.`({
-        sources: [NOTES, CODE, MODEL, V1, "02-the-body/notes.md"],
+      paragraph`The head is the box that writes the wave. Everything before it is the body: Expand, frame transformer A for the three curves, and frame transformer B for the one-hundred-ninety-two-number body input. This video opens only the head.`({
+        sources: [NOTES, CODE, MODEL, "02-the-body/notes.md"],
       }),
-      say`Video one left the head as a grey box.`,
+      say`The head is the box that writes the wave.`,
       show`A grey box labelled head fades in at the centre.``25%`((s) => {
         head = m.VGroup(greyBox(0, 0.6, 3.2, 2.2, 0.45), label("head", INK, 32).moveTo([0, 0.6]));
         s.play(m.FadeIn(head));
       }),
-      say`Video two opened the body that feeds it: Expand, frame transformer A for the three curves, and frame transformer B for the body input.`,
+      say`Everything before it is the body: Expand, frame transformer A for the three curves, and frame transformer B for the body input.`,
       show`A faint strip on the left labelled body: Expand → A → B → 192. An arrow runs from it into the head.``50%`((s) => {
-        const strip = chip("body (video 2)", "Expand → A → B → 192", -5.0, 0.6, DIM);
+        const strip = chip("body (before the head)", "Expand → A → B → 192", -5.0, 0.6, DIM);
         const into = arrow([-3.15, 0.6], [-1.65, 0.6], DIM, 3);
         inputs = m.VGroup(strip, into);
         s.play(m.FadeIn(strip), m.GrowArrow(into));

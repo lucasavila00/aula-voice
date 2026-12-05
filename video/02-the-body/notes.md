@@ -13,4 +13,4 @@ Source of truth: `../src/aula_voice/model.py` (`Student.encode`, `expand`, `pred
 
 A **frame transformer** is a stack of blocks where each frame attends to other frames in the sequence, so neighbouring sounds share context.
 
-Video 1 names Expand and the three curves but does not open A/B. Video 3 (the head) consumes the body input.
+This video opens A/B. The head consumes the body input; that machine is a separate project.

@@ -5,7 +5,6 @@ import { arrow, chip, DIM, INK, label, paragraph, TOKEN } from "./kit.ts";
 const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 const MODEL = "../docs/model.md";
-const V1 = "01-how-speech-is-made/notes.md";
 
 export default defineChapter({
   heading: "Tokens to frames",
@@ -15,24 +14,24 @@ export default defineChapter({
     let frames: m.Mobject;
 
     return [
-      paragraph`Video one left a chain: tokens, lengths, Expand, three curves, then a head. This video opens the body — everything before the head — so the next video can open the head itself.`({
-        sources: [NOTES, V1, CODE],
+      paragraph`The body is everything before the head: tokens, lengths, Expand, and the two frame transformers that write the three curves and the body input. This video opens that path.`({
+        sources: [NOTES, CODE],
       }),
-      say`Video one left a chain: tokens, lengths, Expand, three curves, then a head.`,
-      show`Five chips in a row fade in faintly: tokens, lengths, Expand, curves, head. The first four brighten; the head stays dim.``50%`((s) => {
+      say`The body is everything before the head.`,
+      show`Four chips in a row fade in: tokens, lengths, Expand, curves. A fifth chip labelled head stays dim on the right.``50%`((s) => {
         const names = ["tokens", "lengths", "Expand", "curves", "head"];
         const chips = names.map((n, i) => {
           const x = -5.2 + i * 2.55;
           const c = i === 4 ? DIM : INK;
-          return chip(n, i < 4 ? "body" : "next video", x, 1.5, c);
+          return chip(n, i < 4 ? "body" : "after the body", x, 1.5, c);
         });
         strip = m.VGroup(...chips);
         s.play(m.FadeIn(...chips));
       }),
-      say`This video opens the body: everything before the head.`,
+      say`This video opens that path: tokens, lengths, Expand, then the two frame transformers.`,
 
-      paragraph`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens. The duration predictor gives each token a length in frames. A frame is twelve and a half milliseconds — eighty make a second — the same frame as video one.`({
-        sources: [NOTES, CODE, MODEL, V1],
+      paragraph`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens. The duration predictor gives each token a length in frames. A frame is twelve and a half milliseconds — eighty make a second.`({
+        sources: [NOTES, CODE, MODEL],
       }),
       say`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens.`,
       show`The five chips leave. A violet chip labelled text encoder fades in: 192 per token.``40%`((s) => {
@@ -50,7 +49,7 @@ export default defineChapter({
       say`A frame is twelve and a half milliseconds. Eighty frames make a second.`,
 
       paragraph`Expand builds the frame timeline from those lengths. For each token it copies that token's encoder state into as many frames as the length. So each frame carries the sound it belongs to, not a blank slot.`({
-        sources: [NOTES, CODE, MODEL, V1],
+        sources: [NOTES, CODE, MODEL],
       }),
       say`Expand builds the frame timeline from those lengths.`,
       show`Under the chips, a short violet strip of three equal boxes grows into a longer strip of many thin frames. The name Expand appears.``75%`((s) => {

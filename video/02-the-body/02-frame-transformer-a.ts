@@ -5,7 +5,6 @@ import { arrow, chip, DIM, ENERGY, INK, label, paragraph, PITCH, TOKEN, VOICE } 
 const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 const MODEL = "../docs/model.md";
-const V1 = "01-how-speech-is-made/notes.md";
 
 export default defineChapter({
   heading: "Frame transformer A",
@@ -45,10 +44,10 @@ export default defineChapter({
       }),
       say`So neighbouring sounds share context, and the curves do not jump without reason.`,
 
-      paragraph`Frame transformer A reads the Expand timeline and predicts the three curves video one drew: pitch, voicing and energy — one value of each for every frame. Pitch is how high the voice is, as log F0 against two hundred hertz. Voicing is yes or no. Energy is how loud the frame is.`({
-        sources: [NOTES, CODE, MODEL, V1],
+      paragraph`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy — one value of each for every frame. Pitch is how high the voice is, as log F0 against two hundred hertz. Voicing is yes or no. Energy is how loud the frame is.`({
+        sources: [NOTES, CODE, MODEL],
       }),
-      say`Frame transformer A reads the Expand timeline and predicts the three curves from video one.`,
+      say`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy.`,
       show`A grey box labelled frame transformer A grows under the strip. Three coloured arrows leave it.``50%`((s) => {
         const box = chip("frame transformer A", "prosody curves", 0, -0.4, INK);
         const a1 = arrow([0, -1.1], [-3.2, -2.2], PITCH, 2);
@@ -70,7 +69,7 @@ export default defineChapter({
         s.play(m.FadeIn(v, e));
         curves = m.VGroup(curves, v, e);
       }),
-      say`Video one called this step \"the model predicts three curves.\" That model step is frame transformer A.`,
+      say`So when the model predicts the three curves, that step is frame transformer A.`,
     ];
   },
 });

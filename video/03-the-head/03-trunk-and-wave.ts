@@ -36,17 +36,17 @@ export default defineChapter({
     let spectrum: m.Mobject;
 
     return [
-      paragraph`The trunk is the ConvNeXt stack inside the head. It has two doors for the same frame. The first concatenates the body input of one hundred ninety-two with the three condition numbers — one hundred ninety-five in — and a convolution lifts that to two hundred fifty-six channels. The second takes the one thousand eight hundred and three source features and lifts them to two hundred fifty-six, then adds them in.`({
+      paragraph`The trunk is the ConvNeXt stack inside the head. It takes two inputs for the same frame. The first concatenates the body input of one hundred ninety-two with the three condition numbers — one hundred ninety-five in — and a convolution lifts that to two hundred fifty-six channels. The second takes the one thousand eight hundred and three source features and lifts them to two hundred fifty-six, then adds them in.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The trunk is the ConvNeXt stack inside the head. It has two doors for the same frame.`,
+      say`The trunk is the ConvNeXt stack inside the head.`,
       show`On the left, two chips fade in: body input plus condition, 195 → 256, and source features, 1,803 → 256.``50%`((s) => {
         const a = stage("body input + curves", "195 → 256", -4.6, 1.3, INK);
         const b = stage("source features", "1,803 → 256", -4.6, -0.5, PITCH);
         doors = m.VGroup(a, b);
         s.play(m.FadeIn(a, b));
       }),
-      say`Both meet as two hundred fifty-six channels at the trunk input.`,
+      say`It takes two inputs for the same frame. Both meet as two hundred fifty-six channels at the trunk input.`,
       show`Arrows from both chips meet a wide trunk box in the centre: 8 × ConvNeXt · 256.``50%`((s) => {
         trunkBox = m.VGroup(
           greyBox(1.2, 0.4, 3.8, 2.6, 0.4),

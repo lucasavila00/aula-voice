@@ -28,14 +28,14 @@ export default defineChapter({
     const quality3 = m.Text("ear decides · numbers support", { fontSize: 24, color: PITCH }).moveTo([0, -0.85]);
 
     return [
-      paragraph`One measure, CPP, tracks a remaining "twang" risk: the student sits a little above Kokoro, so a small twang remains open. Full mel/STFT milestone tables live in the arch CSV.`({
+      paragraph`One measure, cepstral peak prominence — CPP — tracks a remaining "twang" risk: the student sits a little above Kokoro, so a small twang remains open. Full mel/STFT milestone tables live in the arch CSV.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
       }),
       say`One measure tracks a remaining risk: twang.`,
       show`A red-framed box named CPP tracks twang fades in, with a short line that the student sits a little above Kokoro, so a small twang is still open.``50%`((s) => {
         s.play(m.FadeIn(cppBox, cppTitle, cppBody));
       }),
-      say`The student sits a little above Kokoro on that measure. A small twang remains open.`,
+      say`That measure is cepstral peak prominence, or CPP. The student sits a little above Kokoro on it. A small twang remains open.`,
       show`A dim tip under the box: milestone tables to docs.``25%`((s) => {
         s.play(m.FadeIn(tip));
       }),

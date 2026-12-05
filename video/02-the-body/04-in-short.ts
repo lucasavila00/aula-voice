@@ -4,15 +4,14 @@ import { arrow, chip, DIM, INK, label, paragraph, PITCH, TOKEN, WAVE } from "./k
 
 const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
-const V1 = "01-how-speech-is-made/notes.md";
 
 export default defineChapter({
   heading: "In short",
   metaphor: "one strip from tokens to the one-hundred-ninety-two-number body input that feeds the head.",
   rows: () => {
     return [
-      paragraph`The body is everything before the head. Expand copies each token across its frames. Frame transformer A predicts pitch, voicing and energy. Frame transformer B — the acoustic stack — writes the body input: one hundred ninety-two numbers per frame for the head.`({
-        sources: [NOTES, CODE, V1],
+      paragraph`The body is everything before the head. Tokens go through the text encoder; durations set lengths; Expand builds the frame timeline. Frame transformer A predicts pitch, voicing and energy. Frame transformer B — the acoustic stack — writes the body input: one hundred ninety-two numbers per frame for the head.`({
+        sources: [NOTES, CODE],
       }),
       say`Here is the body in short.`,
       show`Four chips in a row: Expand, A, B, body input 192. Arrows join them.``50%`((s) => {
@@ -27,9 +26,9 @@ export default defineChapter({
         s.play(m.GrowArrow(a1), m.GrowArrow(a2), m.GrowArrow(a3));
       }),
       say`Expand copies each token across its frames. A predicts the three curves. B writes the body input.`,
-      say`The next video opens the head that turns that body input and those curves into the wave.`,
-      show`A note under the strip: next → the head.``25%`((s) => {
-        const tip = label("next → the head", DIM, 20).moveTo([0, -1.5]);
+      say`That body input, with the three curves, is what the head reads to write the wave.`,
+      show`A note under the strip: body input + curves → head.``25%`((s) => {
+        const tip = label("body input + curves → head", DIM, 20).moveTo([0, -1.5]);
         s.play(m.FadeIn(tip));
       }),
     ];

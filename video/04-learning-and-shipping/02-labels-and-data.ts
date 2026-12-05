@@ -58,7 +58,7 @@ export default defineChapter({
       paragraph`Pitch labels come from Kokoro's own F0 curve. Voicing comes from the phonemes. The vowel rule — an optional clamp that forced every vowel frame voiced — is off in this model. Tracker names and flag inventories live in the docs.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
-      say`Pitch labels come from Kokoro's own F0 curve.`,
+      say`Pitch labels come from Kokoro's own F0 curve — F0 is the fundamental frequency, how high the voice is.`,
       show`Kokoro's amber pitch curve draws on a short plot. A dim note under it: pitch from the teacher, voicing from the phonemes.``50%`((s) => {
         s.play(m.FadeIn(basePitch, pitchTitle), m.Create(amber), m.FadeIn(note));
       }),

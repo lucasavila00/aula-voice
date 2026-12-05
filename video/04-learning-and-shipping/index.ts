@@ -14,8 +14,6 @@ export default defineProject({
   lexicon,
   storyboard: `How the current narrator of aula-voice learns from Kokoro and ships: the teacher, the pitch and duration labels, the training recipe, the metrics, the size and the weight files. Real curves come from \`curves.json\` through the kit. Teacher clips live in \`04-learning-and-shipping/samples/\`. A chapter that plays a sample uses \`embed\` and says which sample plays, never how it sounds. Every claim comes from the current code and docs; research history stays in the docs. \`04-learning-and-shipping/notes.md\` lists the claims and the numbers.
 
-This is video 4 of four. Video 1 ("How Speech Is Made") is the pipeline from tokens to wave. Video 2 ("The Body") opens Expand and the frame transformers. Video 3 ("The Head") opens the convnext-src head as a machine.
-
 Recurring objects (the kit draws each one, from \`curves.json\`):
 - The token strip: violet boxes, one for each token, as wide as its length in frames.
 - The pitch curve: amber on an octave axis; gaps where the frame is not voiced.

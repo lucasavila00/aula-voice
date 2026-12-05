@@ -83,7 +83,7 @@ export default defineChapter({
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
-      say`Its durations match full precision. That is why this file, not a smaller all-half one.`,
+      say`Its durations match full precision. That is why this file, not a smaller one that stores every weight in half precision.`,
       say`The model runs in a web browser. aula narrates with this model.`,
 
       paragraph`The model adds no random part, so the same tokens give the same wave.`({

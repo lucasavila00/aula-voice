@@ -106,18 +106,18 @@ export default defineChapter({
     const studentName = name("student", -0.2, INK);
 
     return [
-      paragraph`The student learns from a teacher model, Kokoro: from its audio, a duration for each token, and the pitch, voicing and energy of that audio. Tracker names and licenses live in the docs.`({
+      paragraph`The student — the model aula uses — learns from a teacher model, Kokoro: from its audio, a duration for each token (one sound, mark or space of the text), and the pitch, voicing and energy of that audio. Tracker names and licenses live in the docs.`({
         sources: [
           "04-learning-and-shipping/notes.md",
           "../docs/model.md",
           "../README.md",
         ],
       }),
-      say`The student learns from a teacher, not from people: a model called Kokoro.`,
+      say`The student — the model aula uses — learns from a teacher, not from people: a model called Kokoro.`,
       show`Below the heading, at the top, two boxes appear with a wide gap between them: Kokoro on the left, student on the right. Texts on screen: 2.``25%`((s) => {
         s.play(m.FadeIn(kokoroBox, kokoroTitle, studentBox, studentTitle));
       }),
-      say`Kokoro gives it audio, and a duration for each token. For one sentence: We walked along the river until it got dark.`,
+      say`Kokoro gives it audio, and a duration for each token — each sound, mark or space. For one sentence: We walked along the river until it got dark.`,
       show`Two rows come out of the Kokoro box: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols, named durations. Texts on screen: 6.``75%`((s) => {
         s.play(m.GrowFromPoint(wave1, kokoroOut), m.FadeIn(audioName1), { runTime: 2 });
         s.play(
@@ -197,7 +197,7 @@ export default defineChapter({
         s.play(m.Create(studentCurve));
       }),
       say`Here is the student sample.`,
-      embed`the file teacher-run1.wav plays, 2.9 seconds: the student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`("samples/teacher-run1.wav"),
+      embed`the file teacher-run1.wav plays, 2.9 seconds: the current student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`("samples/teacher-run1.wav"),
     ];
   },
 });

@@ -130,12 +130,6 @@ export default defineChapter({
     const arrowInLong = arrow([STRIP.right + 0.03, Y0], [modelLeft, Y0]);
     const arrowOutLong = arrow([modelRight, Y0], [WAVE.left - 0.03, Y0]);
 
-    // Kokoro, the teacher, above the model box.
-    const kokoroY = Y0 + 1.9;
-    const kokoroBox = greyBox(MODEL.x, kokoroY, 2.0, 0.8, 0.35, FAINT);
-    const kokoroTitle = m.Text("Kokoro", { fontSize: 30, color: INK }).moveTo([MODEL.x, kokoroY]);
-    const kokoroArrow = arrow([MODEL.x, kokoroY - 0.4], [MODEL.x, MODEL.y + MODEL.height / 2]);
-
     // Determinism: the same tokens, a second row.
     const arrowIn2 = arrow([STRIP.right + 0.03, ROW2], [modelLeft, ROW2]);
     const arrowOut2 = arrow([modelRight, ROW2], [WAVE.left - 0.03, ROW2]);
@@ -167,7 +161,7 @@ export default defineChapter({
       }),
       say`A frame is twelve and a half milliseconds.`,
 
-      paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head turns those three curves into the wave.`({
+      paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
@@ -192,7 +186,7 @@ export default defineChapter({
       show`The blue energy curve of main-plain draws in, left to right, on the bottom baseline. The name energy appears over its left end. Texts on screen: 4.``50%`((s) => {
         s.play(m.Create(energy, { runTime: 2 }), m.FadeIn(energyName));
       }),
-      say`A head turns those three curves into the wave.`,
+      say`A head uses the frame timeline and those three curves to write the wave.`,
       show`A grey box grows from the right edge of the curve column, to the right of the curves, with the name head in it. From the right end of each curve a thin line of its own colour (amber, teal, blue) runs to the left side of the box and ends in an arrowhead. A thin dashed grey line leaves the bottom of the token strip, goes down below the lowest baseline, runs right under the curve column, then goes up into the bottom of the head box and ends in an arrowhead, as chapter 1 feeds the tokens to the head (the sounds of each frame). It is schematic, as in chapter 1. The three coloured lines end on the left side of the box, one at the height of each curve. The grey arrow and the baselines stay. Texts on screen: 5.``100%`((s) => {
         s.play(m.GrowFromEdge(headBox, m.LEFT), m.FadeIn(headLabel));
         s.play(m.Create(feeds), m.Create(dashed), { runTime: 1.5 });
@@ -203,18 +197,15 @@ export default defineChapter({
         s.play(m.GrowFromEdge(wave, m.LEFT), m.FadeIn(waveName), { runTime: 1.5 });
       }),
 
-      paragraph`This model is the student of a teacher, Kokoro. It is small. On the same machine, the same tokens give the same wave.`({
+      paragraph`Everything before the head folds into one model: the tokens and lengths, Expand, and the three curves. The model adds no random part, so on the same machine the same tokens give the same wave.`({
         sources: [
           "01-how-speech-is-made/notes.md",
-          "../README.md",
-          "../docs/model.md",
           "../src/aula_voice/model.py",
-          "../src/aula_voice/data/kokoro.py",
           "../src/aula_voice/samples.py",
           "../tests/test_samples.py",
         ],
       }),
-      say`This model is the student.`,
+      say`Everything before the head folds into one model.`,
       show`The model becomes one box, in this order. First the three curves slide to the right into the head box, which is at the right of the curve column (centre x about 1.9), and fade out as they enter it. Then the head box moves left to the centre, between the strip and the wave (x = 0), and grows into the model box: a grey outline of 3 px and a faint grey fill, 1.4 wide and 3.8 tall, with its top above the row and its body under it (room for a second row). Its name head changes to model, at size 26. The names pitch, voicing and energy, the three lines into the head, the dashed line and the baselines leave with the curves. The model box takes in everything before the head. At the same time, the grey arrow of the strip grows longer until it enters the left side of the box, at the height of the strip, and the short arrow of the wave grows longer from the right side of the box to the left end of the wave. The names head and model cross-fade while they travel with the box. Texts on screen: 3.``100%`((s) => {
         s.play(m.FadeOut(pitch, voicing, energy, pitchName, voicingName, energyName, bases, feeds, dashed, { shift: [0.9, 0] }), { runTime: 1.6 });
         const travel: m.Point = [MODEL.x - HEAD.x, MODEL.y - headMid];
@@ -227,22 +218,13 @@ export default defineChapter({
           { runTime: 2 },
         );
       }),
-      say`It learns from a teacher, Kokoro.`,
-      show`A grey box named Kokoro fades in above the model box. An arrow grows from the bottom of the Kokoro box down into the top of the model box, the direction means teacher to student, in training, and not an input at run time. It has a grey outline and faint fill, with the name only. Texts on screen: 4.``40%`((s) => {
-        s.play(m.FadeIn(kokoroBox, kokoroTitle));
-        s.play(m.GrowArrow(kokoroArrow));
-      }),
-      say`It is small, about nine million parameters.`,
-      show`The Kokoro box, its name and its arrow fade out, and nothing else changes: the model stands alone, with the token strip at its left and the wave at its right. Texts on screen: 3.``40%`((s) => {
-        s.play(m.FadeOut(kokoroBox, kokoroTitle, kokoroArrow));
-      }),
       say`It adds no random part, so on the same machine,`,
-      show`A copy of the token strip lifts from the strip and settles in a second row under it, inside the height of the model box. An arrow grows from the copy into the left side of the model box. Texts on screen: 3. Kokoro is gone.``100%`((s) => {
+      show`A copy of the token strip lifts from the strip and settles in a second row under it, inside the height of the model box. An arrow grows from the copy into the left side of the model box. Texts on screen: 3.``100%`((s) => {
         s.play(m.TransformFromCopy(stripEqual, strip2), { runTime: 1.5 });
         s.play(m.GrowArrow(arrowIn2));
       }),
       say`the same tokens give the same wave.`,
-      show`An arrow grows from the right side of the model box, at the height of the copy, and a second wave grows from its end, left to right, under the first wave, on the same scale. Its input is the copy of the strip (the same tokens). It is the same main-plain data drawn twice, to show the idea. Texts on screen: 3. Kokoro is gone.``100%`((s) => {
+      show`An arrow grows from the right side of the model box, at the height of the copy, and a second wave grows from its end, left to right, under the first wave, on the same scale. Its input is the copy of the strip (the same tokens). It is the same main-plain data drawn twice, to show the idea. Texts on screen: 3.``100%`((s) => {
         s.play(m.GrowArrow(arrowOut2));
         s.play(m.GrowFromEdge(wave2, m.LEFT), { runTime: 1.5 });
       }),
@@ -255,8 +237,8 @@ export default defineChapter({
         s.play(m.FadeOut(strip2, arrowIn2, arrowOut2, wave2));
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
-      say`The next video opens the body — Expand and the two frame transformers.`,
-      say`Then the head. Then the teacher, the training and the weight files.`,
+      say`In short: tokens get lengths, Expand builds the frame timeline, the model predicts pitch, voicing and energy, and a head uses the frame timeline and those curves to write the wave.`,
+      say`Each probe kept that path and overrode one curve before the head. Same tokens give the same wave.`,
     ];
   },
 });

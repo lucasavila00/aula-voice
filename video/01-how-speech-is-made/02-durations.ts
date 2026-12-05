@@ -170,7 +170,7 @@ export default defineChapter({
           m.FadeIn(...lifted.map((item) => item.symbol)),
         );
       }),
-      say`That timeline is what the next net reads to predict pitch, voicing and energy.`,
+      say`That timeline is what the model reads next to predict pitch, voicing and energy.`,
 
       paragraph`Change only the lengths: every token between the pads gets the same length. Expand rebuilds the timeline, so the three curves are predicted again.`({
         sources: [
@@ -221,7 +221,7 @@ export default defineChapter({
         s.play(m.Create(plainCurves.submobjects[2]!));
         s.play(m.Create(equalPitch), m.FadeIn(equalVoicing, { lagRatio: 0.15 }), m.Create(equalEnergy));
       }),
-      say`From the curves, the head makes the wave.`,
+      say`From the frame timeline and those curves, the head writes the wave.`,
       show`the plots and the curves fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {
         s.play(
           m.FadeOut(axes, plotLabels, plainCurves, equalPitch, equalVoicing, equalEnergy),

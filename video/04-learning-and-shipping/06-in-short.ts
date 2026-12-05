@@ -90,7 +90,7 @@ export default defineChapter({
       show`A chip named training fades in on the left under the teacher row. Texts on screen: 5.``40%`((s) => {
         s.play(m.FadeIn(trainChip, trainLabel));
       }),
-      say`CPP tracks a small remaining twang.`,
+      say`Cepstral peak prominence, CPP, tracks a small remaining twang.`,
       show`A chip named metrics fades in beside it, with CPP and twang open under it. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeIn(metricChip, metricLabel, cppMark));
       }),

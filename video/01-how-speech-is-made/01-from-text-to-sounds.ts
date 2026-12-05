@@ -167,7 +167,7 @@ export default defineChapter({
       s.play(m.FadeOut(timeLabel), m.Create(ticks), m.FadeIn(secondLabel));
     }),
 
-    paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head turns those three curves into the wave. Later chapters keep that path and override one curve before the head, one probe at a time.`({
+    paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave. Later chapters keep that path and override one curve before the head, one probe at a time.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
@@ -189,7 +189,7 @@ export default defineChapter({
     show`The blue energy curve draws in under the voicing bar, with the label "energy".``75%`((s) => {
       s.play(m.Create(energy), m.FadeIn(energyLabel));
     }),
-    say`A head turns those three curves into the wave.`,
+    say`A head uses the frame timeline and those three curves to write the wave.`,
     show`A grey box with the label "head" appears at the left of the bottom row. Three thin arrows, amber, teal and blue, run from the three curves into it, and a fourth thin dashed grey arrow runs from the token strip into it. Then the green wave draws out of it, with the label "wave". The full stack is on screen again.``100%`((s) => {
       s.play(m.FadeIn(headBox, headLabel));
       s.play(...feeds.map((f) => m.Create(f)));

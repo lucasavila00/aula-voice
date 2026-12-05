@@ -140,7 +140,6 @@ export default defineChapter({
         s.play(m.FadeIn(voicing, voicingName, energyFloor), m.Create(energy, { runTime: 1.5 }), m.FadeIn(energyName));
       }),
       say`In each edit we overrode only the predicted pitch before the head.`,
-      say`The next video opens the body — everything before the head.`,
     ];
   },
 });
