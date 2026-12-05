@@ -145,7 +145,7 @@ export default defineChapter({
         m.LaggedStart(...vowels[0].submobjects.map((box) => m.FadeIn(box)), { lagRatio: 0.4 }),
       );
     }),
-    say`The checkpoint of this video, run one, has this rule.`,
+    say`The checkpoint of this video, run six, keeps the vowel rule off.`,
     say`Then each score becomes one if it is above zero, and zero if not.`,
 
     paragraph`The model gets the voicing as zero or one, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
