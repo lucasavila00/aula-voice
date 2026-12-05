@@ -149,12 +149,13 @@ export default defineChapter({
       }),
       say`Small tables hold the rest.`,
 
-      paragraph`The weights are 33.5 megabytes at fp32 and the ONNX file that aula ships is about 17 megabytes at fp16. The model runs in a web browser, and aula narrates its videos with it.`({
+      paragraph`The weights of this checkpoint are 33.5 megabytes at fp32, about 17 megabytes if stored at fp16. The model runs in a web browser, and aula narrates its videos with this release (v0.1.3).`({
         sources: [
           "how-speech-is-made/notes.md",
           "../src/aula_voice/export.py",
           "../docs/model.md",
           "../README.md",
+          "../docs/adr/001-run-6-narrator-head.md",
         ],
       }),
       say`In fp32, each number takes four bytes. The weights come to thirty-three and a half megabytes.`,
@@ -166,12 +167,12 @@ export default defineChapter({
         );
         s.play(m.FadeIn(fp32Value));
       }),
-      say`In fp16, each number takes two bytes. The file that aula ships is about seventeen megabytes.`,
+      say`In fp16, each number takes two bytes, so the same weights are about seventeen megabytes.`,
       show`a second grey bar grows below the first, from the same left edge, about half as long (17 against 33.5). Its name, fp16, is at its left, and its label is 17 MB.``100%`((s) => {
         s.play(m.GrowFromEdge(fp16Bar, m.LEFT), m.FadeIn(fp16Name), { runTime: 2.5 });
         s.play(m.FadeIn(fp16Value));
       }),
-      say`That file runs in a web browser, and aula narrates its videos with it.`,
+      say`That model runs in a web browser, and aula narrates its videos with this release.`,
 
       paragraph`The head adds no random part, and the rest of the model does not either, so the same tokens give the same wave. The sample script runs on one thread and writes a hash of each file in a manifest. Two runs on the same machine give the same files.`({
         sources: [
