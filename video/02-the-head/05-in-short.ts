@@ -2,8 +2,6 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import {
   arrow,
-  DIM,
-  ENERGY,
   FAINT,
   FAULT,
   greyBox,
@@ -34,7 +32,7 @@ export default defineChapter({
     const SPEC: Box = { left: -5.8, right: -2.6, bottom: -0.4, top: 1.6 };
 
     return [
-      paragraph`The plain ConvNeXt head of runs one to five could not hold high harmonic phase, so the lines broke and band periodicity sat below random.`({
+      paragraph`The old head invented phase per frequency, so the high harmonics smeared and blocked the release.`({
         sources: [NOTES, ADR],
       }),
       say`Here is this video in short.`,
@@ -46,12 +44,12 @@ export default defineChapter({
         plain = m.VGroup(head, headName, lines, title);
         s.play(m.FadeIn(head, headName), m.Create(lines), m.FadeIn(title));
       }),
-      say`Runs one to five broke the high harmonics. No loss saw the phase drift.`,
+      say`The old head broke the high harmonics. That blocked the release.`,
 
-      paragraph`The chosen head feeds a seeded harmonic source, cut at five kilohertz, through a ConvNeXt trunk that corrects phase and adds an aperiodic part, then an inverse STFT.`({
+      paragraph`The new head starts from a harmonic source at the predicted pitch, cut at five kilohertz; the trunk corrects phase and adds an aperiodic part, then an inverse STFT lays the wave.`({
         sources: [NOTES, ARCH],
       }),
-      say`The chosen head starts from a seeded source at F0.`,
+      say`The new head starts from a source at the predicted pitch.`,
       show`In the centre, three amber sine stubs stack, with a cut mark at five kilohertz, feeding a small grey trunk box. A violet aperiodic hatch sits under the trunk.``25%`((s) => {
         const waves = m.VGroup(
           ...[1, 2, 3].map((c, i) =>
@@ -76,9 +74,9 @@ export default defineChapter({
         source = m.VGroup(waves, cut, into, trunk, trunkName, hatch, title);
         s.play(m.Create(waves), m.FadeIn(cut, into, trunk, trunkName, hatch, title));
       }),
-      say`The trunk learns a smooth phase correction. Above five kilohertz, and in the aperiodic part, it makes its own sound.`,
+      say`Above five kilohertz, and in the aperiodic part, the head makes its own sound.`,
 
-      paragraph`Arm twenty-three at fifty thousand steps is release v0.2.0; rejected arms fall away, and parity with PyTorch is about fifty to seventy-six decibels.`({
+      paragraph`Arm twenty-three at fifty thousand steps is the release; the owner's ear chose it.`({
         sources: [NOTES, ADR],
       }),
       say`Arm twenty-three at fifty thousand steps is the release.`,
@@ -96,7 +94,7 @@ export default defineChapter({
         chosen = m.VGroup(spine, name, badge, badgeText, w, title);
         s.play(m.Create(spine), m.FadeIn(name, badge, badgeText), m.Create(w), m.FadeIn(title));
       }),
-      say`Parity with PyTorch is about fifty to seventy-six decibels, not one hundred and ten.`,
+      say`The owner's ear chose it.`,
 
       paragraph`The recap ends on the plain head, the source into the trunk, and the chosen arm, side by side.`({
         sources: ["recap"],
@@ -104,7 +102,12 @@ export default defineChapter({
       say`That is the head: why the plain one failed, how the source and trunk work, and which arm shipped.`,
       show`The three groups stay side by side at a readable size: plain head on the left, source into trunk in the centre, arm twenty-three and the wave on the right. No new object appears. A faint underline passes under all three.``40%`((s) => {
         const underline = m.Line([-6.2, -1.4], [6.4, -1.4]).setStroke(FAINT, { width: 2, opacity: 1 });
-        s.play(m.Create(underline));
+        s.play(
+          m.Create(underline),
+          plain.animate.setOpacity(1),
+          source.animate.setOpacity(1),
+          chosen.animate.setOpacity(1),
+        );
       }),
     ];
   },

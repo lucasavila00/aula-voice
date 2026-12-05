@@ -54,7 +54,7 @@ export default defineChapter({
     const trainLabel = name("training", -5.0, -0.2);
     const metricChip = greyBox(-0.8, -0.2, 3.2, 1.0);
     const metricLabel = name("metrics", -0.8, -0.2);
-    const cppMark = m.Text("CPP 1.089", { fontSize: 22, color: LABEL }).moveTo([-0.8, -0.85]);
+    const cppMark = m.Text("CPP · twang open", { fontSize: 22, color: LABEL }).moveTo([-0.8, -0.85]);
 
     const model = greyBox(4.2, -0.2, 2.0, 1.4);
     const modelLabel = name("9.0M", 4.2, -0.2);
@@ -98,11 +98,11 @@ export default defineChapter({
       show`A chip named training fades in on the left under the teacher row. Texts on screen: 5.``40%`((s) => {
         s.play(m.FadeIn(trainChip, trainLabel));
       }),
-      say`The metrics include CPP, a little above Kokoro's.`,
-      show`A chip named metrics fades in beside it, with CPP 1.089 under it. Texts on screen: 6.``40%`((s) => {
+      say`CPP tracks a small remaining twang.`,
+      show`A chip named metrics fades in beside it, with CPP and twang open under it. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeIn(metricChip, metricLabel, cppMark));
       }),
-      say`The model is about nine million parameters. aula ships the twenty-one point two megabyte file.`,
+      say`The model is about nine million parameters. aula ships a twenty-one megabyte file.`,
       show`An arrow grows from the metrics chip into a box named 9.0M. Under that box, a chip named 21.2 MB aula fades in. Texts on screen: 8.``50%`((s) => {
         s.play(m.GrowArrow(shipArrow), m.FadeIn(model, modelLabel));
         s.play(m.FadeIn(fileChip, fileLabel));
