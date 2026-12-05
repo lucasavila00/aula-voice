@@ -62,8 +62,6 @@ export default defineChapter({
     const first = inner[0]!.start;
     const span = inner[inner.length - 1]!.start + inner[inner.length - 1]!.frames - first;
     const equal: Token[] = inner.map((t, i) => ({ symbol: t.symbol, start: first + (i * span) / inner.length, frames: span / inner.length }));
-    const centerOf = (t: Token) => frameX(tokBox, total, t.start + t.frames / 2);
-    const picked = [146, 153].map((start) => inner.findIndex((t) => t.start === start));
 
     const bases = m.VGroup(...[tokBox, pitchBox, voiceBox, energyBox, waveBox].map((b) => baseline(b)));
     const stripReal = tokenStrip(plain.tokens, tokBox, total, { symbols: false });
@@ -85,9 +83,6 @@ export default defineChapter({
       return piece.submobjects[at]!.getBottom()[1]!;
     });
     english.forEach((piece, i) => piece.shift([0, baselines[0]! - baselines[i]!]));
-
-    const symbolsEqual = picked.map((i) => m.Text(inner[i]!.symbol!, { fontSize: 22, color: INK }).moveTo([centerOf(equal[i]!), mid(tokBox)]));
-    const symbolsReal = picked.map((i) => m.Text(inner[i]!.symbol!, { fontSize: 22, color: INK }).moveTo([centerOf(inner[i]!), mid(tokBox)]));
 
     const axis = m.Arrow([left - 0.1, axisY], [right + 0.2, axisY], { color: DIM, strokeWidth: 3 });
     const timeLabel = label("time", axisY);
@@ -145,9 +140,9 @@ export default defineChapter({
     }),
     say`The text becomes tokens before the model starts. The front end is the one of Kokoro, a larger model.`,
     say`It turns the words into sounds, and gives each sound a token.`,
-    show`The three pieces of the sentence fade into a strip of hollow violet boxes with a thin outline: one box for each token, all of the same width (schematic). Two boxes show their symbol, l and f. The label "tokens" appears at the right of the strip.``50%`((s) => {
+    show`The three pieces of the sentence fade into a strip of hollow violet boxes with a thin outline: one box for each token, all of the same width (schematic), with no symbols inside. The label "tokens" appears at the right of the strip.``50%`((s) => {
       s.play(m.FadeOut(...english), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
-      s.play(m.FadeIn(tokensLabel, ...symbolsEqual));
+      s.play(m.FadeIn(tokensLabel));
     }),
     say`There is one token for each sound, mark or space. A pad token marks each end.`,
     show`Two faint boxes slide in at the start and at the end of the strip, from outside it. They are the pads.``25%`((s) => {
@@ -159,7 +154,7 @@ export default defineChapter({
     }),
     say`Now the model starts. It gives each token a length. Each length is a number of frames.`,
     show`The boxes stretch and shrink from the same width to their real lengths, and they fill and their outline turns solid. The strip now fills the time axis, and the pad boxes keep their place at each end.``50%`((s) => {
-      s.play(m.Transform(stripEqual, stripInner, { runTime: 3 }), ...symbolsEqual.map((e, i) => m.Transform(e, symbolsReal[i]!)));
+      s.play(m.Transform(stripEqual, stripInner, { runTime: 3 }));
     }),
     say`A frame is twelve and a half milliseconds. There are eighty frames in each second.`,
     show`Two ticks on the time axis mark the first second, with the label "1 s". The label "time" fades out.``25%`((s) => {
@@ -170,8 +165,7 @@ export default defineChapter({
       sources: ["how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
     }),
     say`For each frame, the model makes three values. The first is pitch, how high the voice is. We draw it only where the frame is voiced: where the voice is on, as in a vowel.`,
-    show`The two symbols fade out. The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {
-      s.play(m.FadeOut(...symbolsEqual));
+    show`The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {
       s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchLabel));
     }),
     say`The second is voicing: it says which frames are voiced.`,
