@@ -131,10 +131,10 @@ export default defineChapter({
     say`Here is the plain sample.`,
     embed`The plain sample, main-plain.wav, 2.7 seconds long, plays while the picture holds its pitch curve and its voicing bar.`("samples/main-plain.wav"),
 
-    paragraph`The model makes a voiced score for each frame, and hard_prosody turns each score into one if it is above zero, and zero if not. This release has no vowel rule: Config.voiced_vowels is off.`({
-      sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "01-how-speech-is-made/notes.md"],
+    paragraph`The same prosody head that predicts pitch also makes a voiced score for each frame, its second output, and hard_prosody turns each score into one if it is above zero, and zero if not. This release has no vowel rule: Config.voiced_vowels is off.`({
+      sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py"],
     }),
-    say`The model makes a voiced score for each frame.`,
+    say`The same prosody head makes a voiced score for each frame, its second output.`,
     show`The amber pitch curve turns grey, as the reference, and the teal bar stays: the picture is about voicing.``25%`((s) => {
       s.play(m.ReplacementTransform(plainCurve, greyCurve));
     }),
@@ -148,10 +148,10 @@ export default defineChapter({
     say`The checkpoint of this video, run six, keeps the vowel rule off.`,
     say`Then each score becomes one if it is above zero, and zero if not.`,
 
-    paragraph`The model gets the voicing as zero or one, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
-      sources: ["../src/aula_voice/model.py", "../docs/model.md", "01-how-speech-is-made/curves.json", "01-how-speech-is-made/notes.md"],
+    paragraph`After hard_prosody, the rest of the path gets voicing as zero or one. The samples module keeps the plan and overrides only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
+      sources: ["../src/aula_voice/model.py", "../docs/model.md", "01-how-speech-is-made/curves.json", "01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py"],
     }),
-    say`The rest of the model gets this zero or one. Set every frame to voiced.`,
+    say`We override that zero or one before the head. Set every frame to voiced.`,
     show`The vowel boxes and the plain teal bar leave. A new teal bar fills the whole row from left to right, under the grey reference curve.``50%`((s) => {
       s.play(m.FadeOut(vowels, vowelName, plainBar));
       s.play(m.GrowFromEdge(allBar, m.LEFT));

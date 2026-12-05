@@ -107,10 +107,10 @@ export default defineChapter({
     const axisName = m.Text("mel distance", { fontSize: 28, color: INK }).moveTo([ZERO_X + 0.6 * PER_UNIT - 1.6, -2.45]);
 
     return [
-      paragraph`The model gives each frame one number, its energy.`({
-        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py"],
+      paragraph`The same prosody head that predicts pitch and voicing also gives each frame one number for energy, its third output.`({
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/samples.py"],
       }),
-      say`The third curve is energy: one number for each frame, how loud the frame is, on a log scale.`,
+      say`The same prosody head's third output is energy: one number for each frame, how loud the frame is, on a log scale.`,
       show`A baseline and the word energy appear. The blue energy curve of the plain sample is drawn from left to right and keeps its place.``100%`((s) => {
         s.add(baseline(energyBox));
         s.play(m.FadeIn(energyLabel), { runTime: 0.5 });
@@ -137,10 +137,10 @@ export default defineChapter({
       say`Here is the plain sample.`,
       embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`("samples/main-plain.wav"),
 
-      paragraph`One edit makes every voiced frame use one energy. The head makes a new wave from the same pitch and voicing and the new energy. The wave is mostly lower where the energy was above the median and mostly taller where it was below, and the unvoiced frames change much less.`({
+      paragraph`One edit overrides only the predicted energy before the head: every voiced frame uses one energy. The head makes a new wave from the same pitch and voicing and the new energy. The wave is mostly lower where the energy was above the median and mostly taller where it was below, and the unvoiced frames change much less.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
       }),
-      say`Now one change. Take the voiced frames.`,
+      say`Now one change, again an override before the head. Take the voiced frames.`,
       show`A teal voicing bar grows from the left under the energy plot, one bar for each voiced stretch.``50%`((s) => {
         s.add(voicedLabel);
         s.play(m.LaggedStart(...[...voiced].map((piece) => m.GrowFromEdge(piece, m.LEFT)), { lagRatio: 0.3 }), { runTime: 2 });

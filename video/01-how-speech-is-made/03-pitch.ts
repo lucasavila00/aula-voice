@@ -108,50 +108,56 @@ export default defineChapter({
     const energyName = label("energy", energyBox, DIM);
 
     return [
-      paragraph`The model makes one pitch for each frame. It gives the value as a logarithm of the frequency, compared with two hundred hertz, so the curve is drawn on an axis in octaves, and only where the frame is voiced.`({
+      paragraph`After expand, frame transformer A (the prosody stack) and the prosody head predict pitch, voicing and energy for each frame from the frame sequence. Pitch is the log of F0 against two hundred hertz. The curve is drawn on an axis in octaves, and only where the sister voicing prediction marks the frame voiced.`({
         sources: [NOTES, MODEL, CONFIG],
       }),
-      say`The model makes a pitch for each frame. Here is that predicted curve for one sentence.`,
+      say`After expand, frame transformer A reads the frame sequence.`,
+      say`The prosody head predicts pitch, voicing and energy for each frame.`,
+      say`Pitch is the log of F0 against two hundred hertz. Here is that predicted curve for one sentence.`,
       show`An empty plot, the token strip of the plain sample under it with no symbols, and the pitch axis name at the left. The amber pitch curve of the plain sample draws from left to right, with gaps.``100%`((s) => {
         s.play(m.FadeIn(mainStrip, pitchName));
         s.play(m.Create(plain, { runTime: 2 }));
       }),
-      say`Here is the plain sample.`,
+      say`Here is the plain sample: the model's own predicted pitch.`,
       embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen, before any rung.`("samples/main-plain.wav"),
-      say`Pitch here is the height of the curve, on this octave axis, compared with two hundred hertz.`,
+      say`We draw height in octaves, compared with two hundred hertz.`,
       show`One faint horizontal rung crosses the plot at two hundred hertz, with its number at the left.``25%`((s) => {
         s.play(m.FadeIn(rung200));
       }),
-      say`We draw it in octaves: one octave is a doubling.`,
+      say`One octave is a doubling.`,
       show`Two more rungs appear one after the other, one above the first at four hundred hertz and one below it at one hundred hertz, each with its number at the left. They are one equal step apart.``100%`((s) => {
         s.play(m.FadeIn(rung400));
         s.play(m.FadeIn(rung100));
       }),
-      say`The curve has gaps. We draw it only where the voice is on. A frame like that is voiced, as in a vowel.`,
+      say`The gaps are unvoiced frames, from the sister voicing prediction.`,
 
-      paragraph`A one-part change: the plain curve stays as the grey reference, and one edited copy shows what changes. First we flatten the predicted curve. Then we move the whole curve by one octave, to show what a fixed pitch shift means on this axis.`({
-        sources: [NOTES, SAMPLES],
+      paragraph`To see what the head does with pitch, the samples module keeps the plan's hidden and prosody path and replaces only the predicted pitch before decode. Flat pitch sets every voiced frame to the mean predicted pitch, so the head still gets a pitch number but with no contour. An octave shift adds or subtracts twelve semitones in log space on every voiced frame, same shape, one fixed step: the head follows the pitch value as an input. These probes are not the model doing octaves on its own.`({
+        sources: [NOTES, SAMPLES, MODEL],
       }),
-      say`Now we change only the pitch curve. First, make it flat.`,
+      say`To see what the head does with pitch, we keep everything else and replace only the predicted pitch before the head.`,
+      say`That override is the edit in the samples module. First, make the curve flat.`,
       show`The plain curve turns grey and stays. An amber copy of it, made from the same frames, flattens in place into one horizontal line at the mean height of the voiced frames, with the same gaps.``60%`((s) => {
         s.add(grey);
         s.bringToBack(grey);
         s.play(m.Transform(plain, flat));
       }),
-      say`Every voiced frame gets the mean height, one hundred eighty-three point seven hertz.`,
+      say`Every voiced frame gets the mean predicted pitch, one hundred eighty-three point seven hertz.`,
       show`The text 183.7 Hz appears at the right end of the flat line.``25%`((s) => {
         s.play(m.FadeIn(flatLabel));
       }),
+      say`The head still gets a pitch number, but with no contour.`,
+      say`That shows the pitch contour is something the head uses, separate from the durations and the tokens.`,
       say`The sample with flat pitch.`,
       embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
-      say`Next, move the whole curve one octave up.`,
+      say`Next, shift every voiced frame by one fixed step: one octave up.`,
       show`The flat line and its text leave. An amber copy of the grey curve slides up, whole, by exactly one rung.``100%`((s) => {
         s.play(m.FadeOut(flatLabel), m.Transform(plain, up));
       }),
-      say`That keeps the same shape and voiced frames, and changes only the pitch by one fixed step.`,
+      say`Same shape, same voiced frames: only the pitch value moves by twelve semitones in log space.`,
       show`A short vertical arrow, as long as the space between two rungs, joins one frame of the grey curve to the same frame of the amber one.``40%`((s) => {
         s.play(m.GrowArrow(arrowUp));
       }),
+      say`The head follows that pitch value as an input. This is not the model doing octaves on its own.`,
       say`The sample one octave up.`,
       embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
       say`One octave down is the same fixed step, the other way.`,
@@ -159,14 +165,14 @@ export default defineChapter({
         s.play(m.Transform(plain, down), m.Transform(arrowUp, arrowDown));
       }),
 
-      paragraph`The same edit can touch only the end of a sentence. The pitch of the last thirty-two voiced frames bends in a straight line, and the curves end in three different ways.`({
+      paragraph`The same override can touch only the end of a sentence. The samples module bends the predicted pitch of the last thirty-two voiced frames in a straight line before the head, so a local pitch shape also feeds the head: a fall or a rise as the edit, not a claim about how the sample sounds.`({
         sources: [NOTES, SAMPLES],
       }),
       say`Now a shorter sentence.`,
       show`The amber and grey curves of the first sentence leave, except the grey plain curve, which turns into the amber plain curve of the second sentence on the same axis and at the same frame width, and the token strip becomes the strip of the second sentence. The rungs stay.``100%`((s) => {
         s.play(m.FadeOut(plain, arrowUp), m.ReplacementTransform(grey, endPlain), m.ReplacementTransform(mainStrip, endStrip), { runTime: 1.5 });
       }),
-      say`We change only its end: the last thirty-two voiced frames, four tenths of a second of voice.`,
+      say`Again we replace only the predicted pitch, and only at the end: the last thirty-two voiced frames, four tenths of a second of voice.`,
       show`A bracket under the new curve covers the last thirty-two voiced frames, from the first of them to the last (frames 46 to 88, found from the data), so it also covers the gaps between them. Its text is 32 voiced frames.``40%`((s) => {
         s.play(m.FadeIn(bracket, bracketLabel));
       }),
@@ -182,6 +188,7 @@ export default defineChapter({
       show`The text 156 Hz sits at the end of the grey curve.``25%`((s) => {
         s.play(m.FadeIn(plainEnd));
       }),
+      say`That local fall is the edit that feeds the head, not a claim about how the sample sounds.`,
       say`The sample with the fall.`,
       embed`The sample with the fall at the end, file end-fall.wav, 2.1 seconds, while the falling curve to 110 Hz stays on screen.`("samples/end-fall.wav"),
       say`A rise of eight semitones ends at two hundred forty-seven.`,
@@ -189,13 +196,14 @@ export default defineChapter({
         s.add(endRise);
         s.play(m.Transform(endRise, rise), m.FadeIn(riseEnd));
       }),
+      say`Same idea: a local pitch shape feeds the head.`,
       say`And the sample with the rise.`,
       embed`The sample with the rise at the end, file end-rise.wav, 2.1 seconds, while the rising curve to 247 Hz stays on screen next to the falling one.`("samples/end-rise.wav"),
 
-      paragraph`The head receives three curves, and each edit changes one of them.`({
-        sources: [NOTES, MODEL],
+      paragraph`After clamp, the pitch, voicing and energy go into frame transformer B and the head to make the wave. Each probe in this chapter overrode only the predicted pitch before that path.`({
+        sources: [NOTES, MODEL, SAMPLES],
       }),
-      say`The head makes the wave. It gets three curves: pitch, voicing and energy.`,
+      say`Clamped pitch, voicing and energy go into frame transformer B and the head to make the wave.`,
       show`The fall and the rise copies, their texts, the bracket and the outer rungs leave. The grey plain curve turns amber and settles into a shorter plot at the top, with the same data and the 200 rung. Under it, a teal voicing bar and a blue energy curve grow on the same time axis, each with its name: voicing and energy.``50%`((s) => {
         s.play(
           m.FadeOut(endPlain, endRise, plainEnd, fallEnd, riseEnd, bracket, bracketLabel, rung100, rung400),
@@ -208,7 +216,8 @@ export default defineChapter({
         );
         s.play(m.FadeIn(voicing, voicingName, energyFloor), m.Create(energy, { runTime: 1.5 }), m.FadeIn(energyName));
       }),
-      say`In each edit we changed one of them, and nothing else.`,
+      say`In each edit we overrode only the predicted pitch before the head, and nothing else.`,
+      say`The next video opens the head.`,
     ];
   },
 });

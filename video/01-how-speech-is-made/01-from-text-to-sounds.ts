@@ -149,7 +149,7 @@ export default defineChapter({
       s.play(m.FadeIn(padStart, { shift: [0.5, 0] }), m.FadeIn(padEnd, { shift: [-0.5, 0] }));
     }),
 
-    paragraph`The model gives each token a length in frames. The audio is twenty-four kilohertz. A frame is three hundred samples, twelve and a half milliseconds, eighty in each second. One Kokoro duration frame of six hundred samples is exactly two student frames. The model input speed of one point oh keeps the predicted durations.`({
+    paragraph`The model takes three inputs: the token ids, a voice id (bf_emma in these samples), and speed. A text encoder embeds the tokens with the voice. The duration predictor then gives each token a whole number of frames. The audio is twenty-four kilohertz. A frame is three hundred samples, twelve and a half milliseconds, eighty in each second. One Kokoro duration frame of six hundred samples is exactly two student frames. Speed of one point oh keeps the predicted durations.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../docs/arch/run-6-arm-23.md",
@@ -158,7 +158,10 @@ export default defineChapter({
         "../src/aula_voice/config.py",
       ],
     }),
-    say`Now the model starts. It gives each token a length. Each length is a number of frames.`,
+    say`Now the model starts. Its inputs are the token ids, a voice id, and speed.`,
+    say`These samples use the voice bf_emma.`,
+    say`A text encoder embeds the tokens with that voice.`,
+    say`Then the duration predictor gives each token a length. Each length is a whole number of frames.`,
     show`The boxes stretch and shrink from the same width to their real lengths, and they fill and their outline turns solid. The strip now fills the time axis, and the pad boxes keep their place at each end.``50%`((s) => {
       s.play(m.Transform(stripEqual, stripInner, { runTime: 3 }));
     }),
@@ -168,24 +171,34 @@ export default defineChapter({
       s.play(m.FadeOut(timeLabel), m.Create(ticks), m.FadeIn(secondLabel));
     }),
     say`One Kokoro duration frame of six hundred samples is exactly two student frames.`,
-    say`The model input called speed is one point oh when the durations stay as predicted.`,
+    say`Speed is one point oh when the durations stay as predicted.`,
 
-    paragraph`For each frame the model makes three values, pitch, voicing and energy, and a head makes the wave from them and from the sounds of each frame.`({
-      sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/model.py", "../src/aula_voice/config.py"],
+    paragraph`Expand repeats each token's encoder state for its frames, marks each frame's place inside its token, and adds the voice again, so the next net reads a frame sequence. Frame transformer A (the prosody stack) and the prosody head predict pitch, voicing and energy for each frame from that sequence. hard_prosody clamps those three values. Frame transformer B (the acoustic stack) and the head then make the wave. Later chapters keep that path and override one of the three curves before the head, one probe at a time.`({
+      sources: [
+        "01-how-speech-is-made/notes.md",
+        "../src/aula_voice/model.py",
+        "../src/aula_voice/samples.py",
+        "../src/aula_voice/config.py",
+      ],
     }),
-    say`For each frame, the model makes three values. The first is pitch, how high the voice is. We draw it only where the frame is voiced: where the voice is on, as in a vowel.`,
+    say`Next, expand. It repeats each token's encoder state for that many frames.`,
+    say`It also marks each frame's place inside its token, and adds the voice again.`,
+    say`That frame sequence is what the next net reads.`,
+    say`Frame transformer A, the prosody stack, and the prosody head, then predict three values for each frame from that sequence.`,
+    say`The first is pitch: the log of F0 against two hundred hertz. We draw it only where the frame is voiced.`,
     show`The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {
       s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchLabel));
     }),
-    say`The second is voicing: it says which frames are voiced.`,
+    say`The second is voicing: a score that says which frames are voiced.`,
     show`The teal voicing bar draws in under the pitch curve, with the label "voicing".``75%`((s) => {
       s.play(m.Create(voicing), m.FadeIn(voicingLabel));
     }),
-    say`The third is energy, how loud the frame is.`,
+    say`The third is energy: how loud the frame is.`,
     show`The blue energy curve draws in under the voicing bar, with the label "energy".``75%`((s) => {
       s.play(m.Create(energy), m.FadeIn(energyLabel));
     }),
-    say`Last, a head takes these three values, and the sounds of each frame, and makes the wave, the sound itself.`,
+    say`hard_prosody clamps those three values.`,
+    say`Then frame transformer B, the acoustic stack, and the head make the wave.`,
     show`A grey box with the label "head" appears at the left of the bottom row. Three thin arrows, amber, teal and blue, run from the three curves into it, and a fourth thin dashed grey arrow runs from the token strip into it (schematic: the head really gets the state of frame transformer B). Then the green wave draws out of it, with the label "wave". The full stack is on screen again.``100%`((s) => {
       s.play(m.FadeIn(headBox, headLabel));
       s.play(...feeds.map((f) => m.Create(f)));
@@ -194,7 +207,7 @@ export default defineChapter({
     say`Here is the plain sample of this sentence, with no edit.`,
     embed`The file samples/main-plain.wav, the plain sample of the sentence "She keeps the fresh bread on the top shelf." It has no edit. It is 2.7 seconds long, and the stack of its five rows stays on screen.`("samples/main-plain.wav"),
     say`The next chapters take this chain one step at a time.`,
-    say`In each of the next four chapters, we change one part of a sample, and we see what moves.`,
+    say`In each of the next four chapters, we keep the plan and override one input to the head, and we see what moves.`,
     ];
   },
 });
