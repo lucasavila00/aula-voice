@@ -312,6 +312,9 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
+        for name in ("pitch_edge_frames", "head_own_condition"):   # the same: written only when on
+            if not self.recipe.get(name):
+                self.recipe.pop(name, None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
         self.step, self.nonfinite = 0, 0
         self.out = Path(args.out)
