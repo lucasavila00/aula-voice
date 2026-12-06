@@ -329,3 +329,16 @@ def test_stored_condition_goes_to_the_head(data, tmp_path):
     condition, lengths = seen[0].float(), batch["frame_lengths"]
     for row, n in enumerate(lengths.tolist()):
         assert torch.equal(condition[row, :n], torch.tensor(stored[0]).expand(n, 3))
+
+
+def test_freeze_predictors_trains_only_the_sound(data, tmp_path):
+    """With --freeze-predictors, a step changes the acoustic stack and the head, not the encoder or the predictors."""
+    trainer = Trainer(arguments(data, tmp_path / "run", "--freeze-predictors"), log=lambda _: None)
+    model = trainer.system.model
+    before = {n: p.detach().clone() for n, p in model.named_parameters()}
+    trainer.run()
+    changed = {n for n, p in model.named_parameters() if not torch.equal(p, before[n])}
+    frozen = ("tokens.", "voices.", "encoder.", "duration.", "frame_voices.", "frame_position.", "prosody_stack.",
+              "prosody_head.")
+    assert not {n for n in changed if n.startswith(frozen)}
+    assert any(n.startswith("acoustic_stack.") for n in changed) and any(n.startswith("head.") for n in changed)

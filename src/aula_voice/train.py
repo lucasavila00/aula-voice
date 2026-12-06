@@ -72,6 +72,9 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
+# What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
+FROZEN = tuple(f"model.{m}." for m in ("tokens", "voices", "encoder", "duration", "frame_voices", "frame_position",
+                                       "prosody_stack", "prosody_head"))
 # The export check: equal durations, and the ONNX audio at least this far above its difference from PyTorch.
 # A relative rule: the float32 rounding difference grows with trained weights (an absolute 1e-4 held only
 # on random weights; run 1 at step 100,000 has 8e-4, at 71 dB or more).
@@ -102,7 +105,8 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0, stored_condition=False):
+    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0, stored_condition=False,
+                 freeze_predictors=False):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
@@ -115,6 +119,9 @@ class TrainingSystem(nn.Module):
         # Issue #120: the acoustic stack and the head get the set's stored condition (the student's own hard
         # prosody, the one Kokoro made the audio with: data/ownpitch.py) in every step.
         self.stored_condition = stored_condition
+        # Issue #120: the text encoder and the predictors do not change, so the model's prosody stays the one that
+        # the set's audio was made on. Only the acoustic stack, the head and the mel head train.
+        self.freeze_predictors = freeze_predictors
         self.phase = PhaseLoss()
         self.model = Student(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
@@ -127,6 +134,8 @@ class TrainingSystem(nn.Module):
     def trainable(self):
         if self.head_only:
             return [*self.model.head.parameters(), *self.mel_adapter.parameters()]
+        if self.freeze_predictors:
+            return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
         return [p for name, p in self.named_parameters()]
 
     def objective(self, batch, teacher_probability, weights=WEIGHTS):
@@ -301,7 +310,8 @@ class Trainer:
         self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
                                      head_own_condition=args.head_own_condition,
                                      pitch_edge_frames=args.pitch_edge_frames,
-                                     stored_condition=args.stored_condition).to(self.device)
+                                     stored_condition=args.stored_condition,
+                                     freeze_predictors=args.freeze_predictors).to(self.device)
         self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
@@ -320,7 +330,7 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "head_own_condition", "stored_condition"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "head_own_condition", "stored_condition", "freeze_predictors"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
@@ -710,6 +720,9 @@ def parser():
     p.add_argument("--teacher-hold", type=int, default=3000)
     p.add_argument("--teacher-ramp", type=int, default=7000)
     p.add_argument("--teacher-final", type=float, default=0.0)
+    p.add_argument("--freeze-predictors", action="store_true",
+                   help="Train only the acoustic stack, the head and the mel head: the text encoder and the duration "
+                        "and prosody predictors stay as loaded (issue #120)")
     p.add_argument("--stored-condition", action="store_true",
                    help="The acoustic stack and the head get the set's condition.npy: the student's own prosody that "
                         "Kokoro made the audio with (issue #120, data/ownpitch.py)")
