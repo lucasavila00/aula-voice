@@ -283,6 +283,19 @@ def duration_labels(data) -> str:
     return "own-sound" if "durations" in json.loads(manifest.read_text())["settings"] else "kokoro"
 
 
+
+def load_matching(model, weights):
+    """Load the weights of a checkpoint into `model`, except the head's weights whose shape changed (a new
+    Config.head_fft changes the number of bins, issue #122): those keep their new initial values. Any other
+    difference is an error. Returns the names of the weights that start fresh."""
+    own = model.state_dict()
+    fresh = sorted(k for k, v in own.items() if k in weights and weights[k].shape != v.shape)
+    wrong = [k for k in fresh if not k.startswith("head.")]
+    if wrong or set(own) != set(weights):
+        raise ValueError(f"the checkpoint does not fit the model: {wrong or sorted(set(own) ^ set(weights))}")
+    model.load_state_dict({k: v for k, v in weights.items() if k not in fresh}, strict=False)
+    return fresh
+
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
@@ -345,8 +358,8 @@ class Trainer:
             self.resume(found)
         elif args.init_from:
             state = torch.load(args.init_from, map_location="cpu", weights_only=True)
-            self.system.model.load_state_dict(state["model"])
-            self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step")}))
+            fresh = load_matching(self.system.model, state["model"])
+            self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
 
     # --- checkpoints ---------------------------------------------------------------------------
 

@@ -32,9 +32,11 @@ class Config:
     head_inner: int = 768
     head_blocks: int = 8
     head_kernel: int = 7
-    # The size of the inverse STFT of the head (issue #90, arm 15): 0 is n_fft (1,200). A larger size
-    # (a whole number of hops) gives finer bins, so high harmonics get bins of their own. The hop stays 300,
-    # and the window is the whole size. Only the head changes; the labels and the mel targets keep n_fft.
+    # The size of the inverse STFT of the head (issue #90, arm 15): 0 is n_fft (1,200). A whole number of
+    # hops, at least two. A larger size gives finer bins, so high harmonics get bins of their own; a smaller
+    # size (600, issue #122) gives finer time, so a stop and the next vowel do not share one 50 ms window.
+    # The hop stays 300, and the window is the whole size. Only the head changes; the labels and the mel
+    # targets keep n_fft.
     head_fft: int = 0
     # The head choice: "convnext" (the head above), "source-filter" (tiny-voca's head, issue #45) or
     # "harmonic" (the ConvNeXt head with a pulse-train source at F0, issue #78) or "convnext-src" (the
@@ -104,8 +106,8 @@ class Config:
             raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
-        if self.head_fft and (self.head_fft % self.hop or self.head_fft < self.n_fft or self.head == "source-filter"):
-            raise ValueError("head_fft is a whole number of hops, at least n_fft, and not for the source-filter head")
+        if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop or self.head == "source-filter"):
+            raise ValueError("head_fft is a whole number of hops, at least two, and not for the source-filter head")
         if self.head == "source-filter":
             for hop in (self.synth_hop, self.noise_hop):
                 if self.hop % hop:

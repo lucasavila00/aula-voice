@@ -20,7 +20,8 @@ def test_the_configuration():
     assert Config.from_dict(WIDE.to_dict()) == WIDE and WIDE.istft_fft == 2400
     # Off by default: the configuration of every older model has no new key.
     assert "head_fft" not in Config().to_dict() and Config().istft_fft == Config().n_fft
-    for bad in (2500, 900):
+    assert Config(head_fft=600).istft_fft == 600   # issue #122: a 25 ms window
+    for bad in (2500, 450, 300):
         with pytest.raises(ValueError, match="head_fft"):
             Config(head_fft=bad)
     with pytest.raises(ValueError, match="head_fft"):
@@ -38,7 +39,7 @@ def frames_of(wave, size, hop, frames):
     return torch.fft.rfft(segments * hann(size), dim=-1)
 
 
-@pytest.mark.parametrize("size", [1200, 2400, 3600])
+@pytest.mark.parametrize("size", [600, 1200, 2400, 3600])
 def test_the_inverse_stft_round_trips(size):
     """The head's inverse STFT gives back a signal from its own windowed spectrum."""
     torch.manual_seed(0)
@@ -79,3 +80,20 @@ def test_the_export_matches_pytorch(tmp_path):
     records = [json.loads(line) for line in (out / "metrics.jsonl").read_text().splitlines()]
     check = next(r for r in records if "export_snr_db" in r)
     assert check["export_pass"] and check["export_snr_db"] >= EXPORT_MIN_SNR_DB
+
+
+def test_init_from_keeps_all_but_the_head_bins():
+    """--init-from a model with the default head into a 600 head (issue #122): every weight loads, except the
+    head's weights whose shape follows the bins, which start fresh. A change outside the head is an error."""
+    from aula_voice.train import load_matching
+
+    torch.manual_seed(0)
+    old = Student(Config(head="convnext-src", source_aperiodic=True))
+    new = Student(Config(head="convnext-src", source_aperiodic=True, head_fft=600))
+    before = {k: v.clone() for k, v in new.state_dict().items()}
+    fresh = load_matching(new, old.state_dict())
+    assert fresh == ["head.out.bias", "head.out.weight", "head.source_in.weight"]
+    for name, value in new.state_dict().items():
+        assert torch.equal(value, before[name] if name in fresh else old.state_dict()[name]), name
+    with pytest.raises(ValueError, match="does not fit"):
+        load_matching(Student(Config(head="convnext-src", source_aperiodic=True, channels=128)), old.state_dict())
