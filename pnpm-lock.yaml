@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@beff/aula-cli':
-        specifier: 0.14.1
-        version: 0.14.1
+        specifier: 0.14.2
+        version: 0.14.2
 
   bench:
     dependencies:
@@ -24,14 +24,14 @@ importers:
   video:
     dependencies:
       '@beff/aula':
-        specifier: 0.14.1
-        version: 0.14.1
+        specifier: 0.14.2
+        version: 0.14.2
       '@beff/aula-cli':
-        specifier: 0.14.1
-        version: 0.14.1
+        specifier: 0.14.2
+        version: 0.14.2
       '@beff/aula-method':
-        specifier: 0.14.1
-        version: 0.14.1
+        specifier: 0.14.2
+        version: 0.14.2
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -42,17 +42,17 @@ importers:
 
 packages:
 
-  '@beff/aula-cli@0.14.1':
-    resolution: {integrity: sha512-lVSrcSGYQUs7Hgk2g47O/WXcTpC4TeDg43L3IovWyczEq7BmS5ojicAop3sF+25GXQsuiqEC1D5uAh+3x6t5jg==}
+  '@beff/aula-cli@0.14.2':
+    resolution: {integrity: sha512-MFyhHDa/XTJuxVyCxb+41/PTtb5qy16fvHcNz2rSzOSLmtNeXSSXVXZcPXkji1zWaMgta+IY2LsYwkwv8b9csw==}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@beff/aula-method@0.14.1':
-    resolution: {integrity: sha512-GcDyieg9qi8F/AkkQXaQ0U2uS2Wdhsj4tQEVC1QAfhkdAcpSqt32CAoTkUNwF5zUMsBMTkhshUtREzchJvTp+w==}
+  '@beff/aula-method@0.14.2':
+    resolution: {integrity: sha512-GAKZCfdwODWDuNPo98onFj0mepyHUZZluvFhdyPOKYbluh0SJeUR0U2tX2Kygc3zH/4bLLLxnbzyBAdTCX1lIg==}
     engines: {node: '>=24'}
 
-  '@beff/aula@0.14.1':
-    resolution: {integrity: sha512-cgRCWVkObQPVa1FPzxJQ8v6RVd8KFKe9IOIIwFXNqSiorajoT3PlEufPBbQIXM7D7qFGfVqUH39xEBFWGm2U6A==}
+  '@beff/aula@0.14.2':
+    resolution: {integrity: sha512-8+QUddkFo0+hzoYzAvLNSxdTHOtA6ZvcPXfhclwy6G2myEU6eW8A4LU+fywvHCYwYZ7ILN2vCTczI2/EaYfuVw==}
     engines: {node: '>=24'}
 
   '@protobufjs/aspromise@1.1.2':
@@ -480,15 +480,15 @@ packages:
 
 snapshots:
 
-  '@beff/aula-cli@0.14.1':
+  '@beff/aula-cli@0.14.2':
     dependencies:
       esbuild-wasm: 0.28.2
 
-  '@beff/aula-method@0.14.1':
+  '@beff/aula-method@0.14.2':
     dependencies:
-      '@beff/aula': 0.14.1
+      '@beff/aula': 0.14.2
 
-  '@beff/aula@0.14.1':
+  '@beff/aula@0.14.2':
     dependencies:
       mathjax-full: 3.2.2
 
