@@ -269,3 +269,27 @@ def test_latest_is_written_over_and_resumes_when_newest(data, tmp_path):
     trainer.step = 5
     trainer.save()
     assert Trainer(arguments(data, out, *plan), log=lambda _: None).resumed_from == "checkpoint-00000005.pt"
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_head_condition_follows_head_own_condition(data, tmp_path, own):
+    """With --head-own-condition and no teacher forcing, the head gets the model's own hard prosody, as at
+    inference (issue #117); without it, the head gets the labels."""
+    extra = ("--head-own-condition",) if own else ()
+    trainer = Trainer(arguments(data, tmp_path / "run", *extra), log=lambda _: None)
+    batch = collate([trainer.train_set[0], trainer.train_set[1]])
+    system = trainer.system
+    system.eval()
+    seen = []
+    head = system.model.head
+    original = head.forward
+    head.forward = lambda hidden, condition, mask=None: (seen.append(condition), original(hidden, condition, mask))[1]
+    with torch.no_grad():
+        system.objective(batch, 0.0)
+    condition = seen[0].float()
+    labels = batch["prosody"].float()[:, : condition.shape[1]]
+    if own:
+        assert set(condition[..., 1].unique().tolist()) <= {0.0, 1.0}   # hard voicing, as Student.decode gives
+        assert not torch.equal(condition, labels)
+    else:
+        assert torch.equal(condition, labels)

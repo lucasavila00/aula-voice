@@ -102,10 +102,13 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0):
+    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
+        # The head gets the same prosody as the acoustic stack (issue #117): the model's own hard prosody in a
+        # step that is not teacher-forced, as at inference (Student.decode). Off: the head always gets the labels.
+        self.head_own_condition = head_own_condition
         self.phase = PhaseLoss()
         self.model = Student(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
@@ -160,7 +163,7 @@ class TrainingSystem(nn.Module):
                                     frame_mask)
         mel_target = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
-        wave = m.head(acoustic, target, frame_mask)
+        wave = m.head(acoustic, condition if self.head_own_condition else target, frame_mask)
         stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop)
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
@@ -278,7 +281,8 @@ class Trainer:
             log(json.dumps({"warning": "no validation clips: validating on training clips"}))
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
-        self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss).to(self.device)
+        self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
+                                     head_own_condition=args.head_own_condition).to(self.device)
         self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
@@ -684,6 +688,9 @@ def parser():
     p.add_argument("--teacher-hold", type=int, default=3000)
     p.add_argument("--teacher-ramp", type=int, default=7000)
     p.add_argument("--teacher-final", type=float, default=0.0)
+    p.add_argument("--head-own-condition", action="store_true",
+                   help="The head gets the model's own hard prosody in steps that are not teacher-forced, as at "
+                        "inference; without it the head always gets the labels (issue #117)")
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
                    help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
