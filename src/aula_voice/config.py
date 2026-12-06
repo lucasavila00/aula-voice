@@ -63,6 +63,12 @@ class Config:
     # same on every run), added to the harmonic part. The head can then make breath and noise between the
     # harmonics without a periodic phase. False: no such part (arm 16).
     source_aperiodic: bool = False
+    # The mix of two phases of the head convnext-src (issue #115): a third output for each bin, a mix logit v.
+    # The spectrum of each bin is M x (m x e^(i (source phase + trunk phase)) + (1 - m) x e^(i noise phase)),
+    # with m = sigmoid(v) x the voicing of the condition. An unvoiced frame gets only the noise phase (the
+    # fixed table of source_aperiodic), so its noise has no pitch. It replaces the aperiodic part: the two are
+    # not used together. False: no mix (arm 23).
+    source_mix: bool = False
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -100,6 +106,8 @@ class Config:
             raise ValueError(f"src_features must be one of {SRC_FEATURES}, and is for the head convnext-src")
         if self.source_aperiodic and self.head != "convnext-src":
             raise ValueError("source_aperiodic is for the head convnext-src")
+        if self.source_mix and (self.head != "convnext-src" or self.source_aperiodic):
+            raise ValueError("source_mix is for the head convnext-src, and replaces source_aperiodic")
         if not 0 < self.harmonic_limit < 0.5:
             raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
         if self.duration_labels not in DURATION_LABELS:
@@ -150,6 +158,8 @@ class Config:
             del value["src_features"]
         if not self.source_aperiodic:   # the same: the checkpoints of arm 16 stay as they were
             del value["source_aperiodic"]
+        if not self.source_mix:   # the same: the checkpoints of arm 23 stay as they were
+            del value["source_mix"]
         return value
 
     @classmethod

@@ -257,6 +257,9 @@ SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MA
 # repeats every NOISE_FRAMES frames (3.2 s). It is a fixed table, not noise: the same tokens give the same audio.
 NOISE_SEED = SEED + 1000003
 NOISE_FRAMES = 256
+# The start bias of the mix logit of the head convnext-src (Config.source_mix, issue #115): sigmoid(10) is
+# 1 - 4.5e-5, so a voiced frame starts with the sound of the head without the mix.
+MIX_BIAS = 10.0
 
 
 def noise_phases(bins, frames=NOISE_FRAMES):
@@ -416,6 +419,10 @@ class ConvNeXtSourceHead(SourcedHead):
 
     With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
     aperiodic part whose phase comes from a fixed table (noise_phases), added to the harmonic part.
+
+    With Config.source_mix (issue #115), the third output is a mix logit v instead. Each bin has one
+    magnitude M and two phases: M x (m x e^(i (source phase + trunk phase)) + (1 - m) x e^(i noise phase)),
+    with m = sigmoid(v) x the voicing of the condition. An unvoiced frame gets only the noise phase.
     """
 
     row_envelope = True   # as HarmonicHead: a row in a batch gives the same audio as alone
@@ -423,14 +430,29 @@ class ConvNeXtSourceHead(SourcedHead):
     def __init__(self, c):
         super().__init__(c)
         self.source_in = nn.Linear(3 * self.bins, c.head_channels)
-        if c.source_aperiodic:
-            # A third output for each bin: the log magnitude of the aperiodic part. It starts quiet
-            # (Config.aperiodic_bias), so the harmonic part carries the sound at the start of training.
+        if c.source_aperiodic or c.source_mix:
             self.out = nn.Linear(c.head_channels, 3 * self.bins)
-            with torch.no_grad():
-                self.out.bias[2 * self.bins:] = c.aperiodic_bias
+            if c.source_aperiodic:
+                # A third output for each bin: the log magnitude of the aperiodic part. It starts quiet
+                # (Config.aperiodic_bias), so the harmonic part carries the sound at the start of training.
+                with torch.no_grad():
+                    self.out.bias[2 * self.bins:] = c.aperiodic_bias
+            else:
+                self.start_mix()
             self.register_buffer("noise", torch.polar(torch.ones(()), noise_phases(self.bins).float()),
                                  persistent=False)
+
+    def start_mix(self):
+        """The start of the mix logit (Config.source_mix): weights 0 and the bias MIX_BIAS, so that m is
+        sigmoid(MIX_BIAS) (1 - m < 5e-5) in every voiced bin. A voiced frame then gives the sound of the head
+        without the mix, and only the unvoiced frames change at the start of training."""
+        with torch.no_grad():
+            self.out.weight[2 * self.bins:] = 0.0
+            self.out.bias[2 * self.bins:] = MIX_BIAS
+
+    def mix(self, logit, voicing):
+        """m [B, T, bins] of Config.source_mix: sigmoid(logit) x the voicing of the condition (0 to 1)."""
+        return torch.sigmoid(logit) * voicing.float().clamp(0, 1)[..., None]
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
@@ -457,11 +479,16 @@ class ConvNeXtSourceHead(SourcedHead):
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
-        log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
-        total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase) * phasor
-        if aperiodic:   # Config.source_aperiodic: the fixed phase of frame t is row t mod NOISE_FRAMES
-            rows = torch.arange(total.shape[1], device=total.device) % NOISE_FRAMES
-            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise[rows]
+        log_magnitude, phase, *third = output.split(self.bins, dim=-1)
+        magnitude = torch.exp(log_magnitude.clamp(max=6.0))
+        rows = torch.arange(output.shape[1], device=output.device) % NOISE_FRAMES   # the noise phase of frame t
+        if self.config.source_mix:   # one magnitude, the harmonic phase or the noise phase (issue #115)
+            m = self.mix(third[0], condition[..., 1])
+            total = magnitude * (m * torch.polar(torch.ones_like(phase), phase) * phasor + (1 - m) * self.noise[rows])
+        else:
+            total = torch.polar(magnitude, phase) * phasor
+            if third:   # Config.source_aperiodic: the fixed phase of frame t is row t mod NOISE_FRAMES
+                total = total + torch.exp(third[0].clamp(max=6.0)) * self.noise[rows]
         if mask is not None:
             total = total * mask[..., None]   # no sound from the padded frames (as HarmonicHead)
         return total.real, total.imag

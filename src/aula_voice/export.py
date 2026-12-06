@@ -161,14 +161,23 @@ def head_spectrum(head, source, hidden, condition, zero):
         return head.spectrum(hidden, condition, None)
     assert isinstance(head, ConvNeXtSourceHead)
     features, phasor_real, phasor_imaginary = source(condition[..., 0], zero)
-    log_magnitude, phase, *aperiodic = head.trunk(hidden, condition, None,
-                                                  extra=head.source_in(features)).split(head.bins, -1)
+    log_magnitude, phase, *third = head.trunk(hidden, condition, None,
+                                              extra=head.source_in(features)).split(head.bins, -1)
     magnitude = torch.exp(log_magnitude.clamp(max=6.0))
+    if third:   # the fixed phase table, row t mod NOISE_FRAMES for frame t
+        rows = torch.remainder(torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1, NOISE_FRAMES)
+    if head.config.source_mix:   # issue #115: one magnitude, the mix of the harmonic and the noise phasor
+        real, imaginary = torch.cos(phase), torch.sin(phase)
+        real, imaginary = (real * phasor_real - imaginary * phasor_imaginary,
+                           real * phasor_imaginary + imaginary * phasor_real)
+        m = head.mix(third[0], condition[..., 1])
+        real = magnitude * (m * real + (1 - m) * head.noise.real.index_select(0, rows))
+        imaginary = magnitude * (m * imaginary + (1 - m) * head.noise.imag.index_select(0, rows))
+        return real, imaginary
     real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
     real, imaginary = real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
-    if aperiodic:   # Config.source_aperiodic: the fixed phase table, row t mod NOISE_FRAMES for frame t
-        rows = torch.remainder(torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1, NOISE_FRAMES)
-        level = torch.exp(aperiodic[0].clamp(max=6.0))
+    if third:   # Config.source_aperiodic: an added aperiodic part with the fixed phase
+        level = torch.exp(third[0].clamp(max=6.0))
         real = real + level * head.noise.real.index_select(0, rows)
         imaginary = imaginary + level * head.noise.imag.index_select(0, rows)
     return real, imaginary

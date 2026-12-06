@@ -67,8 +67,8 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
         "pitch_labels", "source_phase", "head_fft",
-        "src_features", "source_aperiodic", "harmonic_limit", "switch_data")
-# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic` and `harmonic_limit` are in the model configuration, which a resume also checks; out
+        "src_features", "source_aperiodic", "harmonic_limit", "switch_data", "source_mix")
+# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic`, `source_mix` and `harmonic_limit` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
@@ -254,6 +254,21 @@ def duration_labels(data) -> str:
     return "own-sound" if "durations" in json.loads(manifest.read_text())["settings"] else "kokoro"
 
 
+def mix_start_weights(model, weights):
+    """The weights of a checkpoint without Config.source_mix, for a model with it (issue #115): the output
+    rows of the head's log magnitude and phase from the checkpoint, and the mix rows at their start
+    (ConvNeXtSourceHead.start_mix: weights 0, a high bias). A third output of the checkpoint (the aperiodic
+    part of Config.source_aperiodic) is dropped."""
+    head = model.head
+    weights = dict(weights)
+    for name in ("weight", "bias"):
+        own = getattr(head.out, name).detach().cpu().clone()
+        rows = 2 * head.bins
+        own[:rows] = weights[f"head.out.{name}"][:rows]
+        weights[f"head.out.{name}"] = own
+    return weights
+
+
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
@@ -261,7 +276,8 @@ class Trainer:
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
                                  head_fft=args.head_fft, src_features=args.src_features,
-                                 source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
+                                 source_aperiodic=args.source_aperiodic, source_mix=args.source_mix,
+                                 harmonic_limit=args.harmonic_limit,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
@@ -309,8 +325,12 @@ class Trainer:
             self.resume(found)
         elif args.init_from:
             state = torch.load(args.init_from, map_location="cpu", weights_only=True)
-            self.system.model.load_state_dict(state["model"])
-            self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step")}))
+            weights, started = state["model"], False
+            if c.source_mix and not state.get("config", {}).get("source_mix"):
+                weights, started = mix_start_weights(self.system.model, weights), True
+            self.system.model.load_state_dict(weights)
+            self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"),
+                                 **({"mix_started": True} if started else {})}))
 
     # --- checkpoints ---------------------------------------------------------------------------
 
@@ -707,6 +727,10 @@ def parser():
     p.add_argument("--source-aperiodic", action="store_true",
                    help="--head convnext-src: add an aperiodic part with a fixed phase table to the head's output "
                         "(Config.source_aperiodic, issue #101)")
+    p.add_argument("--source-mix", action="store_true",
+                   help="--head convnext-src: mix the harmonic phase and a fixed noise phase per bin, with a mix "
+                        "of 0 in unvoiced frames (Config.source_mix, issue #115). It replaces --source-aperiodic. "
+                        "With --init-from a checkpoint without it, the mix starts at 1 in voiced frames")
     p.add_argument("--harmonic-limit", type=float, default=Config.harmonic_limit,
                    help="The band limit of the source, as a fraction of the sample rate (Config.harmonic_limit; "
                         "0.47: 11.3 kHz). Above it, the head convnext-src has no source phase (issue #101)")
