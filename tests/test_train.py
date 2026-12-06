@@ -309,3 +309,23 @@ def test_pitch_edge_frames_weigh_the_pitch_at_voicing_changes(data, tmp_path):
     voicing = collate([trainer.train_set[0], trainer.train_set[1]])["prosody"][..., 1]
     assert (voicing[:, 1:] != voicing[:, :-1]).any()   # the fake clips have voicing changes
     assert losses[3] != pytest.approx(losses[0])
+
+
+def test_stored_condition_goes_to_the_head(data, tmp_path):
+    """With --stored-condition, the head gets the set's condition.npy (issue #120), in every step."""
+    shard = data / "shards" / "00000"
+    frames = len(np.load(shard / "prosody.npy"))
+    stored = np.stack((np.full(frames, 0.25), np.ones(frames), np.full(frames, -0.5)), -1).astype(np.float32)
+    np.save(shard / "condition.npy", stored)
+    trainer = Trainer(arguments(data, tmp_path / "run", "--stored-condition"), log=lambda _: None)
+    batch = collate([trainer.train_set[0], trainer.train_set[1]])
+    system = trainer.system
+    system.eval()
+    seen = []
+    original = system.model.head.forward
+    system.model.head.forward = lambda hidden, condition, mask=None: (seen.append(condition), original(hidden, condition, mask))[1]
+    with torch.no_grad():
+        system.objective(batch, 1.0)   # also in a teacher-forced step
+    condition, lengths = seen[0].float(), batch["frame_lengths"]
+    for row, n in enumerate(lengths.tolist()):
+        assert torch.equal(condition[row, :n], torch.tensor(stored[0]).expand(n, 3))

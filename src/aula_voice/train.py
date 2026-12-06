@@ -102,7 +102,7 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0):
+    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0, stored_condition=False):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
@@ -112,6 +112,9 @@ class TrainingSystem(nn.Module):
         # Full pitch weight within this many frames of a change of the voicing label (issue #117): the predicted
         # pitch must not dip at the edges of a voiced stretch. 0: the interpolated pitch there counts at 0.1.
         self.pitch_edge_frames = pitch_edge_frames
+        # Issue #120: the acoustic stack and the head get the set's stored condition (the student's own hard
+        # prosody, the one Kokoro made the audio with: data/ownpitch.py) in every step.
+        self.stored_condition = stored_condition
         self.phase = PhaseLoss()
         self.model = Student(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
@@ -168,12 +171,16 @@ class TrainingSystem(nn.Module):
         own[..., 1] = torch.where(vowel, own[..., 1].clamp_min(2.0), own[..., 1])
         teacher = torch.rand(len(lengths), device=lengths.device) < teacher_probability
         condition = torch.where(teacher[:, None, None], target, m.hard_prosody(own))
+        if self.stored_condition:
+            if "condition" not in batch:
+                raise ValueError("--stored-condition needs a set with condition.npy (data/ownpitch.py)")
+            condition = batch["condition"].float()
         dtype = prosody_hidden.dtype
         acoustic = m.acoustic_stack((prosody_hidden + m.prosody_projection(condition.to(dtype))) * frame_mask[..., None],
                                     frame_mask)
         mel_target = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
-        wave = m.head(acoustic, condition if self.head_own_condition else target, frame_mask)
+        wave = m.head(acoustic, condition if self.head_own_condition or self.stored_condition else target, frame_mask)
         stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop)
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
@@ -293,7 +300,8 @@ class Trainer:
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
         self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
                                      head_own_condition=args.head_own_condition,
-                                     pitch_edge_frames=args.pitch_edge_frames).to(self.device)
+                                     pitch_edge_frames=args.pitch_edge_frames,
+                                     stored_condition=args.stored_condition).to(self.device)
         self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
@@ -312,7 +320,7 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "head_own_condition"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "head_own_condition", "stored_condition"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
@@ -702,6 +710,9 @@ def parser():
     p.add_argument("--teacher-hold", type=int, default=3000)
     p.add_argument("--teacher-ramp", type=int, default=7000)
     p.add_argument("--teacher-final", type=float, default=0.0)
+    p.add_argument("--stored-condition", action="store_true",
+                   help="The acoustic stack and the head get the set's condition.npy: the student's own prosody that "
+                        "Kokoro made the audio with (issue #120, data/ownpitch.py)")
     p.add_argument("--pitch-edge-frames", type=int, default=0,
                    help="Full pitch weight within this many frames of a voicing change (issue #117); 0: off")
     p.add_argument("--head-own-condition", action="store_true",

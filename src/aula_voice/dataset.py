@@ -99,8 +99,9 @@ class Clips:
             if not rows:
                 self.shards.append(None)
                 continue
+            # `condition.npy` (issue #120, data/ownpitch.py): the student's own hard prosody for the audio.
             self.shards.append({k: np.load(directory / f"{k}.npy", mmap_mode=None if preload else "r")
-                                for k in ARRAYS})
+                                for k in (*ARRAYS, "condition") if k in ARRAYS or (directory / f"{k}.npy").is_file()})
             for row in rows:
                 tokens = row["tokens"][1] - row["tokens"][0]
                 frames = row["frames"][1] - row["frames"][0]
@@ -139,7 +140,7 @@ class Clips:
             # stays interpolated and untrusted.
             vowel = torch.from_numpy(np.repeat(_VOWEL[ids], durations))
             voiced = torch.maximum(voiced, vowel.float())
-        return {
+        item = {
             "tokens": torch.from_numpy(ids),
             "durations": torch.from_numpy(durations),
             "speaker": 0,
@@ -150,11 +151,16 @@ class Clips:
             "prosody": torch.stack((pitch, voiced, (labels[:, 2] - c.energy_mean) / c.energy_scale), dim=-1),
             "pitch_trusted": trusted,
         }
+        if "condition" in arrays:
+            item["condition"] = torch.from_numpy(np.array(arrays["condition"][slice(*row["frames"])], dtype=np.float32))
+        return item
 
 
 def collate(items, device="cpu"):
     batch = {key: pad_sequence([x[key] for x in items], batch_first=True).to(device)
              for key in ("tokens", "durations", "prosody", "pitch_trusted", "wave")}
+    if all("condition" in x for x in items):
+        batch["condition"] = pad_sequence([x["condition"] for x in items], batch_first=True).to(device)
     batch["token_lengths"] = torch.tensor([x["tokens"].numel() for x in items], device=device)
     batch["frame_lengths"] = torch.tensor([x["prosody"].shape[0] for x in items], device=device)
     batch["speakers"] = torch.tensor([x["speaker"] for x in items], device=device)
