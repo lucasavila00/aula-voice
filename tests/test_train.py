@@ -293,3 +293,19 @@ def test_head_condition_follows_head_own_condition(data, tmp_path, own):
         assert not torch.equal(condition, labels)
     else:
         assert torch.equal(condition, labels)
+
+
+def test_pitch_edge_frames_weigh_the_pitch_at_voicing_changes(data, tmp_path):
+    """With --pitch-edge-frames, a pitch error next to a voicing change counts fully (issue #117)."""
+    losses = {}
+    for edge in (0, 3):
+        trainer = Trainer(arguments(data, tmp_path / f"run{edge}", "--pitch-edge-frames", str(edge)), log=lambda _: None)
+        batch = collate([trainer.train_set[0], trainer.train_set[1]])
+        batch["pitch_trusted"] = torch.zeros_like(batch["pitch_trusted"])   # all interpolated: weight 0.1 without edges
+        trainer.system.eval()
+        with torch.no_grad():
+            _, terms, _ = trainer.system.objective(batch, 1.0)
+        losses[edge] = terms["pitch"].item()
+    voicing = collate([trainer.train_set[0], trainer.train_set[1]])["prosody"][..., 1]
+    assert (voicing[:, 1:] != voicing[:, :-1]).any()   # the fake clips have voicing changes
+    assert losses[3] != pytest.approx(losses[0])

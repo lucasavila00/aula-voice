@@ -102,13 +102,16 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False):
+    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
         # The head gets the same prosody as the acoustic stack (issue #117): the model's own hard prosody in a
         # step that is not teacher-forced, as at inference (Student.decode). Off: the head always gets the labels.
         self.head_own_condition = head_own_condition
+        # Full pitch weight within this many frames of a change of the voicing label (issue #117): the predicted
+        # pitch must not dip at the edges of a voiced stretch. 0: the interpolated pitch there counts at 0.1.
+        self.pitch_edge_frames = pitch_edge_frames
         self.phase = PhaseLoss()
         self.model = Student(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
@@ -142,7 +145,14 @@ class TrainingSystem(nn.Module):
         prediction, target = prediction.float(), batch["prosody"]
         trusted = batch["pitch_trusted"]
         # Recorded pitch counts fully; interpolated stretches only keep the curve continuous.
-        pitch = masked_mean((prediction[..., 0] - target[..., 0]).abs(), frame_mask * (trusted + 0.1 * (1 - trusted)))
+        pitch_weight = trusted + 0.1 * (1 - trusted)
+        if self.pitch_edge_frames:
+            change = (target[:, 1:, 1] != target[:, :-1, 1]).float()
+            change = F.pad(change, (1, 0))   # frame t: the voicing changes between t - 1 and t
+            k = self.pitch_edge_frames
+            near = F.max_pool1d(change[:, None], 2 * k + 1, stride=1, padding=k)[:, 0]
+            pitch_weight = torch.maximum(pitch_weight, near)
+        pitch = masked_mean((prediction[..., 0] - target[..., 0]).abs(), frame_mask * pitch_weight)
         # Match each utterance's pitch spread as well (tiny-voca: an absolute-error fit alone is flat).
         sung = frame_mask * target[..., 1] * trusted
         enough = (sung.sum(1) >= 10).float()
@@ -282,7 +292,8 @@ class Trainer:
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
         self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
-                                     head_own_condition=args.head_own_condition).to(self.device)
+                                     head_own_condition=args.head_own_condition,
+                                     pitch_edge_frames=args.pitch_edge_frames).to(self.device)
         self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
@@ -688,6 +699,8 @@ def parser():
     p.add_argument("--teacher-hold", type=int, default=3000)
     p.add_argument("--teacher-ramp", type=int, default=7000)
     p.add_argument("--teacher-final", type=float, default=0.0)
+    p.add_argument("--pitch-edge-frames", type=int, default=0,
+                   help="Full pitch weight within this many frames of a voicing change (issue #117); 0: off")
     p.add_argument("--head-own-condition", action="store_true",
                    help="The head gets the model's own hard prosody in steps that are not teacher-forced, as at "
                         "inference; without it the head always gets the labels (issue #117)")
