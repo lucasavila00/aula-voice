@@ -7,7 +7,12 @@ On 2026-12-06, with 23 @ 250k: round trip within 1e-5; median error 20-46 cents;
 difference from normal Kokoro (no click, no metallic sound). So the clicks come from our head.
 
 Usage: uv run --frozen python scripts/kokoro_own_pitch_check.py OUT_DIR CHECKPOINT COLUMN"""
-import sys, numpy as np, torch, soundfile, onnx, onnxruntime as ort
+import sys
+import numpy as np
+import torch
+import soundfile
+import onnx
+import onnxruntime as ort
 from pathlib import Path
 from aula_voice import aula_text
 from aula_voice.listen import student_from_checkpoint, join_batches
@@ -28,7 +33,8 @@ m = student_from_checkpoint(torch.load(ck, map_location="cpu", weights_only=True
 c = m.config
 def speak(ids):
     ids = list(ids)
-    audio, frames = kok(ids, 1.0); f0k = kok.last_f0
+    audio, frames = kok(ids, 1.0)
+    f0k = kok.last_f0
     t = torch.tensor([[0, *ids, 0]])
     with torch.no_grad():
         hidden, mask = m.encode(t, torch.tensor([t.shape[1]]), torch.tensor([0]))
@@ -50,7 +56,8 @@ def speak(ids):
                                    "speed": np.array([1.0], dtype=np.float32), "f0_in": f0k[None]})[0][0]
     print(f"  own-F0 round trip max diff {np.abs(same - audio).max():.2e}")
     v = (f0k > 10) & (f0 > 0)
-    cents = 1200*np.log2(f0[v]/f0k[v]); print(f"  signed mean cents {cents.mean():.0f}; best lag", min(range(-3,4), key=lambda L: np.median(np.abs(np.log(np.roll(f0,L)[v]/f0k[v])))))
+    cents = 1200*np.log2(f0[v]/f0k[v])
+    print(f"  signed mean cents {cents.mean():.0f}; best lag", min(range(-3,4), key=lambda L: np.median(np.abs(np.log(np.roll(f0,L)[v]/f0k[v])))))
     print(f"  frames {len(f0)}, voicing agree {np.mean((f0k > 10) == (f0 > 0)):.3f}, "
           f"median |cents| {np.median(np.abs(1200*np.log2(f0[v]/f0k[v]))):.0f}, p90 {np.percentile(np.abs(1200*np.log2(f0[v]/f0k[v])),90):.0f}")
     return wav

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .build import ARRAYS, atomic_write, from_pcm, npy_bytes, read_rows, sha256, to_pcm
+from .build import ARRAYS, atomic_write, npy_bytes, read_rows, sha256, to_pcm
 from .kokoro import F0_HOP, F0_TENSOR, MAX_TOKENS, STYLE
 from .phonevoice import _link
 

@@ -1,9 +1,7 @@
 import json
 
 import numpy as np
-import onnx
 import onnxruntime as ort
-import pytest
 import torch
 from onnx import TensorProto, helper
 
