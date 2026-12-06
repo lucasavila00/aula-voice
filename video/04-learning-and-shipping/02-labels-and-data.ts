@@ -61,8 +61,8 @@ export default defineChapter({
     const ownSound = chip("own-sound durations", [0, 2.15], 4.4, PITCH);
     const lateBox = { left: -5.0, right: 5.6, bottom: 0.2, top: 1.1 };
     const ownBox = { left: -5.0, right: 5.6, bottom: -1.7, top: -0.8 };
-    const stripLate = tokenStrip(lateGot(GOT), lateBox, GOT_FRAMES, { symbols: true, fontSize: 36, minFrames: 1 });
-    const stripOwn = tokenStrip(GOT, ownBox, GOT_FRAMES, { symbols: true, fontSize: 36, minFrames: 1 });
+    const stripLate = tokenStrip(lateGot(GOT), lateBox, GOT_FRAMES, { symbols: true, fontSize: 36 });
+    const stripOwn = tokenStrip(GOT, ownBox, GOT_FRAMES, { symbols: true, fontSize: 36 });
     for (const strip of [stripLate, stripOwn]) {
       const syms = strip.submobjects[1]?.submobjects ?? [];
       if (syms[0]) syms[0].scale(1.8);
