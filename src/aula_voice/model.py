@@ -451,8 +451,20 @@ class ConvNeXtSourceHead(SourcedHead):
             self.out.bias[2 * self.bins:] = MIX_BIAS
 
     def mix(self, logit, voicing):
-        """m [B, T, bins] of Config.source_mix: sigmoid(logit) x the voicing of the condition (0 to 1)."""
-        return torch.sigmoid(logit) * voicing.float().clamp(0, 1)[..., None]
+        """m [B, T, bins] of Config.source_mix (Config.source_mix_mode): "free": sigmoid(logit) x the voicing of
+        the condition (0 to 1); "voicing": the voicing in every bin; "high": as "free" above
+        Config.source_mix_cutoff, with the logit averaged over 5 frames, and the voicing below it."""
+        c = self.config
+        voiced = voicing.float().clamp(0, 1)[..., None]
+        if c.source_mix_mode == "voicing":
+            return voiced.expand_as(logit)
+        if c.source_mix_mode == "high":
+            logit = F.avg_pool1d(logit.float().transpose(1, 2), 5, stride=1, padding=2,
+                                 count_include_pad=False).transpose(1, 2)
+            frequency = torch.arange(self.bins, device=logit.device) * (c.sample_rate / c.istft_fft)
+            high = (frequency > c.source_mix_cutoff).float()
+            return (high * torch.sigmoid(logit) + (1 - high)) * voiced
+        return torch.sigmoid(logit) * voiced
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and

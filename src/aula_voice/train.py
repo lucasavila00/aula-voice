@@ -67,7 +67,7 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
         "pitch_labels", "source_phase", "head_fft",
-        "src_features", "source_aperiodic", "harmonic_limit", "switch_data", "source_mix")
+        "src_features", "source_aperiodic", "harmonic_limit", "switch_data", "source_mix", "source_mix_mode", "source_mix_cutoff")
 # `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic`, `source_mix` and `harmonic_limit` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
@@ -277,6 +277,7 @@ class Trainer:
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
                                  head_fft=args.head_fft, src_features=args.src_features,
                                  source_aperiodic=args.source_aperiodic, source_mix=args.source_mix,
+                                 source_mix_mode=args.source_mix_mode, source_mix_cutoff=args.source_mix_cutoff,
                                  harmonic_limit=args.harmonic_limit,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
@@ -731,6 +732,10 @@ def parser():
                    help="--head convnext-src: mix the harmonic phase and a fixed noise phase per bin, with a mix "
                         "of 0 in unvoiced frames (Config.source_mix, issue #115). It replaces --source-aperiodic. "
                         "With --init-from a checkpoint without it, the mix starts at 1 in voiced frames")
+    p.add_argument("--source-mix-mode", default="free", choices=("free", "voicing", "high"),
+                   help="--source-mix: how the mix is made (Config.source_mix_mode, issue #115)")
+    p.add_argument("--source-mix-cutoff", type=float, default=3000.0,
+                   help="--source-mix-mode high: below this frequency (Hz) a voiced frame keeps the harmonic phase")
     p.add_argument("--harmonic-limit", type=float, default=Config.harmonic_limit,
                    help="The band limit of the source, as a fraction of the sample rate (Config.harmonic_limit; "
                         "0.47: 11.3 kHz). Above it, the head convnext-src has no source phase (issue #101)")

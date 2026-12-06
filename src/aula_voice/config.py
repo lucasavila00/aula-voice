@@ -69,6 +69,11 @@ class Config:
     # fixed table of source_aperiodic), so its noise has no pitch. It replaces the aperiodic part: the two are
     # not used together. False: no mix (arm 23).
     source_mix: bool = False
+    # How the mix m is made (issue #115): "free" (sigmoid(v) x voicing), "voicing" (m = the voicing: a voiced
+    # frame keeps the harmonic phase in every bin, an unvoiced frame gets only the noise phase), or "high"
+    # (as "free" above source_mix_cutoff Hz, 1 x voicing below it, and v smoothed over 5 frames).
+    source_mix_mode: str = "free"
+    source_mix_cutoff: float = 3000.0
     # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
     # two harmonic and four noise sub-frames in each frame, each window four of its hops.
     synth_hop: int = 150
@@ -108,6 +113,8 @@ class Config:
             raise ValueError("source_aperiodic is for the head convnext-src")
         if self.source_mix and (self.head != "convnext-src" or self.source_aperiodic):
             raise ValueError("source_mix is for the head convnext-src, and replaces source_aperiodic")
+        if self.source_mix_mode not in ("free", "voicing", "high"):
+            raise ValueError("source_mix_mode must be free, voicing or high")
         if not 0 < self.harmonic_limit < 0.5:
             raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
         if self.duration_labels not in DURATION_LABELS:
@@ -160,6 +167,10 @@ class Config:
             del value["source_aperiodic"]
         if not self.source_mix:   # the same: the checkpoints of arm 23 stay as they were
             del value["source_mix"]
+        if self.source_mix_mode == "free":   # the same: the checkpoints of arm 26 stay as they were
+            del value["source_mix_mode"]
+        if self.source_mix_cutoff == 3000.0:
+            del value["source_mix_cutoff"]
         return value
 
     @classmethod
