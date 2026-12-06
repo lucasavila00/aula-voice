@@ -96,10 +96,11 @@ export default defineChapter({
       .Polyline(
         ...Array.from({ length: 40 }, (_, i) => {
           const t = i / 39;
-          return [
+          const point: m.Point = [
             waveMini.left + t * (waveMini.right - waveMini.left),
             (waveMini.top + waveMini.bottom) / 2 + 0.22 * Math.sin(t * Math.PI * 6),
-          ] as const;
+          ];
+          return point;
         }),
       )
       .setStroke(WAVE, { width: 3, opacity: 1 });
