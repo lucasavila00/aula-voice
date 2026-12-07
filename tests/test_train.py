@@ -117,17 +117,20 @@ def test_one_step(data, tmp_path):
     assert any(not torch.equal(a, b) for a, b in zip(before, trainer.system.parameters()))
 
 
-def test_head_only_mel(data, tmp_path):
-    trainer = Trainer(arguments(data, tmp_path / "run", "--head-only-mel"), log=lambda _: None)
-    body = trainer.system.model.encoder.blocks[0].expand.weight.detach().clone()
-    for _ in range(2):
-        assert np.isfinite(trainer.train_step()["loss"])
-    assert torch.equal(body, trainer.system.model.encoder.blocks[0].expand.weight)
-    # The full run starts from the head trained here.
-    trainer.save()
-    saved = sorted((tmp_path / "run").glob("checkpoint-*.pt"))[-1]
-    joint = Trainer(arguments(data, tmp_path / "joint", "--init-from", str(saved)), log=lambda _: None)
-    assert torch.equal(joint.system.model.head.out.weight, trainer.system.model.head.out.weight)
+def test_a_recipe_with_a_removed_option_resumes(data, tmp_path):
+    """The recipes of older checkpoints (arms 23 to 36) hold "head_only_mel": false. The option was removed;
+    such a checkpoint still resumes, and another value of it does not."""
+    out = tmp_path / "run"
+    trainer = Trainer(arguments(data, out), log=lambda _: None)
+    trainer.train_step()
+    state = trainer.state()
+    state["recipe"] = {**state["recipe"], "head_only_mel": False}
+    torch.save(state, out / "checkpoint-00000001.pt")
+    assert Trainer(arguments(data, out), log=lambda _: None).step == 1
+    state["recipe"]["head_only_mel"] = True
+    torch.save(state, out / "checkpoint-00000001.pt")
+    with pytest.raises(ValueError, match="head_only_mel"):
+        Trainer(arguments(data, out), log=lambda _: None)
 
 
 def test_resume_continues_exactly(data, tmp_path):

@@ -22,8 +22,7 @@ the shards of `aula_voice.data`; bf16 or fp16 mixed precision; checkpoints by ti
 and at the end, written to a temporary file and renamed, the last 2 kept, and a
 permanent milestone every `--milestone-every` steps; the run resumes by itself from the last
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
-check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
-alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
+check every `--sample-every` steps.
 `--head convnext-src` gives a harmonic source at F0 to the ConvNeXt head as input (issues #78 and #90).
 """
 
@@ -66,6 +65,9 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
 # `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
+# The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
+# still trains: --head-only-mel (the fallback of the plan: the head alone on the mel spectrograms; never run).
+REMOVED_RECIPE = {"head_only_mel": False}
 # Written over every --latest-every steps, next to the rotating checkpoints (a rented machine can stop).
 LATEST = "latest.pt"
 # What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
@@ -98,10 +100,9 @@ def masked_std(value, mask):
 
 
 class TrainingSystem(nn.Module):
-    """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
-    head-only fallback."""
+    """The student and its training-only part: the auxiliary mel head."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
+    def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
                  freeze_predictors=False):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -120,21 +121,14 @@ class TrainingSystem(nn.Module):
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
         self.frame_mel = FrameMel(config.sample_rate, config.hop, config.n_fft, config.n_mels)
-        self.head_only = head_only
-        if head_only:
-            self.mel_adapter = nn.Linear(config.n_mels, config.channels)
 
     def trainable(self):
-        if self.head_only:
-            return [*self.model.head.parameters(), *self.mel_adapter.parameters()]
         if self.freeze_predictors:
             return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
         return [p for name, p in self.named_parameters()]
 
     def objective(self, batch, teacher_probability, weights=WEIGHTS):
         """Loss on whole utterances. Returns ``(loss, terms, auxiliary)``."""
-        if self.head_only:
-            return self.head_objective(batch, weights)
         m, c = self.model, self.model.config
         hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
         output = m.duration(hidden, token_mask)[..., 0].float()
@@ -202,20 +196,6 @@ class TrainingSystem(nn.Module):
                 duration_length_ratio=(predicted_frames / lengths).mean(),
                 duration_length_error=((predicted_frames - lengths).abs() / lengths).mean())
         return loss, terms, {"wave": wave, "reconstruction": weights["stft"] * stft + weights["mel"] * mel}
-
-    def head_objective(self, batch, weights):
-        """The fallback: the head alone, on the mel spectrogram of the real audio and the recorded
-        pitch, voicing and energy."""
-        c = self.model.config
-        lengths = batch["frame_lengths"]
-        frame_mask = torch.arange(int(lengths.max()), device=lengths.device)[None] < lengths[:, None]
-        mel = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
-        hidden = self.mel_adapter(mel) * frame_mask[..., None]
-        wave = self.model.head(hidden, batch["prosody"], frame_mask)
-        stft, mel_loss = self.spectral(wave, batch["wave"], lengths * c.hop)
-        terms = dict(stft=stft, mel=mel_loss)
-        loss = sum(weights[name] * value for name, value in terms.items())
-        return loss, terms, {"wave": wave, "reconstruction": loss}
 
 
 def crops(fake, real, lengths, size, count):
@@ -314,7 +294,7 @@ class Trainer:
             log(json.dumps({"warning": "no validation clips: validating on training clips"}))
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
-        self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
+        self.system = TrainingSystem(c, phase_loss=args.phase_loss,
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors).to(self.device)
@@ -377,8 +357,9 @@ class Trainer:
         switched = state["datasets"] != self.datasets
         if switched and not self.args.switch_data:
             raise ValueError("the checkpoint was trained on other data (to go on with new data: --switch-data)")
-        changed = sorted(k for k in set(state["recipe"]) | set(self.recipe)
-                         if state["recipe"].get(k) != self.recipe.get(k))
+        # An option of a removed experiment, at the value that the code still trains, is not a change.
+        old = {k: v for k, v in state["recipe"].items() if k not in REMOVED_RECIPE or v != REMOVED_RECIPE[k]}
+        changed = sorted(k for k in set(old) | set(self.recipe) if old.get(k) != self.recipe.get(k))
         if changed:
             raise ValueError(f"the recipe changed: {changed}. Start a new run with --init-from")
         self.system.load_state_dict(state["system"])
@@ -555,8 +536,6 @@ class Trainer:
     def samples(self):
         """Free-running synthesis of a few validation clips (predicted durations, pitch, voicing
         and energy), as wav files next to Kokoro's."""
-        if self.system.head_only:
-            return {}
         model, clips, c = self.system.model, self.validation_set, self.config
         folder = self.out / "samples" / f"step-{self.step:08d}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -578,8 +557,6 @@ class Trainer:
 
     def export_check(self):
         """Export to ONNX with `aula_voice.export` and compare with PyTorch on the CPU."""
-        if self.system.head_only:
-            return {}
         import onnxruntime as ort
 
         from .export import export
@@ -757,8 +734,6 @@ def parser():
     p.add_argument("--phase-loss", type=float, default=0.0,
                    help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
                         "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
-    p.add_argument("--head-only-mel", action="store_true",
-                   help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
     p.add_argument("--switch-data", action="store_true",
                    help="A resume may read a checkpoint trained on other data (issue #111: a set with more clips). "
