@@ -1,60 +1,82 @@
 # aula-voice
 
-aula-voice is the narrator of [aula](https://github.com/lucasavila00/aula). It is a small text-to-speech model that runs in a web browser. It speaks with one voice: Kokoro v1.0's `bf_emma` (British English).
+The text-to-speech model of [aula](https://github.com/lucasavila00/aula)'s narrator. It speaks with one voice, Kokoro v1.0's `bf_emma`, and it learns from Kokoro's speech. It has 8.5M parameters and runs in a web browser.
 
-It has about 8.5M parameters. It learns from Kokoro's speech (Kokoro has 82M).
+## Inputs and outputs
 
-## The rules of the model
+- **In:** token ids (Kokoro's phonemes and token table), a voice id and a speed.
+- **Out:** 24 kHz audio, and the number of frames for each token. One frame is 300 samples (12.5 ms).
+- The same input gives the same audio. There is no noise input and no sampling.
 
-- **The same text gives the same audio.** The model has no noise input and does no sampling.
-- **The model gives a duration for each token.** aula aligns the words to the sound with these durations.
-- **The front end is Kokoro's.** Text becomes phonemes (eSpeak NG `en-gb`), and the phonemes become ids from Kokoro's token table.
-
-## From tokens to sound
-
-The model has two parts: a **body** and a **head**. The body comes from [tiny-voca](https://github.com/n4ze3m/tiny-voca). It finds how long each sound is and how it is said. The head makes the sound.
+## The model
 
 ```
-token ids ─► text encoder ─► duration predictor ─► expand to frames
-                                                        │
-                                            prosody stack ─► pitch, voicing, energy
-                                                        │
-                                            acoustic stack
-                                                        │
-                       harmonic source at the pitch ─► head ─► inverse STFT ─► audio
+token ids + voice
+   │
+   ▼
+text encoder ─────────────► duration predictor ──► frames per token
+   │                                                    │
+   └──────────────► expand to frames ◄──────────────────┘
+                          │
+                          ▼
+                    prosody stack ──► pitch, voicing, energy
+                          │                  │
+                          ▼                  │
+                    acoustic stack ◄─────────┤
+                          │                  │
+                          ▼                  ▼
+                        head ◄──── harmonic source at the pitch
+                          │
+                          ▼
+                   inverse STFT ──► audio
 ```
 
-**Audio and frames.** The audio is 24 kHz. One frame is 300 samples (12.5 ms).
+The body (the text encoder, the predictors and the two frame stacks) comes from [tiny-voca](https://github.com/n4ze3m/tiny-voca). The head is new.
 
-### The body
+### Tokens
 
-1. **Text encoder.** Each token id gets an embedding. Four transformer blocks (192 channels, rotary positions, a convolution in each block) give a state for each token.
-2. **Durations.** A small predictor gives the number of frames for each token.
-3. **Expand.** Each token state is repeated for each of its frames. Each frame also gets its place inside its token.
-4. **Prosody stack.** Two transformer blocks give three values for each frame: the pitch (F0), voiced or not, and the energy.
-5. **Acoustic stack.** Five transformer blocks take the frames and the prosody, and give the input of the head.
+1. **Embedding.** Each token id and the voice id get a vector of 192 values. The two are added.
+2. **Text encoder.** Four transformer blocks. Each block has attention with rotary positions (4 heads), then a depthwise convolution (kernel 7) and a feed-forward layer (640, GELU).
+3. **Duration predictor.** Two convolutions (kernel 3, 128 channels) give log(1 + frames) for each token. The model rounds it, divides it by the speed, and gives each token at least one frame.
+
+### Frames
+
+4. **Expand.** Each token state is repeated once for each of its frames. Each frame also gets its place in its token (start, end and token length) and the voice.
+5. **Prosody stack.** Two transformer blocks. A linear layer gives three values for each frame: log F0, a voicing logit and the log energy. The model clamps the pitch and the energy, and the voicing becomes 0 or 1.
+6. **Acoustic stack.** Five transformer blocks. The input is the state of the prosody stack plus a projection of the three prosody values.
 
 ### The head (`convnext-src`)
 
-The head makes the spectrum of each frame. Then an inverse STFT makes the audio. The window is 600 samples (25 ms), and the hop is 300.
+The head makes a spectrum for each frame: 301 frequency bins, for a window of 600 samples (25 ms) and a hop of 300.
 
-- **The harmonic source.** The model makes a sum of sine waves at the predicted pitch and at each multiple of it, up to 5 kHz. Each harmonic starts at a fixed phase from a seeded table. The head gets the STFT of this source as an input.
-- **The trunk.** Eight ConvNeXt blocks (256 channels) read the acoustic stack and the source. For each frequency bin, the trunk gives a magnitude and a phase change.
-- **The voiced part.** The phase of each bin is the phase of the source plus the trunk's phase change. Thus each harmonic follows the pitch from frame to frame, and the trunk learns only a small, smooth change.
-- **The noise part.** The trunk also gives the magnitude of an aperiodic part: breath, /s/, /t/ and the noise between harmonics. Its phase comes from a fixed table, not from random noise.
-- **The output.** The sum of the two parts goes through the inverse STFT. The inverse STFT is part of the model, so the ONNX graph and aula's Rust engine give the full audio.
+7. **The harmonic source.** A sum of cosines at F0 and at each multiple of F0, up to 5 kHz, at equal levels. Each harmonic starts at a fixed phase from a seeded hash table. The model takes the STFT of the source, with the same window and hop as the output.
+8. **The input.** A convolution (kernel 7) reads the acoustic stack and the three prosody values and gives 256 channels. A linear layer reads the source STFT (the log magnitude, and the cosine and sine of the phase, of each bin) and adds its output.
+9. **The trunk.** Eight ConvNeXt blocks (256 channels, 768 inside, kernel 7).
+10. **The output.** A linear layer gives three values for each bin:
+    - a log magnitude and a phase for the **voiced part**. The phase of the bin is the phase of the source plus this phase. So each harmonic follows the pitch from frame to frame, and the trunk adds only a small change. Above 5 kHz there is no source, and the trunk sets the phase.
+    - a log magnitude for the **aperiodic part**: breath, /s/, /t/ and the noise between harmonics. Its phase comes from a fixed table that repeats every 256 frames.
+11. **Inverse STFT.** The sum of the two parts goes through an inverse FFT, a Hann window and overlap-add. The inverse STFT is part of the model, so the model gives audio, not a spectrogram.
 
-### Why a source
+The source and the inverse STFT run in float32 (the running phase of F0 in float64).
 
-A small head cannot learn the phase of each bin well. Without a source, the harmonics were not coherent, and the voice had a buzz or a twang. The source gives the right phase, and the head only changes it. The fixed phase tables keep the output the same on each run.
+### Parameters
+
+| Part | Parameters |
+| --- | ---: |
+| Embeddings | 34,368 |
+| Text encoder | 1,588,864 |
+| Duration predictor | 123,777 |
+| Expand, prosody head and projection | 2,307 |
+| Prosody stack | 794,624 |
+| Acoustic stack | 1,985,984 |
+| Head | 3,990,663 |
+| **Total** | **8,520,587** |
 
 ## More
 
-- [The listening page](https://lucasavila00.github.io/aula-voice/): the probe texts, spoken by each model.
-- [The issues](https://github.com/lucasavila00/aula-voice/issues): the open work and the plan.
 - [docs/model.md](./docs/model.md): the details of the model and the labels.
-- [docs/tools.md](./docs/tools.md): the sample player, the video, the f16 files and the dependencies.
-- [AGENTS.md](./AGENTS.md): the rules for the agents that work here.
+- [The listening page](https://lucasavila00.github.io/aula-voice/) and the [releases](https://github.com/lucasavila00/aula-voice/releases).
+- [docs/tools.md](./docs/tools.md): the tools of this repository.
 
 ## License
 
