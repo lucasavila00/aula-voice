@@ -7,7 +7,6 @@ import numpy as np
 import onnxruntime as ort
 import pytest
 import torch
-from test_convnext_src_stable import gliding_condition
 from test_train import arguments, fake_data
 
 from aula_voice.config import Config
@@ -18,6 +17,15 @@ from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 BASE = Config(head="convnext-src", source_phase="seeded")
 APERIODIC = Config(head="convnext-src", source_phase="seeded", source_aperiodic=True)
 LIMITED = Config(head="convnext-src", source_phase="seeded", harmonic_limit=5000 / 24000)
+
+
+def gliding_condition(frames, seed=0):
+    """A voiced pitch curve that moves a little from frame to frame."""
+    steps = torch.randn(1, frames, generator=torch.Generator().manual_seed(seed)) * 0.03
+    condition = torch.zeros(1, frames, 3)
+    condition[..., 0] = torch.cumsum(steps, 1).clamp(-0.7, 0.5)
+    condition[..., 1] = 1.0
+    return condition
 
 
 def test_the_configuration():

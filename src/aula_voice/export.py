@@ -141,13 +141,7 @@ class SourceGraph(nn.Module):
         phasor_real = torch.where(some, real / norm, torch.ones_like(real))
         phasor_imaginary = torch.where(some, imaginary / norm, torch.zeros_like(imaginary))
         log_magnitude = (torch.log(magnitude + 1e-4) + 4) / 5
-        angle_real, angle_imaginary = phasor_real, phasor_imaginary
-        if c.src_features == "stable":   # the phase step from the frame before (1 and 0 in the first frame)
-            step_real = phasor_real[:, 1:] * phasor_real[:, :-1] + phasor_imaginary[:, 1:] * phasor_imaginary[:, :-1]
-            step_imaginary = phasor_imaginary[:, 1:] * phasor_real[:, :-1] - phasor_real[:, 1:] * phasor_imaginary[:, :-1]
-            angle_real = torch.cat((torch.ones_like(phasor_real[:, :1]), step_real), dim=1)
-            angle_imaginary = torch.cat((torch.zeros_like(phasor_imaginary[:, :1]), step_imaginary), dim=1)
-        features = torch.cat((log_magnitude, angle_real, angle_imaginary), dim=-1)
+        features = torch.cat((log_magnitude, phasor_real, phasor_imaginary), dim=-1)
         if c.source_fade:   # the output band: the source phase only up to the band limit (issue #138)
             inside = (~source_band(c)).to(torch.float32)
             phasor_real = phasor_real * inside + (1 - inside)

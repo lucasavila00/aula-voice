@@ -48,10 +48,6 @@ class Config:
     # phase for each harmonic from a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source,
     # but the same on every run). The key stays in config.json: aula checks it.
     source_phase: str = "seeded"
-    # The source features of the head convnext-src (issue #99): "phase" (arm 14: the log magnitude and the
-    # cosine and sine of the source phase of each bin) or "stable" (the log magnitude and the cosine and sine
-    # of the phase step of each bin from the frame before: they do not follow the running phase).
-    src_features: str = "phase"
     # The aperiodic part of the head convnext-src (issue #101): a third output for each bin, the log magnitude
     # of a part whose phase comes from a fixed table (model.NOISE_PHASES: a hash of the frame and the bin, the
     # same on every run), added to the harmonic part. The head can then make breath and noise between the
@@ -86,8 +82,6 @@ class Config:
             raise ValueError(f"head must be one of {HEADS}")
         if self.source_phase not in SOURCE_PHASES:
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}")
-        if self.src_features not in SRC_FEATURES or (self.src_features != "phase" and self.head != "convnext-src"):
-            raise ValueError(f"src_features must be one of {SRC_FEATURES}, and is for the head convnext-src")
         if self.source_aperiodic and self.head != "convnext-src":
             raise ValueError("source_aperiodic is for the head convnext-src")
         if not 0 < self.harmonic_limit < 0.5:
@@ -122,8 +116,6 @@ class Config:
             del value["duration_labels"]
         if not self.head_fft:   # the same
             del value["head_fft"]
-        if self.src_features == "phase":   # the same: the checkpoints of arm 14 stay as they were
-            del value["src_features"]
         if not self.source_aperiodic:   # the same: the checkpoints of arm 16 stay as they were
             del value["source_aperiodic"]
         if not self.source_fade:   # the same: the checkpoints of arm 35 stay as they were
@@ -147,11 +139,11 @@ class Config:
 
 HEADS = ("convnext", "convnext-src")
 DURATION_LABELS = ("kokoro", "own-sound")
-SRC_FEATURES = ("phase", "stable")
 SOURCE_PHASES = ("seeded",)
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
 # The settings of removed experiments, at the only value that the code still makes:
 # - tiny-voca's source-filter head (run 3, issue #45): synth_hop, noise_hop, cep_causal, cep_anti, noise_cep.
 # - the harmonic head (issue #78): harmonic_gain_bias, aperiodic_cap.
+# - the stable source features of the head convnext-src (issue #99, arm 18): src_features ("phase" is kept).
 REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32,
-           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0}
+           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase"}
