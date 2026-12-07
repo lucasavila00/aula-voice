@@ -101,14 +101,11 @@ class TrainingSystem(nn.Module):
     """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
     head-only fallback."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0, stored_condition=False,
+    def __init__(self, config, head_only=False, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
                  freeze_predictors=False):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
-        # The head gets the same prosody as the acoustic stack (issue #117): the model's own hard prosody in a
-        # step that is not teacher-forced, as at inference (Student.decode). Off: the head always gets the labels.
-        self.head_own_condition = head_own_condition
         # Full pitch weight within this many frames of a change of the voicing label (issue #117): the predicted
         # pitch must not dip at the edges of a voiced stretch. 0: the interpolated pitch there counts at 0.1.
         self.pitch_edge_frames = pitch_edge_frames
@@ -185,7 +182,7 @@ class TrainingSystem(nn.Module):
                                     frame_mask)
         mel_target = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
-        wave = m.head(acoustic, condition if self.head_own_condition or self.stored_condition else target, frame_mask)
+        wave = m.head(acoustic, condition if self.stored_condition else target, frame_mask)
         stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop)
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
@@ -318,7 +315,6 @@ class Trainer:
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
         self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
-                                     head_own_condition=args.head_own_condition,
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors).to(self.device)
@@ -340,7 +336,7 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "head_own_condition", "stored_condition", "freeze_predictors"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
@@ -732,9 +728,6 @@ def parser():
                         "Kokoro made the audio with (issue #120, data/ownpitch.py)")
     p.add_argument("--pitch-edge-frames", type=int, default=0,
                    help="Full pitch weight within this many frames of a voicing change (issue #117); 0: off")
-    p.add_argument("--head-own-condition", action="store_true",
-                   help="The head gets the model's own hard prosody in steps that are not teacher-forced, as at "
-                        "inference; without it the head always gets the labels (issue #117)")
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
                    help="convnext: the ConvNeXt head alone (runs 1 to 5); convnext-src: the ConvNeXt head with the STFT of a "

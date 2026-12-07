@@ -271,12 +271,10 @@ def test_latest_is_written_over_and_resumes_when_newest(data, tmp_path):
     assert Trainer(arguments(data, out, *plan), log=lambda _: None).resumed_from == "checkpoint-00000005.pt"
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_head_condition_follows_head_own_condition(data, tmp_path, own):
-    """With --head-own-condition and no teacher forcing, the head gets the model's own hard prosody, as at
-    inference (issue #117); without it, the head gets the labels."""
-    extra = ("--head-own-condition",) if own else ()
-    trainer = Trainer(arguments(data, tmp_path / "run", *extra), log=lambda _: None)
+def test_the_head_gets_the_labels(data, tmp_path):
+    """With no teacher forcing, the acoustic stack gets the model's own prosody, but the head still gets the
+    labels: the audio target follows them."""
+    trainer = Trainer(arguments(data, tmp_path / "run"), log=lambda _: None)
     batch = collate([trainer.train_set[0], trainer.train_set[1]])
     system = trainer.system
     system.eval()
@@ -288,11 +286,7 @@ def test_head_condition_follows_head_own_condition(data, tmp_path, own):
         system.objective(batch, 0.0)
     condition = seen[0].float()
     labels = batch["prosody"].float()[:, : condition.shape[1]]
-    if own:
-        assert set(condition[..., 1].unique().tolist()) <= {0.0, 1.0}   # hard voicing, as Student.decode gives
-        assert not torch.equal(condition, labels)
-    else:
-        assert torch.equal(condition, labels)
+    assert torch.equal(condition, labels)
 
 
 def test_pitch_edge_frames_weigh_the_pitch_at_voicing_changes(data, tmp_path):
