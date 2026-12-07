@@ -61,9 +61,11 @@ def test_no_fade_gives_the_source_as_before():
     head = Student(ARM35).head
     f0 = head.frequency(gliding_condition(60)[..., 0])
     expected = old_harmonic_train(f0, ARM35.sample_rate, ARM35.hop, LIMIT, SEEDED_PHASES)
-    assert torch.equal(harmonic_train(f0, ARM35.sample_rate, ARM35.hop, LIMIT, SEEDED_PHASES), expected)
+    # The harmonics are summed in blocks (model.harmonic_sum): the same up to the rounding of the sum.
+    close = dict(atol=2e-5, rtol=0)
+    torch.testing.assert_close(harmonic_train(f0, ARM35.sample_rate, ARM35.hop, LIMIT, SEEDED_PHASES), expected, **close)
     with torch.no_grad():
-        assert torch.equal(head.source(gliding_condition(60), None), expected)
+        torch.testing.assert_close(head.source(gliding_condition(60), None), expected, **close)
 
 
 def test_no_fade_gives_the_audio_of_arm_35():
