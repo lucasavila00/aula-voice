@@ -7,7 +7,8 @@ The changed files are src/aula_voice/model.py, src/aula_voice/export.py and
 src/aula_voice/data/prosody.py (from tiny-voca's src/tiny_voca/prepare.py),
 src/aula_voice/train.py, src/aula_voice/losses.py and src/aula_voice/dataset.py
 (from tiny-voca's src/tiny_voca/train.py, losses.py and data.py). The function
-pulse_train in src/aula_voice/model.py is from tiny-voca's src/tiny_voca/model.py.
+harmonic_train in src/aula_voice/model.py is changed from pulse_train of tiny-voca's
+src/tiny_voca/model.py.
 
 src/aula_voice/data/rmvpe.py is changed from the RMVPE pitch tracker:
 - RMVPE (https://github.com/Dream-High/RMVPE), Copyright the RMVPE authors,

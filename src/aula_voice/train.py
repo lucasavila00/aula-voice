@@ -745,9 +745,9 @@ def parser():
                         "and the rule 'a vowel is voiced') or kokoro (run 4, issue #63: Kokoro's own F0 curve from a "
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs)")
-    p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
-                   help="--head convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
-                        "(a fixed table, Config.source_phase)")
+    p.add_argument("--source-phase", default="seeded", choices=SOURCE_PHASES,
+                   help="--head convnext-src: the start phases of the source's harmonics: seeded, a fixed table "
+                        "(Config.source_phase; the only choice left)")
     p.add_argument("--src-features", default="phase", choices=SRC_FEATURES,
                    help="--head convnext-src: the source features of the trunk: phase (arm 14: the cosine and sine "
                         "of the source phase) or stable (of its phase step from frame to frame, issue #99)")

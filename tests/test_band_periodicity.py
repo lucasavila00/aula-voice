@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from aula_voice.model import pulse_train
+from aula_voice.model import SEEDED_PHASES, harmonic_train
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("band_periodicity", ROOT / "scripts" / "band_periodicity.py")
@@ -31,7 +31,8 @@ def test_the_band_names():
 
 
 def test_a_pulse_train_is_periodic_in_every_band():
-    x = pulse_train(torch.full((1, FRAMES), 150.0), bands.RATE, bands.HOP)[0].double().numpy()
+    zero = [0.0] * len(SEEDED_PHASES)   # all harmonics in phase: a pulse train
+    x = harmonic_train(torch.full((1, FRAMES), 150.0), bands.RATE, bands.HOP, 0.47, zero)[0].double().numpy()
     row = score(x, 150.0)
     assert row["clips"] == 1
     for name in NAMES:

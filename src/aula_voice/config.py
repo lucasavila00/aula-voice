@@ -44,10 +44,10 @@ class Config:
     # The start value of the output bias of the aperiodic part (Config.source_aperiodic): the log magnitude.
     # The aperiodic part starts quiet, so the harmonic part carries the sound at the start of training.
     aperiodic_bias: float = -3.0
-    # The start phases of the harmonics of the source (issue #85): "pulse" (all at 0: a
-    # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
-    # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run).
-    source_phase: str = "pulse"
+    # The start phases of the harmonics of the source (issue #85): "seeded", the only choice left (a fixed start
+    # phase for each harmonic from a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source,
+    # but the same on every run). The key stays in config.json: aula checks it.
+    source_phase: str = "seeded"
     # The source features of the head convnext-src (issue #99): "phase" (arm 14: the log magnitude and the
     # cosine and sine of the source phase of each bin) or "stable" (the log magnitude and the cosine and sine
     # of the phase step of each bin from the frame before: they do not follow the running phase).
@@ -84,8 +84,8 @@ class Config:
             raise ValueError("channels must be divisible by heads with an even head width")
         if self.head not in HEADS:
             raise ValueError(f"head must be one of {HEADS}")
-        if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head not in SOURCED):
-            raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the heads {SOURCED}")
+        if self.source_phase not in SOURCE_PHASES:
+            raise ValueError(f"source_phase must be one of {SOURCE_PHASES}")
         if self.src_features not in SRC_FEATURES or (self.src_features != "phase" and self.head != "convnext-src"):
             raise ValueError(f"src_features must be one of {SRC_FEATURES}, and is for the head convnext-src")
         if self.source_aperiodic and self.head != "convnext-src":
@@ -93,10 +93,9 @@ class Config:
         if not 0 < self.harmonic_limit < 0.5:
             raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
         if self.source_fade < 0 or (self.source_fade and (
-                self.head != "convnext-src" or self.source_phase != "seeded"
-                or self.harmonic_limit >= Config.harmonic_limit or self.harmonic_limit * 2 ** self.source_fade >= 0.5)):
-            raise ValueError("source_fade is not negative, and is for the head convnext-src with the seeded source "
-                             "and a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
+                self.head != "convnext-src" or self.harmonic_limit >= Config.harmonic_limit or self.harmonic_limit * 2 ** self.source_fade >= 0.5)):
+            raise ValueError("source_fade is not negative, and is for the head convnext-src with "
+                             "a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop):
@@ -119,8 +118,6 @@ class Config:
                 del value[name]
         if self.voiced_vowels:
             del value["voiced_vowels"]
-        if self.source_phase == "pulse":   # the same
-            value.pop("source_phase", None)
         if self.duration_labels == "kokoro":
             del value["duration_labels"]
         if not self.head_fft:   # the same
@@ -139,6 +136,9 @@ class Config:
         at its old fixed value is dropped (the config.json of v0.2.10 has every setting). Another value is a
         model of a removed experiment: an error."""
         value = dict(value)
+        if value.get("head") == "convnext-src" and "source_phase" not in value:
+            # to_dict did not write the pulse source (issue #85), which was removed.
+            raise ValueError("the setting source_phase pulse was removed with its experiment; only seeded loads")
         for name, default in REMOVED.items():
             if name in value and value.pop(name) != default:
                 raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
@@ -146,10 +146,9 @@ class Config:
 
 
 HEADS = ("convnext", "convnext-src")
-SOURCED = ("convnext-src",)   # the heads with a harmonic source (model.SourcedHead)
 DURATION_LABELS = ("kokoro", "own-sound")
 SRC_FEATURES = ("phase", "stable")
-SOURCE_PHASES = ("pulse", "seeded")
+SOURCE_PHASES = ("seeded",)
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
 # The settings of removed experiments, at the only value that the code still makes:
 # - tiny-voca's source-filter head (run 3, issue #45): synth_hop, noise_hop, cep_causal, cep_anti, noise_cep.

@@ -98,8 +98,6 @@ class SourceGraph(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.config = c = config
-        if c.source_phase != "seeded":
-            raise ValueError("only the seeded source of the head convnext-src exports to ONNX")
         self.top = math.ceil(c.harmonic_limit * 2.0 ** c.source_fade * c.sample_rate / c.f0_min)
         if self.top >= len(SEEDED_PHASES):
             raise ValueError("f0_min too low for the table of start phases")

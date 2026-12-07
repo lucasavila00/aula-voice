@@ -231,36 +231,6 @@ def held(values, mask):
     return values.gather(1, torch.minimum(torch.arange(values.shape[1], device=values.device)[None], last))
 
 
-def pulse_train(f0, sample_rate, hop, limit=0.47, phase=None):
-    """Band-limited pulse train [B, T*hop] with unit power for f0 [B, T] in Hz (tiny-voca's, from its
-    src/tiny_voca/model.py).
-
-    Frame values sit at samples i*hop and are interpolated in the log domain.
-    The sum of all harmonics below ``limit * sample_rate`` has the closed form
-    sin((K+1/2)x) / (2 sin(x/2)) - 1/2; the top harmonic fades in and out so the
-    signal stays continuous while the pitch glides. Float64 keeps the phase exact.
-    """
-    frames = f0.shape[1]
-    knots = torch.log(f0.double().clamp_min(1.0))
-    knots = torch.cat((knots, knots[:, -1:]), dim=1)
-    position = torch.arange(frames * hop, device=f0.device, dtype=torch.float64) / hop
-    low = position.floor().long()
-    weight = position - low
-    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
-    theta = 2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1)
-    if phase is not None:
-        theta = theta + phase.double()[:, None]
-    theta = torch.remainder(theta, 2 * math.pi)
-    harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
-    whole = torch.floor(harmonics)
-    denominator = 2 * torch.sin(theta / 2)
-    tiny = denominator.abs() < 1e-7
-    core = torch.where(tiny, whole,
-                       torch.sin((whole + 0.5) * theta) / torch.where(tiny, torch.ones_like(denominator), denominator) - 0.5)
-    wave = core + (harmonics - whole) * torch.cos((whole + 1) * theta)
-    return (wave * torch.sqrt(2.0 / harmonics)).float()
-
-
 SEED = 20261203
 MAX_HARMONICS = 256
 
@@ -381,17 +351,12 @@ class SourcedHead(Head):
         return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
 
     def source(self, condition, mask):
-        """The source [B, T*hop] (Config.source_phase: the pulse train, or the harmonics with seeded start
-        phases): zero after each row's end, and the pitch of the last real frame
+        """The source [B, T*hop] (the harmonics with seeded start phases): zero after each row's end, and the pitch of the last real frame
         held through the padding, so a row in a batch gives the same source as alone."""
         c = self.config
         f0 = held(self.frequency(condition[..., 0]), mask)
-        if c.source_phase == "seeded":
-            with torch.no_grad():   # a function of the condition only, which needs no gradient
-                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES,
-                                      c.source_fade)
-        else:
-            wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
+        with torch.no_grad():   # a function of the condition only, which needs no gradient
+            wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES, c.source_fade)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
         return wave
@@ -410,14 +375,14 @@ class SourcedHead(Head):
 class ConvNeXtSourceHead(SourcedHead):
     """The ConvNeXt head with the harmonic source as input (issue #90, arm 14; the NSF / HiFi-GAN pattern).
 
-    The harmonic source (the pulse train, or the seeded harmonics: Config.source_phase) and its
+    The harmonic source (the harmonics with seeded start phases: Config.source_phase) and its
     STFT, frame for frame with the inverse STFT. For each bin, its log magnitude and the cosine and sine of
     its phase go through a linear layer and are added to the input of the ConvNeXt blocks. The trunk gives a
     log magnitude and a phase for each bin, as the ConvNeXt head; the output phase is the source's phase
     plus the trunk's phase. So the phase of each harmonic moves with F0 from frame to frame, and the head
     learns only the change to it, which is smooth in time. The head makes the whole magnitude, with no
     gain on the source and no aperiodic part. The source, its STFT and the inverse STFT are in float32
-    (float64 for the phase of the pulse train), outside autocast. No noise: the same tokens give the same
+    (float64 for the running phase of F0), outside autocast. No noise: the same tokens give the same
     audio.
 
     With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
