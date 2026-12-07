@@ -38,6 +38,7 @@ export default defineChapter({
   heading: "Pitch",
   metaphor:
     "a ladder of octaves: the pitch curve is a line on a ladder, and each rung is twice as high as the one below it.",
+  camera: "off",
   rows: () => {
     const main = sample("main-plain");
     const curve = (hz: (number | null)[], color: m.Color, box = PLOT) => pitchCurve(hz, box, TOTAL, color);

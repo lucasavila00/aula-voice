@@ -43,6 +43,7 @@ function feed(y: number, lane: number, boxTop: number, color: m.Color, dashed: b
 export default defineChapter({
   heading: "From text to sounds",
   metaphor: "a stack of rows on one time axis, built one row at a time.",
+  camera: "off",
   rows: () => {
     const plain = sample("main-plain");
     const total = frames(plain);

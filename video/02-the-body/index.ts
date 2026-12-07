@@ -9,5 +9,6 @@ import inShort from "./04-in-short.ts";
 export default defineProject({
   title: "The Body",
   theme,
+  music: false,
   chapters: [tokensToFrames, frameTransformerA, frameTransformerB, inShort],
 });

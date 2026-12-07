@@ -9,6 +9,7 @@ const MODEL = "../docs/model.md";
 export default defineChapter({
   heading: "Frame transformer A",
   metaphor: "a stack that reads the frame strip and writes three curves: pitch, voicing and energy.",
+  camera: "off",
   rows: () => {
     let stack: m.Mobject;
     let curves: m.Mobject;

@@ -25,5 +25,6 @@ Recurring objects (the kit draws each one, from \`curves.json\`):
 Colours: amber is pitch (and Kokoro's own F0), red is a tracker's label curve, teal is voicing, blue is energy, green is the wave, violet is tokens, grey is structure and plain references, white is text.
 
 Sizes: curves and token widths are real data. Parameter bars and weight-file bars are to the stated counts and byte sizes. Boxes and arrows of structure are schematic.`,
+  music: false,
   chapters: [theTeacher, labelsAndData, training, metrics, smallAndShipping, inShort],
 });
