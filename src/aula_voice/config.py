@@ -73,6 +73,11 @@ class Config:
     cep_anti: int = 16
     noise_cep: int = 32
     harmonic_limit: float = 0.47   # also the highest harmonic of the harmonic head's source
+    # The soft edge of the source of the head convnext-src (issue #138), in octaves: with a lowered
+    # harmonic_limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0
+    # (a raised cosine). The head's input sees the source up to the end of the edge; the output phase is
+    # the source's only below the limit. 0: no edge (arm 35).
+    source_fade: float = 0.0
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
     # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
@@ -104,6 +109,11 @@ class Config:
             raise ValueError("source_aperiodic is for the head convnext-src")
         if not 0 < self.harmonic_limit < 0.5:
             raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
+        if self.source_fade < 0 or (self.source_fade and (
+                self.head != "convnext-src" or self.source_phase != "seeded"
+                or self.harmonic_limit >= Config.harmonic_limit or self.harmonic_limit * 2 ** self.source_fade >= 0.5)):
+            raise ValueError("source_fade is not negative, and is for the head convnext-src with the seeded source "
+                             "and a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop or self.head == "source-filter"):
@@ -152,6 +162,8 @@ class Config:
             del value["src_features"]
         if not self.source_aperiodic:   # the same: the checkpoints of arm 16 stay as they were
             del value["source_aperiodic"]
+        if not self.source_fade:   # the same: the checkpoints of arm 35 stay as they were
+            del value["source_fade"]
         return value
 
     @classmethod

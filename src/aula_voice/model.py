@@ -272,13 +272,25 @@ def noise_phases(bins, frames=NOISE_FRAMES):
     return torch.from_numpy(2 * math.pi * value.astype(np.float64) / 2 ** 32)
 
 
-def harmonic_train(f0, sample_rate, hop, limit, phases):
+def fade_level(k, harmonics, fade):
+    """The level of harmonic k in the soft edge (Config.source_fade, issue #138): 1 up to the band limit
+    (k <= harmonics, the number of harmonics below the limit), then a raised cosine on a log scale that
+    falls to 0 at `fade` octaves above the limit."""
+    x = (torch.log(k / harmonics) / (math.log(2) * fade)).clamp(0.0, 1.0)
+    return 0.5 + 0.5 * torch.cos(math.pi * x)
+
+
+def harmonic_train(f0, sample_rate, hop, limit, phases, fade=0.0):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
     the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
     limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
     faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase of the fundamental
     is summed in float64 and reduced to [0, 2 pi); the harmonics are in float32 from it (a phase error
-    below 3e-4 radians, which does not grow along the utterance)."""
+    below 3e-4 radians, which does not grow along the utterance).
+
+    With `fade` > 0 (Config.source_fade, issue #138), the harmonics go on up to limit x 2^fade, at the
+    level fade_level: 1 below the limit, then a raised cosine to 0. The amplitude stays sqrt(2 / H), so
+    the harmonics below the limit keep their level."""
     frames = f0.shape[1]
     knots = torch.log(f0.double().clamp_min(1.0))
     knots = torch.cat((knots, knots[:, -1:]), dim=1)
@@ -288,27 +300,37 @@ def harmonic_train(f0, sample_rate, hop, limit, phases):
     frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
     theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1), 2 * math.pi)
     harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
-    top = int(math.ceil(float(harmonics.max()))) if harmonics.numel() else 0
+    # The harmonics in the source: up to the limit, or up to the end of the soft edge.
+    present = (limit * 2.0 ** fade * sample_rate / frequency).clamp_min(1.0) if fade else harmonics
+    top = int(math.ceil(float(present.max()))) if present.numel() else 0
     if top >= len(phases):
         raise ValueError("F0 too low for the table of start phases")
-    theta, harmonics = theta.float(), harmonics.float()
+    theta, harmonics, present = theta.float(), harmonics.float(), present.float()
     full = int(math.floor(float(harmonics.min()))) if harmonics.numel() else 0   # at level 1 in every sample
     wave = torch.zeros_like(theta)
     for k in range(1, top + 1):
         part = torch.cos(k * theta + phases[k])
-        wave += part if k <= full else (harmonics - (k - 1)).clamp(0.0, 1.0) * part
+        if k <= full:
+            wave += part
+        elif fade:
+            wave += (present - (k - 1)).clamp(0.0, 1.0) * fade_level(k, harmonics, fade) * part
+        else:
+            wave += (harmonics - (k - 1)).clamp(0.0, 1.0) * part
     return wave * torch.sqrt(2.0 / harmonics)
 
 
-def source_band(c):
+def source_band(c, octaves=0.0):
     """With a band limit below the default (Config.harmonic_limit, issue #101): a bool [bins], True for the
-    bins above the limit plus the main lobe of the window (2 bins). The source there is only rounding
-    leakage, whose phase is not the same on two machines, so the head convnext-src treats those bins as
-    bins with no source. None with the default limit: arm 16 keeps its bins as they were."""
+    bins above the limit x 2^octaves plus the main lobe of the window (2 bins). None with the default
+    limit: arm 16 keeps its bins as they were.
+
+    The input band (octaves = Config.source_fade): above it the source is only rounding leakage, whose
+    phase is not the same on two machines, so the head convnext-src treats those bins as bins with no
+    source. The output band (octaves = 0): above it the head makes the phase itself (issue #138)."""
     if c.harmonic_limit >= Config.harmonic_limit:
         return None
     frequency = torch.arange(c.istft_fft // 2 + 1, dtype=torch.float64) * c.sample_rate / c.istft_fft
-    return frequency > c.harmonic_limit * c.sample_rate + 2 * c.sample_rate / c.istft_fft
+    return frequency > c.harmonic_limit * 2.0 ** octaves * c.sample_rate + 2 * c.sample_rate / c.istft_fft
 
 
 class SourcedHead(Head):
@@ -327,7 +349,8 @@ class SourcedHead(Head):
         f0 = held(self.frequency(condition[..., 0]), mask)
         if c.source_phase == "seeded":
             with torch.no_grad():   # a function of the condition only, which needs no gradient
-                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES)
+                wave = harmonic_train(f0.detach(), c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES,
+                                      c.source_fade)
         else:
             wave = pulse_train(f0, c.sample_rate, c.hop, c.harmonic_limit)
         if mask is not None:
@@ -439,11 +462,14 @@ class ConvNeXtSourceHead(SourcedHead):
         No gradient.
 
         The source phase is a running sum of F0, so a tiny change of F0 moves it more and more along the
-        utterance. The phase step depends only on the F0 near the frame (issue #99)."""
+        utterance. The phase step depends only on the F0 near the frame (issue #99).
+
+        With Config.source_fade (issue #138), the features have the source up to the end of the soft edge,
+        but the phasor is 1 above the band limit: there the head makes the output phase itself."""
         with torch.no_grad():
             magnitude = spectrum.abs()
-            band = source_band(self.config)
-            if band is not None:   # above a lowered band limit: no source
+            band = source_band(self.config, self.config.source_fade)
+            if band is not None:   # above a lowered band limit (and its soft edge): no source
                 magnitude = magnitude.masked_fill(band.to(magnitude.device), 0.0)
             # A bin with no source (above the band limit, the padding) gets phase 0, not a short phasor.
             phasor = torch.where(magnitude > 1e-7, spectrum / magnitude.clamp_min(1e-7), torch.ones_like(spectrum))
@@ -451,6 +477,9 @@ class ConvNeXtSourceHead(SourcedHead):
             angle = phasor
             if self.config.src_features == "stable":
                 angle = torch.cat((torch.ones_like(phasor[:, :1]), phasor[:, 1:] * phasor[:, :-1].conj()), dim=1)
+            if self.config.source_fade:   # the output band: the source phase only up to the band limit
+                output = source_band(self.config).to(phasor.device)
+                phasor = torch.where(output, torch.ones_like(phasor), phasor)
             return torch.cat((log_magnitude, angle.real, angle.imag), dim=-1), phasor
 
     def spectrum(self, hidden, condition, mask):

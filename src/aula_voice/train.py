@@ -67,8 +67,8 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
         "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
         "pitch_labels", "source_phase", "head_fft",
-        "src_features", "source_aperiodic", "harmonic_limit", "switch_data")
-# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic` and `harmonic_limit` are in the model configuration, which a resume also checks; out
+        "src_features", "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
+# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
 LATEST = "latest.pt"
@@ -304,6 +304,7 @@ class Trainer:
         self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
                                  head_fft=args.head_fft, src_features=args.src_features,
                                  source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
+                                 source_fade=args.source_fade,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
@@ -770,6 +771,10 @@ def parser():
     p.add_argument("--harmonic-limit", type=float, default=Config.harmonic_limit,
                    help="The band limit of the source, as a fraction of the sample rate (Config.harmonic_limit; "
                         "0.47: 11.3 kHz). Above it, the head convnext-src has no source phase (issue #101)")
+    p.add_argument("--source-fade", type=float, default=0.0,
+                   help="--head convnext-src with a lowered --harmonic-limit: the soft edge of the source above the "
+                        "limit, in octaves (Config.source_fade, issue #138; 0: none). The head sees the source up to "
+                        "limit x 2^fade; the output phase is the source's only below the limit")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
                         "0: n_fft, 1,200). The hop stays 300")
