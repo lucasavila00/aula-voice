@@ -33,7 +33,7 @@ def test_the_configuration():
         with pytest.raises(ValueError, match="source_fade"):
             Config(**{**ARM35.__dict__, **wrong})
     with pytest.raises(ValueError, match="source_fade"):
-        Config(head="harmonic", harmonic_limit=LIMIT, source_phase="seeded", source_fade=1.0)
+        Config(harmonic_limit=LIMIT, source_fade=1.0)
 
 
 def old_harmonic_train(f0, sample_rate, hop, limit, phases):

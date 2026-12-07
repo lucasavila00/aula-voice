@@ -34,7 +34,6 @@ from .config import Config
 from .model import NOISE_FRAMES, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
-EXPORTABLE = ("convnext", "convnext-src")
 OUTPUTS = ("audio", "durations")
 
 
@@ -260,10 +259,6 @@ def example_inputs(length=40):
 
 
 def export(model, path, opset=17, given_durations=False):
-    if model.config.head not in EXPORTABLE:
-        # The harmonic head (issue #78) needs the pulse train and a forward DFT in the graph; that is done only after the
-        # owner's pass on its smoke run.
-        raise ValueError("only the ConvNeXt heads (convnext, convnext-src) export to ONNX")
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     inputs, names = example_inputs(), list(INPUTS)

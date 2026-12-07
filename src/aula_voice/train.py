@@ -24,9 +24,7 @@ permanent milestone every `--milestone-every` steps; the run resumes by itself f
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
 check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
-`--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
-(issue #78). `--head convnext-src` gives that source to the ConvNeXt head as input (issue #90). These heads
-have no ONNX export, so the export check is skipped for them.
+`--head convnext-src` gives a harmonic source at F0 to the ConvNeXt head as input (issues #78 and #90).
 """
 
 import argparse
@@ -49,7 +47,6 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import HEADS, SOURCE_PHASES, SRC_FEATURES, Config
-from .export import EXPORTABLE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
                      masked_mean)
@@ -64,10 +61,10 @@ MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
         "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
-        "milestone_every", "latest_every", "head", "aperiodic_cap",
+        "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
         "src_features", "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
-# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
+# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # Written over every --latest-every steps, next to the rotating checkpoints (a rented machine can stop).
 LATEST = "latest.pt"
@@ -300,7 +297,7 @@ class Trainer:
         self.args, self.log = args, log
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
-        self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
+        self.config = c = Config(head=args.head, source_phase=args.source_phase,
                                  head_fft=args.head_fft, src_features=args.src_features,
                                  source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
@@ -585,7 +582,7 @@ class Trainer:
 
     def export_check(self):
         """Export to ONNX with `aula_voice.export` and compare with PyTorch on the CPU."""
-        if self.system.head_only or self.config.head not in EXPORTABLE:
+        if self.system.head_only:
             return {}
         import onnxruntime as ort
 
@@ -740,11 +737,8 @@ def parser():
                         "inference; without it the head always gets the labels (issue #117)")
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
-                   help="convnext: the head of docs/model.md; harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78); convnext-src: the "
-                        "ConvNeXt head with that source's STFT as input and its phase as the base (issue #90)")
-    p.add_argument("--aperiodic-cap", type=float, default=0.0,
-                   help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "
-                        "level of the source (Config.aperiodic_cap; 0: no limit)")
+                   help="convnext: the ConvNeXt head alone (runs 1 to 5); convnext-src: the ConvNeXt head with the STFT of a "
+                        "harmonic source at F0 as input and its phase as the base (issue #90)")
     p.add_argument("--pitch-labels", default="tracker", choices=PITCH_LABELS,
                    help="tracker (runs 0 to 3: pYIN or RMVPE labels, with tiny-voca's corrections of tracker errors: "
                         "the outlier test and fill of continuous_pitch, the 0.1 weight on untrusted voiced frames, "
@@ -752,7 +746,7 @@ def parser():
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs)")
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
-                   help="--head harmonic or convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
+                   help="--head convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")
     p.add_argument("--src-features", default="phase", choices=SRC_FEATURES,
                    help="--head convnext-src: the source features of the trunk: phase (arm 14: the cosine and sine "

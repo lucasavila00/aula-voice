@@ -33,8 +33,6 @@ def test_the_configuration():
     assert Config.from_dict(SRC.to_dict()) == SRC
     assert Config.from_dict(Config(head="convnext-src").to_dict()) == Config(head="convnext-src")
     assert set(SRC.to_dict()) - set(Config().to_dict()) == {"head", "harmonic_limit", "source_phase"}
-    with pytest.raises(ValueError, match="aperiodic_cap"):
-        Config(head="convnext-src", aperiodic_cap=0.5)
     counts, default = parameter_counts(Student(SRC)), parameter_counts(Student(Config()))
     # Only the input layer of the source: 3 values for each of the 601 bins to the 256 channels.
     assert counts["head"] - default["head"] == 3 * 601 * 256 + 256

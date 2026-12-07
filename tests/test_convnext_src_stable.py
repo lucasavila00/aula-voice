@@ -35,7 +35,7 @@ def test_the_configuration():
     # Off by default: the configuration of arm 14 has no new key.
     assert "src_features" not in PHASE.to_dict()
     with pytest.raises(ValueError, match="src_features"):
-        Config(head="harmonic", src_features="stable")
+        Config(src_features="stable")
 
 
 @pytest.mark.parametrize("change", ["constant", "pitch"])

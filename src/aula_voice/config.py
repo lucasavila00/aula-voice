@@ -38,21 +38,13 @@ class Config:
     # The hop stays 300, and the window is the whole size. Only the head changes; the labels and the mel
     # targets keep n_fft.
     head_fft: int = 0
-    # The head choice: "convnext" (the head above), or
-    # "harmonic" (the ConvNeXt head with a pulse-train source at F0, issue #78) or "convnext-src" (the
-    # ConvNeXt head with the STFT of that source as input, and its phase as the base of the output phase,
-    # issue #90).
+    # The head choice: "convnext" (the head above), or "convnext-src" (the ConvNeXt head with the STFT of a
+    # harmonic source at F0 as input, and its phase as the base of the output phase, issues #78 and #90).
     head: str = "convnext"
-    # The harmonic head: the start values of the output biases (log gain of the source, log magnitude of
-    # the aperiodic part). The source has unit power; speech is about 20 dB below it. The aperiodic part
-    # starts quiet, so the source carries the voiced sound from the start of training.
-    harmonic_gain_bias: float = -2.5
+    # The start value of the output bias of the aperiodic part (Config.source_aperiodic): the log magnitude.
+    # The aperiodic part starts quiet, so the harmonic part carries the sound at the start of training.
     aperiodic_bias: float = -3.0
-    # The voiced limit of the harmonic head (issue #78): in voiced frames, the magnitude of the aperiodic
-    # part in each bin is at most this x the gain of the source x the RMS magnitude of the source's bins,
-    # so the voiced sound must come from the source. 0: no limit (the head of PR #80).
-    aperiodic_cap: float = 0.0
-    # The start phases of the harmonics of the harmonic head's source (issue #85): "pulse" (all at 0: a
+    # The start phases of the harmonics of the source (issue #85): "pulse" (all at 0: a
     # pulse train, one sharp peak in each period) or "seeded" (a fixed start phase for each harmonic from
     # a seeded table, model.SEEDED_PHASES: no sharp peak, as Kokoro's sine source, but the same on every run).
     source_phase: str = "pulse"
@@ -92,8 +84,6 @@ class Config:
             raise ValueError("channels must be divisible by heads with an even head width")
         if self.head not in HEADS:
             raise ValueError(f"head must be one of {HEADS}")
-        if self.aperiodic_cap < 0 or (self.aperiodic_cap and self.head != "harmonic"):
-            raise ValueError("aperiodic_cap is for the harmonic head, and not negative")
         if self.source_phase not in SOURCE_PHASES or (self.source_phase != "pulse" and self.head not in SOURCED):
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}, and is for the heads {SOURCED}")
         if self.src_features not in SRC_FEATURES or (self.src_features != "phase" and self.head != "convnext-src"):
@@ -123,11 +113,10 @@ class Config:
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
         it is off, and `duration_labels` only when it is not "kokoro"."""
         value = asdict(self)
-        keep = {"convnext": (), "harmonic": HARMONIC_FIELDS, "convnext-src": SOURCE_FIELDS}[self.head]
-        for name in set(HARMONIC_FIELDS) - set(keep):
-            del value[name]
-        if not self.aperiodic_cap:   # written only when on: the checkpoints of PR #80 stay as they were
-            value.pop("aperiodic_cap", None)
+        del value["aperiodic_bias"]   # a start value of training only: never written
+        if self.head == "convnext":
+            for name in SOURCE_FIELDS:
+                del value[name]
         if self.voiced_vowels:
             del value["voiced_vowels"]
         if self.source_phase == "pulse":   # the same
@@ -156,13 +145,14 @@ class Config:
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 
-HEADS = ("convnext", "harmonic", "convnext-src")
-SOURCED = ("harmonic", "convnext-src")   # the heads with a harmonic source (model.SourcedHead)
+HEADS = ("convnext", "convnext-src")
+SOURCED = ("convnext-src",)   # the heads with a harmonic source (model.SourcedHead)
 DURATION_LABELS = ("kokoro", "own-sound")
 SRC_FEATURES = ("phase", "stable")
-HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
 SOURCE_PHASES = ("pulse", "seeded")
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
 # The settings of removed experiments, at the only value that the code still makes:
 # - tiny-voca's source-filter head (run 3, issue #45): synth_hop, noise_hop, cep_causal, cep_anti, noise_cep.
-REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32}
+# - the harmonic head (issue #78): harmonic_gain_bias, aperiodic_cap.
+REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32,
+           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0}

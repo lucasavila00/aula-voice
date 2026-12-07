@@ -26,7 +26,7 @@ def test_the_configuration():
     # Off by default: the configuration of arm 16 has no new key.
     assert "source_aperiodic" not in BASE.to_dict()
     with pytest.raises(ValueError, match="source_aperiodic"):
-        Config(head="harmonic", source_aperiodic=True)
+        Config(source_aperiodic=True)
     with pytest.raises(ValueError, match="harmonic_limit"):
         Config(head="convnext-src", harmonic_limit=0.6)
 
