@@ -19,7 +19,7 @@ see NOTICE). The recipe is tiny-voca's:
 
 Changes: the new head and hop 300; no pause output (every Kokoro token has frames); the data is
 the shards of `aula_voice.data`; bf16 or fp16 mixed precision; checkpoints by time, at a signal
-and at the end, written to a temporary file and renamed (for Google Drive), the last 2 kept, and a
+and at the end, written to a temporary file and renamed, the last 2 kept, and a
 permanent milestone every `--milestone-every` steps; the run resumes by itself from the last
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
 check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
@@ -64,13 +64,13 @@ SEMITONES = 12 / math.log(2)
 MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
-        "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
-        "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
+        "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
+        "milestone_every", "latest_every", "head", "aperiodic_cap",
         "pitch_labels", "source_phase", "head_fft",
         "src_features", "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
 # `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
-# Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
+# Written over every --latest-every steps, next to the rotating checkpoints (a rented machine can stop).
 LATEST = "latest.pt"
 # What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
 FROZEN = tuple(f"model.{m}." for m in ("tokens", "voices", "encoder", "duration", "frame_voices", "frame_position",
@@ -254,7 +254,7 @@ def pick_precision(requested, device):
 
 def atomic_save(value, path):
     """Write to a temporary file in the same folder, flush it to the disk, then rename it: a cut
-    write (a stopped Colab session, a Google Drive mount) never leaves a broken file at `path`."""
+    write (a stopped machine, a full disk) never leaves a broken file at `path`."""
     path = Path(path)
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("wb") as stream:
@@ -708,12 +708,6 @@ def parser():
     p.add_argument("--precision", default="auto", choices=("auto", "bf16", "fp16", "fp32"),
                    help="auto: bf16 on a GPU of compute capability 8 or more, fp16 with a gradient scaler on an "
                         "older GPU, fp32 on the CPU")
-    # The data on demand (data/build.py `ensure`): made first if --texts is given.
-    p.add_argument("--texts", type=Path, help="Text list: make the missing shards in --data before training")
-    p.add_argument("--hours", type=float, default=25.0)
-    p.add_argument("--aula", type=Path, help="An aula checkout (the test set), with --texts")
-    p.add_argument("--kokoro-dir", type=Path, default=Path("data/kokoro"))
-    p.add_argument("--data-device", default="cuda")
     p.add_argument("--no-preload", action="store_true", help="Memory-map the shards instead of reading them first")
     # The recipe (tiny-voca's defaults, unless noted).
     p.add_argument("--batch-frames", type=int, default=12800, help="Padded frames per batch (16 clips of 10 s)")
@@ -811,12 +805,6 @@ def main(argv=None):
         raise SystemExit("steps, batch limits, --log-every, --crops and --keep must be positive")
     if set(args.weights) - set(WEIGHTS):
         raise SystemExit(f"--weights may only change {sorted(WEIGHTS)}")
-    if args.texts:
-        if not args.aula:
-            raise SystemExit("--texts needs --aula (the test set)")
-        from .data.build import ensure
-
-        ensure(args.data, args.texts, args.hours, args.aula, kokoro_dir=args.kokoro_dir, device=args.data_device)
     trainer = Trainer(args)
     if trainer.step >= args.steps:
         print(json.dumps({"event": "done", "step": trainer.step}))

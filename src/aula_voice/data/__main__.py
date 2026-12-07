@@ -1,7 +1,7 @@
 """The data pipeline. See build.py.
 
-    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
-        --hours 25 --kokoro /content/kokoro
+    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out data/sets/full \\
+        --hours 25 --kokoro data/kokoro
     uv run --frozen python -m aula_voice.data verify --out <set> --count 50 --device cpu
     uv run --frozen python -m aula_voice.data pack --set data/full --out data/full.tar
     uv run --frozen python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe

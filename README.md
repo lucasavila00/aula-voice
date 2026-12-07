@@ -72,6 +72,10 @@ The source and the inverse STFT run in float32 (the running phase of F0 in float
 | Head | 3,990,663 |
 | **Total** | **8,520,587** |
 
+## Training
+
+Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints are on Cloudflare R2. A run resumes from its last checkpoint after a stop.
+
 ## More
 
 - [docs/model.md](./docs/model.md): the details of the model and the labels.
