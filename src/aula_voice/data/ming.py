@@ -174,6 +174,10 @@ def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_
     made = settings(dtype)
     out = Path(out).resolve()
     ming = None
+    mine = [n for n in range(-(-len(rows) // shard_size)) if n % workers == worker]
+    total = sum(len(rows[n * shard_size:(n + 1) * shard_size]) for n in mine)
+    # Progress over this call: clips made, audio seconds per second of work, and the time left.
+    progress = {"clips": 0, "audio_s": 0.0, "work_s": 0.0, "left": total}
     for number, start in enumerate(range(0, len(rows), shard_size)):
         if number % workers != worker:
             continue
@@ -181,6 +185,7 @@ def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_
         sha = texts_sha(part)
         directory = shard_dir(out, number)
         if read_done(directory, made, sha):
+            progress["left"] -= len(part)
             continue
         start_shard(directory, made, sha)
         began, audio_s, work_s = time.time(), 0.0, 0.0
@@ -196,12 +201,20 @@ def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_
             spent = time.time() - t
             seconds = len(audio) / SAMPLE_RATE
             audio_s, work_s = audio_s + seconds, work_s + spent
+            progress["clips"] += 1
+            progress["audio_s"] += seconds
+            progress["work_s"] += spent
             write_clip(directory, index, audio, {"id": row["id"], "seed": seed, "seconds": round(seconds, 4),
                                                  "render_s": round(spent, 3), "nan": int(np.isnan(audio).sum())})
         done = {"shard": number, "settings": made, "texts_sha256": sha, "texts": len(part),
                 "audio_s": round(audio_s, 2), "render_s": round(work_s, 2), "wall_s": round(time.time() - began, 2)}
         _write(directory / "done.json", json.dumps(done, indent=1).encode())
-        log(json.dumps({k: done[k] for k in ("shard", "texts", "audio_s", "render_s", "wall_s")}))
+        progress["left"] -= len(part)
+        per_clip = progress["work_s"] / max(progress["clips"], 1)
+        log(json.dumps({**{k: done[k] for k in ("shard", "texts", "audio_s", "render_s", "wall_s")},
+                        "clips_made": progress["clips"], "clips_left": progress["left"],
+                        "audio_per_work": round(progress["audio_s"] / max(progress["work_s"], 1e-9), 3),
+                        "eta_h": round(progress["left"] * per_clip / 3600, 2), "time": time.strftime("%H:%M")}))
 
 
 def main():

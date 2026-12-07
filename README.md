@@ -80,4 +80,4 @@ The source and the inverse STFT run in float32 (the running phase of F0 in float
 
 ## License
 
-The code is Apache-2.0 ([LICENSE](./LICENSE)). The training code starts from [tiny-voca](https://github.com/n4ze3m/tiny-voca) (Apache-2.0); its notice is in `NOTICE`. The model learns from speech made by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
+The code is Apache-2.0 ([LICENSE](./LICENSE)). The training code starts from [tiny-voca](https://github.com/n4ze3m/tiny-voca) (Apache-2.0); its notice is in `NOTICE`. The model learns from speech made by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). A new data set (issue #143, not yet in a release) is spoken by [Ming-3.0-tts-0.5B](https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B) (MIT) with its built-in voice `UK_George`, and aligned with [wav2vec2-xlsr-53-espeak-cv-ft](https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft) (Apache-2.0). A model trained on it must name both sources in its model card.
