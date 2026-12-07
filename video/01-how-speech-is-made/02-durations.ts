@@ -53,6 +53,7 @@ const boxesOf = (strip: m.Mobject) => strip.submobjects[0]!.submobjects;
 export default defineChapter({
   heading: "Durations",
   metaphor: "a row of planks on a ruler: each plank is as long as its token.",
+  camera: "off",
   rows: () => {
     const plain = sample("main-plain");
     const equal = sample("main-durations-equal");

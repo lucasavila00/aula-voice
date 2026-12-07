@@ -9,6 +9,7 @@ const MODEL = "../docs/model.md";
 export default defineChapter({
   heading: "Frame transformer B",
   metaphor: "a second stack that mixes the frame timeline with the three curves into one hundred ninety-two numbers the head can read.",
+  camera: "off",
   rows: () => {
     let path: m.Mobject;
 

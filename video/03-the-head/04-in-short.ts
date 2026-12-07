@@ -22,6 +22,7 @@ export default defineChapter({
   heading: "Why this machine",
   metaphor:
     "one causal chain: voiced speech is nearly periodic, so lock phase to pitch, let the trunk edit a spectrum, and let an inverse STFT lay the samples — the same tokens give the same wave.",
+  camera: "off",
   rows: () => {
     let chain: m.Mobject;
 

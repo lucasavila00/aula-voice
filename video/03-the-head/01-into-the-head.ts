@@ -68,6 +68,7 @@ export default defineChapter({
   heading: "One frame through the head",
   metaphor:
     "one strip of body numbers becomes a row of frequency bins, then a short slice of wave that overlaps its neighbours.",
+  camera: "off",
   rows: () => {
     let body: m.Mobject;
     let head: m.Mobject;

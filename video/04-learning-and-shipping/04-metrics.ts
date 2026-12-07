@@ -5,6 +5,7 @@ import { DIM, FAINT, INK, LABEL, paragraph } from "./kit.ts";
 export default defineChapter({
   heading: "Metrics",
   metaphor: "CPP as a twang meter, with Kokoro's number beside the student's.",
+  camera: "off",
   rows: () => {
     const cppBox = m
       .Rectangle({ width: 9.2, height: 2.6 })

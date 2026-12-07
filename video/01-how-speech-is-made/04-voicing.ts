@@ -24,6 +24,7 @@ function label(text: string, x: number, y: number, color: m.Color = DIM, fontSiz
 export default defineChapter({
   heading: "Voicing",
   metaphor: "a switch under each frame: the pitch line is drawn only where the switch is on.",
+  camera: "off",
   rows: () => {
     const plain = sample("main-plain");
     const all = sample("main-voicing-all");

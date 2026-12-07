@@ -15,6 +15,7 @@ function row(label: string, value: string, y: number): { label: m.Mobject; value
 export default defineChapter({
   heading: "Training",
   metaphor: "predict, compare to the teacher, then a GAN that scores how real the wave looks.",
+  camera: "off",
   rows: () => {
     const y0 = 2.0;
     const gap = 0.95;
