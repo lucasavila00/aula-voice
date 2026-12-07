@@ -43,6 +43,7 @@ export default defineChapter({
   heading: "The teacher",
   metaphor:
     "a student who learns from a teacher: the teacher's audio, token lengths, and the pitch of that audio.",
+  camera: "off",
   rows: () => {
     const kokoroBox = structureBox(-5.4, 2.55, 2.9, 1.1);
     const kokoroTitle = m.Text("Kokoro", { fontSize: 30, color: INK }).moveTo([-5.4, 2.55]);

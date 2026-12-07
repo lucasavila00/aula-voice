@@ -52,6 +52,7 @@ const zeros = plain.peak.map(() => 0);
 export default defineChapter({
   heading: "Energy",
   metaphor: "a loudness line that is pressed flat.",
+  camera: "off",
   rows: () => {
     const energyLabel = label("energy", energyBox, energyBox.top - 0.2);
     const plainEnergy = energyCurve(plain.energy, energyBox, total);

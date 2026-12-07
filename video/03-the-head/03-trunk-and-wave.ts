@@ -49,6 +49,7 @@ export default defineChapter({
   heading: "One frame: trunk to wave",
   metaphor:
     "a grid of six hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
+  camera: "off",
   rows: () => {
     let why: m.Mobject;
     let grid: m.Mobject;

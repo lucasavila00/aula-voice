@@ -9,6 +9,7 @@ const MODEL = "../docs/model.md";
 export default defineChapter({
   heading: "Tokens to frames",
   metaphor: "a strip of token boxes stretches into a longer strip of frames — Expand copies each token across its length.",
+  camera: "off",
   rows: () => {
     let strip: m.Mobject;
     let frames: m.Mobject;

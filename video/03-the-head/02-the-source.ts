@@ -23,6 +23,7 @@ export default defineChapter({
   heading: "One frame: the source",
   metaphor:
     "one pitch number becomes a short stack of harmonics, then six hundred and one spectrum bins the trunk can read.",
+  camera: "off",
   rows: () => {
     let pitchChip: m.Mobject;
     let source: m.Mobject;

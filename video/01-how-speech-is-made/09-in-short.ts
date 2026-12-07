@@ -64,6 +64,7 @@ function dashedFeed(points: m.Point[]): m.Mobject {
 export default defineChapter({
   heading: "In short",
   metaphor: "a row of the objects of the video, from the tokens to the wave, each in its place in the chain.",
+  camera: "off",
   rows: () => {
     const plain = sample("main-plain");
     const total = frames(plain);

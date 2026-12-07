@@ -49,6 +49,7 @@ function lateGot(tokens: readonly Token[]): Token[] {
 export default defineChapter({
   heading: "Labels and data",
   metaphor: "voicing from each token's sound class, and duration windows shifted onto each token's own sound.",
+  camera: "off",
   rows: () => {
     const voiceChip = chip("voicing from sound class", [0, 2.2], 5.4, VOICE);
     const voiceRules = m
