@@ -153,3 +153,34 @@ def test_build_from_the_render_trains_with_exact_labels(tmp_path, monkeypatch):
     assert sum(len(c) for c in clips) == 3
     item = next(c for c in clips if len(c))[0]
     assert int(item["durations"].sum()) == item["prosody"].shape[0]
+
+
+def test_a_hiss_starts_where_it_is_heard():
+    # "kˈat sˈat.": the s after the space is aligned at frame 40 (CTC 25), but its hiss starts at frame 33.
+    ids = [0, *tokenize("kˈat sˈat."), 0]
+    frames = 80
+    log_rms = np.full(frames, -11.0)
+    log_rms[10:70] = -2.0
+    hiss = np.zeros((frames, 2))
+    hiss[:, 0], hiss[:, 1] = -20.0, -20.0  # weak, and most energy below 3 kHz (vowels)
+    hiss[28:33] = 5.0, -3.0  # the burst of the t before it: weak
+    hiss[33:46] = 30.0, -1.0  # the hiss of the s
+    # CTC frames: k a t | s a t
+    spans = [(7, 8), (10, 13), (16, 17), (25, 27), (30, 33), (38, 39)]
+    positions, _ = align.sounds(ids, {"<pad>": 0, **{k: i + 1 for i, k in enumerate("katsə")}})
+    token = list("$kˈat sˈat.$")
+    s = token.index("s")
+    late = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms))])
+    fixed = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])
+    assert late[s] == 40 and fixed[s] == 33
+    # The space before the s ends where the hiss starts: the hiss is the second word's, not the first's.
+    assert fixed[s - 1] == 32
+    # The other tokens of the first word keep their starts.
+    assert all(fixed[k] == late[k] for k in range(1, s - 1))
+    # A vowel before it, as loud above 3 kHz but with most of its energy below, is not a hiss.
+    hiss[28:33] = 30.0, -15.0
+    assert np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])[s] == 33
+    # A hiss that starts before the sound before it is cut at that sound's start + 1 frame.
+    hiss[:] = 30.0, -1.0
+    early = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])
+    assert early[s] > early[token.index("t")]

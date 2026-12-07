@@ -26,6 +26,15 @@ the rules of durfix.py for the edges and the marks:
 5. **Marks with no sound:** a stress mark gets a quarter of the window of its sound (at least 1
    frame), at its start, so a word starts with its stress mark; a length mark ː gets the second half of
    the window of its vowel.
+6. **A hiss starts where it is heard** (issue #143: the CTC start of a fricative is near the peak of
+   its hiss, late by up to 80 ms, and the hiss went to the word or pause before it). A fricative with
+   a hiss (`HISS`: s z ʃ ʒ f θ ʧ ʤ) starts at the first frame of the run of hiss frames before its
+   aligned start, back by `HISS_MAX` frames at most, and not before the start of the sound before it.
+   A hiss frame (`hiss_db`) has its energy above 3 kHz no more than `HISS_DB` under the peak of the
+   fricative's own hiss, at least `HISS_SHARE_DB` of its energy above 3 kHz (a vowel has most of
+   its energy below), and is not quiet (rule 3's threshold, so silence is never a hiss). This is
+   done before rule 3, so a pause never takes the hiss of the word after it, and the breath in a
+   pause, weak above 3 kHz, stays in the pause.
 
 Every token keeps at least 1 frame, and the windows cover all the frames of the clip.
 
@@ -50,6 +59,11 @@ PAUSE_DB = 30.0
 PAUSE_MIN = 4  # frames: 50 ms
 EARLY_START = 8  # frames: 100 ms
 MAX_DISTANCE = 0.5
+HISS = "szʃʒfθʧʤ"
+HISS_HZ = 3000.0
+HISS_DB = 12.0
+HISS_SHARE_DB = -6.0  # a quarter of the energy above HISS_HZ
+HISS_MAX = 16  # frames: 200 ms
 
 # A Kokoro token (misaki, British) -> the aligner's label. A token missing here keeps its own symbol
 # when the aligner has it, else it gets "ə".
@@ -64,7 +78,9 @@ LENGTH = VOCAB["ː"]
 def settings() -> dict:
     return {"rule": "forced alignment (issue #143)", "aligner": {"repo": ALIGNER_REPO, "revision": ALIGNER_REVISION},
             "loud_db": LOUD_DB, "pause_db": PAUSE_DB, "pause_min_frames": PAUSE_MIN, "early_start_frames": EARLY_START,
-            "decay_frames": DECAY, "max_distance": MAX_DISTANCE}
+            "decay_frames": DECAY, "max_distance": MAX_DISTANCE,
+            "hiss": {"tokens": HISS, "above_hz": HISS_HZ, "db": HISS_DB, "share_db": HISS_SHARE_DB,
+                     "max_frames": HISS_MAX}}
 
 
 def sounds(ids, vocab: dict) -> tuple[list[int], list[int]]:
@@ -161,9 +177,39 @@ def _window(b, a: int, z: int, sound: int, prefix: list[int], suffix: list[int])
         b[k] = t + max(1, rest * i // (len(suffix) + 1))
 
 
-def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: np.ndarray) -> np.ndarray:
+def hiss_db(audio: np.ndarray, frames: int, sample_rate: int = 24000, hop: int = 300, n_fft: int = 1200) -> np.ndarray:
+    """`(frames, 2)`: for each student frame, its energy above HISS_HZ in dB, and the share of its energy
+    above HISS_HZ in dB. Frame t is centred on sample t * hop + hop / 2, as the energy of prosody.py."""
+    import librosa
+
+    side = (n_fft - hop) // 2
+    wave = np.pad(np.asarray(audio, np.float32), (side, frames * hop - len(audio) + side))
+    power = np.abs(librosa.stft(wave, n_fft=n_fft, hop_length=hop, center=False)) ** 2
+    high = librosa.fft_frequencies(sr=sample_rate, n_fft=n_fft) >= HISS_HZ
+    above, total = power[high].sum(0)[:frames] + 1e-10, power.sum(0)[:frames] + 1e-10
+    return np.stack([10 * np.log10(above), 10 * np.log10(above / total)], axis=-1)
+
+
+def _hiss_starts(ids, positions: list[int], start: list[int], end: list[int], hiss: np.ndarray, quiet: np.ndarray):
+    """Rule 6: move the start of each fricative with a hiss back to where its hiss is heard."""
+    level, share = hiss[:, 0], hiss[:, 1]
+    for j, here in enumerate(positions):
+        if SYMBOL.get(int(ids[here]), "") not in HISS:
+            continue
+        a = start[j]
+        peak = level[a:max(end[j], a + 1) + 1].max()
+        lowest = max(start[j - 1] + 1 if j else 1, a - HISS_MAX)
+        while (a - 1 >= lowest and level[a - 1] >= peak - HISS_DB and share[a - 1] >= HISS_SHARE_DB
+               and not quiet[a - 1]):
+            a -= 1
+        start[j] = a
+
+
+def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: np.ndarray,
+              hiss: np.ndarray | None = None) -> np.ndarray:
     """The duration of each token of `ids` (with the pads) in student frames, from the aligned
-    `spans` (CTC frames) of the tokens at `positions` and the log RMS energy of each student frame."""
+    `spans` (CTC frames) of the tokens at `positions`, the log RMS energy of each student frame and
+    its energy above 3 kHz in dB (`hiss_db`; None: no rule 6)."""
     ids = np.asarray(ids, np.int64)
     n, frames = len(ids), len(log_rms)
     kind = CLASS[ids]
@@ -174,6 +220,8 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
     start = [int(round(s * STUDENT_PER_CTC)) for s, _ in spans]
     end = [int(round((e + 1) * STUDENT_PER_CTC)) for _, e in spans]
     start[0] = min(start[0], max(onset, start[0] - EARLY_START))
+    if hiss is not None:
+        _hiss_starts(ids, positions, start, end, np.asarray(hiss, np.float64), quiet)
     b = np.zeros(n + 1, np.int64)  # b[k]: the first frame of token k; b[n]: the end
     b[n] = frames
     # Rule 2: before the first sound, the stress marks just before it are its prefix; the other
@@ -279,6 +327,6 @@ class Aligner:
         if spans is None:
             return None, distance
         try:
-            return durations(ids, spans, positions, log_rms), distance
+            return durations(ids, spans, positions, log_rms, hiss_db(audio, len(log_rms), sample_rate)), distance
         except ValueError:
             return None, distance
