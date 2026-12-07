@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from aula_voice.source_filter import pulse_train
+from aula_voice.model import pulse_train
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("band_periodicity", ROOT / "scripts" / "band_periodicity.py")

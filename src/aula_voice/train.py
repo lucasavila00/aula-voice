@@ -24,8 +24,7 @@ permanent milestone every `--milestone-every` steps; the run resumes by itself f
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
 check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
 alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
-`--head source-filter` trains tiny-voca's source-filter head in place of the ConvNeXt head, with all else
-the same (run 3, issue #45). `--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
+`--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
 (issue #78). `--head convnext-src` gives that source to the ConvNeXt head as input (issue #90). These heads
 have no ONNX export, so the export check is skipped for them.
 """
@@ -741,8 +740,7 @@ def parser():
                         "inference; without it the head always gets the labels (issue #117)")
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
-                   help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
-                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78); convnext-src: the "
+                   help="convnext: the head of docs/model.md; harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78); convnext-src: the "
                         "ConvNeXt head with that source's STFT as input and its phase as the base (issue #90)")
     p.add_argument("--aperiodic-cap", type=float, default=0.0,
                    help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "

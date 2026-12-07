@@ -8,7 +8,6 @@ and every token has at least one frame, as in Kokoro, so the duration predictor 
 The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over frame transformer
 B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
 inverse STFT (window 1,200, hop 300). It has no noise input: the same tokens give the same audio.
-`Config.head = "source-filter"` puts tiny-voca's own head there instead (source_filter.py, issue #45).
 `Config.head = "harmonic"` keeps the ConvNeXt blocks and adds a pulse-train source at F0 (HarmonicHead,
 issue #78).
 `Config.head = "convnext-src"` gives that source's STFT to the ConvNeXt head as input, and the source's
@@ -25,7 +24,6 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .source_filter import SourceFilterHead, pulse_train
 from .text import VOWEL_IDS
 
 
@@ -235,6 +233,36 @@ def held(values, mask):
     return values.gather(1, torch.minimum(torch.arange(values.shape[1], device=values.device)[None], last))
 
 
+def pulse_train(f0, sample_rate, hop, limit=0.47, phase=None):
+    """Band-limited pulse train [B, T*hop] with unit power for f0 [B, T] in Hz (tiny-voca's, from its
+    src/tiny_voca/model.py).
+
+    Frame values sit at samples i*hop and are interpolated in the log domain.
+    The sum of all harmonics below ``limit * sample_rate`` has the closed form
+    sin((K+1/2)x) / (2 sin(x/2)) - 1/2; the top harmonic fades in and out so the
+    signal stays continuous while the pitch glides. Float64 keeps the phase exact.
+    """
+    frames = f0.shape[1]
+    knots = torch.log(f0.double().clamp_min(1.0))
+    knots = torch.cat((knots, knots[:, -1:]), dim=1)
+    position = torch.arange(frames * hop, device=f0.device, dtype=torch.float64) / hop
+    low = position.floor().long()
+    weight = position - low
+    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
+    theta = 2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1)
+    if phase is not None:
+        theta = theta + phase.double()[:, None]
+    theta = torch.remainder(theta, 2 * math.pi)
+    harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
+    whole = torch.floor(harmonics)
+    denominator = 2 * torch.sin(theta / 2)
+    tiny = denominator.abs() < 1e-7
+    core = torch.where(tiny, whole,
+                       torch.sin((whole + 0.5) * theta) / torch.where(tiny, torch.ones_like(denominator), denominator) - 0.5)
+    wave = core + (harmonics - whole) * torch.cos((whole + 1) * theta)
+    return (wave * torch.sqrt(2.0 / harmonics)).float()
+
+
 SEED = 20261203
 MAX_HARMONICS = 256
 
@@ -282,7 +310,7 @@ def fade_level(k, harmonics, fade):
 
 def harmonic_train(f0, sample_rate, hop, limit, phases, fade=0.0):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
-    the same pitch curve, levels and band limit as source_filter.pulse_train: every harmonic below
+    the same pitch curve, levels and band limit as pulse_train: every harmonic below
     limit x sample_rate at amplitude sqrt(2 / H) (H = limit x sample_rate / F0: unit power), the top one
     faded in and out as the pitch moves. With all phases 0 it is pulse_train. The phase of the fundamental
     is summed in float64 and reduced to [0, 2 pi); the harmonics are in float32 from it (a phase error
@@ -350,7 +378,7 @@ class SourcedHead(Head):
     """A head with a harmonic source at the F0 of the condition: the source and its STFT."""
 
     def frequency(self, log_f0):
-        """log(F0 / reference) to Hz, in the range of the pitch tracker (as the source-filter head)."""
+        """log(F0 / reference) to Hz, in the range of the pitch tracker (as tiny-voca's source-filter head)."""
         c = self.config
         return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
 
@@ -384,7 +412,7 @@ class SourcedHead(Head):
 class HarmonicHead(SourcedHead):
     """The ConvNeXt head with a harmonic source (issue #78).
 
-    A band-limited pulse train at the F0 of the condition (source_filter.pulse_train: all harmonics at the
+    A band-limited pulse train at the F0 of the condition (pulse_train: all harmonics at the
     same level up to `harmonic_limit` x the sample rate, start phase 0, no noise) runs in every frame. Its
     STFT has the window and the hop of the inverse STFT, and frame t covers the same samples as frame t of
     the inverse STFT. The trunk gives three values for each bin: a log gain of the source (a real gain,
@@ -528,9 +556,9 @@ class Student(nn.Module):
         self.prosody_head = nn.Linear(c.channels, 3)
         self.prosody_projection = nn.Linear(3, c.channels)
         self.acoustic_stack = Stack(c, c.acoustic_layers)
-        # The head choice (Config.head): the ConvNeXt head, tiny-voca's source-filter head (issue #45), or
-        # the ConvNeXt head with a harmonic source (issue #78), or the ConvNeXt head with the source as input (#90).
-        self.head = {"convnext": Head, "source-filter": SourceFilterHead, "harmonic": HarmonicHead,
+        # The head choice (Config.head): the ConvNeXt head, or the ConvNeXt head with a harmonic source
+        # (issue #78), or the ConvNeXt head with the source as input (#90).
+        self.head = {"convnext": Head, "harmonic": HarmonicHead,
                      "convnext-src": ConvNeXtSourceHead}[c.head](c)
         # The tokens whose frames are kept voiced (Config.voiced_vowels); none when the rule is off.
         vowels = torch.zeros(c.vocab_size, dtype=torch.bool)

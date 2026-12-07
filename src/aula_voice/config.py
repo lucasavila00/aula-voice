@@ -38,7 +38,7 @@ class Config:
     # The hop stays 300, and the window is the whole size. Only the head changes; the labels and the mel
     # targets keep n_fft.
     head_fft: int = 0
-    # The head choice: "convnext" (the head above), "source-filter" (tiny-voca's head, issue #45) or
+    # The head choice: "convnext" (the head above), or
     # "harmonic" (the ConvNeXt head with a pulse-train source at F0, issue #78) or "convnext-src" (the
     # ConvNeXt head with the STFT of that source as input, and its phase as the base of the output phase,
     # issue #90).
@@ -65,14 +65,7 @@ class Config:
     # same on every run), added to the harmonic part. The head can then make breath and noise between the
     # harmonics without a periodic phase. False: no such part (arm 16).
     source_aperiodic: bool = False
-    # tiny-voca's source-filter head, with its hops scaled to our hop of 300 (tiny-voca: 256, 128 and 64):
-    # two harmonic and four noise sub-frames in each frame, each window four of its hops.
-    synth_hop: int = 150
-    noise_hop: int = 75
-    cep_causal: int = 80
-    cep_anti: int = 16
-    noise_cep: int = 32
-    harmonic_limit: float = 0.47   # also the highest harmonic of the harmonic head's source
+    harmonic_limit: float = 0.47   # the highest harmonic of the source, as a fraction of the sample rate
     # The soft edge of the source of the head convnext-src (issue #138), in octaves: with a lowered
     # harmonic_limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0
     # (a raised cosine). The head's input sees the source up to the end of the edge; the output phase is
@@ -116,27 +109,13 @@ class Config:
                              "and a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
-        if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop or self.head == "source-filter"):
-            raise ValueError("head_fft is a whole number of hops, at least two, and not for the source-filter head")
-        if self.head == "source-filter":
-            for hop in (self.synth_hop, self.noise_hop):
-                if self.hop % hop:
-                    raise ValueError("the source-filter hops must divide the hop")
-            if self.cep_causal + self.cep_anti >= 2 * self.synth_hop or self.noise_cep >= 2 * self.noise_hop:
-                raise ValueError("cepstrum orders must be below half the synthesis FFT size")
+        if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop):
+            raise ValueError("head_fft is a whole number of hops, at least two")
 
     @property
     def istft_fft(self):
         """The size (and window) of the head's inverse STFT."""
         return self.head_fft or self.n_fft
-
-    @property
-    def synth_fft(self):
-        return 4 * self.synth_hop
-
-    @property
-    def noise_fft(self):
-        return 4 * self.noise_hop
 
     def to_dict(self):
         """The settings. With the default head, the head choice and the settings of the other heads are not
@@ -144,9 +123,8 @@ class Config:
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
         it is off, and `duration_labels` only when it is not "kokoro"."""
         value = asdict(self)
-        keep = {"convnext": (), "source-filter": SOURCE_FILTER_FIELDS, "harmonic": HARMONIC_FIELDS,
-                "convnext-src": SOURCE_FIELDS}[self.head]
-        for name in {*SOURCE_FILTER_FIELDS, *HARMONIC_FIELDS} - set(keep):
+        keep = {"convnext": (), "harmonic": HARMONIC_FIELDS, "convnext-src": SOURCE_FIELDS}[self.head]
+        for name in set(HARMONIC_FIELDS) - set(keep):
             del value[name]
         if not self.aperiodic_cap:   # written only when on: the checkpoints of PR #80 stay as they were
             value.pop("aperiodic_cap", None)
@@ -168,14 +146,23 @@ class Config:
 
     @classmethod
     def from_dict(cls, value):
+        """The Config of `to_dict` or of the `student_config` of a release's config.json. A setting of REMOVED
+        at its old fixed value is dropped (the config.json of v0.2.10 has every setting). Another value is a
+        model of a removed experiment: an error."""
+        value = dict(value)
+        for name, default in REMOVED.items():
+            if name in value and value.pop(name) != default:
+                raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 
-HEADS = ("convnext", "source-filter", "harmonic", "convnext-src")
+HEADS = ("convnext", "harmonic", "convnext-src")
 SOURCED = ("harmonic", "convnext-src")   # the heads with a harmonic source (model.SourcedHead)
 DURATION_LABELS = ("kokoro", "own-sound")
 SRC_FEATURES = ("phase", "stable")
-SOURCE_FILTER_FIELDS = ("head", "synth_hop", "noise_hop", "cep_causal", "cep_anti", "noise_cep", "harmonic_limit")
 HARMONIC_FIELDS = ("head", "harmonic_limit", "harmonic_gain_bias", "aperiodic_bias", "aperiodic_cap", "source_phase")
 SOURCE_PHASES = ("pulse", "seeded")
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
+# The settings of removed experiments, at the only value that the code still makes:
+# - tiny-voca's source-filter head (run 3, issue #45): synth_hop, noise_hop, cep_causal, cep_anti, noise_cep.
+REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32}

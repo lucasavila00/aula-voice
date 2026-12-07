@@ -24,8 +24,6 @@ def test_the_configuration():
     for bad in (2500, 450, 300):
         with pytest.raises(ValueError, match="head_fft"):
             Config(head_fft=bad)
-    with pytest.raises(ValueError, match="head_fft"):
-        Config(head="source-filter", head_fft=2400)
     counts, default = parameter_counts(Student(WIDE)), parameter_counts(Student(Config()))
     # Twice the bins, each with a log magnitude and a phase.
     assert counts["head"] - default["head"] == 2 * (1201 - 601) * (256 + 1)

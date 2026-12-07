@@ -11,7 +11,7 @@ from aula_voice.config import HARMONIC_FIELDS, Config
 from aula_voice.export import export
 from aula_voice.listen import student_from_checkpoint
 from aula_voice.model import SEEDED_PHASES, HarmonicHead, Student, harmonic_train, hash32, parameter_counts
-from aula_voice.source_filter import pulse_train
+from aula_voice.model import pulse_train
 from aula_voice.train import Trainer
 
 HARMONIC = Config(head="harmonic")
