@@ -50,3 +50,17 @@ def test_two_exports_give_the_same_bytes(tmp_path):
     assert [p.name for p in first] == [WEIGHTS, CONFIG, ONNX]
     for a, b in zip(first, second):
         assert a.read_bytes() == b.read_bytes(), a.name
+
+
+def test_config_json_has_every_setting():
+    """config.json writes every field of Config, also at its default, and reads back the same (#140)."""
+    from dataclasses import fields
+
+    from aula_voice.config import Config
+    from aula_voice.release import release_config
+
+    for config in (Config(), Config(head="convnext-src", source_phase="seeded", source_aperiodic=True,
+                                    harmonic_limit=0.1042, head_fft=600)):
+        written = release_config(config, {}, "x")["student_config"]
+        assert set(written) == {field.name for field in fields(Config)}
+        assert Config.from_dict(written) == config
