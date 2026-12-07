@@ -13,8 +13,9 @@ the rules of durfix.py for the edges and the marks:
    starts are late on onsets. Tokens before it with no sound (an open quote) get 1 frame each before
    it, and the start pad the silence before them.
 3. **A pause inside a clip** (a space or a mark between two sounds): when the frames between the end
-   of the sound before it and the start of the sound after it hold a quiet run (40 dB under the
-   loudest frame) of `PAUSE_MIN` frames or more, the pause tokens get that run (the first mark gets
+   of the sound before it and the start of the sound after it hold a quiet run (`PAUSE_DB` = 30 dB
+   under the loudest frame: Ming often breathes in a pause, about 37 dB under the loudest frame) of
+   `PAUSE_MIN` frames or more, the pause tokens get that run (the first mark gets
    all but 1 frame for each other pause token), the sound before ends where the run starts, and the
    sound after starts where the run ends. Else each pause token gets 1 frame, taken from the end of
    the sound before it.
@@ -45,6 +46,7 @@ CTC_RATE = 16000
 CTC_HOP = 320  # samples at 16 kHz: 20 ms
 STUDENT_PER_CTC = 1.6  # 20 ms / 12.5 ms
 LOUD_DB = 40.0
+PAUSE_DB = 30.0
 PAUSE_MIN = 4  # frames: 50 ms
 EARLY_START = 8  # frames: 100 ms
 MAX_DISTANCE = 0.5
@@ -61,7 +63,7 @@ LENGTH = VOCAB["ː"]
 
 def settings() -> dict:
     return {"rule": "forced alignment (issue #143)", "aligner": {"repo": ALIGNER_REPO, "revision": ALIGNER_REVISION},
-            "loud_db": LOUD_DB, "pause_min_frames": PAUSE_MIN, "early_start_frames": EARLY_START,
+            "loud_db": LOUD_DB, "pause_db": PAUSE_DB, "pause_min_frames": PAUSE_MIN, "early_start_frames": EARLY_START,
             "decay_frames": DECAY, "max_distance": MAX_DISTANCE}
 
 
@@ -166,8 +168,8 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
     n, frames = len(ids), len(log_rms)
     kind = CLASS[ids]
     db = np.asarray(log_rms, np.float64) * (20 / np.log(10))
-    quiet = db <= db.max() - LOUD_DB
-    heard = np.flatnonzero(~quiet)
+    heard = np.flatnonzero(db > db.max() - LOUD_DB)
+    quiet = db <= db.max() - PAUSE_DB
     onset, decay_end = int(heard[0]), int(heard[-1]) + 1
     start = [int(round(s * STUDENT_PER_CTC)) for s, _ in spans]
     end = [int(round((e + 1) * STUDENT_PER_CTC)) for _, e in spans]
