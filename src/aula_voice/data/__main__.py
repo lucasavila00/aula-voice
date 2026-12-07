@@ -30,6 +30,14 @@ phonevoice.py). The pitch values, the energy, the audio, the ids and the duratio
 copies a set with corrected durations (issue #81, see durfix.py): each token's window holds its own
 sound, not the sound of the next token. Only the durations change.
 
+The Ming-3.0-tts teacher (issue #143, `UK_George`): render the texts in Ming's environment
+(ming.py, scripts/setup_ming.sh), then make the set from the render (teacher.py):
+
+    MING_DTYPE=bf16 <ming venv>/bin/python src/aula_voice/data/ming.py --texts data/texts/train.jsonl \
+        --out data/george/render-train --ming-code <ming>/code --ming-weights <ming>/weights
+    uv run --frozen python -m aula_voice.data build --teacher ming --render data/george/render-train \
+        --texts data/texts/train.jsonl --aula <aula clone> --out data/sets/full-014-george-base --max-seconds 20
+
 The short clips of issue #111 (single words, headings, phrases of 2 to 4 words; scripts/short_texts.py):
 make them as their own set with no minimum length and an exact match for 1 or 2 words, give them the
 same labels, then join them to the base set (see merge.py):
@@ -107,6 +115,10 @@ def main():
                        help="a text of this many words or fewer must match its transcript exactly (issue #111; "
                        "0: off, the word error rate rule only)")
     add_tracker(build)
+    build.add_argument("--teacher", choices=("kokoro", "ming"), default="kokoro",
+                       help="kokoro (the default) or ming: read the Ming-3.0-tts render of --render, align it and "
+                       "label it with RMVPE (issue #143, teacher.py); --pitch-tracker and --kokoro do not apply")
+    build.add_argument("--render", type=Path, help="with --teacher ming: the render folder of ming.py")
     again = commands.add_parser("relabel", help="copy a finished set with labels from another pitch tracker")
     again.add_argument("--set", type=Path, required=True, help="the finished set (it must have manifest.json)")
     again.add_argument("--out", type=Path, required=True)
@@ -174,6 +186,8 @@ def main():
             pitch_tracker=args.pitch_tracker,
             rmvpe_dir=args.rmvpe,
             exact_words=args.exact_words,
+            teacher=args.teacher,
+            render=args.render,
         )
     else:
         verify(args)

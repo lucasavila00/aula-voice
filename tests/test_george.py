@@ -1,0 +1,155 @@
+"""The Ming-3.0-tts data job (issue #143): the render, the forced alignment and the labels."""
+
+import json
+
+import numpy as np
+
+from aula_voice.config import Config
+from aula_voice.dataset import Clips
+from aula_voice.data import align, ming
+from aula_voice.data.build import ensure
+from aula_voice.data.teacher import MingTools
+from aula_voice.data.testset import TestSet
+from aula_voice.text import VOCAB, tokenize
+
+
+def test_viterbi_finds_each_label_in_order():
+    # 3 labels (5, 6, 5) over 10 frames: blank, 5 5, blank, 6 6 6, blank, 5, blank.
+    path = [0, 5, 5, 0, 6, 6, 6, 0, 5, 0]
+    log_probs = np.full((10, 8), -10.0)
+    log_probs[np.arange(10), path] = 0.0
+    assert align.viterbi(log_probs, [5, 6, 5]) == [(1, 2), (4, 6), (8, 8)]
+    # A repeated label needs a blank between: 2 frames are too few for (5, 5).
+    assert align.viterbi(log_probs[:2], [5, 5]) is None
+    assert align.greedy_distance(log_probs, [5, 6, 5]) == 0.0
+    assert align.greedy_distance(log_probs, [5, 6]) == 0.5
+
+
+def test_sounds_merge_long_vowels_and_skip_marks():
+    vocab = {"<pad>": 0, "ð": 1, "iː": 2, "i": 3, "eɪ": 4, "ə": 5, "k": 6}
+    ids = [0, *tokenize("ðˈiː kA."), 0]
+    positions, labels = align.sounds(ids, vocab)
+    symbols = [s for s in "ðˈiː kA."]
+    assert [symbols[p - 1] for p in positions] == ["ð", "i", "k", "A"]
+    assert labels == [1, 2, 6, 4]
+
+
+def _clip():
+    """'ðə kˈat, sˈat.' with 4 sounds before the comma and 3 after, a pause in the middle."""
+    ids = [0, *tokenize("ðə kˈat, sˈat."), 0]
+    frames = 100
+    log_rms = np.full(frames, -11.0)
+    log_rms[10:45] = -2.0  # the first words
+    log_rms[55:90] = -2.0  # the last word
+    # CTC frames (20 ms = 1.6 student frames): ð ə k a t | s a t
+    spans = [(7, 8), (10, 11), (13, 14), (16, 18), (24, 26), (35, 36), (40, 42), (48, 50)]
+    positions, _ = align.sounds(ids, {"<pad>": 0, **{k: i + 1 for i, k in enumerate("ðəkatsɪ")}})
+    return ids, frames, log_rms, spans, positions
+
+
+def test_durations_cover_the_clip_with_its_pause():
+    ids, frames, log_rms, spans, positions = _clip()
+    d = align.durations(ids, spans, positions, log_rms)
+    assert d.sum() == frames and d.min() >= 1 and len(d) == len(ids)
+    start = np.concatenate([[0], np.cumsum(d)])
+    token = {k: s for k, s in enumerate("$ðə kˈat, sˈat.$")}
+    comma = [k for k, s in token.items() if s == ","][0]
+    # The comma holds the quiet run between the words (frames 45 to 55), the space after it 1 frame.
+    assert start[comma] == 45 and start[comma + 2] == 55
+    # The first sound starts where the sound is loud, not later.
+    assert start[1] == 10
+    # The final mark holds DECAY frames before the end of the sound; the end pad the silence after it.
+    assert start[len(ids) - 1] == 90 and d[-2] == align.DECAY
+    # A stress mark starts its word's vowel window: "k" then "ˈ" then "a".
+    k = [i for i, s in token.items() if s == "k"][0]
+    assert start[k] < start[k + 1] < start[k + 2]
+
+
+class FakeAligner:
+    """The CTC aligner replaced by even windows (the rule's arithmetic is tested above)."""
+
+    def __call__(self, ids, audio, rate, log_rms):
+        frames = len(log_rms)
+        d = np.full(len(ids), frames // len(ids))
+        d[-1] += frames - d.sum()
+        return d, 0.6 if len(ids) > 40 else 0.1
+
+
+class FakeMingTools(MingTools):
+    def __init__(self, render):
+        super().__init__(render, "cpu", batch=2)
+        self._aligner = FakeAligner()
+
+    def _prosody_now(self, audio, frames):
+        labels = np.zeros((frames, 3), np.float32)
+        labels[:, 0], labels[:, 1], labels[:, 2] = 0.1, 1.0, -2.0
+        return labels
+
+    def screen(self, waves, texts):
+        return [(t, {"words": 8, "errors": 0, "raw_words": 8, "raw_errors": 0}) for t in texts]
+
+    def tokens(self, texts):
+        out = []
+        for t in texts:
+            p = "".join(c for c in t.lower() if c in VOCAB).strip()
+            out.append([{"phonemes": p, "ids": tokenize(p)}])
+        return out
+
+
+TEXTS = ["The river runs past the mill.", "A small boat waits at the pier.",
+         "This sentence is long enough to be far from the tokens that it has.", "She opened the window."]
+
+
+class FakeMing:
+    calls = []
+
+    def __init__(self, code, weights):
+        pass
+
+    def __call__(self, text, seed):
+        FakeMing.calls.append(text)
+        rng = np.random.default_rng(seed)
+        return (0.1 * rng.standard_normal(int(24000 * 1.5))).astype(np.float32)
+
+
+def _render(tmp_path, monkeypatch):
+    texts = tmp_path / "texts.jsonl"
+    texts.write_text("".join(json.dumps({"id": f"t{i}", "text": t, "source": "a", "speed": 0.9}) + "\n"
+                             for i, t in enumerate(TEXTS)))
+    monkeypatch.setattr(ming, "Ming", FakeMing)
+    ming.render(texts, tmp_path / "render", tmp_path, tmp_path, "fp32", shard_size=2, log=lambda _: None)
+    return texts
+
+
+def test_render_resumes_from_the_first_missing_clip(tmp_path, monkeypatch):
+    FakeMing.calls = []
+    texts = _render(tmp_path, monkeypatch)
+    assert len(FakeMing.calls) == 4
+    assert (tmp_path / "render" / "00001" / "done.json").is_file()
+    first, meta = ming.read_clip(tmp_path / "render" / "00000", 1)
+    assert meta == {"id": "t1", "seed": ming.seed_of("t1"), "seconds": 1.5, "render_s": meta["render_s"], "nan": 0}
+    # A stop in shard 1 before its last clip and its done marker: only that clip is made again.
+    (tmp_path / "render" / "00001" / "done.json").unlink()
+    (tmp_path / "render" / "00001" / "0001.json").unlink()
+    ming.render(texts, tmp_path / "render", tmp_path, tmp_path, "fp32", shard_size=2, log=lambda _: None)
+    assert FakeMing.calls[4:] == [TEXTS[3]]
+    again, _ = ming.read_clip(tmp_path / "render" / "00000", 1)
+    assert np.array_equal(first, again)
+
+
+def test_build_from_the_render_trains_with_exact_labels(tmp_path, monkeypatch):
+    texts = _render(tmp_path, monkeypatch)
+    manifest = ensure(tmp_path / "set", texts, None, None, tools=FakeMingTools(tmp_path / "render"),
+                      testset=TestSet([]), shard_size=2, device="cpu", log=lambda _: None, teacher="ming")
+    assert manifest["complete"] and manifest["settings"]["teacher"]["voice"] == "UK_George"
+    assert "kokoro" not in manifest["settings"] and manifest["settings"]["pitch"]["labels"] == "exact"
+    # The long text is far from its tokens (the fake distance 0.6): refused.
+    assert manifest["refused"] == {"phonemes": 1}
+    rows = [json.loads(line) for d in sorted((tmp_path / "set" / "shards").iterdir())
+            for line in (d / "rows.jsonl").read_text().splitlines()]
+    assert all(r["speed"] == 1.0 for r in rows if r["kept"])
+    config = Config(voiced_vowels=False, duration_labels="own-sound")
+    clips = [Clips(tmp_path / "set", split, config, pitch_labels="exact") for split in ("train", "validation")]
+    assert sum(len(c) for c in clips) == 3
+    item = next(c for c in clips if len(c))[0]
+    assert int(item["durations"].sum()) == item["prosody"].shape[0]

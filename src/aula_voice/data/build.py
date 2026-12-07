@@ -182,11 +182,17 @@ def pitch_settings(pitch_tracker: str) -> dict | None:
 
 
 def settings(
-    min_seconds: float, max_seconds: float, shard_size: int, pitch_tracker: str = "pyin", exact_words: int = 0
+    min_seconds: float, max_seconds: float, shard_size: int, pitch_tracker: str = "pyin", exact_words: int = 0,
+    teacher: dict | None = None,
 ) -> dict:
     """What makes a shard: a shard made with other settings is made again. `exact_words` is in the
-    settings only when it is on, so the sets made before it stay valid."""
+    settings only when it is on, so the sets made before it stay valid. `teacher`: the settings of
+    another teacher than Kokoro (teacher.py), with its pitch and durations."""
     pitch = pitch_settings(pitch_tracker)
+    if teacher is not None:
+        made = settings(min_seconds, max_seconds, shard_size, "pyin", exact_words)
+        del made["kokoro"]
+        return {**made, **teacher}
     return {
         "format": FORMAT,
         "seed": SEED,
@@ -231,6 +237,15 @@ class Tools:
         self._kokoro = self._whisper = self._pool = self._rmvpe = None
         self._f0 = None  # Kokoro's F0 curve of the last `speak` (pitch_tracker="kokoro")
         self.gpu = None
+
+    def speed(self, row: dict) -> float:
+        return speed_of(row)
+
+    def voice(self, row: dict, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray | None, dict]:
+        """The teacher's audio of one text, each token's duration in student frames (the pads
+        included), and more fields for the row (a "reason" refuses the clip). Kokoro: `speak`."""
+        audio, frames = self.speak(ids, speed)
+        return audio, 2 * frames, {}
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
         """aula's Kokoro batches of each text (aula_text.py)."""
@@ -381,21 +396,23 @@ def make_shard(
         if not ids:
             record["reason"] = "tokens: 0"
             continue
-        speed = speed_of(row)
+        speed = tools.speed(row)
         t = time.time()
-        audio, kokoro_frames = tools.speak(ids, speed)
+        audio, durations, extra = tools.voice(row, ids, speed)
         stats["kokoro_s"] += time.time() - t
         seconds = len(audio) / SAMPLE_RATE
         stats["kokoro_audio_s"] += seconds
-        record.update(seconds=round(seconds, 4), speed=speed, phonemes=phonemes)
+        record.update(seconds=round(seconds, 4), speed=speed, phonemes=phonemes, **extra)
+        if "reason" in record:
+            continue
         if not made["min_seconds"] <= seconds <= made["max_seconds"]:
             record["reason"] = f"length: {seconds:.2f} s"
             continue
-        frames = int(kokoro_frames.sum()) * 2
+        frames = int(durations.sum())
         pcm = to_pcm(audio)
         record["clipped"] = int((np.abs(audio) > 1.0).sum())  # samples beyond full scale (rare, a few)
         audio = from_pcm(pcm)  # Whisper and the pitch tracker hear what training will read
-        item = (record, audio, np.array([0, *ids, 0]), 2 * kokoro_frames, tools.prosody(audio, frames), pcm)
+        item = (record, audio, np.array([0, *ids, 0]), durations, tools.prosody(audio, frames), pcm)
         waiting.append(item)
         pending.append(item)
         if len(waiting) >= tools.batch:
@@ -497,15 +514,23 @@ def ensure(
     pitch_tracker: str = "pyin",
     rmvpe_dir: Path = Path("data/rmvpe"),
     exact_words: int = 0,
+    teacher: str = "kokoro",
+    render: Path | None = None,
 ) -> dict:
     """Make sure `out` holds the first `hours` of kept clips of `texts` (None: every text); return
     the manifest."""
     out = Path(out)
     rows = read_texts(Path(texts))
     testset = testset or TestSet.from_aula(Path(aula))
-    made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words)
     own_tools = tools is None
-    tools = tools or Tools(Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir))
+    if teacher == "ming":
+        from .teacher import MingTools
+
+        tools = tools or MingTools(Path(render), device, batch, Path(rmvpe_dir))
+        made = settings(min_seconds, max_seconds, shard_size, exact_words=exact_words, teacher=tools.settings())
+    else:
+        made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words)
+        tools = tools or Tools(Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir))
     goal = float("inf") if hours is None else hours * 3600
     shards, total, made_now = [], 0.0, 0
     try:

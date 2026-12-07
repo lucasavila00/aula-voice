@@ -1,0 +1,114 @@
+"""The labels of the Ming-3.0-tts audio (issue #143): the second half of the data job.
+
+    uv run --frozen python -m aula_voice.data build --teacher ming --render <render folder> \\
+        --texts data/texts/train.jsonl --aula <aula clone> --out data/sets/full-014-george
+
+ming.py renders the audio in Ming's own environment. `build --teacher ming` reads it and makes the
+usual shards (build.py), with these changes for each clip:
+
+- the audio is the stored render (24 kHz), padded with silence to a whole frame of 300 samples;
+- the speed is 1 for every clip: Ming has no speed control for its built-in voice;
+- the pitch is RMVPE's (rmvpe.py) and the energy the RMS of prosody.py;
+- the durations come from forced alignment (align.py); a clip that does not align, or whose aligned
+  labels are far from its tokens (`align.MAX_DISTANCE`), is refused (reason `align` or `phonemes`);
+- the voicing comes from the phonemes on these durations (phonevoice.py, rule 1 with no offset: the
+  windows hold their own sound), and a frame is voiced only where RMVPE also hears a pitch;
+- a clip with a NaN sample is refused (reason `nan`).
+
+The Whisper screen, the length limits, the test set and the splits are those of build.py. The
+labels are "exact" (train.py `--pitch-labels exact`): the pitch and voicing are used as they are.
+"""
+
+import concurrent.futures
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import align, ming, phonevoice
+from .build import SAMPLE_RATE, Tools, from_pcm, pitch_settings, to_pcm
+from ..config import Config
+
+
+class MingTools(Tools):
+    """Tools that read the Ming render, align it and label it with RMVPE."""
+
+    def __init__(self, render: Path, device: str = "cuda", batch: int = 32, rmvpe_dir: Path = Path("data/rmvpe"),
+                 dtype: str | None = None):
+        super().__init__(Path("."), device, 1, batch, "rmvpe", rmvpe_dir)
+        self.render = Path(render)
+        self.dtype = dtype
+        self._where = None
+        self._aligner = None
+        self._labels = None
+        self.config = Config()
+
+    def settings(self) -> dict:
+        """The teacher's part of the shard settings: the render, the pitch and the durations."""
+        render = self.render_settings()
+        pitch = pitch_settings("rmvpe")
+        voicing = {**phonevoice.settings(offset=0), "and_tracker_voiced": True}
+        del voicing["and_kokoro_f0_hz_above"]
+        return {"teacher": render, "pitch": {**pitch, "voicing": voicing, "labels": "exact"},
+                "durations": align.settings()}
+
+    def render_settings(self) -> dict:
+        for done in sorted(self.render.glob("*/done.json")):
+            return json.loads(done.read_text())["settings"]
+        if self.dtype is None:
+            raise ValueError(f"{self.render} holds no finished render shard")
+        return ming.settings(self.dtype)
+
+    def speed(self, row: dict) -> float:
+        return 1.0
+
+    def _find(self, clip_id: str) -> tuple[Path, int]:
+        if self._where is None:
+            self._where = {}
+            for directory in sorted(p for p in self.render.iterdir() if p.is_dir()):
+                for meta in sorted(directory.glob("*.json")):
+                    if meta.stem.isdigit():
+                        self._where[json.loads(meta.read_text())["id"]] = (directory, int(meta.stem))
+        if clip_id not in self._where:
+            raise FileNotFoundError(f"{clip_id}: no render in {self.render}: render it first (ming.py)")
+        return self._where[clip_id]
+
+    def voice(self, row, ids, speed):
+        directory, index = self._find(row["id"])
+        audio, meta = ming.read_clip(directory, index)
+        extra = {"seed": meta["seed"]}
+        if meta.get("nan") or not np.isfinite(audio).all():
+            return audio[np.isfinite(audio)], None, {**extra, "reason": "nan"}
+        frames = max(1, -(-len(audio) // self.config.hop))
+        audio = from_pcm(to_pcm(np.pad(audio, (0, frames * self.config.hop - len(audio)))))
+        labels = self._prosody_now(audio, frames)
+        if self._aligner is None:
+            self._aligner = align.Aligner(self.device)
+        padded = [0, *ids, 0]
+        durations, distance = self._aligner(padded, audio, SAMPLE_RATE, labels[:, 2])
+        extra["phone_distance"] = round(float(distance), 4)
+        if durations is None:
+            return audio, None, {**extra, "reason": "align"}
+        if distance > align.MAX_DISTANCE:
+            return audio, None, {**extra, "reason": f"phonemes: {distance:.3f}"}
+        self._labels = phonevoice.relabel_clip(padded, durations, labels, offset=0)
+        return audio, durations, extra
+
+    def _prosody_now(self, audio, frames) -> np.ndarray:
+        from .prosody import prosody
+
+        if self._rmvpe is None:
+            from .rmvpe import Rmvpe
+
+            self._rmvpe = Rmvpe(self.rmvpe_dir, self.device)
+        return prosody(audio, frames, tracker=self._rmvpe)
+
+    def prosody(self, audio, frames):
+        """The labels of the last `voice` (it must be the clip of `audio`): a done future."""
+        if self._labels is None or len(self._labels) != frames:
+            raise RuntimeError("no labels for this clip: call voice first")
+        labels, self._labels = self._labels, None
+        future = concurrent.futures.Future()
+        future.set_result((labels, 0.0))
+        return future
+

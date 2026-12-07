@@ -143,6 +143,9 @@ class Ming:
 
         self.tts = MingTTS(str(weights), device=device, text_normalization=False, cache_prompts=False)
         self.rate = self.tts.sample_rate
+        import torch
+
+        self.gpu = torch.cuda.get_device_name(0) if device.startswith("cuda") else None
 
     def __call__(self, text: str, seed: int) -> np.ndarray:
         """24 kHz float32 audio of `text`."""
@@ -185,10 +188,8 @@ def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_
             if clip_done(directory, index):
                 continue
             if ming is None:
-                import torch
-
                 ming = Ming(code, weights)
-                log(json.dumps({"loaded": dtype, "gpu": torch.cuda.get_device_name(0)}))
+                log(json.dumps({"loaded": dtype, "gpu": getattr(ming, "gpu", None)}))
             seed = seed_of(row["id"])
             t = time.time()
             audio = ming(row["text"], seed)

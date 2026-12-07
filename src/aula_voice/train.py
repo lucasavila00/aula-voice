@@ -305,7 +305,7 @@ class Trainer:
                                  head_fft=args.head_fft, src_features=args.src_features,
                                  source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
-                                 voiced_vowels=args.pitch_labels != "kokoro",
+                                 voiced_vowels=args.pitch_labels == "tracker",
                                  duration_labels=duration_labels(args.data))
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
@@ -758,7 +758,8 @@ def parser():
                         "the outlier test and fill of continuous_pitch, the 0.1 weight on untrusted voiced frames, "
                         "and the rule 'a vowel is voiced') or kokoro (run 4, issue #63: Kokoro's own F0 curve from a "
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
-                        "keep the interpolated fill at weight 0.1, as in all runs)")
+                        "keep the interpolated fill at weight 0.1, as in all runs), or exact (issue #143: the RMVPE pitch with the "
+                        "voicing from the phonemes of a set made with build --teacher ming, used as Kokoro's labels are)")
     p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
                    help="--head harmonic or convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
                         "(a fixed table, Config.source_phase)")

@@ -18,7 +18,7 @@ from .data.build import from_pcm
 from .text import VOWEL_IDS
 
 ARRAYS = ("audio", "ids", "durations", "prosody")
-PITCH_LABELS = ("tracker", "kokoro")
+PITCH_LABELS = ("tracker", "kokoro", "exact")
 _VOWEL = np.zeros(1 << 16, dtype=bool)
 _VOWEL[VOWEL_IDS] = True
 
@@ -70,16 +70,18 @@ class Clips:
     def __init__(self, root, split, config: Config = Config(), preload=True, pitch_labels="tracker"):
         """`pitch_labels`: "tracker" (runs 0 to 3: pYIN or RMVPE, with tiny-voca's corrections of tracker
         errors) or "kokoro" (run 4, issue #63: Kokoro's own F0 curve, used as it is; the set must be made
-        with `--pitch-tracker kokoro`). Kokoro labels need `config.voiced_vowels` off."""
+        with `--pitch-tracker kokoro`) or "exact" (issue #143: the RMVPE pitch and phoneme voicing of a set made
+        with `build --teacher ming`, used as it is). These labels need `config.voiced_vowels` off."""
         if pitch_labels not in PITCH_LABELS:
             raise ValueError(f"pitch_labels must be one of {PITCH_LABELS}")
         self.root, self.split, self.config, self.pitch_labels = Path(root), split, config, pitch_labels
         manifest = json.loads((self.root / "manifest.json").read_text())
         tracker = (manifest["settings"].get("pitch") or {}).get("tracker", "pyin")
-        if (tracker == "kokoro") != (pitch_labels == "kokoro"):
-            raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels="
-                             f"{'kokoro' if tracker == 'kokoro' else 'tracker'} (train.py --pitch-labels)")
-        if pitch_labels == "kokoro" and config.voiced_vowels:
+        exact = (manifest["settings"].get("pitch") or {}).get("labels") == "exact"
+        wanted = "exact" if exact else "kokoro" if tracker == "kokoro" else "tracker"
+        if pitch_labels != wanted:
+            raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels={wanted} (train.py --pitch-labels)")
+        if pitch_labels != "tracker" and config.voiced_vowels:
             raise ValueError("Kokoro's voicing needs no vowel rule: use a Config with voiced_vowels=False")
         labels = "own-sound" if "durations" in manifest["settings"] else "kokoro"
         if labels != config.duration_labels:
@@ -131,7 +133,7 @@ class Clips:
             raise ValueError(f"{row['id']}: the durations do not cover the frames")
         if max(ids) >= c.vocab_size or min(ids) < 0:
             raise ValueError(f"{row['id']}: a token is outside the table")
-        exact = self.pitch_labels == "kokoro"
+        exact = self.pitch_labels != "tracker"
         # Kokoro's F0: no outlier test, every voiced frame counts fully; only unvoiced frames are filled.
         pitch, trusted = continuous_pitch(labels[:, 0], labels[:, 1], tolerance=None if exact else 0.45)
         voiced = labels[:, 1]
