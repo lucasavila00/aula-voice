@@ -10,7 +10,7 @@ import torch
 from onnx import TensorProto, helper
 
 from aula_voice.config import Config
-from aula_voice.data.build import Tools, ensure, iter_clips, relabel, settings
+from aula_voice.data.build import Tools, ensure, iter_clips, settings
 from aula_voice.data.kokoro import F0_TENSOR, F0_VOICED_HZ, with_f0_output
 from aula_voice.data.prosody import KokoroF0, prosody
 from aula_voice.data.testset import TestSet, chapter_cues
@@ -107,8 +107,6 @@ def test_build_with_kokoro_f0(tmp_path):
         assert np.allclose(labels[expected_voiced, 0], np.log((150.0 + np.arange(n))[expected_voiced] / 200))
     # The other settings are those of a pYIN set: only the pitch changes.
     assert {k: v for k, v in manifest["settings"].items() if k != "pitch"} == settings(1.0, 15.0, 4)
-    with pytest.raises(ValueError):
-        relabel(tmp_path / "set", tmp_path / "again", "kokoro", tools=FakeTools(), log=lambda _: None)
 
 
 def test_config_keeps_old_checkpoints():

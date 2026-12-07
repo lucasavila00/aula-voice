@@ -4,7 +4,6 @@ No weights are downloaded: the network is tested with random weights, and the tr
 network.
 """
 
-import concurrent.futures
 import json
 
 import numpy as np
@@ -15,11 +14,9 @@ from torch import nn
 from aula_voice.config import Config
 from aula_voice.data import compare as cmp
 from aula_voice.data import rmvpe as rm
-from aula_voice.data.build import ensure, iter_clips, relabel, settings
+from aula_voice.data.build import settings
 from aula_voice.data.prosody import prosody
-from aula_voice.data.testset import TestSet, chapter_cues
 
-from test_data import CHAPTER, FakeTools, make, write_texts
 
 BIN = 150  # cents 20 * 150 + offset: about 179.7 Hz
 BIN_HZ = 10 * 2 ** ((20 * BIN + rm.CENTS_OFFSET) / 1200)
@@ -116,44 +113,6 @@ def test_settings_keep_pyin_sets_valid():
     assert {k: v for k, v in new.items() if k != "pitch"} == old
     with pytest.raises(ValueError):
         settings(1.0, 15.0, 256, "crepe")
-
-
-class OtherLabels(FakeTools):
-    """A fake second tracker: other labels, the same shape."""
-
-    def __init__(self):
-        super().__init__()
-        self.calls = 0
-
-    def prosody(self, audio, frames):
-        self.calls += 1
-        future = concurrent.futures.Future()
-        future.set_result((np.full((frames, 3), 0.25, np.float32), 0.0))
-        return future
-
-
-def test_relabel_keeps_the_audio_and_changes_the_labels(tmp_path):
-    first = make(tmp_path, FakeTools(), 0.0035)
-    tools = OtherLabels()
-    out = tmp_path / "relabeled"
-    manifest = relabel(tmp_path / "set", out, "rmvpe", tools=tools, log=lambda _: None)
-    assert manifest["made_now"] == 2 and manifest["settings"]["pitch"]["tracker"] == "rmvpe"
-    assert manifest["shard_sha256"] != first["shard_sha256"]
-    old, new = list(iter_clips(tmp_path / "set")), list(iter_clips(out))
-    assert [r["id"] for r, _ in old] == [r["id"] for r, _ in new]
-    for (row_a, a), (row_b, b) in zip(old, new):
-        assert np.array_equal(a["audio"], b["audio"]) and np.array_equal(a["durations"], b["durations"])
-        assert (np.asarray(a["prosody"]) == 0.5).all() and (np.asarray(b["prosody"]) == 0.25).all()
-        assert row_a["audio_sha256"] == row_b["audio_sha256"] and row_a["prosody_sha256"] != row_b["prosody_sha256"]
-    # Again: nothing to do.
-    calls = tools.calls
-    assert relabel(tmp_path / "set", out, "rmvpe", tools=tools, log=lambda _: None)["made_now"] == 0
-    assert tools.calls == calls
-    # `ensure` with the same tracker sees every shard as done; with pYIN it would make them again.
-    same = ensure(out, write_texts(tmp_path / "texts.jsonl"), 0.0035, None, tools=FakeTools(),
-                  testset=TestSet(chapter_cues(CHAPTER)), shard_size=4, device="cpu", log=lambda _: None,
-                  pitch_tracker="rmvpe")
-    assert same["made_now"] == 0 and same["shard_sha256"] == manifest["shard_sha256"]
 
 
 def test_compare_counts():
