@@ -306,17 +306,30 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, fade=0.0):
     if top >= len(phases):
         raise ValueError("F0 too low for the table of start phases")
     theta, harmonics, present = theta.float(), harmonics.float(), present.float()
-    full = int(math.floor(float(harmonics.min()))) if harmonics.numel() else 0   # at level 1 in every sample
+    return harmonic_sum(theta, harmonics, present, top, phases, fade) * torch.sqrt(2.0 / harmonics)
+
+
+# The harmonics that harmonic_sum computes at once: a few kernels for each block, not for each harmonic.
+HARMONIC_BLOCK = 32
+
+
+def harmonic_sum(theta, harmonics, present, top, phases, fade):
+    """The sum over k = 1 .. top of level_k x cos(k theta + phases[k]), in float32, HARMONIC_BLOCK harmonics
+    at once (a tensor [block, *theta.shape]). The level is (present - (k - 1)) clamped to [0, 1] (the top
+    harmonic faded in and out as the pitch moves), times fade_level(k, harmonics, fade) with a soft edge.
+    Both factors are exactly 1 below the limit and exactly 0 above `present`, so a harmonic over the limit
+    adds 0. The order of the sum is the only change from one harmonic at a time: a rounding difference."""
     wave = torch.zeros_like(theta)
-    for k in range(1, top + 1):
-        part = torch.cos(k * theta + phases[k])
-        if k <= full:
-            wave += part
-        elif fade:
-            wave += (present - (k - 1)).clamp(0.0, 1.0) * fade_level(k, harmonics, fade) * part
-        else:
-            wave += (harmonics - (k - 1)).clamp(0.0, 1.0) * part
-    return wave * torch.sqrt(2.0 / harmonics)
+    shape = (-1,) + (1,) * theta.dim()
+    for start in range(1, top + 1, HARMONIC_BLOCK):
+        stop = min(start + HARMONIC_BLOCK, top + 1)
+        k = torch.arange(start, stop, dtype=torch.float32, device=theta.device).reshape(shape)
+        phase = torch.tensor(phases[start:stop], dtype=torch.float32, device=theta.device).reshape(shape)
+        level = (present - (k - 1)).clamp(0.0, 1.0)
+        if fade:
+            level = level * fade_level(k, harmonics, fade)
+        wave = wave + (level * torch.cos(k * theta + phase)).sum(0)
+    return wave
 
 
 def source_band(c, octaves=0.0):

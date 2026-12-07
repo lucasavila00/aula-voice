@@ -31,7 +31,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .model import NOISE_FRAMES, SEEDED_PHASES, fade_level, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_FRAMES, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
 EXPORTABLE = ("convnext", "convnext-src")
@@ -89,7 +89,8 @@ class SourceGraph(nn.Module):
     - The pitch curve: log F0 interpolated from frame to frame, sample by sample, in float64; the phase of
       the fundamental is its running sum (CumSum in float64), reduced to [0, 2 pi).
     - The harmonics: a fixed count, enough for the lowest F0 (f0_min). A harmonic above the band limit gets
-      the weight 0, so it adds exactly 0: the sum is that of harmonic_train, in the same order.
+      the weight 0, so it adds exactly 0. The sum is model.harmonic_sum, as in harmonic_train, in blocks of
+      HARMONIC_BLOCK harmonics: only the rounding of the sum can differ.
     - The STFT: the frames of istft_crop (whole hops), the Hann window, and a DFT as a matrix product.
     - The features of the head and the unit phasor of each bin (ConvNeXtSourceHead.source_features).
     It is a module, so its nodes are named "/source/..." in the graph: to_fp16 keeps them in float32.
@@ -116,13 +117,7 @@ class SourceGraph(nn.Module):
         fade = c.source_fade   # the soft edge (issue #138): harmonics up to limit x 2^fade, at fade_level
         present = (c.harmonic_limit * 2.0 ** fade * c.sample_rate / frequency).clamp_min(1.0) if fade else harmonics
         theta, harmonics, present = theta.float(), harmonics.float(), present.float()
-        wave = torch.zeros_like(theta)
-        for k in range(1, self.top + 1):
-            level = (present - (k - 1)).clamp(0.0, 1.0)
-            if fade:
-                level = level * fade_level(k, harmonics, fade)
-            wave = wave + level * torch.cos(k * theta + SEEDED_PHASES[k])
-        return wave * torch.sqrt(2.0 / harmonics)
+        return harmonic_sum(theta, harmonics, present, self.top, SEEDED_PHASES, fade) * torch.sqrt(2.0 / harmonics)
 
     def forward(self, log_f0, zero):
         """log(F0 / reference) [1, T] (the pitch of the condition) to (features [1, T, 3 * bins], phasor
