@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from aula_voice.source_filter import pulse_train
+from aula_voice.model import SEEDED_PHASES, harmonic_train
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("band_periodicity", ROOT / "scripts" / "band_periodicity.py")
@@ -31,7 +31,8 @@ def test_the_band_names():
 
 
 def test_a_pulse_train_is_periodic_in_every_band():
-    x = pulse_train(torch.full((1, FRAMES), 150.0), bands.RATE, bands.HOP)[0].double().numpy()
+    zero = [0.0] * len(SEEDED_PHASES)   # all harmonics in phase: a pulse train
+    x = harmonic_train(torch.full((1, FRAMES), 150.0), bands.RATE, bands.HOP, 0.47, zero)[0].double().numpy()
     row = score(x, 150.0)
     assert row["clips"] == 1
     for name in NAMES:
@@ -59,29 +60,3 @@ def test_the_levels():
     assert low["low_60_100_db"] > -0.5 and low["above_4k_db"] < -60
     high = score(np.sin(2 * math.pi * 5000 * t) + 0.1 * np.sin(2 * math.pi * 1000 * t), 150.0)
     assert abs(high["above_4k_db"] - 10 * math.log10(1 / 1.01)) < 0.05
-
-
-def test_the_source_share_of_the_harmonic_head():
-    from aula_voice.config import Config
-    from aula_voice.model import Student
-
-    head = Student(Config(head="harmonic")).head.eval()
-    share = bands.SourceShare(head)
-    frames = 30
-    condition = torch.zeros(1, frames, 3)
-    condition[..., 0] = math.log(150 / 200)
-    condition[0, :20, 1] = 1.0
-    with torch.no_grad():
-        head.out.weight.zero_()
-        head.out.bias.zero_()
-        head.out.bias[head.bins:2 * head.bins] = -40.0   # no aperiodic part
-        head(torch.randn(1, frames, head.config.channels), condition)
-    row = share.row()
-    assert set(row) == {"source_share_0_1k", "source_share_1_2k", "source_share_2_4k", "source_share_4_8k",
-                        "source_share_8_12k"}
-    assert all(value > 0.999 for value in row.values())
-    share.active = False
-    with torch.no_grad():
-        head.out.bias[head.bins:2 * head.bins] = 40.0
-        head(torch.randn(1, frames, head.config.channels), condition)
-    assert share.row() == row

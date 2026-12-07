@@ -109,16 +109,6 @@ def test_read_metrics_keeps_finite_values_and_the_last_value_of_a_step(tmp_path)
     assert "stft" not in series
 
 
-def test_reduce_metrics_averages_train_bins_and_keeps_validation_rows():
-    rows = [{"step": s, "loss": float(s), "grad_norm": 1.0} for s in range(50, 1050, 50)]
-    rows.append({"step": 1000, "validation_duration": 0.25})
-
-    reduced = listen.reduce_metrics(rows, bin_steps=500)
-
-    # Steps 50..500 are one bin, 550..1000 the next; other keys are dropped.
-    assert reduced == [{"step": 500, "loss": 275.0}, {"step": 1000, "loss": 775.0, "validation_duration": 0.25}]
-
-
 def test_smooth_averages_bins_of_steps():
     points = [(step, float(step % 2)) for step in range(100)]
     smoothed = listen.smooth(points, bins=10)
@@ -221,13 +211,6 @@ def test_the_aula_pin_does_not_change_the_probe_token_ids(monkeypatch, tmp_path)
     monkeypatch.setattr(aula_text, "PIN", "another-pin")
     monkeypatch.setattr(aula_text, "token_batches", no_aula)
     assert listen.load_probe_tokens(listen.LISTEN, probes) == before
-
-    # pull: the Kokoro audio is there and Drive has no milestones, so nothing asks aula.
-    audio = tmp_path / "audio"
-    for probe in probes:
-        touch(audio / "kokoro" / f"{probe['id']}.flac")
-    monkeypatch.setattr(listen, "drive_steps", lambda *args: {})
-    listen.render_kokoro_and_run1(audio, tmp_path / "cache", tmp_path, probes, before)
 
 
 def test_a_probe_text_without_token_ids_is_an_error(tmp_path):

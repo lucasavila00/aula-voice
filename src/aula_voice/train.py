@@ -19,15 +19,11 @@ see NOTICE). The recipe is tiny-voca's:
 
 Changes: the new head and hop 300; no pause output (every Kokoro token has frames); the data is
 the shards of `aula_voice.data`; bf16 or fp16 mixed precision; checkpoints by time, at a signal
-and at the end, written to a temporary file and renamed (for Google Drive), the last 2 kept, and a
+and at the end, written to a temporary file and renamed, the last 2 kept, and a
 permanent milestone every `--milestone-every` steps; the run resumes by itself from the last
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
-check every `--sample-every` steps. `--head-only-mel` is the fallback of the plan: train the head
-alone on the mel spectrograms of the real audio, then start the full run with `--init-from`.
-`--head source-filter` trains tiny-voca's source-filter head in place of the ConvNeXt head, with all else
-the same (run 3, issue #45). `--head harmonic` trains the ConvNeXt head with a pulse-train source at F0
-(issue #78). `--head convnext-src` gives that source to the ConvNeXt head as input (issue #90). These heads
-have no ONNX export, so the export check is skipped for them.
+check every `--sample-every` steps.
+`--head convnext-src` gives a harmonic source at F0 to the ConvNeXt head as input (issues #78 and #90).
 """
 
 import argparse
@@ -49,8 +45,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import HEADS, SOURCE_PHASES, SRC_FEATURES, Config
-from .export import EXPORTABLE
+from .config import HEADS, SOURCE_PHASES, Config
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
                      masked_mean)
@@ -64,13 +59,16 @@ SEMITONES = 12 / math.log(2)
 MEL_MEAN, MEL_SCALE = -5.0, 5.0
 # Settings that may change when a run resumes: they do not change what is trained.
 FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minutes", "log_every", "eval_every",
-        "sample_every", "samples", "validation_size", "keep", "texts", "hours", "aula", "kokoro_dir", "data_device",
-        "no_preload", "init_from", "export_check", "milestone_every", "latest_every", "head", "aperiodic_cap",
+        "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
+        "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
-        "src_features", "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
-# `head`, `aperiodic_cap`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
+        "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
+# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
-# Written over every --latest-every steps, next to the rotating checkpoints (a Colab session can stop).
+# The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
+# still trains: --head-only-mel (the fallback of the plan: the head alone on the mel spectrograms; never run).
+REMOVED_RECIPE = {"head_only_mel": False}
+# Written over every --latest-every steps, next to the rotating checkpoints (a rented machine can stop).
 LATEST = "latest.pt"
 # What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
 FROZEN = tuple(f"model.{m}." for m in ("tokens", "voices", "encoder", "duration", "frame_voices", "frame_position",
@@ -102,17 +100,13 @@ def masked_std(value, mask):
 
 
 class TrainingSystem(nn.Module):
-    """The student and its training-only parts: the auxiliary mel head, and the mel adapter of the
-    head-only fallback."""
+    """The student and its training-only part: the auxiliary mel head."""
 
-    def __init__(self, config, head_only=False, phase_loss=0.0, head_own_condition=False, pitch_edge_frames=0, stored_condition=False,
+    def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
                  freeze_predictors=False):
         super().__init__()
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
-        # The head gets the same prosody as the acoustic stack (issue #117): the model's own hard prosody in a
-        # step that is not teacher-forced, as at inference (Student.decode). Off: the head always gets the labels.
-        self.head_own_condition = head_own_condition
         # Full pitch weight within this many frames of a change of the voicing label (issue #117): the predicted
         # pitch must not dip at the edges of a voiced stretch. 0: the interpolated pitch there counts at 0.1.
         self.pitch_edge_frames = pitch_edge_frames
@@ -127,21 +121,14 @@ class TrainingSystem(nn.Module):
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
         self.frame_mel = FrameMel(config.sample_rate, config.hop, config.n_fft, config.n_mels)
-        self.head_only = head_only
-        if head_only:
-            self.mel_adapter = nn.Linear(config.n_mels, config.channels)
 
     def trainable(self):
-        if self.head_only:
-            return [*self.model.head.parameters(), *self.mel_adapter.parameters()]
         if self.freeze_predictors:
             return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
         return [p for name, p in self.named_parameters()]
 
     def objective(self, batch, teacher_probability, weights=WEIGHTS):
         """Loss on whole utterances. Returns ``(loss, terms, auxiliary)``."""
-        if self.head_only:
-            return self.head_objective(batch, weights)
         m, c = self.model, self.model.config
         hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
         output = m.duration(hidden, token_mask)[..., 0].float()
@@ -189,7 +176,7 @@ class TrainingSystem(nn.Module):
                                     frame_mask)
         mel_target = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
-        wave = m.head(acoustic, condition if self.head_own_condition or self.stored_condition else target, frame_mask)
+        wave = m.head(acoustic, condition if self.stored_condition else target, frame_mask)
         stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop)
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
@@ -209,20 +196,6 @@ class TrainingSystem(nn.Module):
                 duration_length_ratio=(predicted_frames / lengths).mean(),
                 duration_length_error=((predicted_frames - lengths).abs() / lengths).mean())
         return loss, terms, {"wave": wave, "reconstruction": weights["stft"] * stft + weights["mel"] * mel}
-
-    def head_objective(self, batch, weights):
-        """The fallback: the head alone, on the mel spectrogram of the real audio and the recorded
-        pitch, voicing and energy."""
-        c = self.model.config
-        lengths = batch["frame_lengths"]
-        frame_mask = torch.arange(int(lengths.max()), device=lengths.device)[None] < lengths[:, None]
-        mel = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
-        hidden = self.mel_adapter(mel) * frame_mask[..., None]
-        wave = self.model.head(hidden, batch["prosody"], frame_mask)
-        stft, mel_loss = self.spectral(wave, batch["wave"], lengths * c.hop)
-        terms = dict(stft=stft, mel=mel_loss)
-        loss = sum(weights[name] * value for name, value in terms.items())
-        return loss, terms, {"wave": wave, "reconstruction": loss}
 
 
 def crops(fake, real, lengths, size, count):
@@ -254,7 +227,7 @@ def pick_precision(requested, device):
 
 def atomic_save(value, path):
     """Write to a temporary file in the same folder, flush it to the disk, then rename it: a cut
-    write (a stopped Colab session, a Google Drive mount) never leaves a broken file at `path`."""
+    write (a stopped machine, a full disk) never leaves a broken file at `path`."""
     path = Path(path)
     temporary = path.with_name(path.name + ".tmp")
     with temporary.open("wb") as stream:
@@ -301,8 +274,8 @@ class Trainer:
         self.args, self.log = args, log
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
-        self.config = c = Config(head=args.head, aperiodic_cap=args.aperiodic_cap, source_phase=args.source_phase,
-                                 head_fft=args.head_fft, src_features=args.src_features,
+        self.config = c = Config(head=args.head, source_phase=args.source_phase,
+                                 head_fft=args.head_fft,
                                  source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
                                  voiced_vowels=args.pitch_labels == "tracker",
@@ -321,8 +294,7 @@ class Trainer:
             log(json.dumps({"warning": "no validation clips: validating on training clips"}))
             self.validation_set = self.train_set
         self.validation_indices = list(range(min(args.validation_size, len(self.validation_set))))
-        self.system = TrainingSystem(c, head_only=args.head_only_mel, phase_loss=args.phase_loss,
-                                     head_own_condition=args.head_own_condition,
+        self.system = TrainingSystem(c, phase_loss=args.phase_loss,
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors).to(self.device)
@@ -344,7 +316,7 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "head_own_condition", "stored_condition", "freeze_predictors"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
@@ -385,8 +357,9 @@ class Trainer:
         switched = state["datasets"] != self.datasets
         if switched and not self.args.switch_data:
             raise ValueError("the checkpoint was trained on other data (to go on with new data: --switch-data)")
-        changed = sorted(k for k in set(state["recipe"]) | set(self.recipe)
-                         if state["recipe"].get(k) != self.recipe.get(k))
+        # An option of a removed experiment, at the value that the code still trains, is not a change.
+        old = {k: v for k, v in state["recipe"].items() if k not in REMOVED_RECIPE or v != REMOVED_RECIPE[k]}
+        changed = sorted(k for k in set(old) | set(self.recipe) if old.get(k) != self.recipe.get(k))
         if changed:
             raise ValueError(f"the recipe changed: {changed}. Start a new run with --init-from")
         self.system.load_state_dict(state["system"])
@@ -563,8 +536,6 @@ class Trainer:
     def samples(self):
         """Free-running synthesis of a few validation clips (predicted durations, pitch, voicing
         and energy), as wav files next to Kokoro's."""
-        if self.system.head_only:
-            return {}
         model, clips, c = self.system.model, self.validation_set, self.config
         folder = self.out / "samples" / f"step-{self.step:08d}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -586,8 +557,6 @@ class Trainer:
 
     def export_check(self):
         """Export to ONNX with `aula_voice.export` and compare with PyTorch on the CPU."""
-        if self.system.head_only or self.config.head not in EXPORTABLE:
-            return {}
         import onnxruntime as ort
 
         from .export import export
@@ -708,12 +677,6 @@ def parser():
     p.add_argument("--precision", default="auto", choices=("auto", "bf16", "fp16", "fp32"),
                    help="auto: bf16 on a GPU of compute capability 8 or more, fp16 with a gradient scaler on an "
                         "older GPU, fp32 on the CPU")
-    # The data on demand (data/build.py `ensure`): made first if --texts is given.
-    p.add_argument("--texts", type=Path, help="Text list: make the missing shards in --data before training")
-    p.add_argument("--hours", type=float, default=25.0)
-    p.add_argument("--aula", type=Path, help="An aula checkout (the test set), with --texts")
-    p.add_argument("--kokoro-dir", type=Path, default=Path("data/kokoro"))
-    p.add_argument("--data-device", default="cuda")
     p.add_argument("--no-preload", action="store_true", help="Memory-map the shards instead of reading them first")
     # The recipe (tiny-voca's defaults, unless noted).
     p.add_argument("--batch-frames", type=int, default=12800, help="Padded frames per batch (16 clips of 10 s)")
@@ -742,17 +705,10 @@ def parser():
                         "Kokoro made the audio with (issue #120, data/ownpitch.py)")
     p.add_argument("--pitch-edge-frames", type=int, default=0,
                    help="Full pitch weight within this many frames of a voicing change (issue #117); 0: off")
-    p.add_argument("--head-own-condition", action="store_true",
-                   help="The head gets the model's own hard prosody in steps that are not teacher-forced, as at "
-                        "inference; without it the head always gets the labels (issue #117)")
     p.add_argument("--seed", type=int, default=20261201)
     p.add_argument("--head", default="convnext", choices=HEADS,
-                   help="convnext: the head of docs/model.md; source-filter: tiny-voca's head (run 3, issue #45); "
-                        "harmonic: the ConvNeXt head with a pulse-train source at F0 (issue #78); convnext-src: the "
-                        "ConvNeXt head with that source's STFT as input and its phase as the base (issue #90)")
-    p.add_argument("--aperiodic-cap", type=float, default=0.0,
-                   help="--head harmonic: in voiced frames, limit the aperiodic part of each bin to this x the "
-                        "level of the source (Config.aperiodic_cap; 0: no limit)")
+                   help="convnext: the ConvNeXt head alone (runs 1 to 5); convnext-src: the ConvNeXt head with the STFT of a "
+                        "harmonic source at F0 as input and its phase as the base (issue #90)")
     p.add_argument("--pitch-labels", default="tracker", choices=PITCH_LABELS,
                    help="tracker (runs 0 to 3: pYIN or RMVPE labels, with tiny-voca's corrections of tracker errors: "
                         "the outlier test and fill of continuous_pitch, the 0.1 weight on untrusted voiced frames, "
@@ -760,12 +716,9 @@ def parser():
                         "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs), or exact (issue #143: the RMVPE pitch with the "
                         "voicing from the phonemes of a set made with build --teacher ming, used as Kokoro's labels are)")
-    p.add_argument("--source-phase", default="pulse", choices=SOURCE_PHASES,
-                   help="--head harmonic or convnext-src: the start phases of the source's harmonics: pulse (all 0) or seeded "
-                        "(a fixed table, Config.source_phase)")
-    p.add_argument("--src-features", default="phase", choices=SRC_FEATURES,
-                   help="--head convnext-src: the source features of the trunk: phase (arm 14: the cosine and sine "
-                        "of the source phase) or stable (of its phase step from frame to frame, issue #99)")
+    p.add_argument("--source-phase", default="seeded", choices=SOURCE_PHASES,
+                   help="--head convnext-src: the start phases of the source's harmonics: seeded, a fixed table "
+                        "(Config.source_phase; the only choice left)")
     p.add_argument("--source-aperiodic", action="store_true",
                    help="--head convnext-src: add an aperiodic part with a fixed phase table to the head's output "
                         "(Config.source_aperiodic, issue #101)")
@@ -782,8 +735,6 @@ def parser():
     p.add_argument("--phase-loss", type=float, default=0.0,
                    help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
                         "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
-    p.add_argument("--head-only-mel", action="store_true",
-                   help="The fallback: train the head alone on the mel spectrograms of the real audio")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
     p.add_argument("--switch-data", action="store_true",
                    help="A resume may read a checkpoint trained on other data (issue #111: a set with more clips). "
@@ -812,12 +763,6 @@ def main(argv=None):
         raise SystemExit("steps, batch limits, --log-every, --crops and --keep must be positive")
     if set(args.weights) - set(WEIGHTS):
         raise SystemExit(f"--weights may only change {sorted(WEIGHTS)}")
-    if args.texts:
-        if not args.aula:
-            raise SystemExit("--texts needs --aula (the test set)")
-        from .data.build import ensure
-
-        ensure(args.data, args.texts, args.hours, args.aula, kokoro_dir=args.kokoro_dir, device=args.data_device)
     trainer = Trainer(args)
     if trainer.step >= args.steps:
         print(json.dumps({"event": "done", "step": trainer.step}))

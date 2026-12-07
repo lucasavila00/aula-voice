@@ -34,7 +34,6 @@ from .config import Config
 from .model import NOISE_FRAMES, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
-EXPORTABLE = ("convnext", "convnext-src")
 OUTPUTS = ("audio", "durations")
 
 
@@ -99,8 +98,6 @@ class SourceGraph(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.config = c = config
-        if c.source_phase != "seeded":
-            raise ValueError("only the seeded source of the head convnext-src exports to ONNX")
         self.top = math.ceil(c.harmonic_limit * 2.0 ** c.source_fade * c.sample_rate / c.f0_min)
         if self.top >= len(SEEDED_PHASES):
             raise ValueError("f0_min too low for the table of start phases")
@@ -144,13 +141,7 @@ class SourceGraph(nn.Module):
         phasor_real = torch.where(some, real / norm, torch.ones_like(real))
         phasor_imaginary = torch.where(some, imaginary / norm, torch.zeros_like(imaginary))
         log_magnitude = (torch.log(magnitude + 1e-4) + 4) / 5
-        angle_real, angle_imaginary = phasor_real, phasor_imaginary
-        if c.src_features == "stable":   # the phase step from the frame before (1 and 0 in the first frame)
-            step_real = phasor_real[:, 1:] * phasor_real[:, :-1] + phasor_imaginary[:, 1:] * phasor_imaginary[:, :-1]
-            step_imaginary = phasor_imaginary[:, 1:] * phasor_real[:, :-1] - phasor_real[:, 1:] * phasor_imaginary[:, :-1]
-            angle_real = torch.cat((torch.ones_like(phasor_real[:, :1]), step_real), dim=1)
-            angle_imaginary = torch.cat((torch.zeros_like(phasor_imaginary[:, :1]), step_imaginary), dim=1)
-        features = torch.cat((log_magnitude, angle_real, angle_imaginary), dim=-1)
+        features = torch.cat((log_magnitude, phasor_real, phasor_imaginary), dim=-1)
         if c.source_fade:   # the output band: the source phase only up to the band limit (issue #138)
             inside = (~source_band(c)).to(torch.float32)
             phasor_real = phasor_real * inside + (1 - inside)
@@ -260,12 +251,6 @@ def example_inputs(length=40):
 
 
 def export(model, path, opset=17, given_durations=False):
-    if model.config.head not in EXPORTABLE:
-        # The source-filter head (issue #45) is a test of the head in PyTorch only. Its graph needs the
-        # fixed noise as a stored constant or an input, and the STFT filters; that is not done. The harmonic
-        # head (issue #78) needs the pulse train and a forward DFT in the graph; that is done only after the
-        # owner's pass on its smoke run.
-        raise ValueError("only the ConvNeXt heads (convnext, convnext-src) export to ONNX")
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     inputs, names = example_inputs(), list(INPUTS)

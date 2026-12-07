@@ -7,7 +7,6 @@ import numpy as np
 import onnxruntime as ort
 import pytest
 import torch
-from test_convnext_src_stable import gliding_condition
 from test_train import arguments, fake_data
 
 from aula_voice.config import Config
@@ -20,13 +19,22 @@ APERIODIC = Config(head="convnext-src", source_phase="seeded", source_aperiodic=
 LIMITED = Config(head="convnext-src", source_phase="seeded", harmonic_limit=5000 / 24000)
 
 
+def gliding_condition(frames, seed=0):
+    """A voiced pitch curve that moves a little from frame to frame."""
+    steps = torch.randn(1, frames, generator=torch.Generator().manual_seed(seed)) * 0.03
+    condition = torch.zeros(1, frames, 3)
+    condition[..., 0] = torch.cumsum(steps, 1).clamp(-0.7, 0.5)
+    condition[..., 1] = 1.0
+    return condition
+
+
 def test_the_configuration():
     assert Config.from_dict(APERIODIC.to_dict()) == APERIODIC and APERIODIC.to_dict()["source_aperiodic"]
     assert Config.from_dict(LIMITED.to_dict()) == LIMITED
     # Off by default: the configuration of arm 16 has no new key.
     assert "source_aperiodic" not in BASE.to_dict()
     with pytest.raises(ValueError, match="source_aperiodic"):
-        Config(head="harmonic", source_aperiodic=True)
+        Config(source_aperiodic=True)
     with pytest.raises(ValueError, match="harmonic_limit"):
         Config(head="convnext-src", harmonic_limit=0.6)
 

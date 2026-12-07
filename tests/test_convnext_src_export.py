@@ -95,11 +95,6 @@ def test_the_whole_graph_gives_the_audio_and_durations_of_pytorch(tmp_path, leng
     assert np.array_equal(audio, again)
 
 
-def test_the_pulse_source_does_not_export(tmp_path):
-    with pytest.raises(ValueError, match="seeded"):
-        export(Student(Config(head="convnext-src")), tmp_path / "student.onnx")
-
-
 def test_the_lowest_pitch_has_all_its_harmonics():
     graph = SourceGraph(SRC)
     assert graph.top == math.ceil(SRC.harmonic_limit * SRC.sample_rate / SRC.f0_min)

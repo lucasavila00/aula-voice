@@ -10,7 +10,7 @@ import torch
 from onnx import TensorProto, helper
 
 from aula_voice.config import Config
-from aula_voice.data.build import Tools, ensure, iter_clips, relabel, settings
+from aula_voice.data.build import Tools, ensure, iter_clips, settings
 from aula_voice.data.kokoro import F0_TENSOR, F0_VOICED_HZ, with_f0_output
 from aula_voice.data.prosody import KokoroF0, prosody
 from aula_voice.data.testset import TestSet, chapter_cues
@@ -107,8 +107,6 @@ def test_build_with_kokoro_f0(tmp_path):
         assert np.allclose(labels[expected_voiced, 0], np.log((150.0 + np.arange(n))[expected_voiced] / 200))
     # The other settings are those of a pYIN set: only the pitch changes.
     assert {k: v for k, v in manifest["settings"].items() if k != "pitch"} == settings(1.0, 15.0, 4)
-    with pytest.raises(ValueError):
-        relabel(tmp_path / "set", tmp_path / "again", "kokoro", tools=FakeTools(), log=lambda _: None)
 
 
 def test_config_keeps_old_checkpoints():
@@ -176,14 +174,3 @@ def test_a_step_with_kokoro_labels(tmp_path):
     # The old recipe and config: a run with tracker labels has neither the option nor the setting.
     old = Trainer(arguments(fake_data(tmp_path / "pyin"), tmp_path / "old"), log=lambda _: None)
     assert "pitch_labels" not in old.recipe and "voiced_vowels" not in old.config.to_dict()
-
-
-def test_the_harmonic_head_with_kokoro_labels(tmp_path):
-    """The two options of PRs #68 and #80 together: each writes its own settings, and a step runs."""
-    both = Config(head="harmonic", voiced_vowels=False)
-    assert both.to_dict()["voiced_vowels"] is False and Config.from_dict(both.to_dict()) == both
-    data = kokoro_data(tmp_path / "data")
-    trainer = Trainer(arguments(data, tmp_path / "run", "--head", "harmonic", "--pitch-labels", "kokoro"),
-                      log=lambda _: None)
-    assert trainer.config == both and not trainer.system.model.vowel_tokens.any()
-    assert np.isfinite(trainer.train_step()["loss"])
