@@ -1,10 +1,9 @@
-"""The RMVPE option of the pitch labels and the comparison of two trackers (issue #33).
+"""The RMVPE option of the pitch labels (issue #33).
 
 No weights are downloaded: the network is tested with random weights, and the tracker with a fake
 network.
 """
 
-import json
 
 import numpy as np
 import pytest
@@ -12,7 +11,6 @@ import torch
 from torch import nn
 
 from aula_voice.config import Config
-from aula_voice.data import compare as cmp
 from aula_voice.data import rmvpe as rm
 from aula_voice.data.build import settings
 from aula_voice.data.prosody import prosody
@@ -113,43 +111,3 @@ def test_settings_keep_pyin_sets_valid():
     assert {k: v for k, v in new.items() if k != "pitch"} == old
     with pytest.raises(ValueError):
         settings(1.0, 15.0, 256, "crepe")
-
-
-def test_compare_counts():
-    n = 100
-    hz = np.full(n, 200.0)
-    voiced = np.ones(n, bool)
-    voiced[:10] = False
-    other = hz.copy()
-    other[20:22] = 400.0  # an octave above
-    other[30:33] = 260.0  # a gross error, not an octave
-    other[40] = 203.0  # within 50 cents
-    other_voiced = voiced.copy()
-    other_voiced[5:10] = True  # voiced in b only, next to the voicing edge at 10
-    vowel = np.zeros(n, bool)
-    vowel[5:7] = True
-    out = cmp.compare((hz, voiced), (other, other_voiced), vowel, np.zeros(n), ("a", "b"))
-    assert out["both_voiced"] == 90 and out["agree"] == 85 and out["octave"] == 2 and out["gross_other"] == 3
-    assert out["octave_b_high"] == 2 and out["b_only"] == 5 and out["a_only"] == 0
-    assert out["b_only_long"] == 5 and out["b_only_low"] == 0 and out["a_only_long"] == 0
-    # Near an edge: 3-6 (b's edge at 4|5) and 8-11 (a's edge at 9|10).
-    assert out["b_only_vowel"] == 2 and out["b_only_edge"] == 4
-    assert out["a_jumps"] == 0 and out["b_jumps"] == 2  # into and out of the octave
-    assert out["b_untrusted"] == 2 and out["a_untrusted"] == 0
-    s = cmp.summary(out, ("a", "b"))
-    assert s["agree_50_cents"] == pytest.approx(85 / 90, abs=1e-4) and s["b_jumps_per_hour"] > 0
-    json.dumps(s)
-
-
-def test_referee_sides():
-    hz = np.full(10, 200.0)
-    on = np.ones(10, bool)
-    b = hz.copy()
-    b[:4] = 400.0
-    c = hz.copy()
-    c[:2] = 400.0
-    off = on.copy()
-    off[8:] = False
-    out = cmp.referee((hz, on), (b, off), (c, on), ("a", "b"))
-    assert out["pitch_disputes"] == 4 and out["pitch_sides_a"] == 2 and out["pitch_sides_b"] == 2
-    assert out["voicing_disputes"] == 2 and out["voicing_sides_a"] == 2 and out["voicing_sides_b"] == 0

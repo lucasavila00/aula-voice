@@ -37,7 +37,8 @@ gpu = ["torch>=2.6,<3", "onnxruntime-gpu[cuda,cudnn]>=1.22"]
 gpu-cu12 = ["torch>=2.6,<3", "onnxruntime-gpu[cuda,cudnn]>=1.22,<1.24"]
 # The tools of single scripts (each script names its group in its usage line).
 pitch = ["torchcrepe>=0.0.23", "matplotlib>=3.9"]
-# tiny-voca and its front end dizione, at the commits of run 0 (the tiny-voca systems of aula_voice.evaluate).
+# tiny-voca and its front end dizione, at the commits of run 0. No code here uses it now; it stays because
+# a change of the groups changes the lock of the other groups (transformers, tokenizers).
 run0 = ["tiny-voca[own,prepare,annotate]", "dizione"]
 
 [tool.uv]
