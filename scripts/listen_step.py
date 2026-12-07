@@ -1,7 +1,7 @@
 """Add steps of a run to the listening page from local checkpoints, and measure the pitch stress test.
 
-The page (aula_voice.listen) gets its audio from listen/. `pull` speaks the milestones on Drive. This
-script speaks local checkpoints instead, and it also gives the pitch numbers of the stress test (probe
+The page (aula_voice.listen) gets its audio from listen/. This script speaks local checkpoints into it,
+and it also gives the pitch numbers of the stress test (probe
 p0, docs/model.md, "The pitch stress test").
 
 Run it with the code that can load the checkpoint: the checkout of the run's own branch. The script

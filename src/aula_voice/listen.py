@@ -8,7 +8,7 @@ waveform, pitch and level: the page gets an audio file only when you play it.
 Under the blocks, charts of the losses.
 
 The inputs of the page are in git, in `listen/` (an exception to the rule of no
-audio in git: the checkpoints on Drive will be deleted):
+audio in git: the checkpoints will be deleted):
     listen/probes.json                            the probe texts and why each one is there
     listen/probe-tokens.json                      the token ids of each probe, fixed (see below)
     listen/audio/<run>/step-XXXXXXXX/<probe>.flac  one folder for each run of RUNS
@@ -16,23 +16,13 @@ audio in git: the checkpoints on Drive will be deleted):
     listen/metrics/<run>.jsonl                    the training-log series only, in bins of 500 steps
     listen/shared/<run>.jsonl                     the validation numbers on one shared set (scripts/shared_eval.py)
 
-    uv run --frozen python -m aula_voice.listen pull --root /path/to/aula-voice   # needs Drive
     uv run --frozen python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
     python -m http.server --bind 127.0.0.1 --directory runs/listen/site 8765
 
-`pull` adds what is new, on the CPU, under `nice`. A file that is there is not made
-again (to change a probe text, delete the audio of that probe).
-1. Reads the token ids of each probe from listen/probe-tokens.json, and speaks
-   each probe with Kokoro bf_emma, as aula calls it.
-2. For each run 1, run 2 and run 3 milestone (every 10k steps) on Google Drive: downloads it,
-   speaks the probes from the same token ids (voice 0, speed 1), deletes it.
-3. For each run 0 checkpoint (every 10k steps) on Drive: the same, with
-   tiny-voca and its own front end (scripts/render_run0.py, tiny-voca's Python).
-4. Copies each run's metrics.jsonl from Drive and keeps the chart series.
-
 `site` writes index.html and manifest.json, and copies the audio, into the site
-folder. `build` is `pull` then `site`. To see new checkpoints, run `build` again
-and reload the page.
+folder. scripts/listen_step.py adds the audio of new steps to listen/ from local
+checkpoints. The runs of the page are finished: their audio and chart rows are
+in listen/.
 
 The token ids of the probes are fixed in listen/probe-tokens.json, so that each
 step gets the same input. A change of the aula pin does not change them. They
@@ -62,16 +52,14 @@ import math
 import os
 import re
 import shutil
-import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from aula_voice import panel
 
 # The rows of the page, in order: run -> label. To add a run, add one line here and put its audio in
 # listen/audio/<run>/step-XXXXXXXX/ and its chart rows in listen/metrics/<run>.jsonl. A run shows on the
-# page once it has audio. `pull` gets a run from Drive only when it is in STUDENT_RUNS (below).
+# page once it has audio.
 RUNS = {
     "run0": "run 0 (tiny-voca)",
     "run1": "run 1 (ours, run1-bf16)",
@@ -80,17 +68,8 @@ RUNS = {
     "run4": "run 4 (run 1's recipe, aula 0.1.1 tokens, Kokoro F0 pitch)",
     "run5": "run 5 (run 4's set, voicing from the phonemes)",
 }
-DRIVE_RUN0 = "aula-drive:aula-voice/runs/run0"
-DRIVE_RUN1 = "aula-drive:aula-voice/runs/run1-bf16"
-DRIVE_RUN2 = "aula-drive:aula-voice/runs/run2"
-DRIVE_RUN3 = "aula-drive:aula-voice/runs/run3"
-# The runs of our trainer (aula_voice.train): each milestone is spoken by aula_voice.model.Student, with the
-# head of its checkpoint's configuration. Run 4 is not here: it is not on Drive, and its checkpoints need the
-# code of its branch (Config.voiced_vowels, PR #68). Its audio is spoken from the local checkpoints with that code.
-STUDENT_RUNS = {"run1": DRIVE_RUN1, "run2": DRIVE_RUN2, "run3": DRIVE_RUN3}
 STEP = re.compile(r"^step-(\d{8})$")
 LISTEN = Path(__file__).resolve().parents[2] / "listen"
-BIN = 500  # the steps of one bin of a train series in listen/metrics
 
 
 def load_probes(listen=LISTEN):
@@ -699,22 +678,6 @@ jitter is a wobble; a smooth glide as high as the glide is a real rise or fall.<
 """
 
 
-def rclone(*args):
-    subprocess.run(["rclone", *args], check=True)
-
-
-def drive_steps(remote, pattern, prefix):
-    """{step: file name} of the checkpoints on Drive that match, every 10k steps only."""
-    names = subprocess.run(["rclone", "lsf", "--files-only", remote, "--include", pattern],
-                           check=True, capture_output=True, text=True).stdout.split()
-    steps = {int(name.removeprefix(prefix)[:8]): name for name in names}
-    return {step: name for step, name in sorted(steps.items()) if step % 10_000 == 0}
-
-
-def done(folder, probes):
-    return all((folder / f"{p['id']}.flac").is_file() for p in probes)
-
-
 def write_flac(path, audio, sample_rate):
     """16-bit FLAC. The same audio gives the same bytes, so a new pull does not change git."""
     import numpy as np
@@ -755,89 +718,6 @@ def student_from_checkpoint(state):
     return model.eval()
 
 
-def render_kokoro_and_run1(audio, cache, root, probes, tokens):
-    """Kokoro once for each probe; run 1, run 2 and run 3 for each milestone on Drive that has no audio.
-    All get the token ids of listen/probe-tokens.json (tokens: probe id -> batches)."""
-    import torch
-
-    from .config import Config
-
-    config = Config()
-    kokoro = None
-    for probe in probes:
-        target = audio / "kokoro" / f"{probe['id']}.flac"
-        if not target.is_file():
-            if kokoro is None:
-                from .data.kokoro import Kokoro
-
-                kokoro = Kokoro(root / "data/kokoro", "cpu")
-            write_flac(target, join_batches(tokens[probe["id"]], lambda ids: kokoro(ids, 1.0)[0]),
-                       config.sample_rate)
-            print(f"kokoro: {probe['id']}", file=sys.stderr)
-    milestones = []
-    for run, remote in STUDENT_RUNS.items():
-        try:
-            found = drive_steps(remote, "milestone-*.pt", "milestone-")
-        except subprocess.CalledProcessError:
-            print(f"{run}: no milestones on Drive ({remote})", file=sys.stderr)
-            continue
-        milestones += [(run, remote, step, name) for step, name in found.items()]
-    for run, remote, step, name in milestones:
-        out = audio / run / f"step-{step:08d}"
-        if done(out, probes):
-            continue
-        checkpoint = cache / run / name
-        rclone("copyto", f"{remote}/{name}", str(checkpoint))
-        model = student_from_checkpoint(torch.load(checkpoint, map_location="cpu", weights_only=True))
-
-        def speak(ids):
-            tokens = torch.tensor([[0, *ids, 0]])
-            wave, _, _ = model.synthesize(tokens, torch.tensor([tokens.shape[1]]), torch.tensor([0]), speed=1.0)
-            return wave[0].float().numpy()
-
-        for probe in probes:
-            write_flac(out / f"{probe['id']}.flac", join_batches(tokens[probe["id"]], speak), config.sample_rate)
-        print(f"{run} step {step}: {len(probes)} probes", file=sys.stderr)
-        checkpoint.unlink()
-
-
-def render_run0(audio, cache, root, probes):
-    """Speak the probes with each run 0 checkpoint on Drive that has no audio."""
-    python = root / "data/run0/venv/bin/python"
-    env = {**os.environ, "CUDA_VISIBLE_DEVICES": "", "TINY_VOCA_FRONTEND": "own",
-           "DIZIONE_DATA": str(root / "data/run0/tiny-voca-weights/phonemizer")}
-    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as handle:
-        json.dump({p["id"]: p["text"] for p in probes}, handle)
-    for step, name in drive_steps(DRIVE_RUN0, "step-*.pt", "step-").items():
-        out = audio / "run0" / f"step-{step:08d}"
-        if done(out, probes):
-            continue
-        checkpoint = cache / "run0" / name
-        rclone("copyto", f"{DRIVE_RUN0}/{name}", str(checkpoint))
-        subprocess.run(["nice", "-n", "19", str(python), str(Path(__file__).parents[2] / "scripts/render_run0.py"),
-                        str(checkpoint), str(out), handle.name], check=True, env=env)
-        checkpoint.unlink()
-    os.unlink(handle.name)
-
-
-def reduce_metrics(rows, bin_steps=BIN, keys=tuple(k for k, _, _ in SERIES)):
-    """The rows of listen/metrics: only the chart keys. A train series is averaged over
-    bins of `bin_steps` steps (the row has the last step of the bin); validation rows stay
-    as they are. One row for each step, in step order."""
-    train = {key for key, _, is_train in SERIES if is_train}
-    bins, out = {}, {}
-    for key, points in read_metrics_rows(rows, keys).items():
-        for step, value in points:
-            if key in train:
-                end = -(-step // bin_steps) * bin_steps
-                bins.setdefault((end, key), []).append(value)
-            else:
-                out.setdefault(step, {})[key] = value
-    for (end, key), values in bins.items():
-        out.setdefault(end, {})[key] = round(sum(values) / len(values), 6)
-    return [{"step": step, **dict(sorted(out[step].items()))} for step in sorted(out)]
-
-
 def read_metrics_rows(rows, keys):
     series = {key: {} for key in keys}
     for row in rows:
@@ -849,23 +729,6 @@ def read_metrics_rows(rows, keys):
             if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
                 series[key][step] = float(value)
     return {key: sorted(points.items()) for key, points in series.items() if points}
-
-
-def pull_metrics(metrics, cache):
-    """Copy each run's metrics.jsonl from Drive, and write its chart rows into
-    listen/metrics/<run>.jsonl. The steps that are only in the old file stay."""
-    for run, remote in (("run0", DRIVE_RUN0), *STUDENT_RUNS.items()):
-        source = cache / "metrics" / f"{run}.jsonl"
-        copied = subprocess.run(["rclone", "copyto", f"{remote}/metrics.jsonl", str(source)], capture_output=True)
-        if copied.returncode or not source.is_file():
-            print(f"Could not copy the metrics of {run} from Drive; listen/ keeps its rows", file=sys.stderr)
-            continue
-        target = metrics / f"{run}.jsonl"
-        old = {row["step"]: row for row in jsonl(target)} if target.is_file() else {}
-        new = {row["step"]: row for row in reduce_metrics(jsonl(source))}
-        merged = [{**old.get(step, {}), **new.get(step, {})} for step in sorted(old.keys() | new.keys())]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("".join(json.dumps(row, sort_keys=True) + "\n" for row in merged))
 
 
 def jsonl(path):
@@ -902,10 +765,10 @@ def write_site(site, listen=LISTEN):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["pull", "site", "build", "tokens", "pitch"])
+    parser.add_argument("command", choices=["site", "tokens", "pitch"])
     parser.add_argument("--all", action="store_true", help="tokens: new ids for all probes, not only the new ones")
     parser.add_argument("--root", type=Path, default=Path.cwd(),
-                        help="the aula-voice checkout with data/ (Kokoro, aula, tiny-voca) and runs/")
+                        help="the aula-voice checkout with runs/")
     parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
     parser.add_argument("--site", type=Path, help="default: ROOT/runs/listen/site")
     args = parser.parse_args(argv)
@@ -920,15 +783,7 @@ def main(argv=None):
         reference, rows = read_pitch(args.listen)
         print(pitch_table(reference, rows))
         return
-    if args.command in ("pull", "build"):
-        os.nice(19)
-        cache = root / "runs/listen/cache"
-        probes = load_probes(args.listen)
-        tokens = load_probe_tokens(args.listen, probes)
-        render_kokoro_and_run1(args.listen / "audio", cache, root, probes, tokens)
-        render_run0(args.listen / "audio", cache, root, probes)
-        pull_metrics(args.listen / "metrics", cache)
-    if args.command in ("site", "build"):
+    if args.command == "site":
         manifest = write_site(site, args.listen)
         for run in manifest["runs"]:
             print(f'{run["run"]}: steps {[s["step"] for s in run["steps"]]}', file=sys.stderr)
