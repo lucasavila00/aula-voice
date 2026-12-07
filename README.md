@@ -2,7 +2,7 @@
 
 aula-voice is the narrator of [aula](https://github.com/lucasavila00/aula). It is a small text-to-speech model that runs in a web browser. It speaks with one voice: Kokoro v1.0's `bf_emma` (British English).
 
-Kokoro (82M parameters) sounds good, but it is too large to download for each page. aula-voice learns from Kokoro's speech, and it has about 8.5M parameters.
+It has about 8.5M parameters. It learns from Kokoro's speech (Kokoro has 82M).
 
 ## The rules of the model
 
@@ -47,21 +47,6 @@ The head makes the spectrum of each frame. Then an inverse STFT makes the audio.
 ### Why a source
 
 A small head cannot learn the phase of each bin well. Without a source, the harmonics were not coherent, and the voice had a buzz or a twang. The source gives the right phase, and the head only changes it. The fixed phase tables keep the output the same on each run.
-
-## Training
-
-The model learns from Kokoro. Kokoro speaks a large set of texts. We keep its audio, its durations, its own pitch curve (from inside its graph), the voicing (from the phonemes) and the energy.
-
-- **The body** learns the durations, the pitch, the voicing and the energy from these labels.
-- **The head** learns to make Kokoro's audio. In training, it gets Kokoro's prosody. The losses compare the spectrum and the phase of the two audio signals at a number of sizes.
-- **Adversarial training** starts after the first steps. Critics (period and spectrogram networks) learn to tell Kokoro's audio from ours, and the model learns to make audio that the critics cannot tell apart.
-- **Fine-tunes.** A release often continues an earlier model with one change, for example a new head window.
-
-The runs use bf16 on a rented RTX 4090. Short tests use fp16 on an RTX 2070.
-
-## Releases
-
-A [GitHub release](https://github.com/lucasavila00/aula-voice/releases) holds the model: the weights, `config.json`, an ONNX reference graph and a model card. The model card gives the recipe, the data, the licenses, the checks and the SHA-256 of each file. aula pins one release by its URL and SHA-256 values.
 
 ## More
 
