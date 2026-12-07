@@ -15,6 +15,7 @@ made here: aula makes them from these files (aula#433). `aula_voice.f16` only ma
 
 import argparse
 import hashlib
+from dataclasses import asdict
 import json
 from pathlib import Path
 
@@ -48,7 +49,8 @@ def release_config(config, state, checkpoint_sha256, step=None):
         "format": FORMAT,
         "format_version": FORMAT_VERSION,
         "architecture": "aula_voice.model.Student",
-        "student_config": config.to_dict() | {"speakers": list(config.speakers)},
+        # Every setting, also at its default (issue #140): aula checks each one and refuses a missing key.
+        "student_config": asdict(config) | {"speakers": list(config.speakers)},
         "sample_rate": config.sample_rate,
         "hop": config.hop,
         "voices": list(config.speakers),
