@@ -309,3 +309,36 @@ def test_pitch_edge_frames_weigh_the_pitch_at_voicing_changes(data, tmp_path):
     voicing = collate([trainer.train_set[0], trainer.train_set[1]])["prosody"][..., 1]
     assert (voicing[:, 1:] != voicing[:, :-1]).any()   # the fake clips have voicing changes
     assert losses[3] != pytest.approx(losses[0])
+
+
+def test_stored_condition_goes_to_the_head(data, tmp_path):
+    """With --stored-condition, the head gets the set's condition.npy (issue #120), in every step."""
+    shard = data / "shards" / "00000"
+    frames = len(np.load(shard / "prosody.npy"))
+    stored = np.stack((np.full(frames, 0.25), np.ones(frames), np.full(frames, -0.5)), -1).astype(np.float32)
+    np.save(shard / "condition.npy", stored)
+    trainer = Trainer(arguments(data, tmp_path / "run", "--stored-condition"), log=lambda _: None)
+    batch = collate([trainer.train_set[0], trainer.train_set[1]])
+    system = trainer.system
+    system.eval()
+    seen = []
+    original = system.model.head.forward
+    system.model.head.forward = lambda hidden, condition, mask=None: (seen.append(condition), original(hidden, condition, mask))[1]
+    with torch.no_grad():
+        system.objective(batch, 1.0)   # also in a teacher-forced step
+    condition, lengths = seen[0].float(), batch["frame_lengths"]
+    for row, n in enumerate(lengths.tolist()):
+        assert torch.equal(condition[row, :n], torch.tensor(stored[0]).expand(n, 3))
+
+
+def test_freeze_predictors_trains_only_the_sound(data, tmp_path):
+    """With --freeze-predictors, a step changes the acoustic stack and the head, not the encoder or the predictors."""
+    trainer = Trainer(arguments(data, tmp_path / "run", "--freeze-predictors"), log=lambda _: None)
+    model = trainer.system.model
+    before = {n: p.detach().clone() for n, p in model.named_parameters()}
+    trainer.run()
+    changed = {n for n, p in model.named_parameters() if not torch.equal(p, before[n])}
+    frozen = ("tokens.", "voices.", "encoder.", "duration.", "frame_voices.", "frame_position.", "prosody_stack.",
+              "prosody_head.")
+    assert not {n for n in changed if n.startswith(frozen)}
+    assert any(n.startswith("acoustic_stack.") for n in changed) and any(n.startswith("head.") for n in changed)
