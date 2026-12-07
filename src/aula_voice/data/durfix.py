@@ -28,8 +28,8 @@ The rule, for the padded ids `[pad, t1, ..., tn, pad]` and Kokoro's durations `d
    that holds the pause after it.
 
 Every token keeps at least 1 frame. `FIRST` and `DECAY` come from the forced aligner (MMS_FA) and the
-sound edges on the 200 clips of issue #70 (`scripts/durfix_check.py labels --sweep`). The first word's
-start against the aligner (median / median abs): FIRST 3 gives +7 / 8 ms, FIRST 4 gives -6 / 6 ms. The
+sound edges on the 200 clips of issue #70 (`scripts/durfix_check.py labels --sweep`, a one-off check; it is in
+main `c3f3357`). The first word's start against the aligner (median / median abs): FIRST 3 gives +7 / 8 ms, FIRST 4 gives -6 / 6 ms. The
 end of the last real token against the end of the sound: DECAY 4 gives -8 / 15 ms (P90 abs 48 ms),
 DECAY 5 gives +5 / 20 ms. Both are even, as Kokoro's frames (2 student frames each).
 """

@@ -49,11 +49,11 @@ The body (the text encoder, the predictors and the two frame stacks) comes from 
 
 The head makes a spectrum for each frame: 301 frequency bins, for a window of 600 samples (25 ms) and a hop of 300.
 
-7. **The harmonic source.** A sum of cosines at F0 and at each multiple of F0, up to 5 kHz, at equal levels. Each harmonic starts at a fixed phase from a seeded hash table. The model takes the STFT of the source, with the same window and hop as the output.
+7. **The harmonic source.** A sum of cosines at F0 and at each multiple of F0, up to 2.5 kHz, at equal levels. Each harmonic starts at a fixed phase from a seeded hash table. The model takes the STFT of the source, with the same window and hop as the output.
 8. **The input.** A convolution (kernel 7) reads the acoustic stack and the three prosody values and gives 256 channels. A linear layer reads the source STFT (the log magnitude, and the cosine and sine of the phase, of each bin) and adds its output.
 9. **The trunk.** Eight ConvNeXt blocks (256 channels, 768 inside, kernel 7).
 10. **The output.** A linear layer gives three values for each bin:
-    - a log magnitude and a phase for the **voiced part**. The phase of the bin is the phase of the source plus this phase. So each harmonic follows the pitch from frame to frame, and the trunk adds only a small change. Above 5 kHz there is no source, and the trunk sets the phase.
+    - a log magnitude and a phase for the **voiced part**. The phase of the bin is the phase of the source plus this phase. So each harmonic follows the pitch from frame to frame, and the trunk adds only a small change. Above 2.5 kHz there is no source, and the trunk sets the phase.
     - a log magnitude for the **aperiodic part**: breath, /s/, /t/ and the noise between harmonics. Its phase comes from a fixed table that repeats every 256 frames.
 11. **Inverse STFT.** The sum of the two parts goes through an inverse FFT, a Hann window and overlap-add. The inverse STFT is part of the model, so the model gives audio, not a spectrogram.
 
@@ -71,6 +71,10 @@ The source and the inverse STFT run in float32 (the running phase of F0 in float
 | Acoustic stack | 1,985,984 |
 | Head | 3,990,663 |
 | **Total** | **8,520,587** |
+
+## Training
+
+Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints are on Cloudflare R2. A run resumes from its last checkpoint after a stop.
 
 ## More
 

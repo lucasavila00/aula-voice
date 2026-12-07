@@ -64,3 +64,43 @@ def test_config_json_has_every_setting():
         written = release_config(config, {}, "x")["student_config"]
         assert set(written) == {field.name for field in fields(Config)}
         assert Config.from_dict(written) == config
+
+
+# The student_config of the release v0.2.10 (exports/v0.2.10/config.json): every setting of its day, also the
+# settings of experiments that were removed later.
+V0_2_10 = {
+    "acoustic_layers": 5, "aperiodic_bias": -3.0, "aperiodic_cap": 0.0, "cep_anti": 16, "cep_causal": 80,
+    "channels": 192, "dropout": 0.1, "duration_labels": "own-sound", "encoder_layers": 4, "energy_mean": -4.0,
+    "energy_scale": 2.0, "f0_max": 600.0, "f0_min": 50.0, "feedforward": 640, "harmonic_gain_bias": -2.5,
+    "harmonic_limit": 0.1042, "head": "convnext-src", "head_blocks": 8, "head_channels": 256, "head_fft": 600,
+    "head_inner": 768, "head_kernel": 7, "heads": 4, "hop": 300, "kernel": 7, "max_frames": 6000,
+    "max_tokens": 512, "n_fft": 1200, "n_mels": 80, "noise_cep": 32, "noise_hop": 75, "pitch_reference_hz": 200.0,
+    "predictor_channels": 128, "prosody_layers": 2, "sample_rate": 24000, "source_aperiodic": True,
+    "source_phase": "seeded", "speakers": ["bf_emma"], "src_features": "phase", "synth_hop": 150,
+    "vocab_size": 178, "voiced_vowels": False,
+}
+
+
+def test_the_config_of_v0_2_10_loads(tmp_path):
+    """A release folder of v0.2.10 makes its Student: the settings of removed experiments, at their old values,
+    are dropped."""
+    config = Config.from_dict(V0_2_10)
+    assert (config.head, config.source_phase, config.source_aperiodic) == ("convnext-src", "seeded", True)
+    assert (config.harmonic_limit, config.head_fft, config.duration_labels) == (0.1042, 600, "own-sound")
+    model = Student(config).eval()
+    out = tmp_path / "v0.2.10"
+    out.mkdir()
+    from safetensors.torch import save_file
+
+    save_file({k: v.contiguous() for k, v in model.state_dict().items()}, str(out / WEIGHTS))
+    (out / CONFIG).write_text(json.dumps({"format": "aula-voice-raw", "format_version": 1, "student_config": V0_2_10}))
+    again = load(out)
+    assert torch.equal(synthesize(model)[0], synthesize(again)[0])
+
+
+def test_a_removed_experiment_does_not_load():
+    """A removed setting at another value is a model that this code cannot make."""
+    import pytest
+
+    with pytest.raises(ValueError, match="synth_hop"):
+        Config.from_dict({**V0_2_10, "synth_hop": 100})

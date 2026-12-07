@@ -29,11 +29,11 @@ def test_the_configuration():
     assert "source_fade" not in ARM35.to_dict()
     assert Config.from_dict(ARM35.to_dict()).source_fade == 0
     for wrong in (dict(source_fade=-1.0), dict(source_fade=1.0, harmonic_limit=0.47),
-                  dict(source_fade=1.0, source_phase="pulse"), dict(source_fade=3.0)):
+                  dict(source_fade=3.0)):
         with pytest.raises(ValueError, match="source_fade"):
             Config(**{**ARM35.__dict__, **wrong})
     with pytest.raises(ValueError, match="source_fade"):
-        Config(head="harmonic", harmonic_limit=LIMIT, source_phase="seeded", source_fade=1.0)
+        Config(harmonic_limit=LIMIT, source_fade=1.0)
 
 
 def old_harmonic_train(f0, sample_rate, hop, limit, phases):

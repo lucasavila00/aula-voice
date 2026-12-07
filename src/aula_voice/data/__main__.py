@@ -1,22 +1,18 @@
 """The data pipeline. See build.py.
 
-    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out /content/drive/MyDrive/set \\
-        --hours 25 --kokoro /content/kokoro
+    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out data/sets/full \\
+        --hours 25 --kokoro data/kokoro
     uv run --frozen python -m aula_voice.data verify --out <set> --count 50 --device cpu
     uv run --frozen python -m aula_voice.data pack --set data/full --out data/full.tar
-    uv run --frozen python -m aula_voice.data relabel --set data/full --out data/full-rmvpe --pitch-tracker rmvpe
 
 `build` calls `ensure`: it makes only the shards that are missing or incomplete. `verify` makes the
 first clips again and compares their hashes: the labels (token ids and durations) and the audio.
-`pack` writes one plain tar of a finished set and its SHA-256 (see pack.py). `relabel` copies a
-finished set with new pitch, voicing and energy labels from another pitch tracker (issue #33); the
-audio stays the same.
+`pack` writes one plain tar of a finished set and its SHA-256 (see pack.py).
 
     uv run --frozen python -m aula_voice.data build --texts data/texts/train.jsonl --aula <aula clone> \
         --out data/sets/full-kokoro-f0 --hours 25 --pitch-tracker kokoro
 
-makes the set with the pitch and voicing of Kokoro's own F0 curve (issue #63). It needs Kokoro, so it
-is a build, not a relabel.
+makes the set with the pitch and voicing of Kokoro's own F0 curve (issue #63).
 
     uv run --frozen python -m aula_voice.data phonevoice --set data/sets/full-011-kokoro-f0 \
         --out data/sets/full-011-kokoro-f0-phonevoice
@@ -81,7 +77,7 @@ def add_tracker(parser):
 
     parser.add_argument("--pitch-tracker", choices=TRACKERS, default="pyin",
                         help="pyin (CPU, the default), rmvpe (neural, on --device; issue #33), or kokoro "
-                        "(Kokoro's own F0 curve, from the same Kokoro run; build only; issue #63)")
+                        "(Kokoro's own F0 curve, from the same Kokoro run; issue #63)")
     parser.add_argument("--rmvpe", type=Path, default=Path("data/rmvpe"), help="the pinned RMVPE weights (downloaded)")
 
 
@@ -107,12 +103,6 @@ def main():
                        help="a text of this many words or fewer must match its transcript exactly (issue #111; "
                        "0: off, the word error rate rule only)")
     add_tracker(build)
-    again = commands.add_parser("relabel", help="copy a finished set with labels from another pitch tracker")
-    again.add_argument("--set", type=Path, required=True, help="the finished set (it must have manifest.json)")
-    again.add_argument("--out", type=Path, required=True)
-    again.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
-    again.add_argument("--workers", type=int, help="processes for pYIN (default: CPUs - 2)")
-    add_tracker(again)
     phones = commands.add_parser("phonevoice", help="copy a Kokoro-F0 set with the voicing from the phonemes (run 5)")
     phones.add_argument("--set", type=Path, required=True, help="a finished set made with --pitch-tracker kokoro")
     phones.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
@@ -132,12 +122,7 @@ def main():
     tar.add_argument("--set", type=Path, required=True, help="the set folder (it must have manifest.json)")
     tar.add_argument("--out", type=Path, required=True, help="the tar file; its SHA-256 goes to <out>.sha256")
     args = parser.parse_args()
-    if args.command == "relabel":
-        from .build import relabel
-
-        manifest = relabel(args.set, args.out, args.pitch_tracker, args.device, args.workers, args.rmvpe)
-        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
-    elif args.command == "phonevoice":
+    if args.command == "phonevoice":
         from .phonevoice import relabel as phone_relabel
 
         manifest = phone_relabel(args.set, args.out)

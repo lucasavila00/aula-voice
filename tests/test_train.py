@@ -117,17 +117,20 @@ def test_one_step(data, tmp_path):
     assert any(not torch.equal(a, b) for a, b in zip(before, trainer.system.parameters()))
 
 
-def test_head_only_mel(data, tmp_path):
-    trainer = Trainer(arguments(data, tmp_path / "run", "--head-only-mel"), log=lambda _: None)
-    body = trainer.system.model.encoder.blocks[0].expand.weight.detach().clone()
-    for _ in range(2):
-        assert np.isfinite(trainer.train_step()["loss"])
-    assert torch.equal(body, trainer.system.model.encoder.blocks[0].expand.weight)
-    # The full run starts from the head trained here.
-    trainer.save()
-    saved = sorted((tmp_path / "run").glob("checkpoint-*.pt"))[-1]
-    joint = Trainer(arguments(data, tmp_path / "joint", "--init-from", str(saved)), log=lambda _: None)
-    assert torch.equal(joint.system.model.head.out.weight, trainer.system.model.head.out.weight)
+def test_a_recipe_with_a_removed_option_resumes(data, tmp_path):
+    """The recipes of older checkpoints (arms 23 to 36) hold "head_only_mel": false. The option was removed;
+    such a checkpoint still resumes, and another value of it does not."""
+    out = tmp_path / "run"
+    trainer = Trainer(arguments(data, out), log=lambda _: None)
+    trainer.train_step()
+    state = trainer.state()
+    state["recipe"] = {**state["recipe"], "head_only_mel": False}
+    torch.save(state, out / "checkpoint-00000001.pt")
+    assert Trainer(arguments(data, out), log=lambda _: None).step == 1
+    state["recipe"]["head_only_mel"] = True
+    torch.save(state, out / "checkpoint-00000001.pt")
+    with pytest.raises(ValueError, match="head_only_mel"):
+        Trainer(arguments(data, out), log=lambda _: None)
 
 
 def test_resume_continues_exactly(data, tmp_path):
@@ -271,12 +274,10 @@ def test_latest_is_written_over_and_resumes_when_newest(data, tmp_path):
     assert Trainer(arguments(data, out, *plan), log=lambda _: None).resumed_from == "checkpoint-00000005.pt"
 
 
-@pytest.mark.parametrize("own", [False, True])
-def test_head_condition_follows_head_own_condition(data, tmp_path, own):
-    """With --head-own-condition and no teacher forcing, the head gets the model's own hard prosody, as at
-    inference (issue #117); without it, the head gets the labels."""
-    extra = ("--head-own-condition",) if own else ()
-    trainer = Trainer(arguments(data, tmp_path / "run", *extra), log=lambda _: None)
+def test_the_head_gets_the_labels(data, tmp_path):
+    """With no teacher forcing, the acoustic stack gets the model's own prosody, but the head still gets the
+    labels: the audio target follows them."""
+    trainer = Trainer(arguments(data, tmp_path / "run"), log=lambda _: None)
     batch = collate([trainer.train_set[0], trainer.train_set[1]])
     system = trainer.system
     system.eval()
@@ -288,11 +289,7 @@ def test_head_condition_follows_head_own_condition(data, tmp_path, own):
         system.objective(batch, 0.0)
     condition = seen[0].float()
     labels = batch["prosody"].float()[:, : condition.shape[1]]
-    if own:
-        assert set(condition[..., 1].unique().tolist()) <= {0.0, 1.0}   # hard voicing, as Student.decode gives
-        assert not torch.equal(condition, labels)
-    else:
-        assert torch.equal(condition, labels)
+    assert torch.equal(condition, labels)
 
 
 def test_pitch_edge_frames_weigh_the_pitch_at_voicing_changes(data, tmp_path):
