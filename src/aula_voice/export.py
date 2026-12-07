@@ -31,7 +31,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .model import NOISE_FRAMES, SEEDED_PHASES, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_FRAMES, SEEDED_PHASES, fade_level, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
 EXPORTABLE = ("convnext", "convnext-src")
@@ -100,7 +100,7 @@ class SourceGraph(nn.Module):
         self.config = c = config
         if c.source_phase != "seeded":
             raise ValueError("only the seeded source of the head convnext-src exports to ONNX")
-        self.top = math.ceil(c.harmonic_limit * c.sample_rate / c.f0_min)
+        self.top = math.ceil(c.harmonic_limit * 2.0 ** c.source_fade * c.sample_rate / c.f0_min)
         if self.top >= len(SEEDED_PHASES):
             raise ValueError("f0_min too low for the table of start phases")
 
@@ -113,10 +113,15 @@ class SourceGraph(nn.Module):
         frequency = torch.exp(knots[..., None] * (1 - weight) + following[..., None] * weight).reshape(1, -1)
         theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / c.sample_rate, dim=1), 2 * math.pi)
         harmonics = (c.harmonic_limit * c.sample_rate / frequency).clamp_min(1.0)
-        theta, harmonics = theta.float(), harmonics.float()
+        fade = c.source_fade   # the soft edge (issue #138): harmonics up to limit x 2^fade, at fade_level
+        present = (c.harmonic_limit * 2.0 ** fade * c.sample_rate / frequency).clamp_min(1.0) if fade else harmonics
+        theta, harmonics, present = theta.float(), harmonics.float(), present.float()
         wave = torch.zeros_like(theta)
         for k in range(1, self.top + 1):
-            wave = wave + (harmonics - (k - 1)).clamp(0.0, 1.0) * torch.cos(k * theta + SEEDED_PHASES[k])
+            level = (present - (k - 1)).clamp(0.0, 1.0)
+            if fade:
+                level = level * fade_level(k, harmonics, fade)
+            wave = wave + level * torch.cos(k * theta + SEEDED_PHASES[k])
         return wave * torch.sqrt(2.0 / harmonics)
 
     def forward(self, log_f0, zero):
@@ -136,8 +141,8 @@ class SourceGraph(nn.Module):
         spectrum = (segments * window).double() @ forward_dft_basis(size, zero).double()
         real, imaginary = spectrum.float().split(size // 2 + 1, dim=-1)
         magnitude = torch.sqrt(real.square() + imaginary.square())
-        band = source_band(c)
-        if band is not None:   # above a lowered band limit: no source (model.source_band)
+        band = source_band(c, c.source_fade)
+        if band is not None:   # above a lowered band limit and its soft edge: no source (model.source_band)
             magnitude = magnitude * (~band).to(torch.float32)
         some = magnitude > 1e-7
         norm = magnitude.clamp_min(1e-7)
@@ -151,6 +156,10 @@ class SourceGraph(nn.Module):
             angle_real = torch.cat((torch.ones_like(phasor_real[:, :1]), step_real), dim=1)
             angle_imaginary = torch.cat((torch.zeros_like(phasor_imaginary[:, :1]), step_imaginary), dim=1)
         features = torch.cat((log_magnitude, angle_real, angle_imaginary), dim=-1)
+        if c.source_fade:   # the output band: the source phase only up to the band limit (issue #138)
+            inside = (~source_band(c)).to(torch.float32)
+            phasor_real = phasor_real * inside + (1 - inside)
+            phasor_imaginary = phasor_imaginary * inside
         return features, phasor_real, phasor_imaginary
 
 
