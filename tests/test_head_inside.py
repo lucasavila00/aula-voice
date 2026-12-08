@@ -14,7 +14,7 @@ from aula_voice.head_inside import reach, trace
 from aula_voice.model import ConvNeXtSourceHead
 
 # The head of release v0.2.12, with random weights and a short max_frames.
-HEAD = Config(head="convnext-src", source_aperiodic=True, aperiodic_noise="time", harmonic_limit=0.1042,
+HEAD = Config(head="convnext-src", source_aperiodic=True, harmonic_limit=0.1042,
               source_fade=1.0, head_fft=600, max_frames=64)
 SAMPLES = Path(__file__).resolve().parents[1] / "video" / "05-inside-the-head" / "samples"
 MANIFEST = json.loads((SAMPLES / "manifest.json").read_text())
