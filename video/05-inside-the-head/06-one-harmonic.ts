@@ -43,9 +43,11 @@ export default defineChapter({
       tipAt(c, angle, (U + gap) / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))));
     /** The place of the label of a pink arc: outside the dial, on the middle of the arc. */
     const arcTag = (c: m.Point, start: number, angle: number): m.Point => outside(c, start + angle / 2, 0.5);
-    /** The place of the length label of an arrow: past its tip, or beside a tip inside the dial. */
+    /** The place of the label of a pink arc inside the dial, next to the middle of the arc. */
+    const arcTagIn = (c: m.Point, start: number, angle: number): m.Point => tipAt(c, start + angle / 2, 0.74);
+    /** The place of the length label of an arrow: past its tip, or just past a tip inside the dial. */
     const lengthTag = (c: m.Point, angle: number, length: number): m.Point =>
-      length * U > U + 0.1 ? tipAt(c, angle, length * U + 0.35) : tipAt(tipAt(c, angle, length * U), angle + Math.PI / 2, 0.32);
+      length * U > U + 0.1 ? tipAt(c, angle, length * U + 0.35) : tipAt(c, angle, length * U + 0.2);
     const num = (v: number): string => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(2);
     /** The white mark on bin `b`, with its label and the line that drops to the dial of frame 66. */
     const binMark = (b: number, text: string): m.Mobject => {
@@ -132,11 +134,11 @@ export default defineChapter({
       }),
       say`The trunk's angle moves by only a quarter of a radian.`,
       show`The pink arc of frame 67 (real, minus 1.84 radians) appears next to a faint copy of the arc of frame 66 (minus 1.58), and the blue arrow of frame 67 grows to its real length 2.42.``50%`((s) => {
-        ghost = pinkArc(c2, h67.source_angle, h66.trunk_angle, ARC_R - 0.14, 0.5);
+        ghost = pinkArc(c2, h67.source_angle, h66.trunk_angle, ARC_R + 0.11, 0.75);
         s.play(m.TransformFromCopy(arc66.submobjects[0]!, ghost));
         arc67 = m.VGroup(
           pinkArc(c2, h67.source_angle, h67.trunk_angle),
-          label(num(h67.trunk_angle), PHASE, 18).moveTo(arcTag(c2, h67.source_angle, h67.trunk_angle)),
+          label(num(h67.trunk_angle), PHASE, 16).moveTo(tipAt(c2, h67.source_angle + h67.trunk_angle / 2, U + 0.45)),
         );
         s.play(m.Create(arc67.submobjects[0]!), m.FadeIn(arc67.submobjects[1]!));
         blue67 = m.VGroup(
@@ -174,7 +176,7 @@ export default defineChapter({
         ] as const) {
           parts.push(
             pinkArc(c, h.source_angle, h.trunk_angle),
-            label(num(h.trunk_angle), PHASE, 18).moveTo(arcTag(c, h.source_angle, h.trunk_angle)),
+            label(num(h.trunk_angle), PHASE, 16).moveTo(arcTagIn(c, h.source_angle, h.trunk_angle)),
           );
         }
         s.play(...parts.map((p, i) => (i % 2 === 0 ? m.Create(p) : m.FadeIn(p))));
