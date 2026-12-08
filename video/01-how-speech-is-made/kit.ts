@@ -14,7 +14,6 @@ export const lexicon: Lexicon = {
   F0: { say: "F zero" },
   Fourier: { say: "foo ree ay" },
   fp32: { say: "F P thirty-two" },
-  fp16: { say: "F P sixteen" },
   G2P: { say: "G two P" },
   hard_prosody: { say: "hard prosody" },
   mel: { say: "mell" },

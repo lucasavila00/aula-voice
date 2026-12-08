@@ -53,16 +53,13 @@ From the CSV (arm 23 milestones):
 - **Expected quality** (`docs/model.md`): clearly better than tiny-voca; a bit below Kokoro (less consonant detail, flatter prosody in questions and long sentences). The largest risk is a **metallic** sound from adversarial training of a small head; the plan has a fallback. The video states the plan's target, not how a sample sounds.
 - **Pitch stress test** (`docs/model.md`): probe 0 measures pitch error and glide against Kokoro's F0 on fixed durations. It is a measure idea for this video, not a listening claim.
 
-## Weight files (arch "Weight files (v0.2.0)"; ADR §5 + Decision)
+## Weight files (release v0.2.11)
 
-| File | Bytes | Duration diffs (22 texts) | SNR median |
-| --- | ---: | ---: | ---: |
-| `model.safetensors` | 35,955,076 (all f32) | (reference) | – |
-| `model.f16.safetensors` | 17,990,326 (all f16) | **2 of 22** | **12.0 dB** |
-| `model.f16-text-fp32.safetensors` | **21,484,448** (~**21.2 MB**) — **aula uses this** | **0** | **9.3 dB** |
-| `model.f16-text-prosody-fp32.safetensors` | 23,076,822 | 0 | **66.2 dB** |
+| File | Bytes |
+| --- | ---: |
+| `model.safetensors` | **34,108,276** (~**34.1 MB**, all f32) — **aula uses this** |
 
-The owner picked **f16 text-side f32** because durations match f32 and the ear treated the quants as equal (ADR §5). Math is in f32 in every case.
+A release holds only the fp32 files (#149). aula loads `model.safetensors`, with every weight in full precision. The math is in f32.
 
 ## Size and shipping
 
