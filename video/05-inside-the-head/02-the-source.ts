@@ -47,12 +47,40 @@ export default defineChapter({
     // The columns: one scale for the source channels, the input layer and their sum; one after the layer norm.
     const colBottom = -3.3;
     const colTop = 2.4;
-    const amberX = 4.35;
-    const whiteX = 5.85;
+    const amberX = 4.35; // where the funnel pours the source channels
+    const midX = 0; // the sum, in the centre of the last paragraph
     const SCALE = 15;
     const NORM_SCALE = 1.5;
+    const HALF = 0.45; // the half width of a column (channelColumn's default)
     const sum = H.input.embedded.map((v, i) => v + H.input.source_in[i]!);
-    const scaleTag = (value: number): m.Mobject => label(`tick width ±${value}`, DIM, 18).moveTo([(amberX + whiteX) / 2, colBottom - 0.25]);
+    const scaleTag = (value: number, x: number): m.Mobject => label(`tick width ±${value}`, DIM, 18).moveTo([x, colBottom - 0.25]);
+    /** A channel column with a small arrowhead at the edge of each tick that the scale cuts. */
+    const column = (values: readonly number[], x: number, scale: number, color: m.Color): m.Mobject => {
+      const step = (colTop - colBottom) / values.length;
+      const marks: m.Mobject[] = [];
+      values.forEach((v, i) => {
+        if (Math.abs(v) <= scale) return;
+        const y = colTop - (i + 0.5) * step;
+        const sign = Math.sign(v);
+        const edge = x + sign * HALF;
+        marks.push(
+          m
+            .Polygon([edge, y + 0.07], [edge + sign * 0.12, y], [edge, y - 0.07])
+            .setStroke(color, { width: 0, opacity: 0 })
+            .setFill(color, { opacity: 1 }),
+        );
+      });
+      // A display floor of 0.005 units (under a pixel) keeps all 256 ticks, so that two columns morph tick by tick.
+      const floor = (0.005 * scale) / HALF;
+      const shown = values.map((v) => (Math.abs(v) < floor ? (v < 0 ? -floor : floor) : v));
+      return m.VGroup(channelColumn(shown, x, colBottom, colTop, scale, color, HALF), m.VGroup(...marks));
+    };
+    /** Morph column `a` into column `b`: the ticks transform, the cut marks fade out and in. */
+    const morph = (a: m.Mobject, b: m.Mobject): m.Animation[] => [
+      m.ReplacementTransform(a.submobjects[0]!, b.submobjects[0]!),
+      m.FadeOut(a.submobjects[1]!),
+      m.FadeIn(b.submobjects[1]!),
+    ];
 
     let small: m.Mobject;
     let f0Tag: m.Mobject;
@@ -187,15 +215,15 @@ export default defineChapter({
       }),
       say`A linear layer maps these nine hundred and three numbers to two hundred fifty-six channels.`,
       show`The three amber rows funnel to the right into an amber column of 256 ticks (the real output of the linear layer).``50%`((s) => {
-        amber = channelColumn(H.input.source_in, amberX, colBottom, colTop, SCALE, PITCH);
+        amber = column(H.input.source_in, amberX, SCALE, PITCH);
         amberTag = label(`source · ${H.input.source_in.length}`, PITCH, 16).moveTo([amberX, colTop + 0.25]);
         linear = label(`${3 * lm.length} → ${H.input.source_in.length}`, DIM, 16).moveTo([3.4, -2.9]);
-        scale = scaleTag(SCALE);
+        scale = scaleTag(SCALE, amberX);
         s.play(m.FadeIn(linear));
         s.play(
           m.FadeOut(m.VGroup(bars, dots, trig, curveTag), { targetPosition: [amberX, (colTop + colBottom) / 2], scale: 0.15 }),
           m.FadeIn(amber, { scale: 0.3 }),
-          m.FadeOut(axis, shade, binsTag),
+          m.FadeOut(axis, shade, binsTag, f0Tag),
           m.FadeIn(amberTag, scale),
           { runTime: 2 },
         );
@@ -205,20 +233,32 @@ export default defineChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`The head adds these channels to the output of the first layer.`,
-      show`A white column (the real output of the input layer) appears beside the amber one; the amber column slides onto it, and the two become one white column (the real sum).``60%`((s) => {
-        white = channelColumn(H.input.embedded, whiteX, colBottom, colTop, SCALE, INK);
-        whiteTag = label(`${H.input.embedded.length} channels`, INK, 16).moveTo([whiteX, colTop + 0.25]);
-        s.play(m.FadeOut(linear), m.FadeIn(white), m.FadeIn(whiteTag));
-        s.play(amber.animate.shift([whiteX - amberX, 0]), m.FadeOut(amberTag), { runTime: 1.5 });
-        const total = channelColumn(sum, whiteX, colBottom, colTop, SCALE, INK);
-        s.play(m.FadeOut(amber), m.ReplacementTransform(white, total));
+      show`The amber column moves to the middle, and a white column (the real output of the input layer) slides in from the left beside it; the amber column slides onto it, and the two become one white column (the real sum).``60%`((s) => {
+        const besideX = midX + 1.5;
+        white = column(H.input.embedded, midX, SCALE, INK);
+        whiteTag = label(`${H.input.embedded.length} channels`, INK, 16).moveTo([midX, colTop + 0.25]);
+        s.play(
+          m.FadeOut(linear),
+          amber.animate.shift([besideX - amberX, 0]),
+          m.FadeOut(amberTag),
+          scale.animate.moveTo([midX + 0.75, colBottom - 0.25]),
+          m.FadeIn(m.VGroup(white, whiteTag), { shift: [3.5, 0] }),
+          { runTime: 1.5 },
+        );
+        s.play(amber.animate.shift([midX - besideX, 0]), { runTime: 1.2 });
+        const total = column(sum, midX, SCALE, INK);
+        s.play(m.FadeOut(amber), ...morph(white, total), scale.animate.moveTo([midX, colBottom - 0.25]));
         white = total;
       }),
       say`A layer norm then puts the sum on one scale.`,
-      show`The white column rescales in place to the real values after the layer norm.``30%`((s) => {
-        const normed = channelColumn(H.input.block_input, whiteX, colBottom, colTop, NORM_SCALE, INK);
-        const newScale = scaleTag(NORM_SCALE);
-        s.play(m.ReplacementTransform(white, normed), m.ReplacementTransform(scale, newScale), { runTime: 1.5 });
+      show`The white column shrinks in place to the real values after the layer norm, at the same ±15 scale, almost to its axis; then it widens in a zoom while the scale tag changes to ±1.5.``100%`((s) => {
+        const small15 = column(H.input.block_input, midX, SCALE, INK);
+        s.play(...morph(white, small15), { runTime: 1.2 });
+        s.wait(0.3);
+        const normed = column(H.input.block_input, midX, NORM_SCALE, INK);
+        const newScale = scaleTag(NORM_SCALE, midX);
+        s.play(m.FadeOut(scale), { runTime: 0.3 });
+        s.play(...morph(small15, normed), m.FadeIn(newScale), { runTime: 1.2 });
         white = normed;
         scale = newScale;
       }),
