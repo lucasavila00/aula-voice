@@ -49,7 +49,7 @@ export default defineChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`Each bin gives three numbers: its log magnitude, and the cosine and the sine of its phase.`,
-      show`Two thin amber rows (the real cosine and sine of each bin) appear under the curve.``40%`,
+      show`Two thin amber rows (the real cosine and sine of each bin) appear under the bars.``40%`,
       say`A linear layer maps these nine hundred and three numbers to two hundred fifty-six channels.`,
       show`The three amber rows funnel to the right into an amber column of 256 ticks (the real output of the linear layer).``50%`,
 
