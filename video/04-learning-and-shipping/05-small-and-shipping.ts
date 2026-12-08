@@ -75,7 +75,7 @@ export default defineChapter({
     const out2 = arrow([-0.6, rowBottom], [0.5, rowBottom]);
 
     return [
-      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula loads a thirty-four point one megabyte file that keeps every weight in full precision, so word timing matches the trained model.`({
+      paragraph`The student is about nine million parameters against Kokoro's eighty-two million, and aula loads a thirty-four point one megabyte file that keeps every weight in full precision.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Kokoro has about eighty-two million parameters. This model is about nine million.`,
@@ -88,6 +88,10 @@ export default defineChapter({
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
+
+      paragraph`No weight is rounded, so word timing matches the trained model, and the model runs in a web browser as aula's narrator.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
+      }),
       say`No weight is rounded, so word timing matches the trained model.`,
       show`Under the file chip, a note: full precision · no weight rounded.``40%`((s) => {
         const tip = m.Text("full precision · no weight rounded", { fontSize: 20, color: "#808C98" }).moveTo([
@@ -97,7 +101,7 @@ export default defineChapter({
         fileTips = m.VGroup(tip);
         s.play(m.FadeIn(tip));
       }),
-      say`The model runs in a web browser. aula narrates with it.`,
+      say`The model runs in a web browser, and aula uses it as its narrator.`,
       show`A second note: browser · aula narrates with it.``30%`((s) => {
         const tip = m.Text("browser · aula narrates with it", { fontSize: 20, color: "#808C98" }).moveTo([0, fileY - 1.55]);
         fileTips = m.VGroup(fileTips, tip);
@@ -122,7 +126,7 @@ export default defineChapter({
         s.play(m.GrowArrow(in1));
         s.play(m.GrowArrow(out1), m.GrowFromEdge(wave1, m.LEFT));
       }),
-      say`The same tokens give the same wave — no sampling, no noise input.`,
+      say`The same tokens give the same wave, because there is no sampling and no noise input.`,
       show`A copy of the strip settles in a second row. A second wave grows out under the first, the same shape.``100%`((s) => {
         s.play(m.TransformFromCopy(strip1, strip2));
         s.play(m.GrowArrow(in2));

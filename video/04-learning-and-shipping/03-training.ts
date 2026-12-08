@@ -30,7 +30,7 @@ export default defineChapter({
       .moveTo([0, -2.35]);
 
     return [
-      paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech. Losses on the wave and on the labels pull the student toward the teacher. Later, a GAN — a second network that scores how real short crops of the wave look — starts and ramps up, so the student also learns to fool that judge.`({
+      paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`The student predicts durations, pitch, voicing, energy and the wave.`,
@@ -40,6 +40,10 @@ export default defineChapter({
       say`Training compares those predictions to Kokoro's audio and labels — about twenty-five hours of speech.`,
       show`A second row: compares to, then Kokoro audio and labels, about twenty-five hours.``40%`((s) => {
         s.play(m.FadeIn(rows[1]!.label, rows[1]!.value, rows[1]!.rule));
+      }),
+
+      paragraph`Losses on the wave and on the labels pull the student toward the teacher. Later, a GAN — a second network that scores how real short crops of the wave look — starts and ramps up, so the student also learns to fool that judge.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Losses on the wave and on the labels pull the student toward the teacher.`,
       show`A third row: losses, then wave and labels.``40%`((s) => {

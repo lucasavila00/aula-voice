@@ -141,7 +141,7 @@ export default defineChapter({
     );
 
     return [
-      paragraph`The duration predictor gives each token a length in frames. Expand builds a frame timeline from those lengths; from that timeline the model predicts pitch, voicing and energy.`({
+      paragraph`The duration predictor gives each token a length, and a blank pad token marks each end of the strip.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
@@ -158,6 +158,14 @@ export default defineChapter({
           m.FadeIn(strip1, { lagRatio: 0.04, runTime: 2 }),
         );
       }),
+
+      paragraph`A length is a whole number of frames. Expand builds a frame timeline from those lengths; from that timeline the model predicts pitch, voicing and energy.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/model.py",
+          "../docs/model.md",
+        ],
+      }),
       say`Here is the plain sample.`,
       embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`("samples/main-plain.wav"),
       say`A length is a whole number of frames.`,
@@ -172,7 +180,7 @@ export default defineChapter({
           m.FadeIn(...lifted.map((item) => item.symbol)),
         );
       }),
-      say`That timeline is what the model reads next to predict pitch, voicing and energy.`,
+      say`The model reads that timeline to predict pitch, voicing and energy.`,
 
       paragraph`Change only the lengths: every token between the pads gets the same length. Expand rebuilds the timeline, so the three curves are predicted again.`({
         sources: [
@@ -200,7 +208,7 @@ export default defineChapter({
       say`Here is the sample with equal lengths.`,
       embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`("samples/main-durations-equal.wav"),
 
-      paragraph`Equal lengths rebuild the timeline, so pitch, voicing and energy are predicted again. The head then remakes the wave from those curves.`({
+      paragraph`Equal lengths rebuild the timeline, so pitch, voicing and energy are predicted again.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "01-how-speech-is-made/curves.json",
@@ -208,7 +216,7 @@ export default defineChapter({
           "../src/aula_voice/samples.py",
         ],
       }),
-      say`Equal lengths rebuild the timeline. The curves are predicted again on that new timeline.`,
+      say`Equal lengths rebuild the timeline, and the model then predicts all three curves again.`,
       show`the ruler and the two rows move up, and three empty plots appear below them on the same ruler, one for pitch, one for voicing and one for energy``40%`((s) => {
         const up: m.Point = [0, -EARLY];
         s.play(
@@ -222,6 +230,15 @@ export default defineChapter({
         s.play(m.FadeIn(plainCurves.submobjects[1]!, { lagRatio: 0.15 }));
         s.play(m.Create(plainCurves.submobjects[2]!));
         s.play(m.Create(equalPitch), m.FadeIn(equalVoicing, { lagRatio: 0.15 }), m.Create(equalEnergy));
+      }),
+
+      paragraph`The head then remakes the wave from those curves: in the plain sample it goes flat inside the last two long tokens, and with equal lengths it runs almost to the end.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "01-how-speech-is-made/curves.json",
+          "../src/aula_voice/model.py",
+          "../src/aula_voice/samples.py",
+        ],
       }),
       say`From the frame timeline and those curves, the head writes the wave.`,
       show`the plots and the curves fade out, the second row moves down, and under each row the green wave of its sample grows from left to right on the same ruler``50%`((s) => {

@@ -81,8 +81,7 @@ export default defineChapter({
         s.play(m.Transform(before, after));
         frames = m.VGroup(before, name);
       }),
-      say`For each token it copies that token's encoder state into as many frames as the length.`,
-      say`So each frame carries the sound it belongs to.`,
+      say`For each token, it copies the encoder state into as many frames as the length, so each frame carries the sound of its token.`,
     ];
   },
 });

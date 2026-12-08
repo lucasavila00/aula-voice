@@ -139,7 +139,7 @@ export default defineChapter({
     // The end: the box shrinks around the row.
     const shortBox = greyBox(MODEL.x, Y0, MODEL.width, 1.6, 0.15);
     return [
-      paragraph`The text becomes tokens. The model embeds the tokens with a voice, then predicts how long each token lasts, in frames.`({
+      paragraph`The text becomes tokens, with a blank pad token at each end.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/text.py",
@@ -147,7 +147,7 @@ export default defineChapter({
           "../src/aula_voice/config.py",
         ],
       }),
-      say`First, the text.`,
+      say`The chain starts with the text.`,
       show`Layout of the chapter. The metaphor is a row of the objects, in the order that the video made them, each one drawn as in its own chapter: token strip, three curves, head, wave. The chain is one row, from left to right: token strip, three curves, head, wave. The strip, the curve column and the wave are each 3.2 units wide, with 218 frames across that width, so a frame has the same width in each (about 190 px at 480p for each object, against the 2.2 units of chapter 8, which already reads); the head box is 1 unit wide and 3.45 tall, tall enough to span the three curve rows and their baselines; the gaps are 0.55. The row is centred under the heading. First move: in the left column, the sentence of main-plain fades in, one line after another (not written on), as three stacked lines in font size 30, "She keeps the", "fresh bread on" and "the top shelf.". Nothing else is on screen. Texts on screen: 3.``25%`((s) => {
         s.play(m.LaggedStart(...lines.map((line) => m.FadeIn(line)), { lagRatio: 0.5, runTime: 2 }));
       }),
@@ -156,13 +156,22 @@ export default defineChapter({
         s.play(m.FadeOut(...lines), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
         s.play(m.FadeIn(tokensName));
       }),
+
+      paragraph`The model embeds the tokens with a voice, then predicts how long each token lasts, in frames.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/text.py",
+          "../src/aula_voice/model.py",
+          "../src/aula_voice/config.py",
+        ],
+      }),
       say`The model embeds the tokens with a voice, then predicts how long each token lasts.`,
       show`The boxes stretch and shrink from equal width to their real lengths in main-plain, as the kit draws them from curves.json. The pad boxes stay at the ends. Texts on screen: 1.``100%`((s) => {
         s.play(m.Transform(stripEqual, stripReal, { runTime: 3 }));
       }),
       say`A frame is twelve and a half milliseconds.`,
 
-      paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave.`({
+      paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
@@ -175,24 +184,33 @@ export default defineChapter({
       show`A grey arrow grows from the right end of the token strip, to the right, into the middle column. At its end, three thin baselines appear, stacked: the places of the three curves, at the same scale as the strip (the same width for 218 frames). No name yet. Texts on screen: 1.``25%`((s) => {
         s.play(m.GrowArrow(arrowIn), m.Create(bases));
       }),
-      say`Pitch: how high the voice is.`,
+      say`The pitch curve shows how high the voice is.`,
       show`The amber pitch curve of main-plain draws in, left to right, on the top baseline, on the octave axis, with its gaps. The name pitch appears over its left end. Texts on screen: 2.``50%`((s) => {
         s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchName));
       }),
-      say`Voicing: which frames are voiced.`,
+      say`The voicing bar marks the voiced frames.`,
       show`The teal voicing bar of main-plain grows on the middle baseline, in the same frames as the pitch curve. The name voicing appears over its left end. Texts on screen: 3.``50%`((s) => {
         s.play(m.Create(voicing, { runTime: 2 }), m.FadeIn(voicingName));
       }),
-      say`Energy: how loud each frame is.`,
+      say`Energy is how loud each frame is.`,
       show`The blue energy curve of main-plain draws in, left to right, on the bottom baseline. The name energy appears over its left end. Texts on screen: 4.``50%`((s) => {
         s.play(m.Create(energy, { runTime: 2 }), m.FadeIn(energyName));
+      }),
+
+      paragraph`A head uses the frame timeline and those three curves to write the wave.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/model.py",
+          "../src/aula_voice/config.py",
+          "../src/aula_voice/samples.py",
+        ],
       }),
       say`A head uses the frame timeline and those three curves to write the wave.`,
       show`A grey box grows from the right edge of the curve column, to the right of the curves, with the name head in it. From the right end of each curve a thin line of its own colour (amber, teal, blue) runs to the left side of the box and ends in an arrowhead. A thin dashed grey line leaves the bottom of the token strip, goes down below the lowest baseline, runs right under the curve column, then goes up into the bottom of the head box and ends in an arrowhead, as chapter 1 feeds the tokens to the head (the sounds of each frame). It is schematic, as in chapter 1. The three coloured lines end on the left side of the box, one at the height of each curve. The grey arrow and the baselines stay. Texts on screen: 5.``100%`((s) => {
         s.play(m.GrowFromEdge(headBox, m.LEFT), m.FadeIn(headLabel));
         s.play(m.Create(feeds), m.Create(dashed), { runTime: 1.5 });
       }),
-      say`The wave comes out.`,
+      say`Here is the wave.`,
       show`A short grey arrow grows from the right side of the head box to the left end of the wave (the gap is 0.55). The green wave of main-plain grows from the tip of the arrow, left to right, as a mirrored outline, at the same width as the token strip. The name wave appears above it. Texts on screen: 6.``100%`((s) => {
         s.play(m.GrowArrow(arrowOut));
         s.play(m.GrowFromEdge(wave, m.LEFT), m.FadeIn(waveName), { runTime: 1.5 });
@@ -239,7 +257,6 @@ export default defineChapter({
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
       say`Tokens go into the model, and the model writes the wave.`,
-      say`Same tokens give the same wave.`,
     ];
   },
 });

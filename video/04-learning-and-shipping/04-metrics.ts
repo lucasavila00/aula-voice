@@ -30,15 +30,19 @@ export default defineChapter({
     const quality2 = m.Text("a bit below Kokoro", { fontSize: 26, color: DIM }).moveTo([0, -1.5]);
 
     return [
-      paragraph`Twang is a metallic or nasal ring in the voice. Cepstral peak prominence — CPP — rises with that ring. Kokoro sits at one point zero four nine; the student sits at one point zero eight nine — a small gap that means a slightly stronger metallic ring than the teacher.`({
+      paragraph`Twang is a metallic or nasal ring in the voice.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
       }),
       say`Twang is a metallic or nasal ring in the voice.`,
       show`A red-framed box fades in: CPP, cepstral peak prominence, with a line that higher means more twang.``50%`((s) => {
         s.play(m.FadeIn(cppBox, cppTitle, cppBody));
       }),
-      say`Cepstral peak prominence, or CPP, rises with that ring. Kokoro sits at one point zero four nine. The student sits at one point zero eight nine — a small gap that means a slightly stronger metallic ring than the teacher.`,
-      show`Under the line, the two numbers: Kokoro one point zero four nine, student one point zero eight nine.``40%`((s) => {
+
+      paragraph`Cepstral peak prominence — CPP — rises with that ring. Kokoro sits at one point zero four nine; the student sits at one point zero eight nine — a small gap that means a slightly stronger metallic ring than the teacher.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md"],
+      }),
+      say`Cepstral peak prominence, or CPP, rises with that ring. Kokoro sits at one point zero four nine, and the student at one point zero eight nine. That small gap means a slightly stronger metallic ring than the teacher's.`,
+      show`Under the line, the two numbers: Kokoro one point zero four nine, student one point zero eight nine.``15%`((s) => {
         s.play(m.FadeIn(cppNums));
       }),
 

@@ -81,17 +81,25 @@ export default defineChapter({
     const studentName = name("student", -0.2, INK);
 
     return [
-      paragraph`The student — the model aula uses — learns from a teacher model, Kokoro: from its audio, a duration for each token (one sound, mark or space of the text), and the pitch, voicing and energy of that audio.`({
+      paragraph`The student — the model aula uses — learns from a teacher model, Kokoro.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../README.md"],
       }),
-      say`The student — the model aula uses — learns from a teacher, not from people: a model called Kokoro.`,
+      say`The student is the model that aula uses. It does not learn from people, and its teacher is a model called Kokoro.`,
       show`Below the heading, at the top, two boxes appear with a wide gap between them: Kokoro on the left, student on the right. Texts on screen: 2.``25%`((s) => {
         s.play(m.FadeIn(kokoroBox, kokoroTitle, studentBox, studentTitle));
       }),
-      say`Kokoro gives it audio, and a duration for each token — each sound, mark or space. For one sentence: We walked along the river until it got dark.`,
+
+      paragraph`Kokoro gives the student audio and a duration for each token (one sound, mark or space of the text), for one sentence.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../README.md"],
+      }),
+      say`Kokoro gives the student audio and a duration for each token, each sound, mark or space. Here is one sentence: We walked along the river until it got dark.`,
       show`Two rows come out of the Kokoro box: Kokoro's wave as a green outline, named audio, and Kokoro's token strip as violet boxes with no symbols, named durations. Texts on screen: 6.``75%`((s) => {
         s.play(m.GrowFromPoint(wave1, kokoroOut), m.FadeIn(audioName1), { runTime: 2 });
         s.play(m.GrowFromPoint(strip, kokoroOut), m.FadeIn(durationsName), { runTime: 2 });
+      }),
+
+      paragraph`The student learns to match Kokoro's audio, its durations, and the pitch, voicing and energy of that audio.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../README.md"],
       }),
       say`This is Kokoro's reading of that sentence — the wave the student will try to match.`,
       embed`the file teacher-kokoro.wav plays, 2.8 seconds: the sample of Kokoro for the sentence. The picture holds, with Kokoro's wave at the top, named audio, and Kokoro's token strip under it`("samples/teacher-kokoro.wav"),
@@ -131,12 +139,12 @@ export default defineChapter({
           kokoroName.animate.moveTo([NAME_X, 1.9], { alignedEdge: m.LEFT }),
         );
       }),
-      say`The student on the same words draws underneath.`,
+      say`The student's pitch for the same words draws underneath.`,
       show`The second row grows with the name student, and its pitch curve draws in amber. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeIn(baseRow2, studentName));
         s.play(m.Create(studentCurve));
       }),
-      say`Compare the student on the same words — its pitch is the lower amber curve — to Kokoro's rises and falls above.`,
+      say`Compare the student's lower amber curve with Kokoro's rises and falls above it.`,
       embed`the file teacher-run1.wav plays, 2.9 seconds: the current student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`("samples/teacher-run1.wav"),
     ];
   },
