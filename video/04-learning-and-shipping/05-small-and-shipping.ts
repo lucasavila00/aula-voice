@@ -48,7 +48,7 @@ export default defineChapter({
       .setStroke(PITCH, { width: 3, opacity: 1 })
       .setFill(PITCH, { opacity: 0.2 })
       .moveTo([0, fileY]);
-    const fileLabel = m.Text("21.2 MB · aula uses this file", { fontSize: 24, color: INK }).moveTo([0, fileY]);
+    const fileLabel = m.Text("34.1 MB · aula uses this file", { fontSize: 24, color: INK }).moveTo([0, fileY]);
     let fileTips: m.Mobject = m.VGroup();
 
     const plain = sample("main-plain");
@@ -75,7 +75,7 @@ export default defineChapter({
     const out2 = arrow([-0.6, rowBottom], [0.5, rowBottom]);
 
     return [
-      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula ships a twenty-one point two megabyte file that stores most weights in half precision but keeps the text and duration side in full precision: on twenty-two check sentences, a file with every weight in half precision changed a token length on two sentences, and this mix changed none — so word timing stays exact.`({
+      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula loads a thirty-four point one megabyte file that keeps every weight in full precision, so word timing matches the trained model.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Kokoro has about eighty-two million parameters. This model is about nine million.`,
@@ -83,14 +83,14 @@ export default defineChapter({
         s.play(m.GrowFromEdge(kokoroBar, m.LEFT), m.FadeIn(kokoroName), { runTime: 2.5 });
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.5 });
       }),
-      say`aula ships a twenty-one point two megabyte file: most weights in half precision, the text and duration side in full precision.`,
-      show`The size bars leave. A single amber file chip fades in: 21.2 MB, aula uses this file.``50%`((s) => {
+      say`aula loads a thirty-four point one megabyte file with every weight in full precision.`,
+      show`The size bars leave. A single amber file chip fades in: 34.1 MB, aula uses this file.``50%`((s) => {
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
-      say`On twenty-two check sentences, a file with every weight in half precision changed a token length on two sentences. This mix changed none — so word timing stays exact.`,
-      show`Under the file chip, a note: 0 of 22 duration diffs · text side full precision.``40%`((s) => {
-        const tip = m.Text("0 of 22 duration diffs · text side full precision", { fontSize: 20, color: "#808C98" }).moveTo([
+      say`No weight is rounded, so word timing matches the trained model.`,
+      show`Under the file chip, a note: full precision · no weight rounded.``40%`((s) => {
+        const tip = m.Text("full precision · no weight rounded", { fontSize: 20, color: "#808C98" }).moveTo([
           0,
           fileY - 1.0,
         ]);

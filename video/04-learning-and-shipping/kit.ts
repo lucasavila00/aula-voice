@@ -16,7 +16,6 @@ export const lexicon: Lexicon = {
   Fourier: { say: "foo ree ay" },
   F0: { say: "F zero" },
   fp32: { say: "F P thirty-two" },
-  fp16: { say: "F P sixteen" },
   GAN: { say: "gan" },
   mel: { say: "mell" },
   optimizer: { phonemes: "ˈɒptɪmaɪzə" },

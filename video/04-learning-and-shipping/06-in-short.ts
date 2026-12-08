@@ -43,7 +43,7 @@ export default defineChapter({
     const studentTitle = name("student ~9M", 0.2, 1.6);
     const teachArrow = arrow([-3.5, 1.6], [-1.1, 1.6]);
     const fileChip = greyBox(4.6, 1.6, 2.8, 1.0, 0.25);
-    const fileLabel = m.Text("21.2 MB", { fontSize: 26, color: PITCH }).moveTo([4.6, 1.6]);
+    const fileLabel = m.Text("34.1 MB", { fontSize: 26, color: PITCH }).moveTo([4.6, 1.6]);
     const shipArrow = arrow([1.5, 1.6], [3.1, 1.6]);
 
     const strip = tokenStrip(plain.tokens, { left: -5.5, right: -1.5, bottom: -1.0, top: -0.4 }, total, {
@@ -55,7 +55,7 @@ export default defineChapter({
     const twangNote = m.Text("CPP 1.089 · small twang remains", { fontSize: 22, color: LABEL }).moveTo([0, -3.0]);
 
     return [
-      paragraph`The student is a small model distilled from Kokoro: it learns from the teacher's audio and labels, trains against that teacher, and ships as a twenty-one point two megabyte file that always gives the same wave for the same tokens. A small twang remains on CPP.`({
+      paragraph`The student is a small model distilled from Kokoro: it learns from the teacher's audio and labels, trains against that teacher, and ships as a thirty-four point one megabyte file that always gives the same wave for the same tokens. A small twang remains on CPP.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "recap"],
       }),
       say`The student is a small model distilled from Kokoro.`,
@@ -63,8 +63,8 @@ export default defineChapter({
         s.play(m.FadeIn(kokoro, kokoroTitle, student, studentTitle));
         s.play(m.GrowArrow(teachArrow));
       }),
-      say`It ships as a twenty-one point two megabyte file that aula runs in the browser.`,
-      show`An arrow grows into a chip named twenty-one point two megabytes. Texts on screen: 4.``40%`((s) => {
+      say`It ships as a thirty-four point one megabyte file that aula runs in the browser.`,
+      show`An arrow grows into a chip named thirty-four point one megabytes. Texts on screen: 4.``40%`((s) => {
         s.play(m.GrowArrow(shipArrow), m.FadeIn(fileChip, fileLabel));
       }),
       say`The same tokens always give the same wave — and a small twang remains: CPP at one point zero eight nine.`,
