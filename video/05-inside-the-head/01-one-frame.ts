@@ -25,6 +25,7 @@ export default defineChapter({
       say`This video follows one frame in the vowel of "eight."`,
       show`A white outline marks frame 66 on the strip, in the vowel of "eight".``25%`,
       say`The frame is twelve and a half milliseconds long, and it ends as three hundred samples of sound.`,
+      show`A thin green bracket under the marked frame spans its 300 samples of the wave.``30%`,
 
       paragraph`Each frame enters the head as one hundred ninety-five numbers: one hundred ninety-two from the body and the three curves of pitch, voicing and energy.`({
         sources: [NOTES, DATA, MODEL],

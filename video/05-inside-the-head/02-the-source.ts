@@ -29,11 +29,17 @@ export default defineChapter({
       say`Above that edge they fade over one octave, and at five thousand hertz they stop.`,
       show`The faint amber line at 5 kHz appears, and the band between the two lines fills with a faint amber shade that fades to the right.``40%`,
 
-      paragraph`An STFT of a six-hundred-sample window turns the source into three hundred and one bins, and the harmonics light every fifth bin.`({
+      paragraph`An STFT splits a window of six hundred source samples into frequencies.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`An STFT, a short-time Fourier transform, splits six hundred source samples around the frame into three hundred and one frequency bins, forty hertz apart.`,
-      show`The amber source line fades, and the amber curve of the source's log magnitude (real, 301 bins) draws over the bin axis from left to right.``100%`,
+      say`An STFT, a short-time Fourier transform, splits six hundred source samples around the frame into frequencies.`,
+      show`A grey bracket spans the whole amber source line: the 600 samples of the window of frame 66.``30%`,
+
+      paragraph`The STFT gives three hundred and one bins, forty hertz apart, and the harmonics light every fifth bin.`({
+        sources: [NOTES, DATA, MODEL],
+      }),
+      say`It gives three hundred and one bins, forty hertz apart.`,
+      show`The grey bracket leaves, the amber source line fades, and the amber curve of the source's log magnitude (real, 301 bins) draws over the bin axis from left to right.``100%`,
       say`The harmonics light every fifth bin, and the source is empty above five thousand one hundred hertz.`,
       show`Small amber dots mark the peaks of the curve, one every fifth bin up to the 5 kHz line; right of it the curve lies flat on its floor.``40%`,
 

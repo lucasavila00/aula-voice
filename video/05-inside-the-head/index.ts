@@ -24,7 +24,7 @@ Recurring objects (the kit draws each one):
 - The phasor dial (\`phasorDial\`, \`phasorArrow\`): a faint circle; angle 0 to the right, counter-clockwise. Amber arrow: the source phasor (length 1). Pink arc and arrow: the trunk's angle. Blue arrow: the output bin (its angle is the sum, its length the magnitude).
 - Samples and the window (\`sampleTrace\`, \`hannHump\`): a line of samples left to right, and the Hann window as a grey hump.
 
-Colours: amber = pitch, F0 and the harmonic source; teal = voicing; blue = level (energy, magnitude); pink = the trunk's phase; coral = the aperiodic part (noise); green = the wave (samples of sound); violet = tokens and the body input; white = the channels of the trunk and the followed frame; grey = structure.
+Colours: amber = pitch, F0 and the harmonic source; teal = voicing; blue = level (energy, magnitude); pink = the trunk's phase; coral = the aperiodic part (noise); green = the wave (samples of sound); violet = tokens and the body input; white = the channels and the weights of the trunk, and the followed frame; grey = structure.
 
 Sizes: the curves, the columns, the arrow angles and lengths and the waves are real values from head.json. The boxes of the stages and the arrows between them are schematic.`,
   music: false,
