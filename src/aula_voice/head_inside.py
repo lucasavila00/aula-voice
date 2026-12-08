@@ -90,11 +90,12 @@ def trace(head, hidden, condition):
         for index, block in enumerate(head.blocks):
             depthwise = block.depthwise(x.transpose(1, 2)).transpose(1, 2)
             normed = block.norm(depthwise)
-            expanded = F.gelu(block.expand(normed))
+            inner = block.expand(normed)
+            expanded = F.gelu(inner)
             projected = block.project(expanded)
             change = block.gamma * projected
             if index == 0:
-                out.update(depthwise=depthwise[0], normed=normed[0], expanded=expanded[0], projected=projected[0],
+                out.update(depthwise=depthwise[0], normed=normed[0], inner=inner[0], expanded=expanded[0], projected=projected[0],
                            change=change[0])
             x = x + change
             blocks.append(x[0])
@@ -316,7 +317,8 @@ def collect(model, p, frame_of):
             "depthwise_weight": rounded(head.blocks[0].depthwise.weight[:, 0], 4),
             "depthwise": rounded(steps["depthwise"][t], 3),
             "normed": rounded(steps["normed"][t], 3),
-            "expanded": rounded(steps["expanded"][t], 3),
+            "inner": rounded(steps["inner"][t], 3),   # the 768 values before the GELU
+            "expanded": rounded(steps["expanded"][t], 3),   # and after it
             "projected": rounded(steps["projected"][t], 3),
             "gamma": rounded(head.blocks[0].gamma, 4),
             "change": rounded(steps["change"][t], 4),

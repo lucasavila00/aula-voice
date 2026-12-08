@@ -24,7 +24,7 @@ export default defineChapter({
       }),
       say`The first number is the log magnitude of the bin, the level of its harmonic part.`,
       show`The blue log-magnitude curve of frame 66 (real) draws on the top axis from left to right.``100%`,
-      say`Its peaks sit on the harmonics of F0, over the comb of the source.`,
+      say`Its peaks sit on the harmonics of F0, over the peaks of the source.`,
       show`The amber curve of the source appears faint under the blue curve on the same axis.``30%`,
 
       paragraph`The second number is a phase, an angle that the head adds to the source phase.`({
@@ -33,13 +33,13 @@ export default defineChapter({
       say`The second number is a phase, an angle in radians that the head adds to the phase of the source.`,
       show`The pink phase curve of frame 66 (real) draws on the middle axis.``100%`,
 
-      paragraph`The third number is the log magnitude of the aperiodic part; in this frame it lies far below the first at every bin.`({
+      paragraph`The third number is the log magnitude of the aperiodic part; in this frame it is far smaller than the harmonic part.`({
         sources: [NOTES, DATA, MODEL],
       }),
       say`The third number is the log magnitude of the aperiodic part, the part made from noise.`,
       show`The coral aperiodic curve of frame 66 (real) draws on the bottom axis, on the same scale as the top axis.``100%`,
-      say`In this frame it lies far below the first curve, at every bin.`,
-      show`A faint copy of the blue curve drops onto the bottom axis, above the coral curve.``30%`,
+      say`In this frame its bins average about six thousandths, against about nine tenths for the harmonic part.`,
+      show`A faint copy of the blue curve drops onto the bottom axis; the coral curve lies below it at almost every bin.``30%`,
     ];
   },
 });

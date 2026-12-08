@@ -149,6 +149,9 @@ export interface HeadData {
     depthwise_weight: number[][];
     depthwise: number[];
     normed: number[];
+    /** The 768 values of the expansion, before the GELU. */
+    inner: number[];
+    /** The same 768 values after the GELU. */
     expanded: number[];
     projected: number[];
     gamma: number[];

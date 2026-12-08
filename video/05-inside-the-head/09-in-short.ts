@@ -8,15 +8,15 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default defineChapter({
   heading: "In short",
-  metaphor: "the frame strip, the channel column and the phasor dial side by side, each playing its key motion once more",
+  metaphor: "three objects side by side, each playing its key motion once more: the frame strip with the channel column under it at the left, the phasor dial in the middle, and the windowed sample lines at the right",
   camera: "push-in",
   rows: () => {
     return [
-      paragraph`["recap"] One frame enters as one hundred ninety-five numbers, the source of its pitch joins, and eight blocks change the channels while the field grows to twenty-seven frames on each side.`({
+      paragraph`["recap"] One frame enters as one hundred ninety-five numbers, the source of its pitch joins its channels, and eight blocks change the channels while the field grows to twenty-seven frames on each side.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`One frame enters as one hundred ninety-five numbers, and the source of its pitch joins them.`,
-      show`The frame strip with the white outline of frame 66 across the top; below it at the left, the violet input column and the amber source column merge into the white channel column.``50%`,
+      say`One frame enters as one hundred ninety-five numbers, and the source of its pitch joins its channels.`,
+      show`The frame strip with the white outline of frame 66 across the top; below it at the left, the violet input column turns into a white column, and the amber source column slides onto it.``50%`,
       say`Eight blocks change the channels a little at a time, and the output sees twenty-seven frames on each side.`,
       show`The white band on the strip widens from frame 66 to frames 39 to 93.``60%`,
 

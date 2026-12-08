@@ -13,12 +13,12 @@ export default defineChapter({
   camera: "drift",
   rows: () => {
     return [
-      paragraph`From the pitch alone, the head builds a harmonic source: a sum of sines at whole multiples of F0.`({
+      paragraph`From the pitch curve alone, the head builds a harmonic source: a sum of sines at whole multiples of F0.`({
         sources: [NOTES, DATA, MODEL],
       }),
       say`The pitch of this frame gives a fundamental frequency, F0, of two hundred and three hertz.`,
       show`An amber label "F0 = 203 Hz" rises at the upper left, out of a small copy of the marked frame.``25%`,
-      say`From that number alone, the head builds a source, a sum of sines at F0, two times F0, three times F0, and up.`,
+      say`From the pitch curve alone, the head builds a source, a sum of sines at F0, two times F0, three times F0, and up.`,
       show`The real 600 samples of the source around frame 66 draw as an amber line across the upper middle.``100%`,
 
       paragraph`The harmonics keep their full level up to two thousand five hundred hertz, then fade over one octave to zero at five thousand hertz.`({
@@ -32,9 +32,9 @@ export default defineChapter({
       paragraph`An STFT of a six-hundred-sample window turns the source into three hundred and one bins, and the harmonics light every fifth bin.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`An STFT takes six hundred samples of the source around the frame, and gives three hundred and one bins, forty hertz apart.`,
+      say`An STFT, a short-time Fourier transform, splits six hundred source samples around the frame into three hundred and one frequency bins, forty hertz apart.`,
       show`The amber source line fades, and the amber curve of the source's log magnitude (real, 301 bins) draws over the bin axis from left to right.``100%`,
-      say`The harmonics light every fifth bin, and above five thousand one hundred hertz the source is empty.`,
+      say`The harmonics light every fifth bin, and the source is empty above five thousand one hundred hertz.`,
       show`Small amber dots mark the peaks of the curve, one every fifth bin up to the 5 kHz line; right of it the curve lies flat on its floor.``40%`,
 
       paragraph`Each bin gives three numbers, and a linear layer maps the nine hundred and three numbers to two hundred fifty-six channels.`({

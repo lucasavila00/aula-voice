@@ -33,15 +33,15 @@ export default defineChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`In the next frame, the source arrow of this harmonic turns about seven and a half times.`,
-      show`A second dial for frame 67 appears at the lower right; its amber arrow starts at 0.87 radians, spins 7.6 turns, and stops at the real angle minus 2.59.``100%`,
+      show`A second dial for frame 67 appears at the lower right; its amber arrow starts at 0.87 radians, spins seven full turns, and goes on to the real angle minus 2.59 (about seven and a half turns).``100%`,
       say`The trunk's angle moves by only a quarter of a radian.`,
       show`The pink arc of frame 67 (real, minus 1.84 radians) appears next to a faint copy of the arc of frame 66 (minus 1.58), and the blue arrow of frame 67 grows to its real length 2.42.``50%`,
       say`So the source carries the fast turn, and the trunk learns a small, smooth change.`,
 
-      paragraph`Above two thousand six hundred hertz the source phasor is fixed at angle zero, so the trunk's angle is the whole phase of the bin.`({
+      paragraph`From two thousand six hundred hertz up, the source phasor is fixed at angle zero, so the trunk's angle is the whole phase of the bin.`({
         sources: [NOTES, DATA, MODEL, CONFIG],
       }),
-      say`Above two thousand six hundred hertz, the head drops the phase of the source.`,
+      say`The head drops the phase of the source in every bin from two thousand six hundred hertz up.`,
       show`The white mark moves to bin 80, at 3,200 Hz, to the right of the amber dashed line; on both dials the amber arrows go to angle zero.``40%`,
       say`There the phasor is always one, and the trunk's angle is the whole phase of the bin.`,
       show`Pink arcs and blue arrows appear on both dials at the real angles 1.65 and 1.53 radians, with the real lengths 0.58 and 2.16.``50%`,

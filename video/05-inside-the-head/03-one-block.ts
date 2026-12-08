@@ -12,13 +12,17 @@ export default defineChapter({
   camera: "breathe",
   rows: () => {
     return [
-      paragraph`The trunk is a stack of eight ConvNeXt blocks; the first step of a block is a depthwise convolution, in which each channel mixes only its own seven frames.`({
+      paragraph`The trunk of the head runs from the first layer to the output layer, and its middle is a stack of eight ConvNeXt blocks.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`The trunk is a stack of eight ConvNeXt blocks, and each block works on the two hundred fifty-six channels.`,
+      say`The trunk of the head runs from the first layer to the output layer, and its middle is a stack of eight ConvNeXt blocks, each on the two hundred fifty-six channels.`,
       show`A grey row of eight small blocks appears along the top, the first one outlined in white; the white channel column of frame 66 (the real input of block 1) stands at the left.``40%`,
-      say`Its first step is a depthwise convolution, in which each channel looks only at itself, seven frames wide.`,
-      show`One channel opens to the right: its seven real values over frames 63 to 69 as white dots, and its seven real kernel weights as grey bars under them; the products add into one white dot.``100%`,
+
+      paragraph`The first step of a block is a depthwise convolution, in which each channel mixes only its own seven frames.`({
+        sources: [NOTES, DATA, MODEL],
+      }),
+      say`The first step of a block is a depthwise convolution, in which each channel looks only at itself, seven frames wide.`,
+      show`One channel opens to the right: its seven real values over frames 63 to 69 as white dots, and its seven real kernel weights as thin white bars under them; the products add into one white dot.``100%`,
 
       paragraph`A layer norm shifts and scales the two hundred fifty-six values to one common scale.`({
         sources: [NOTES, DATA, MODEL],
@@ -30,9 +34,9 @@ export default defineChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`Next, a linear layer expands the column to seven hundred sixty-eight values.`,
-      show`A taller white column of 768 ticks grows to the right of the normed column (the real values after the GELU).``50%`,
+      show`A taller white column of 768 ticks (the real output of the linear layer, long ticks on both sides) grows to the right of the normed column.``50%`,
       say`A GELU keeps the positive values and pushes the negative ones close to zero, so only seventeen percent stay above one hundredth.`,
-      show`The ticks of the 768 column at or below 0.01 turn grey; the white ticks that stay are the 17 percent.``30%`,
+      show`The left (negative) ticks of the 768 column shrink to near zero (the real values after the GELU), and the ticks at or below 0.01 turn grey; the white ticks that stay are the 17 percent.``50%`,
 
       paragraph`A second linear layer projects the values back to two hundred fifty-six channels, and mixes the channels within one frame.`({
         sources: [NOTES, DATA, MODEL],
@@ -43,7 +47,7 @@ export default defineChapter({
       paragraph`Each channel is scaled by its own learned gamma, and the block adds this small change to its input.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`Each channel of the result is then multiplied by its own learned scale, gamma.`,
+      say`The block then multiplies each channel of the result by its own learned scale, gamma.`,
       show`The projected column shrinks, channel by channel, into a short column (the real change: gamma times the projection).``50%`,
       say`The block adds this change to its input, and for our frame the change is about one fifth as long as the input.`,
       show`The change column slides back onto the input column at the left, which becomes the real output of block 1; two grey bars under it compare the lengths 1.36 and 7.32.``60%`,

@@ -12,14 +12,19 @@ export default defineChapter({
   camera: "push-in",
   rows: () => {
     return [
-      paragraph`The video follows one real frame of one sentence through the head, which turns the frame into three hundred samples of sound.`({
+      paragraph`The head of the narrator model makes the wave of a sentence one frame at a time.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`This is the sentence "At about eight steps a second," from the released model.`,
+      say`This is the sentence "At about eight steps a second," spoken by the released narrator model.`,
       show`The frame strip draws from left to right across the upper half: violet token boxes at the bottom and the green outline of the real wave above them.``100%`,
-      say`The head makes its wave one frame at a time.`,
-      say`We follow one frame in the vowel of "eight," twelve and a half milliseconds long.`,
+      say`Its last part, the head, makes the wave one frame at a time.`,
+
+      paragraph`The video follows one frame of twelve and a half milliseconds, in the vowel of "eight."`({
+        sources: [NOTES, DATA, MODEL],
+      }),
+      say`This video follows one frame in the vowel of "eight."`,
       show`A white outline marks frame 66 on the strip, in the vowel of "eight".``25%`,
+      say`The frame is twelve and a half milliseconds long, and it ends as three hundred samples of sound.`,
 
       paragraph`Each frame enters the head as one hundred ninety-five numbers: one hundred ninety-two from the body and the three curves of pitch, voicing and energy.`({
         sources: [NOTES, DATA, MODEL],
