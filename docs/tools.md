@@ -1,6 +1,6 @@
 # Tools
 
-The tools of this repository: the sample player, the video, the f16 files and the dependencies.
+The tools of this repository: the sample player, the video, the release files and the dependencies.
 
 ## Compare samples by ear
 
@@ -14,12 +14,9 @@ The listening page (`python -m aula_voice.listen site`) uses the same player pan
 
 `video/` holds four aula projects (aula-method `NN-` order): `01-how-speech-is-made/` (pipeline from tokens to wave), `02-the-body/` (Expand and the two frame transformers), `03-the-head/` (`convnext-src` as a concrete machine), and `04-learning-and-shipping/` (teacher, training, metrics, weight files). They use release v0.2.0. Pictures in the pipeline video draw real curves from `curves.json`; `python -m aula_voice.samples` makes the curves and WAVs with the pinned checkpoint. Packages are `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` 0.8.0 in `video/package.json`. From `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula check the-body`, `pnpm aula check the-head`, `pnpm aula check learning-and-shipping`, `pnpm aula web .`.
 
-## f16 weights (lossy, for a decision)
+## The release files
 
-The release holds only the fp32 master weights, and aula's engine keeps exact fp32 weights ([aula#433](https://github.com/lucasavila00/aula/issues/433) is on hold: a quantized model is not byte-identical with fp32). aula's engine already reads a weight file with the dtype `f16` and widens each value to float32. This repository can make the f16 files and the samples to judge them. Nothing here changes a release or aula's pin.
-
-- `uv run --frozen python -m aula_voice.f16 RELEASE_DIR OUT_DIR` writes two f16 formats of a release folder, each with an ONNX reference whose float32 weights are exactly the dequantized values (for a byte-parity check against the engine, as #433 asks): `model.f16.safetensors` (every tensor in float16) and `model.f16-text-fp32.safetensors` (the token and voice tables, the text encoder and the duration predictor stay float32).
-- `uv run --frozen python scripts/f16_samples.py RELEASE_DIR OUT_DIR --aula ../aula` speaks the probes of the listening page and every cue of aula's `projects/` with fp32, f16 and f16-text-fp32, and writes the folders `1-fp32`, `2-f16` and `3-f16-text-fp32`, with `README.md` and `report.json` (SNR, durations, sample counts of each text). Play it with `uv run python -m aula_voice.play OUT_DIR`: tick the fp32 and f16 files of a row, then A and B switch between them and the difference spectrogram shows the change.
+`uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR` writes the files of a release. A release has only the fp32 files: `model.safetensors` (the fp32 weights), `config.json` (the settings to run them) and `model.onnx` (the ONNX graph, for parity checks). It has no f16 files. aula uses the fp32 `model.safetensors`.
 
 ## Dependencies
 

@@ -10,7 +10,7 @@ It writes three files to OUT_DIR:
 
 The bytes of model.safetensors and config.json are the same on each export of the same checkpoint: the
 tensors are sorted by name, the metadata is fixed, and the JSON keys are sorted. Engine formats are not
-made here: aula makes them from these files (aula#433). `aula_voice.f16` only makes the f16 files to judge.
+made here: aula makes them from these files (aula#433). A release has no f16 files.
 """
 
 import argparse
