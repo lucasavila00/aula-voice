@@ -20,7 +20,7 @@ const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
 
-/** Schematic bin centres for one octave-ish strip (not all 601). Indices mark harmonic-ish slots. */
+/** Schematic bin centres for one octave-ish strip (not all 301). Indices mark harmonic-ish slots. */
 const N_BINS = 24;
 const BIN_LEFT = -5.2;
 const BIN_RIGHT = 4.6;
@@ -48,7 +48,7 @@ function stage(title: string, detail: string, x: number, y: number, color: m.Col
 export default defineChapter({
   heading: "One frame: trunk to wave",
   metaphor:
-    "a grid of six hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
+    "a grid of three hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
   camera: "off",
   rows: () => {
     let why: m.Mobject;
@@ -57,40 +57,64 @@ export default defineChapter({
     let trunkOut: m.Mobject;
     let assembled: m.Mobject;
 
-    // 0–12 kHz schematic: cut at 5/12 of the axis. Harmonics only left of the cut.
-    const CUT = Math.round((5 / 12) * N_BINS); // ≈ index 10
+    // 0–12 kHz schematic, 0.5 kHz for each bin. The source is full up to 2.5 kHz (5/24 of the axis),
+    // fades on a raised cosine over one octave, and ends at 5 kHz (CUT, 10/24 of the axis).
+    const FADE = Math.round((2.5 / 12) * N_BINS); // index 5
+    const CUT = Math.round((5 / 12) * N_BINS); // index 10
+    const edgeX = (i: number): number => BIN_LEFT + (i / N_BINS) * (BIN_RIGHT - BIN_LEFT);
     const harmIdx = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((i) => i < CUT);
+    // fade_level of model.py at the centre of bin i: 1 below 2.5 kHz, then 0.5 + 0.5 cos(pi x), x in octaves.
+    const fadeLevel = (i: number): number => {
+      const x = Math.min(Math.max(Math.log2((i + 0.5) / FADE), 0), 1);
+      return 0.5 + 0.5 * Math.cos(Math.PI * x);
+    };
 
     return [
-      paragraph`Pitch and breath are structure in a row of frequency bins — lines at multiples of F0, and a floor between them — so the trunk edits that grid instead of writing each sample. For each frame the harmonic source already lights bins at F0, two F0, three F0, up to about five kilohertz. Those bins carry the source's own phase. Above the cut the source is empty.`({
+      paragraph`Pitch and breath are structure in a row of frequency bins — lines at multiples of F0, and a floor between them — so the trunk edits that grid instead of writing each sample. For each frame the harmonic source already lights bins at F0, two F0, three F0, full up to two and a half kilohertz and fading out to five kilohertz.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`Pitch and breath are structure in a row of frequency bins.`,
-      show`An empty row of bins fades in across the middle. Labels: 0 Hz, ≈5 kHz cut, 12 kHz.``40%`((s) => {
+      show`An empty row of bins fades in across the middle. Labels: 0 Hz and 12 kHz under it; a dashed mark at 2.5 kHz and a solid amber mark at 5 kHz above it.``40%`((s) => {
         const cells = m.VGroup(...Array.from({ length: N_BINS }, (_, i) => binRect(i, FAINT, 0.15)));
         const axis = m.Line([BIN_LEFT, BIN_Y - BIN_H / 2 - 0.15], [BIN_RIGHT, BIN_Y - BIN_H / 2 - 0.15]).setStroke(
           DIM,
           { width: 2, opacity: 1 },
         );
         const left = label("0 Hz", DIM, 18).moveTo([BIN_LEFT, BIN_Y - BIN_H / 2 - 0.45]);
-        const mid = label("≈5 kHz cut", PITCH, 18).moveTo([binX(CUT), BIN_Y + BIN_H / 2 + 0.4]);
+        const fadeLabel = label("2.5 kHz", DIM, 18).moveTo([edgeX(FADE), BIN_Y + BIN_H / 2 + 0.4]);
+        const mid = label("5 kHz", PITCH, 18).moveTo([edgeX(CUT), BIN_Y + BIN_H / 2 + 0.4]);
         const right = label("12 kHz", DIM, 18).moveTo([BIN_RIGHT, BIN_Y - BIN_H / 2 - 0.45]);
+        const fade = m
+          .DashedLine([edgeX(FADE), BIN_Y - BIN_H / 2], [edgeX(FADE), BIN_Y + BIN_H / 2], { numDashes: 6 })
+          .setStroke(DIM, { width: 2.5, opacity: 0.9 });
         const cut = m
-          .Line([binX(CUT), BIN_Y - BIN_H / 2], [binX(CUT), BIN_Y + BIN_H / 2])
+          .Line([edgeX(CUT), BIN_Y - BIN_H / 2], [edgeX(CUT), BIN_Y + BIN_H / 2])
           .setStroke(PITCH, { width: 2.5, opacity: 0.9 });
-        why = m.VGroup(cells, axis, left, mid, right, cut);
+        why = m.VGroup(cells, axis, left, fadeLabel, mid, right, fade, cut);
         grid = cells;
-        s.play(m.FadeIn(cells, axis, left, mid, right), m.Create(cut));
+        s.play(m.FadeIn(cells, axis, left, fadeLabel, mid, right), m.Create(fade), m.Create(cut));
       }),
-      say`The harmonic source lights bins at F0, two F0, three F0, up to about five kilohertz.`,
-      show`Amber bars grow in the harmonic slots left of the cut. Bins above the cut stay empty.``75%`((s) => {
-        const bars = harmIdx.map((i, k) =>
-          binRect(i, PITCH, 0.35 + 0.08 * (harmIdx.length - k), BIN_H * (0.95 - 0.08 * k)),
-        );
+      say`The harmonic source lights bins at F0, two F0, three F0, full up to two and a half kilohertz, and they fade out by five.`,
+      show`Amber bars grow in the harmonic slots: full height up to the 2.5 kHz mark, then shorter on a smooth curve to almost nothing at the 5 kHz mark. Bins above 5 kHz stay empty.``40%`((s) => {
+        const bars = harmIdx.map((i) => binRect(i, PITCH, 0.75, BIN_H * 0.95 * fadeLevel(i)));
         harmonics = m.VGroup(...bars);
         s.play(m.LaggedStart(...bars.map((b) => m.FadeIn(b)), { lagRatio: 0.12, runTime: 1.6 }));
       }),
-      say`Those bins carry the source's own phase. Above the cut the source is empty.`,
+
+      paragraph`Below two and a half kilohertz the lit bins carry the source's own phase; above it the trunk sets the phase. Above five kilohertz the source is empty.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Below two and a half kilohertz those bins carry the source's own phase, and above it the trunk sets the phase.`,
+      show`Under the axis, two violet spans: 0 to 2.5 kHz labelled source phase, 2.5 to 5 kHz labelled trunk phase.``40%`((s) => {
+        const y = BIN_Y - BIN_H / 2 - 0.45;
+        const spanSource = m.Line([edgeX(0) + 0.6, y], [edgeX(FADE) - 0.05, y]).setStroke(PHASE, { width: 3, opacity: 1 });
+        const spanTrunk = m.Line([edgeX(FADE) + 0.05, y], [edgeX(CUT) - 0.05, y]).setStroke(PHASE, { width: 3, opacity: 1 });
+        const sourceLabel = label("source phase", PHASE, 16).moveTo([(edgeX(0) + edgeX(FADE)) / 2 + 0.3, y - 0.3]);
+        const trunkLabel = label("trunk phase", PHASE, 16).moveTo([(edgeX(FADE) + edgeX(CUT)) / 2, y - 0.3]);
+        s.play(m.Create(spanSource), m.Create(spanTrunk), m.FadeIn(sourceLabel, trunkLabel));
+        why = m.VGroup(why, spanSource, spanTrunk, sourceLabel, trunkLabel);
+      }),
+      say`Above five kilohertz the source is empty.`,
 
       paragraph`The trunk then fills every bin: it predicts the magnitude of the harmonic part, a small phase correction on top of the source phase, and an aperiodic magnitude for breath and noise between the lines.`({
         sources: [NOTES, CODE, MODEL],
@@ -98,9 +122,9 @@ export default defineChapter({
       say`The trunk fills every bin: magnitude, a phase correction, and an aperiodic magnitude.`,
       show`Three chips under the grid: magnitude · predicted level, phase Δ · nudge on source phase, aperiodic · noise level.``40%`((s) => {
         trunkOut = m.VGroup(
-          stage("magnitude", "level · × 601", -3.6, -2.0, ENERGY),
-          stage("phase Δ", "nudge · × 601", 0.0, -2.0, PHASE),
-          stage("aperiodic", "breath · × 601", 3.6, -2.0, PHASE),
+          stage("magnitude", "level · × 301", -3.6, -2.0, ENERGY),
+          stage("phase Δ", "nudge · × 301", 0.0, -2.0, PHASE),
+          stage("aperiodic", "breath · × 301", 3.6, -2.0, PHASE),
         );
         s.play(m.FadeIn(trunkOut));
       }),
@@ -126,11 +150,11 @@ export default defineChapter({
       }),
       say`So each harmonic still follows F0 from frame to frame.`,
 
-      paragraph`The aperiodic spectrum is a level in every bin with a fixed phase table, not a random seed. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
+      paragraph`The aperiodic spectrum is a level in every bin, times the spectrum of a fixed noise. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The aperiodic part puts a level in every bin — including between the lines and above the cut — with a fixed phase table.`,
-      show`A faint violet floor fills every empty bin, including above the cut.``35%`((s) => {
+      say`The aperiodic part puts a level in every bin — including between the lines and above five kilohertz — on a fixed noise.`,
+      show`A faint violet floor fills every empty bin, including above 5 kHz.``35%`((s) => {
         const between = m.VGroup(
           ...Array.from({ length: N_BINS }, (_, i) => i)
             .filter((i) => !harmIdx.includes(i))
@@ -141,10 +165,27 @@ export default defineChapter({
       }),
       say`The source marks where the lines sit, and the trunk writes a continuous level for each bin.`,
 
-      paragraph`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`({
+      paragraph`The noise is a fixed wave in time: sample n is a hash of n, scaled to zero mean and unit variance. The head takes its STFT with the frames and the window of the head, so each noise bin has a mean power of one, and the trunk's level scales it.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`,
+      say`The noise is a fixed wave in time, and each of its samples is a hash of the sample's index.`,
+      show`A thin violet noise trace grows from left to right above the bin row, with the label noise · sample n = hash(n).``60%`((s) => {
+        const points: m.Point[] = [];
+        for (let i = 0; i <= 120; i++) {
+          const r = Math.sin((i + 1) * 12.9898) * 43758.5453;
+          points.push([BIN_LEFT + (i / 120) * 7.2, 2.0 + 0.32 * (r - Math.floor(r) - 0.5)]);
+        }
+        const trace = m.Polyline(...points).setStroke(PHASE, { width: 2, opacity: 0.9 });
+        const name = label("noise · sample n = hash(n)", PHASE, 16).moveTo([BIN_LEFT + 7.2 + 1.6, 2.0]);
+        s.play(m.Create(trace, { runTime: 1.4 }), m.FadeIn(name));
+        why = m.VGroup(why, trace, name);
+      }),
+      say`The head takes its STFT with the same window, and the trunk's level scales each noise bin.`,
+
+      paragraph`Across frames the same grid repeats: each frame has its own three hundred and one complex bins.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Across frames the same grid repeats: each frame has its own three hundred and one complex bins.`,
       show`The three chips and the Hz axis labels leave. Two faint copies of the bin row stack above and below — neighbouring frames — with labels frame t−1, t and t+1.``50%`((s) => {
         // Drop axis captions before stacking so they do not cross the copied bin fills.
         s.play(m.FadeOut(trunkOut, why));
@@ -159,7 +200,7 @@ export default defineChapter({
         assembled = m.VGroup(assembled, up, down, tLabels);
       }),
 
-      paragraph`The inverse STFT turns one frame's bins into a one-thousand-two-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
+      paragraph`The inverse STFT turns one frame's bins into a six-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`The inverse STFT turns one frame's bins into a window, and overlap-add with a hop of three hundred keeps three hundred new samples.`,

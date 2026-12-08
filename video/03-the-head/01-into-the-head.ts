@@ -22,7 +22,7 @@ const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
 const BODY = "02-the-body/notes.md";
 
-const N = 16; // schematic bins (stand for 601)
+const N = 16; // schematic bins (stand for 301)
 const LEFT = -5.0;
 const RIGHT = 4.2;
 const GRID_Y = 0.55;
@@ -122,22 +122,22 @@ export default defineChapter({
       }),
       say`Follow one frame from those numbers out to a short slice of the wave.`,
 
-      paragraph`Inside the head that frame becomes a row of frequency bins — six hundred and one of them, twenty hertz apart from zero to twelve kilohertz. Each bin gets a magnitude and a phase: magnitude is how loud that band is, phase is the angle of its oscillation.`({
+      paragraph`Inside the head that frame becomes a row of frequency bins — three hundred and one of them, forty hertz apart from zero to twelve kilohertz. Each bin gets a magnitude and a phase: magnitude is how loud that band is, phase is the angle of its oscillation.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Inside the head that frame becomes a row of frequency bins.`,
-      show`The body strip and the head leave. An empty row of bins grows across the middle — a schematic stand-in for six hundred and one.``50%`((s) => {
+      show`The body strip and the head leave. An empty row of bins grows across the middle — a schematic stand-in for three hundred and one.``50%`((s) => {
         s.play(m.FadeOut(body, head));
         const cells = m.VGroup(...Array.from({ length: N }, (_, i) => emptyBin(i)));
-        const title = label("601 bins · one frame", INK, 22).moveTo([0, GRID_Y + H / 2 + 0.7]);
+        const title = label("301 bins · one frame", INK, 22).moveTo([0, GRID_Y + H / 2 + 0.7]);
         bins = m.VGroup(cells, title);
         s.play(m.FadeIn(cells, title));
       }),
-      say`There are six hundred and one bins, twenty hertz apart, from zero to twelve kilohertz.`,
-      show`Labels grow under the ends of the row: 0 Hz and 12 kHz. A note: 20 Hz apart.``40%`((s) => {
+      say`There are three hundred and one bins, forty hertz apart, from zero to twelve kilohertz.`,
+      show`Labels grow under the ends of the row: 0 Hz and 12 kHz. A note: 40 Hz apart.``40%`((s) => {
         const a0 = label("0 Hz", DIM, 18).moveTo([LEFT, GRID_Y - H / 2 - 0.4]);
         const a1 = label("12 kHz", DIM, 18).moveTo([RIGHT, GRID_Y - H / 2 - 0.4]);
-        const step = label("20 Hz apart", DIM, 18).moveTo([0, GRID_Y - H / 2 - 0.4]);
+        const step = label("40 Hz apart", DIM, 18).moveTo([0, GRID_Y - H / 2 - 0.4]);
         s.play(m.FadeIn(a0, a1, step));
         bins = m.VGroup(bins, a0, a1, step);
       }),
@@ -151,23 +151,23 @@ export default defineChapter({
         s.play(m.LaggedStart(...arrows.map((a) => m.GrowArrow(a)), { lagRatio: 0.06, runTime: 1.4 }));
       }),
 
-      paragraph`Those bins are the short-time Fourier transform of a one-thousand-two-hundred-sample window — fifty milliseconds of the wave. The inverse transform turns the same bins back into that window of samples.`({
+      paragraph`Those bins are the short-time Fourier transform of a six-hundred-sample window — twenty-five milliseconds of the wave. The inverse transform turns the same bins back into that window of samples.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`Those bins are the short-time Fourier transform, or STFT, of a one-thousand-two-hundred-sample window.`,
+      say`Those bins are the short-time Fourier transform, or STFT, of a six-hundred-sample window.`,
       show`A long sample strip grows under the bins, then compresses upward into the bin row — window to spectrum.``100%`((s) => {
         const strip = m
           .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
           .setStroke(WAVE, { width: 2, opacity: 1 })
           .setFill(WAVE, { opacity: 0.2 })
           .moveTo([0, -1.6]);
-        const wName = label("1,200 samples · 50 ms", WAVE, 18).moveTo([0, -2.15]);
+        const wName = label("600 samples · 25 ms", WAVE, 18).moveTo([0, -2.15]);
         windowBar = m.VGroup(strip, wName);
         s.play(m.FadeIn(strip, wName));
         s.play(strip.animate.moveTo([0, GRID_Y]).stretchToFitHeight(H).setOpacity(0.15), { runTime: 1.5 });
         s.play(m.FadeOut(strip));
       }),
-      say`That window is fifty milliseconds of the wave, and the inverse STFT turns the same bins back into its samples.`,
+      say`That window is twenty-five milliseconds of the wave, and the inverse STFT turns the same bins back into its samples.`,
       show`A sample strip grows back out under the bins — spectrum to window. The same window label stays.``75%`((s) => {
         const out = m
           .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
@@ -179,35 +179,35 @@ export default defineChapter({
         windowBar = m.VGroup(windowBar, out);
       }),
 
-      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by three quarters. A soft window weights the edges; overlap-add blends them.`({
+      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by half. A soft window weights the edges; overlap-add blends them.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`Frames advance by a hop of three hundred samples — twelve and a half milliseconds.`,
-      show`The bin row and its labels leave. Four overlapping window outlines stack, each shifted by one hop. An amber hop mark is one quarter of a window.``75%`((s) => {
+      show`The bin row and its labels leave. Four overlapping window outlines stack, each shifted by one hop. A hop mark is half a window.``75%`((s) => {
         s.play(m.FadeOut(bins, bars, phases, windowBar));
         const baseY = 0.4;
-        const winW = 5.2;
-        const hopW = winW / 4;
+        const winW = 3.6;
+        const hopW = winW / 2;
         const wins = m.VGroup(
           ...[0, 1, 2, 3].map((k) =>
             m
               .Rectangle({ width: winW, height: 0.85 })
               .setStroke(DIM, { width: 2, opacity: 0.55 + 0.1 * k })
               .setFill(FAINT, { opacity: 0.12 })
-              .moveTo([-2.2 + k * hopW, baseY - k * 0.15]),
+              .moveTo([-2.7 + k * hopW, baseY - k * 0.15]),
           ),
         );
         const hop = m
           .Rectangle({ width: hopW, height: 0.95 })
           .setStroke(INK, { width: 3, opacity: 1 })
           .setFill(DIM, { opacity: 0.35 })
-          .moveTo([-2.2 + 1.5 * hopW, baseY - 0.2]);
+          .moveTo([-2.7 + 0.5 * hopW, baseY - 0.2]);
         const hopName = label("hop 300 · 12.5 ms", INK, 20).moveTo([0, -1.3]);
-        const ov = label("window 1,200 · four hops overlap", DIM, 18).moveTo([0, -1.8]);
+        const ov = label("window 600 · two hops", DIM, 18).moveTo([0, -1.8]);
         s.play(m.LaggedStart(...wins.submobjects.map((w) => m.FadeIn(w)), { lagRatio: 0.2 }), m.FadeIn(hop, hopName, ov));
         windowBar = m.VGroup(wins, hop, hopName, ov);
       }),
-      say`Each new window overlaps the last by three quarters. A soft window weights the edges; overlap-add blends them.`,
+      say`Each new window overlaps the last by half. A soft window weights the edges; overlap-add blends them.`,
       show`The stacked windows dissolve into a green wave that grows from left to right in four grey hops of three hundred samples.``100%`((s) => {
         const w = m.Polyline(...sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const marks = m.VGroup(

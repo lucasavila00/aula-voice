@@ -19,10 +19,16 @@ const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
 
+/** The level line above the stack: x on an octave scale, 1.8 units for each octave (schematic). */
+const LEVEL_LEFT = -1.2;
+const LEVEL_RIGHT = 3.2;
+const LEVEL_BASE = 1.05;
+const freqX = (kHz: number): number => 0.6 + 1.8 * Math.log2(kHz / 2.5);
+
 export default defineChapter({
   heading: "One frame: the source",
   metaphor:
-    "one pitch number becomes a short stack of harmonics, then six hundred and one spectrum bins the trunk can read.",
+    "one pitch number becomes a short stack of harmonics, then three hundred and one spectrum bins the trunk can read.",
   camera: "off",
   rows: () => {
     let pitchChip: m.Mobject;
@@ -65,23 +71,44 @@ export default defineChapter({
         s.play(m.LaggedStart(...waves.map((w) => m.Create(w)), { lagRatio: 0.2, runTime: 2.2 }));
       }),
 
-      paragraph`The five kilohertz cut is the highest harmonic the source is allowed to carry; above it there is no source — a later stack of layers, the trunk, will invent that part of the sound.`({
-        sources: [NOTES, CODE, MODEL, ARCH],
+      paragraph`Every harmonic up to two and a half kilohertz is at full level. Above that the harmonics fade out on a smooth curve, and at five kilohertz they are gone. Above five kilohertz there is no source — a later stack of layers, the trunk, will invent that part of the sound.`({
+        sources: [NOTES, CODE, MODEL],
       }),
-      say`The five kilohertz cut is the highest harmonic the source may carry. Above it there is no source — a later stack of layers, the trunk, will invent that part of the sound.`,
-      show`A cut line at the right of the stack marks 5 kHz.``30%`((s) => {
-        const cut = m.Line([2.4, -1.0], [2.4, 1.4]).setStroke(PITCH, { width: 3, opacity: 1 });
-        const cutLabel = label("≈5 kHz cut", PITCH, 18).moveTo([2.4, 1.7]);
-        s.play(m.Create(cut), m.FadeIn(cutLabel));
-        source = m.VGroup(source, cut, cutLabel);
+      say`Every harmonic up to two and a half kilohertz has full level.`,
+      show`Above the stack, an amber level line runs flat at full height to a dashed mark at 2.5 kHz.``40%`((s) => {
+        const top = 1.65;
+        const flat = m.Line([LEVEL_LEFT, top], [freqX(2.5), top]).setStroke(PITCH, { width: 3, opacity: 1 });
+        const mark = m
+          .DashedLine([freqX(2.5), LEVEL_BASE - 0.1], [freqX(2.5), top + 0.1], { numDashes: 6 })
+          .setStroke(DIM, { width: 2, opacity: 1 });
+        const markLabel = label("2.5 kHz full", PITCH, 16).moveTo([freqX(2.5) - 0.2, 2.0]);
+        s.play(m.Create(flat), m.Create(mark), m.FadeIn(markLabel));
+        source = m.VGroup(source, flat, mark, markLabel);
       }),
+      say`Above that they fade out, and at five kilohertz they are gone.`,
+      show`The level line falls on a smooth curve to zero at a solid mark at 5 kHz, then runs flat at zero.``60%`((s) => {
+        const top = 1.65;
+        const fall: m.Point[] = [];
+        for (let i = 0; i <= 40; i++) {
+          const x = i / 40;   // octaves above 2.5 kHz
+          fall.push([freqX(2.5 * 2 ** x), LEVEL_BASE + (top - LEVEL_BASE) * (0.5 + 0.5 * Math.cos(Math.PI * x))]);
+        }
+        const curve = m.Polyline(...fall).setStroke(PITCH, { width: 3, opacity: 1 });
+        const zero = m.Line([freqX(5), LEVEL_BASE], [LEVEL_RIGHT, LEVEL_BASE]).setStroke(PITCH, { width: 3, opacity: 1 });
+        const end = m.Line([freqX(5), LEVEL_BASE - 0.1], [freqX(5), top + 0.1]).setStroke(PITCH, { width: 3, opacity: 1 });
+        const endLabel = label("5 kHz gone", PITCH, 16).moveTo([freqX(5) + 0.2, 2.0]);
+        s.play(m.Create(curve), m.Create(end), m.FadeIn(endLabel));
+        s.play(m.Create(zero));
+        source = m.VGroup(source, curve, zero, end, endLabel);
+      }),
+      say`Above five kilohertz there is no source — a later stack of layers, the trunk, will invent that part of the sound.`,
 
-      paragraph`The count of harmonics is about five thousand divided by F0: about twenty-five at two hundred hertz. Each harmonic starts at a fixed phase, so the same pitch curve always makes the same source wave.`({
+      paragraph`The count of harmonics at full level is about twenty-five hundred divided by F0: about twelve at two hundred hertz, with about twelve more in the fade above them. Each harmonic starts at a fixed phase, so the same pitch curve always makes the same source wave.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The harmonic count is about five thousand divided by F0 — about twenty-five at two hundred hertz.`,
-      show`Under the stack, a dim note: ~25 harmonics at 200 Hz.``30%`((s) => {
-        const count = label("~25 harmonics at 200 Hz", DIM, 18).moveTo([1.0, -1.3]);
+      say`At two hundred hertz about twelve harmonics have full level, and about twelve more fade out above them.`,
+      show`Under the stack, a dim note: ~12 full + ~12 fading at 200 Hz.``30%`((s) => {
+        const count = label("~12 full + ~12 fading at 200 Hz", DIM, 18).moveTo([1.0, -1.3]);
         s.play(m.FadeIn(count));
         source = m.VGroup(source, count);
       }),
@@ -92,11 +119,11 @@ export default defineChapter({
         source = m.VGroup(source, tip);
       }),
 
-      paragraph`The STFT of that source uses the same window as the inverse: one thousand two hundred samples, so again six hundred and one bins at twenty hertz.`({
+      paragraph`The STFT of that source uses the same window as the inverse: six hundred samples, so again three hundred and one bins at forty hertz.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The STFT of that source uses the same one-thousand-two-hundred-sample window, so it again has six hundred and one bins at twenty hertz.`,
-      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins · 20 Hz appears above it.``75%`((s) => {
+      say`The STFT of that source uses the same six-hundred-sample window, so it again has three hundred and one bins at forty hertz.`,
+      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 301 bins · 40 Hz appears above it.``75%`((s) => {
         s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(
           ...[0.95, 0.75, 0.55, 0.4, 0.28, 0.18].map((h, i) =>
@@ -110,20 +137,20 @@ export default defineChapter({
         const phase = m
           .Arc({ radius: 0.55, startAngle: -0.5, angle: 1.4, arcCenter: [6.3, -0.2] })
           .setStroke(PHASE, { width: 3, opacity: 0.9 });
-        const name = label("STFT · 601 bins · 20 Hz", INK, 18).moveTo([5.0, 1.0]);
-        const win = label("same window 1,200", DIM, 16).moveTo([5.0, 0.55]);
+        const name = label("STFT · 301 bins · 40 Hz", INK, 18).moveTo([5.0, 1.0]);
+        const win = label("same window 600", DIM, 16).moveTo([5.0, 0.55]);
         stft = m.VGroup(bars, phase, name, win);
         s.play(m.FadeIn(bars, { lagRatio: 0.08 }), m.Create(phase), m.FadeIn(name, win));
       }),
 
-      paragraph`For each bin the head keeps three numbers — log magnitude and the cosine and sine of the phase — one thousand eight hundred and three features for the trunk. Bins above the five kilohertz cut have no source.`({
+      paragraph`For each bin the head keeps three numbers — log magnitude and the cosine and sine of the phase — nine hundred and three features for the trunk. Bins above five kilohertz have no source.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`Each bin gives three features: log magnitude, cosine of phase and sine of phase. That makes one thousand eight hundred and three features for the trunk.`,
-      show`The seeded-phase note leaves. Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
+      say`Each bin gives three features: log magnitude, cosine of phase and sine of phase. That makes nine hundred and three features for the trunk.`,
+      show`The seeded-phase note leaves. Under the spectrum, a chip: 3 × 301 = 903 → trunk.``40%`((s) => {
         s.play(source.animate.setOpacity(0.2));
         const box = greyBox(5.0, -2.35, 3.6, 0.9, 0.4);
-        const t = label("3 × 601 = 1,803 → trunk", ENERGY, 18).moveTo([5.0, -2.35]);
+        const t = label("3 × 301 = 903 → trunk", ENERGY, 18).moveTo([5.0, -2.35]);
         const feat = m.VGroup(box, t);
         s.play(m.FadeIn(feat));
         stft = m.VGroup(stft, feat);
