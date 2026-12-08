@@ -85,11 +85,11 @@ export default defineChapter({
         s.play(m.FadeIn(voiceChip));
       }),
       say`The class of each token sets whether its frames are voiced: vowel, voiced consonant, unvoiced consonant, or pause. A pause takes the nearest sound, and quiet frames stay unvoiced.`,
-      show`A dim line under the chip: token class to frames, pause takes nearest sound, quiet stays off.``50%`((s) => {
+      show`A dim line under the chip: token class to frames, pause takes nearest sound, quiet stays off.``20%`((s) => {
         s.play(m.FadeIn(voiceRules));
       }),
 
-      paragraph`Kokoro's raw duration windows are one token late against its audio: the window of token i holds the sound of token i + 1. A student that learns those windows gets word times about forty-five milliseconds late and about seven tenths of a second of silence after the last sound. Training uses own-sound labels: each window is shifted onto that token's own sound.`({
+      paragraph`Kokoro's raw duration windows are one token late against its audio: the window of token i holds the sound of token i + 1.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/durfix.py"],
       }),
       say`Kokoro's raw duration windows are one token late against its audio: the window of a token holds the sound of the next token.`,
@@ -97,6 +97,10 @@ export default defineChapter({
         s.play(m.FadeOut(voiceChip, voiceRules));
         s.play(m.FadeIn(ownSound, gotWord));
         s.play(m.FadeIn(stripLate, stripLateName, lateHint));
+      }),
+
+      paragraph`A student that learns those windows gets word times about forty-five milliseconds late and about seven tenths of a second of silence after the last sound. Training uses own-sound labels: each window is shifted onto that token's own sound.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/durfix.py"],
       }),
       say`A student that learns those windows gets word times about forty-five milliseconds late, and about seven tenths of a second of silence after the last sound.`,
       say`Training uses own-sound labels, which shift each window onto the token's own sound.`,

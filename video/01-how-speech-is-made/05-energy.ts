@@ -128,7 +128,7 @@ export default defineChapter({
       say`Here is the plain sample.`,
       embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`("samples/main-plain.wav"),
 
-      paragraph`One edit overrides only the predicted energy before the head: every voiced frame uses one energy. The head makes a new wave from the same pitch and voicing and the new energy.`({
+      paragraph`One edit overrides only the predicted energy before the head: every voiced frame uses one energy.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
       }),
       say`Now we make one change, again as an override before the head. Take the voiced frames.`,
@@ -142,6 +142,10 @@ export default defineChapter({
         s.bringToBack(greyEnergy);
         s.play(m.Transform(plainEnergy, flatEnergy), { runTime: 2.5 });
       }),
+
+      paragraph`The head makes a new wave from the same pitch and voicing and the new energy.`({
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
+      }),
       say`The head makes a new wave from the same pitch and voicing and the new energy.`,
       show`The green wave turns grey. Two cues run into a new row under the grey wave and end in arrows at the left edge of the row: a blue one from the new blue curve and a teal one from the voicing bar. The pitch is the same as before and is not redrawn. The wave of the edited sample opens in green in the new row, left to right, on the same time axis.``100%`((s) => {
         s.add(flatLabel, flatWaveLine);
@@ -152,6 +156,10 @@ export default defineChapter({
       }),
       say`Here is the sample with flat energy.`,
       embed`the file main-energy-flat.wav, the plain sample with the energy of the voiced frames set to the median, 2.7 seconds, over the held new wave in the new row`("samples/main-energy-flat.wav"),
+
+      paragraph`Where the energy was above the middle value the new wave is mostly lower, and where it was below the new wave is mostly taller.`({
+        sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
+      }),
       say`Where the energy was above that middle value, the wave is mostly lower.`,
       show`In the new row, the grey plain wave fades in behind the green wave. A blue bracket marks a stretch that was louder on the plain energy.``60%`((s) => {
         s.add(behindWave);

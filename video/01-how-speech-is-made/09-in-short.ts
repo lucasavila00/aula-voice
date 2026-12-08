@@ -139,7 +139,7 @@ export default defineChapter({
     // The end: the box shrinks around the row.
     const shortBox = greyBox(MODEL.x, Y0, MODEL.width, 1.6, 0.15);
     return [
-      paragraph`The text becomes tokens. The model embeds the tokens with a voice, then predicts how long each token lasts, in frames.`({
+      paragraph`The text becomes tokens, with a blank pad token at each end.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/text.py",
@@ -156,13 +156,22 @@ export default defineChapter({
         s.play(m.FadeOut(...lines), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
         s.play(m.FadeIn(tokensName));
       }),
+
+      paragraph`The model embeds the tokens with a voice, then predicts how long each token lasts, in frames.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/text.py",
+          "../src/aula_voice/model.py",
+          "../src/aula_voice/config.py",
+        ],
+      }),
       say`The model embeds the tokens with a voice, then predicts how long each token lasts.`,
       show`The boxes stretch and shrink from equal width to their real lengths in main-plain, as the kit draws them from curves.json. The pad boxes stay at the ends. Texts on screen: 1.``100%`((s) => {
         s.play(m.Transform(stripEqual, stripReal, { runTime: 3 }));
       }),
       say`A frame is twelve and a half milliseconds.`,
 
-      paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave.`({
+      paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "../src/aula_voice/model.py",
@@ -186,6 +195,15 @@ export default defineChapter({
       say`Energy is how loud each frame is.`,
       show`The blue energy curve of main-plain draws in, left to right, on the bottom baseline. The name energy appears over its left end. Texts on screen: 4.``50%`((s) => {
         s.play(m.Create(energy, { runTime: 2 }), m.FadeIn(energyName));
+      }),
+
+      paragraph`A head uses the frame timeline and those three curves to write the wave.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/model.py",
+          "../src/aula_voice/config.py",
+          "../src/aula_voice/samples.py",
+        ],
       }),
       say`A head uses the frame timeline and those three curves to write the wave.`,
       show`A grey box grows from the right edge of the curve column, to the right of the curves, with the name head in it. From the right end of each curve a thin line of its own colour (amber, teal, blue) runs to the left side of the box and ends in an arrowhead. A thin dashed grey line leaves the bottom of the token strip, goes down below the lowest baseline, runs right under the curve column, then goes up into the bottom of the head box and ends in an arrowhead, as chapter 1 feeds the tokens to the head (the sounds of each frame). It is schematic, as in chapter 1. The three coloured lines end on the left side of the box, one at the height of each curve. The grey arrow and the baselines stay. Texts on screen: 5.``100%`((s) => {

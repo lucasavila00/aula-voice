@@ -179,7 +179,7 @@ export default defineChapter({
         windowBar = m.VGroup(windowBar, out);
       }),
 
-      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by three quarters. A soft window weights the edges; overlap-add blends them. Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`({
+      paragraph`Frames advance by a hop of three hundred samples — twelve and a half milliseconds — so each new window overlaps the last by three quarters. A soft window weights the edges; overlap-add blends them.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`Frames advance by a hop of three hundred samples — twelve and a half milliseconds.`,
@@ -220,6 +220,10 @@ export default defineChapter({
         s.play(m.FadeOut(windowBar));
         s.play(m.Create(w, { runTime: 2.2 }), m.FadeIn(marks, tip));
         wave = m.VGroup(w, marks, tip);
+      }),
+
+      paragraph`Only three hundred new samples stay for that frame, and the wave grows by that slice each step: eighty frames a second at twenty-four kilohertz.`({
+        sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`Only three hundred new samples stay for that frame, and each step grows the wave by that slice.`,
       say`That makes eighty frames each second, at twenty-four kilohertz.`,

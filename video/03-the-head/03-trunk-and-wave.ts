@@ -105,7 +105,7 @@ export default defineChapter({
         s.play(m.FadeIn(trunkOut));
       }),
 
-      paragraph`The harmonic spectrum is the predicted magnitude, times the phase correction, times the source phasor — so each harmonic still follows F0 from frame to frame. The aperiodic spectrum is a level in every bin with a fixed phase table, not a random seed. The two spectra add. Magnitude here is a continuous level, not an on or off switch: the source marks where the lines sit; the trunk writes how loud each bin is.`({
+      paragraph`The harmonic spectrum is the predicted magnitude, times the phase correction, times the source phasor — so each harmonic still follows F0 from frame to frame.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`The harmonic spectrum multiplies predicted magnitude and phase correction by the source's phase.`,
@@ -125,8 +125,12 @@ export default defineChapter({
         harmonics = m.VGroup(harmonics, ticks);
       }),
       say`So each harmonic still follows F0 from frame to frame.`,
+
+      paragraph`The aperiodic spectrum is a level in every bin with a fixed phase table, not a random seed. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
       say`The aperiodic part puts a level in every bin — including between the lines and above the cut — with a fixed phase table.`,
-      show`A faint violet floor fills every empty bin, including above the cut.``50%`((s) => {
+      show`A faint violet floor fills every empty bin, including above the cut.``35%`((s) => {
         const between = m.VGroup(
           ...Array.from({ length: N_BINS }, (_, i) => i)
             .filter((i) => !harmIdx.includes(i))
@@ -135,9 +139,9 @@ export default defineChapter({
         s.play(m.FadeIn(between));
         assembled = m.VGroup(grid, harmonics, between);
       }),
-      say`The source marks where the lines sit, and the trunk writes how loud each bin is, as a continuous level.`,
+      say`The source marks where the lines sit, and the trunk writes a continuous level for each bin.`,
 
-      paragraph`Across frames the same grid repeats: each frame has its own six hundred and one complex bins. The inverse STFT turns one frame's bins into a one-thousand-two-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
+      paragraph`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`,
@@ -154,8 +158,12 @@ export default defineChapter({
         s.play(m.FadeIn(up, down, tLabels));
         assembled = m.VGroup(assembled, up, down, tLabels);
       }),
+
+      paragraph`The inverse STFT turns one frame's bins into a one-thousand-two-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
       say`The inverse STFT turns one frame's bins into a window, and overlap-add with a hop of three hundred keeps three hundred new samples.`,
-      show`The grid leaves. A green wave grows: 300 samples. Under it: soft window · hop 300 · overlap-add.``100%`((s) => {
+      show`The grid leaves. A green wave grows: 300 samples. Under it: soft window · hop 300 · overlap-add.``50%`((s) => {
         const w = m.Polyline(...sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const wName = label("300 samples / frame", WAVE, 22).moveTo([0, -1.0]);
         const tip = label("soft window · hop 300 · overlap-add", DIM, 18).moveTo([0, -1.55]);

@@ -65,7 +65,7 @@ export default defineChapter({
       );
 
     return [
-      paragraph`Voicing is a yes or no for each frame, and the pitch curve is drawn only on the voiced frames.`({
+      paragraph`Voicing is a yes or no for each frame, and the gaps in the pitch curve come from it.`({
         sources: [
           "01-how-speech-is-made/notes.md",
           "01-how-speech-is-made/curves.json",
@@ -83,6 +83,15 @@ export default defineChapter({
           m.FadeIn(voiceName),
           m.LaggedStart(...plainBar.submobjects.map((bar) => m.GrowFromEdge(bar, m.LEFT)), { lagRatio: 0.3 }),
         );
+      }),
+
+      paragraph`The pitch curve is drawn only on the voiced frames of the plain sample.`({
+        sources: [
+          "01-how-speech-is-made/notes.md",
+          "01-how-speech-is-made/curves.json",
+          "../src/aula_voice/model.py",
+          "../src/aula_voice/samples.py",
+        ],
       }),
       say`The picture draws the curve only on the yes frames, the voiced ones.`,
       show`Each amber piece of the curve and the teal bar under it light up together, from left to right, then return to their colours.``50%`((s) => {
@@ -106,7 +115,7 @@ export default defineChapter({
         );
       }),
 
-      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame. Voicing still reaches the head with the other curves, but these overrides move the wave only a little: their mel distance from the plain sample — a measured distance between two spectrograms — is about 0.10, much smaller than a pitch override.`({
+      paragraph`We keep the plan and override only that voicing before the head, so one edit can set it for every frame, and the pitch curve then shows the pitch that the model has for every frame.`({
         sources: [
           "../src/aula_voice/model.py",
           "../docs/model.md",
@@ -124,6 +133,16 @@ export default defineChapter({
       show`A new amber curve draws over the grey one, from left to right. It follows the grey curve where that exists and also crosses its gaps, over the whole axis.``60%`((s) => {
         s.play(m.Create(allCurve));
       }),
+
+      paragraph`The all-voiced override moves the wave only a little: its mel distance from the plain sample — a measured distance between two spectrograms — is about 0.10. Then the override sets every frame unvoiced.`({
+        sources: [
+          "../src/aula_voice/model.py",
+          "../docs/model.md",
+          "01-how-speech-is-made/curves.json",
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/samples.py",
+        ],
+      }),
       say`Here is the sample with every frame voiced.`,
       embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`("samples/main-voicing-all.wav"),
       say`Its mel distance from the plain sample — a measured spectrogram distance — is about one tenth.`,
@@ -139,10 +158,19 @@ export default defineChapter({
       show`The amber curve and the grey plain curve fade out. The pitch row and the voicing row are empty.``50%`((s) => {
         s.play(m.FadeOut(allCurve, greyCurve));
       }),
+
+      paragraph`The all-unvoiced override also has a mel distance of about 0.10, much smaller than a pitch override.`({
+        sources: [
+          "../src/aula_voice/model.py",
+          "../docs/model.md",
+          "01-how-speech-is-made/curves.json",
+          "01-how-speech-is-made/notes.md",
+          "../src/aula_voice/samples.py",
+        ],
+      }),
       say`Here is the sample with every frame unvoiced.`,
       embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
-      say`Its mel distance from the plain sample is also about one tenth.`,
-      say`So a voicing override barely moves the wave, unlike a pitch override.`,
+      say`Its mel distance from the plain sample is also about one tenth, so a voicing override barely moves the wave, unlike a pitch override.`,
     ];
   },
 });

@@ -75,7 +75,7 @@ export default defineChapter({
     const out2 = arrow([-0.6, rowBottom], [0.5, rowBottom]);
 
     return [
-      paragraph`The student is about nine million parameters against Kokoro's eighty-two million. aula loads a thirty-four point one megabyte file that keeps every weight in full precision, so word timing matches the trained model.`({
+      paragraph`The student is about nine million parameters against Kokoro's eighty-two million, and aula loads a thirty-four point one megabyte file that keeps every weight in full precision.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`Kokoro has about eighty-two million parameters. This model is about nine million.`,
@@ -87,6 +87,10 @@ export default defineChapter({
       show`The size bars leave. A single amber file chip fades in: 34.1 MB, aula uses this file.``50%`((s) => {
         s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
         s.play(m.FadeIn(fileBox, fileLabel));
+      }),
+
+      paragraph`No weight is rounded, so word timing matches the trained model, and the model runs in a web browser as aula's narrator.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`No weight is rounded, so word timing matches the trained model.`,
       show`Under the file chip, a note: full precision · no weight rounded.``40%`((s) => {

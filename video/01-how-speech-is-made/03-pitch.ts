@@ -134,7 +134,7 @@ export default defineChapter({
     });
 
     return [
-      paragraph`After expand, the model predicts pitch, voicing and energy for each frame from the frame timeline. Pitch is how high the voice is. Inside the model that number is the log of F0 — the fundamental frequency — against two hundred hertz; this picture draws it on an axis in octaves so a doubling is one equal step, and only where the sister voicing prediction marks the frame voiced.`({
+      paragraph`After Expand, the model predicts pitch, voicing and energy for each frame from the frame timeline.`({
         sources: [NOTES, MODEL],
       }),
       say`After Expand, the model predicts three curves for each frame: pitch, voicing and energy.`,
@@ -143,8 +143,12 @@ export default defineChapter({
         s.play(m.FadeIn(mainStrip, pitchName));
         s.play(m.Create(plain, { runTime: 2 }));
       }),
-      say`Inside the model, pitch is the log of F0 — the fundamental frequency — against two hundred hertz. Height on this picture is in octaves. One octave is a doubling.`,
-      show`Three faint horizontal rungs cross the plot at one hundred, two hundred and four hundred hertz, each with Hz at the left. They are one equal step apart.``100%`((s) => {
+
+      paragraph`Inside the model pitch is the log of F0 — the fundamental frequency — against two hundred hertz; this picture draws it on an axis in octaves so a doubling is one equal step, and only where the sister voicing prediction marks the frame voiced.`({
+        sources: [NOTES, MODEL],
+      }),
+      say`Inside the model, pitch is the log of F0, the fundamental frequency, against two hundred hertz. This picture draws height in octaves, and one octave is a doubling.`,
+      show`Three faint horizontal rungs cross the plot at one hundred, two hundred and four hundred hertz, each with Hz at the left. They are one equal step apart.``75%`((s) => {
         s.play(m.FadeIn(rung200));
         s.play(m.FadeIn(rung400));
         s.play(m.FadeIn(rung100));
@@ -158,14 +162,22 @@ export default defineChapter({
       }),
       say`We keep everything else and replace only the predicted pitch before the head.`,
       say`This override is a probe of what the head does with pitch. The model does not make this edit on its own. First, make the curve flat.`,
-      show`The plain curve turns grey and stays. An amber copy of it, made from the same frames, flattens in place into one horizontal line at the mean height of the voiced frames, with the same gaps.``60%`((s) => {
+      show`The plain curve turns grey and stays. An amber copy of it, made from the same frames, flattens in place into one horizontal line at the mean height of the voiced frames, with the same gaps.``30%`((s) => {
         s.add(grey);
         s.bringToBack(grey);
         s.play(m.Transform(plain, flat));
       }),
+
+      paragraph`A flat pitch gives every voiced frame the mean of the prediction: the head gets a pitch number with no contour.`({
+        sources: [NOTES, SAMPLES, MODEL],
+      }),
       say`Every voiced frame gets the same pitch, the mean of the prediction. The head still gets a pitch number with no contour.`,
       say`Here is the sample with flat pitch.`,
       embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
+
+      paragraph`A shift of one octave moves the pitch value of every voiced frame and keeps the shape and the voiced frames.`({
+        sources: [NOTES, SAMPLES, MODEL],
+      }),
       say`Next, shift every voiced frame up by one octave.`,
       show`The flat line leaves. An amber copy of the grey curve slides up, whole, by exactly one rung.``100%`((s) => {
         s.play(m.Transform(plain, up, { runTime: 2 }));
@@ -173,6 +185,10 @@ export default defineChapter({
       say`The shape and the voiced frames stay the same, and only the pitch value moves.`,
       show`A short vertical arrow, as long as the space between two rungs, joins one frame of the grey curve to the same frame of the amber one.``40%`((s) => {
         s.play(m.GrowArrow(arrowUp));
+      }),
+
+      paragraph`The head follows the pitch value as an input; the model does not make the shift on its own.`({
+        sources: [NOTES, SAMPLES, MODEL],
       }),
       say`The head follows that pitch value as an input. The model does not make this shift on its own.`,
       say`Here is the sample one octave up.`,

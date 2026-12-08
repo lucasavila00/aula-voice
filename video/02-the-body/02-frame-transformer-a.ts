@@ -45,7 +45,7 @@ export default defineChapter({
       }),
       say`So neighbouring sounds share context, and the curves do not jump without reason.`,
 
-      paragraph`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy — one value of each for every frame. Pitch is how high the voice is, as log F0 against two hundred hertz. Voicing is yes or no. Energy is how loud the frame is.`({
+      paragraph`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy — one value of each for every frame.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy.`,
@@ -56,6 +56,10 @@ export default defineChapter({
         const a3 = arrow([0, -1.1], [3.2, -2.2], ENERGY, 2);
         curves = m.VGroup(box, a1, a2, a3);
         s.play(m.FadeIn(box), m.GrowArrow(a1), m.GrowArrow(a2), m.GrowArrow(a3));
+      }),
+
+      paragraph`Pitch is how high the voice is, as log F0 against two hundred hertz. Voicing is yes or no. Energy is how loud the frame is.`({
+        sources: [NOTES, CODE, MODEL],
       }),
       say`Pitch is how high the voice is. The model writes it as log F0, the fundamental frequency, against two hundred hertz.`,
       show`An amber chip: pitch.``25%`((s) => {

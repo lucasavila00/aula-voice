@@ -169,7 +169,7 @@ export default defineChapter({
       s.play(m.FadeOut(timeLabel), m.Create(ticks), m.FadeIn(secondLabel));
     }),
 
-    paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, voicing and energy. A head uses the frame timeline and those three curves to write the wave. A probe keeps that path and overrides one curve before the head.`({
+    paragraph`Expand builds a frame timeline from those lengths. From that timeline the model predicts pitch, shown only on voiced frames.`({
       sources: [
         "01-how-speech-is-made/notes.md",
         "../src/aula_voice/model.py",
@@ -188,6 +188,15 @@ export default defineChapter({
       s.play(m.FadeOut(expandNote));
       s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchLabel));
     }),
+
+    paragraph`The model also predicts voicing and energy, and a head uses the frame timeline and the three curves to write the wave.`({
+      sources: [
+        "01-how-speech-is-made/notes.md",
+        "../src/aula_voice/model.py",
+        "../src/aula_voice/samples.py",
+        "../src/aula_voice/config.py",
+      ],
+    }),
     say`The voicing bar marks the frames that use the vocal folds.`,
     show`The teal voicing bar draws in under the pitch curve, with the label "voicing".``75%`((s) => {
       s.play(m.Create(voicing), m.FadeIn(voicingLabel));
@@ -201,6 +210,15 @@ export default defineChapter({
       s.play(m.FadeIn(headBox, headLabel));
       s.play(...feeds.map((f) => m.Create(f)));
       s.play(m.Create(out), m.Create(wave), m.FadeIn(waveLabel));
+    }),
+
+    paragraph`The plain sample has no edit. A probe keeps that path and overrides one curve before the head.`({
+      sources: [
+        "01-how-speech-is-made/notes.md",
+        "../src/aula_voice/model.py",
+        "../src/aula_voice/samples.py",
+        "../src/aula_voice/config.py",
+      ],
     }),
     say`Here is the plain sample of this sentence, with no edit.`,
     embed`The file samples/main-plain.wav, the plain sample of the sentence "She keeps the fresh bread on the top shelf." It has no edit. It is 2.7 seconds long, and the stack of its five rows stays on screen.`("samples/main-plain.wav"),
