@@ -72,7 +72,7 @@ export default defineChapter({
 
     // The one channel longer than the scale of the trunk: its tick is cut, and its value is written.
     const BIG = 191;
-    const cut = (v: number): m.Mobject => label(`${v.toFixed(2)} (cut)`, DIM, 16).moveTo([XI + HW - 0.4, TOP - (BIG + 0.5) * ((TOP - LO) / 256) + 0.17]);
+    const cut = (v: number): m.Mobject => label(`${v.toFixed(2)} (cut)`, DIM, 16).moveTo([XI + HW + 0.55, TOP - (BIG + 0.5) * ((TOP - LO) / 256)]);
     let cutTag: m.Mobject;
     let firstBox: m.Mobject;
     let lastBox: m.Mobject;
@@ -132,24 +132,24 @@ export default defineChapter({
           .setStroke(INK, { width: 2, opacity: 1 })
           .moveTo([XI, rowY(CH)]);
         const frame = m
-          .Rectangle({ width: 8.4, height: 5.4 })
+          .Rectangle({ width: 7.5, height: 5.4 })
           .setStroke(FAINT, { width: 2, opacity: 1 })
-          .moveTo([-0.3, -0.6]);
+          .moveTo([0.25, -0.6]);
         const VY = 0.75; // values: baseline and scale
         const WY = -1.0; // weights
         const PY = -2.85; // products
         const SV = 5;
         const SW = 2.5;
         const SP = 15;
-        const kx = (k: number): number => -3.0 + k * 0.85;
-        const SX = 3.1; // where the products add up
-        const title = label(`channel ${CH} · frames ${B.frame - 3} to ${B.frame + 3}`, INK, 18).moveTo([-0.3, 1.75]);
+        const kx = (k: number): number => -2.3 + k * 0.8;
+        const SX = 3.4; // where the products add up
+        const title = label(`channel ${CH} · frames ${B.frame - 3} to ${B.frame + 3}`, INK, 18).moveTo([0.25, 1.75]);
         const rowTags = m.VGroup(
-          label("values", DIM, 16).moveTo([-3.95, VY]),
-          label("weights", DIM, 16).moveTo([-3.95, WY]),
-          label("products", DIM, 16).moveTo([-3.95, PY]),
+          label("values", DIM, 16).moveTo([-3.0, VY]),
+          label("weights", DIM, 16).moveTo([-3.0, WY]),
+          label("products", DIM, 16).moveTo([-3.0, PY]),
         );
-        const base = (y: number, x1 = kx(6) + 0.3): m.Mobject => m.Line([kx(0) - 0.3, y], [x1, y]).setStroke(FAINT, { width: 1.5, opacity: 1 });
+        const base = (y: number, x1 = kx(6) + 0.3): m.Mobject => m.Line([kx(0) - 0.2, y], [x1, y]).setStroke(FAINT, { width: 1.5, opacity: 1 });
         const frames = m.VGroup(...ins.map((_, k) => label(`${B.frame - 3 + k}`, k === 3 ? INK : DIM, 14).moveTo([kx(k), -0.15])));
         const dots = m.VGroup(...ins.map((v, k) => m.Dot([kx(k), VY + v * SV], { radius: 0.07, color: INK })));
         const bars = m.VGroup(...ws.map((w, k) => m.Line([kx(k), WY], [kx(k), WY + w * SW]).setStroke(INK, { width: 3, opacity: 1 })));
@@ -171,8 +171,8 @@ export default defineChapter({
         s.play(...prods.map((b, k) => m.Transform(b, stacked[k])));
         sumDot = m.Dot([SX, PY + sum * SP], { radius: 0.08, color: INK });
         const sumTag = label(`sum ${sum.toFixed(3)}`, INK, 16).moveTo([SX, PY + sum * SP + 0.35]);
-        s.play(m.ReplacementTransform(m.VGroup(...prods), sumDot), m.FadeIn(sumTag));
-        panel = m.VGroup(mark, frame, title, rowTags, frames, dots, bars, vBase, wBase, pBase, sumTag);
+        s.play(m.ReplacementTransform(m.VGroup(...prods), sumDot), m.FadeIn(sumTag), rowTags[2].animate.moveTo([SX, PY + sum * SP - 0.3]), m.FadeOut(pBase));
+        panel = m.VGroup(mark, frame, title, rowTags, frames, dots, bars, vBase, wBase, sumTag);
       }),
 
       paragraph`A layer norm shifts and scales the two hundred fifty-six values to one common scale.`({
@@ -217,9 +217,15 @@ export default defineChapter({
         innerTag = geluTag;
         const rows = byRow(after, 768, LO_IN, TOP);
         const grey = rows.filter((t, i): t is m.Mobject => t !== undefined && B.expanded[i] <= 0.01);
+        const white = rows.filter((t, i): t is m.Mobject => t !== undefined && B.expanded[i] > 0.01);
         const kept = B.expanded.filter((v) => v > 0.01).length;
         countTag = tag(`${kept} of 768 above 0.01`, XE, -3.5, INK);
-        s.play(...grey.map((t) => m.FadeToColor(t, DIM)), m.FadeIn(countTag), { runTime: 1.2 });
+        s.play(
+          ...grey.map((t) => t.animate.setStroke(DIM, { width: 0.6, opacity: 0.45 })),
+          ...white.map((t) => t.animate.setStroke(INK, { width: 2, opacity: 1 })),
+          m.FadeIn(countTag),
+          { runTime: 1.2 },
+        );
       }),
 
       paragraph`A second linear layer projects the values back to two hundred fifty-six channels, and mixes the channels within one frame.`({
@@ -281,7 +287,7 @@ export default defineChapter({
         const UNIT = 3.2 / lenIn;
         const x0 = XI - HW;
         const bar = (len: number, y: number): m.Mobject =>
-          m.Rectangle({ width: len * UNIT, height: 0.14 }).setStroke(DIM, { width: 1, opacity: 1 }).setFill(DIM, { opacity: 1 }).moveTo([x0 + (len * UNIT) / 2, y]);
+          m.Rectangle({ width: len * UNIT, height: 0.14 }).setStroke(INK, { width: 1, opacity: 1 }).setFill(INK, { opacity: 1 }).moveTo([x0 + (len * UNIT) / 2, y]);
         const bars = m.VGroup(
           bar(lenCh, -2.95),
           label(`length of the change ${lenCh.toFixed(2)}`, DIM, 16).moveTo([x0 + lenCh * UNIT + 1.35, -2.95]),
