@@ -69,6 +69,11 @@ export default defineChapter({
       );
 
     let marker: m.Mobject;
+    let bodyTag: m.Mobject;
+    let condTags: m.Mobject;
+    // The tags of the input sit next to the single column, then right of all seven.
+    const NEAR_X = colX(3) + HALF + 0.85;
+    const FAR_X = 0.1;
     const columns: m.Mobject[] = [];
 
     return [
@@ -95,9 +100,15 @@ export default defineChapter({
       }),
       say`The frame is twelve and a half milliseconds long, and it ends as three hundred samples of sound.`,
       show`A thin grey bracket under the marked frame spans its 300 samples of the wave.``30%`((s) => {
-        const y = strip.bottom - 0.16;
-        const tag = label(`${H.settings.hop} samples · 12.5 ms`, DIM, 16).moveTo([x1 + 1.25, y - 0.14]);
-        s.play(m.Create(bracket(x0, x1, y, 0.08)), m.FadeIn(tag));
+        const y = strip.bottom - 0.2;
+        const brace = m.VGroup(
+          m.Line([x0, y], [x1, y]).setStroke(DIM, { width: 3, opacity: 1 }),
+          m.Line([x0, y], [x0, y + 0.14]).setStroke(DIM, { width: 3, opacity: 1 }),
+          m.Line([x1, y], [x1, y + 0.14]).setStroke(DIM, { width: 3, opacity: 1 }),
+        );
+        const tag = label(`${H.settings.hop} samples · 12.5 ms`, DIM, 16);
+        tag.moveTo([x1 + 0.12 + tag.width / 2, y]);
+        s.play(m.Create(brace), m.FadeIn(tag));
       }),
 
       paragraph`Each frame enters the head as one hundred ninety-five numbers: one hundred ninety-two from the body and the three curves of pitch, voicing and energy.`({
@@ -106,19 +117,19 @@ export default defineChapter({
       say`The frame enters the head as a column of numbers.`,
       show`Out of the marked frame, a violet column of 192 ticks (the real body values of frame 66) drops to the lower left.``50%`((s) => {
         const col = body(3);
-        const tag = label(`${H.input.hidden[3]!.length} body values`, TOKEN, 16).moveTo([0.1, -2.5]);
+        bodyTag = label(`${H.input.hidden[3]!.length} body values`, TOKEN, 16).moveTo([NEAR_X, -2.5]);
         s.play(m.TransformFromCopy(marker, col), { runTime: 1.5 });
-        s.play(m.FadeIn(tag));
+        s.play(m.FadeIn(bodyTag));
         columns[3] = col;
       }),
       say`One hundred ninety-two of them come from the body, the part of the model before the head.`,
       say`Three more give the pitch, the voicing and the energy of the frame.`,
       show`Three short ticks, each from a small dot on its zero line, join under the violet column: amber for pitch, teal for voicing, blue for energy (the real values of frame 66).``35%`((s) => {
         const ticks = cond(3);
-        const tags = m.VGroup(
-          ...["pitch", "voicing", "energy"].map((text, j) => label(text, condColors[j]!, 16).moveTo([0.1, condY(j)])),
+        condTags = m.VGroup(
+          ...["pitch", "voicing", "energy"].map((text, j) => label(text, condColors[j]!, 16).moveTo([NEAR_X, condY(j)])),
         );
-        s.play(m.FadeIn(ticks, { shift: [0, 0.15] }), m.FadeIn(tags));
+        s.play(m.FadeIn(ticks, { shift: [0, 0.15] }), m.FadeIn(condTags));
         columns[3] = m.VGroup(columns[3]!, ticks);
       }),
 
@@ -140,6 +151,7 @@ export default defineChapter({
           bracket(colX(0) - HALF, colX(6) + HALF, y, -0.08),
           label(`kernel · ${H.settings.head_kernel} frames`, DIM, 16).moveTo([CX, y + 0.22]),
         );
+        s.play(bodyTag.animate.shift([FAR_X - NEAR_X, 0]), condTags.animate.shift([FAR_X - NEAR_X, 0]));
         s.play(m.LaggedStart(...more.map((c) => m.FadeIn(c)), { lagRatio: 0.3 }), { runTime: 1.5 });
         s.play(m.FadeIn(numbers), m.Create(top));
       }),
