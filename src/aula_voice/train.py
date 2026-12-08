@@ -563,9 +563,6 @@ class Trainer:
 
         from .export import export
 
-        if self.config.aperiodic_noise == "time":   # no ONNX graph for it yet (issue #147)
-            return {"export_skipped": "aperiodic_noise time"}
-
         began = time.monotonic()
         model = copy.deepcopy(self.system.model).float().cpu().eval()
         clips = self.validation_set
