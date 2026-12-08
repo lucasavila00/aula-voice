@@ -59,11 +59,24 @@ def test_config_json_has_every_setting():
     from aula_voice.config import Config
     from aula_voice.release import release_config
 
-    for config in (Config(), Config(head="convnext-src", source_phase="seeded", source_aperiodic=True,
-                                    harmonic_limit=0.1042, head_fft=600)):
+    names = {field.name for field in fields(Config)}
+    for config, extra in ((Config(), set()),
+                          (Config(head="convnext-src", source_phase="seeded", source_aperiodic=True,
+                                  harmonic_limit=0.1042, head_fft=600), {"aperiodic_noise"})):
         written = release_config(config, {}, "x")["student_config"]
-        assert set(written) == {field.name for field in fields(Config)}
+        assert set(written) == names | extra
         assert Config.from_dict(written) == config
+
+
+def test_config_json_names_the_noise_in_time():
+    """aula's engine makes the fixed phase table when config.json has no aperiodic_noise: a model with an
+    aperiodic part must say "time" (#160 removed the setting from Config)."""
+    from aula_voice.release import release_config
+
+    aperiodic = Config(head="convnext-src", source_phase="seeded", source_aperiodic=True)
+    assert release_config(aperiodic, {}, "x")["student_config"]["aperiodic_noise"] == "time"
+    assert "aperiodic_noise" not in release_config(Config(head="convnext-src", source_phase="seeded"), {}, "x")[
+        "student_config"]
 
 
 # The student_config of the release v0.2.10 (exports/v0.2.10/config.json): every setting of its day, also the

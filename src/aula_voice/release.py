@@ -22,7 +22,7 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 
-from .config import Config
+from .config import REMOVED, Config
 from .export import INPUTS, OUTPUTS, export
 from .model import Student
 from .text import PAD, VOCAB_SIZE, VOWEL_IDS
@@ -43,14 +43,23 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def student_config(config):
+    """Every setting of `config`, also at its default (issue #140): aula checks each one and refuses a missing
+    key. A model with an aperiodic part also gets `aperiodic_noise` "time": the setting was removed (#160), but
+    aula's engine reads a missing key as the fixed phase table of v0.2.11 and earlier."""
+    value = asdict(config) | {"speakers": list(config.speakers)}
+    if config.head == "convnext-src" and config.source_aperiodic:
+        value["aperiodic_noise"] = REMOVED["aperiodic_noise"]
+    return value
+
+
 def release_config(config, state, checkpoint_sha256, step=None):
     """The contents of config.json."""
     return {
         "format": FORMAT,
         "format_version": FORMAT_VERSION,
         "architecture": "aula_voice.model.Student",
-        # Every setting, also at its default (issue #140): aula checks each one and refuses a missing key.
-        "student_config": asdict(config) | {"speakers": list(config.speakers)},
+        "student_config": student_config(config),
         "sample_rate": config.sample_rate,
         "hop": config.hop,
         "voices": list(config.speakers),
