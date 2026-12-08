@@ -45,7 +45,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import APERIODIC_NOISES, HEADS, SOURCE_PHASES, Config
+from .config import HEADS, SOURCE_PHASES, Config
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
                      masked_mean)
@@ -62,8 +62,8 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
-        "source_aperiodic", "aperiodic_noise", "harmonic_limit", "source_fade", "switch_data")
-# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `aperiodic_noise`, `harmonic_limit` and `source_fade` are
+        "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
+# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are
 # in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
@@ -270,6 +270,17 @@ def load_matching(model, weights):
     model.load_state_dict({k: v for k, v in weights.items() if k not in fresh}, strict=False)
     return fresh
 
+
+def same_config(value, config):
+    """True if the model configuration `value` of a checkpoint is `config`. It is read with Config.from_dict, so a
+    setting of a removed experiment at its kept value (the "aperiodic_noise": "time" of arms 37 and 38) is
+    not a change."""
+    try:
+        return Config.from_dict(value) == config
+    except (TypeError, ValueError):
+        return False
+
+
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
@@ -277,7 +288,7 @@ class Trainer:
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         self.config = c = Config(head=args.head, source_phase=args.source_phase,
                                  head_fft=args.head_fft,
-                                 source_aperiodic=args.source_aperiodic, aperiodic_noise=args.aperiodic_noise,
+                                 source_aperiodic=args.source_aperiodic,
                                  harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
                                  voiced_vowels=args.pitch_labels != "kokoro",
@@ -354,7 +365,7 @@ class Trainer:
         }
 
     def load(self, state):
-        if state.get("format") != CHECKPOINT_FORMAT or state["config"] != self.config.to_dict():
+        if state.get("format") != CHECKPOINT_FORMAT or not same_config(state["config"], self.config):
             raise ValueError("the checkpoint has another format or model configuration")
         switched = state["datasets"] != self.datasets
         if switched and not self.args.switch_data:
@@ -721,12 +732,8 @@ def parser():
                    help="--head convnext-src: the start phases of the source's harmonics: seeded, a fixed table "
                         "(Config.source_phase; the only choice left)")
     p.add_argument("--source-aperiodic", action="store_true",
-                   help="--head convnext-src: add an aperiodic part with a fixed phase table to the head's output "
-                        "(Config.source_aperiodic, issue #101)")
-    p.add_argument("--aperiodic-noise", default="table", choices=APERIODIC_NOISES,
-                   help="--source-aperiodic: what the aperiodic part multiplies (Config.aperiodic_noise, issue #146): "
-                        "'table' (a fixed phase table; the checkpoints before #146) or 'time' (the STFT of a noise in "
-                        "time). A checkpoint of either loads with --init-from: the noise has no weights")
+                   help="--head convnext-src: add an aperiodic part to the head's output: a level for each bin on the "
+                        "STFT of a noise in time (Config.source_aperiodic, issues #101 and #146)")
     p.add_argument("--harmonic-limit", type=float, default=Config.harmonic_limit,
                    help="The band limit of the source, as a fraction of the sample rate (Config.harmonic_limit; "
                         "0.47: 11.3 kHz). Above it, the head convnext-src has no source phase (issue #101)")

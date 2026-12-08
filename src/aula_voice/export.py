@@ -19,8 +19,7 @@ The head "convnext-src" (issue #90) also has its source in the graph (`SourceGra
 seeded start phases at the F0 of the condition, and their STFT. The graph computes them from its inputs,
 with the start phases as 226 stored numbers; there is no noise.
 
-With `Config.aperiodic_noise = "time"` (issue #146), the aperiodic part multiplies the STFT of a noise in
-time. The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
+With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators).
 """
 
@@ -35,7 +34,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .model import NOISE_FRAMES, NOISE_SEED, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
@@ -117,7 +116,7 @@ def time_noise_graph(n):
 
 
 class TimeNoiseGraph(nn.Module):
-    """The aperiodic noise in time (Config.aperiodic_noise "time", issue #146) in the graph: the rows 0 .. T - 1
+    """The aperiodic noise in time (issue #146) in the graph: the rows 0 .. T - 1
     of model.time_noise_spectrum. The samples come from their index (time_noise_graph), from sample
     -(size - hop) / 2 on; the STFT is the frames of istft_crop, the Hann window and a DFT as a matrix product,
     divided by the square root of the sum of the squared window. It is a module, so its nodes are named
@@ -215,7 +214,7 @@ class SourceGraph(nn.Module):
 def head_spectrum(head, source, hidden, condition, zero, noise=None):
     """The real and imaginary parts of the head's spectrum, with real arithmetic only (no complex type in
     the graph). `source` is the SourceGraph of the head "convnext-src", else None. `noise` is the
-    TimeNoiseGraph of a head with Config.aperiodic_noise "time", else None."""
+    TimeNoiseGraph of a head with Config.source_aperiodic, else None."""
     if source is None:
         return head.spectrum(hidden, condition, None)
     assert isinstance(head, ConvNeXtSourceHead)
@@ -228,11 +227,7 @@ def head_spectrum(head, source, hidden, condition, zero, noise=None):
     if aperiodic:   # Config.source_aperiodic
         frame = torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1
         level = torch.exp(aperiodic[0].clamp(max=6.0))
-        if noise is None:   # "table": the fixed phase table, row t mod NOISE_FRAMES for frame t
-            rows = torch.remainder(frame, NOISE_FRAMES)
-            noise_real, noise_imaginary = head.noise.real.index_select(0, rows), head.noise.imag.index_select(0, rows)
-        else:   # "time" (issue #146): the STFT of the noise in time, made in the graph
-            noise_real, noise_imaginary = noise(frame, zero)
+        noise_real, noise_imaginary = noise(frame, zero)   # the STFT of the noise in time, made in the graph
         real = real + level * noise_real
         imaginary = imaginary + level * noise_imaginary
     return real, imaginary
@@ -244,7 +239,7 @@ def source_graph(model):
 
 def noise_graph(model):
     c = model.config
-    return TimeNoiseGraph(c) if c.head == "convnext-src" and c.source_aperiodic and c.aperiodic_noise == "time" else None
+    return TimeNoiseGraph(c) if c.head == "convnext-src" and c.source_aperiodic else None
 
 
 class Exportable(nn.Module):
