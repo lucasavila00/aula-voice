@@ -49,8 +49,8 @@ Make the data again with:
 8. **Harmonic part.** `polar(exp(min(log magnitude, 6)), phase) × source phasor`: the angles add, and the length is the magnitude.
    - Bin **15** (600 Hz), the 3rd harmonic of frame 66: source angle **0.87** rad, trunk angle **−1.58** rad, output angle **−0.71** rad, magnitude **1.92**.
    - Frame 67, same bin: source angle **−2.59**, trunk angle **−1.84**, output angle **1.85**, magnitude **2.42**. The trunk angle moved by **0.26** rad.
-   - The source phase of the 3rd harmonic turns by 2π × 3 × F0 × 300 / 24,000 = **47.9 rad** in one hop: about **7.6 turns**.
-   - Bin **80** (3,200 Hz), above bin 65: source phasor angle **0**; trunk angle **1.65** (frame 66) and **1.53** (frame 67): the trunk sets the phase alone.
+   - The source phase of the 3rd harmonic turns by 2π × 3 × F0 × 300 / 24,000 in one hop: **47.9 rad** (about **7.6 turns**) at the F0 of frame 66 (203.27 Hz), and about **7.4 turns** at the F0 of frame 67 (198.56 Hz). Between the two frames it turns **about seven and a half times**. The two angles (0.87 and −2.59 rad) fit 7 whole turns plus 0.45 of a turn (7.45 turns).
+   - Bin **80** (3,200 Hz), above bin 65: source phasor angle **0**; trunk angle **1.65** (frame 66) and **1.53** (frame 67), magnitude **0.58** (frame 66) and **2.16** (frame 67): the trunk sets the phase alone.
 9. **Aperiodic part.** `exp(min(aperiodic, 6)) × noise row t`. The noise row is the STFT of the noise in time with the window of the frame, divided by √(Σ w²), so each bin has a mean power of 1 (`time_noise_spectrum`).
    - Frame 66: the mean magnitude over the bins is **0.006** for the aperiodic part and **0.94** for the harmonic part. The largest aperiodic magnitude is **0.31** (bin 94, 3,760 Hz).
    - Over the sentence, the aperiodic part of the wave peaks at **0.022** (frame 61); the whole wave peaks at **0.73** (frame 40), and at **0.48** in the vowel of "eight".
