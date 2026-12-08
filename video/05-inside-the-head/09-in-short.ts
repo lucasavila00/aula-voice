@@ -31,12 +31,20 @@ export default defineChapter({
   camera: "push-in",
   rows: () => {
     // Left: the frame strip, and the channel column under frame 66.
-    const strip: Box = { left: -6.6, right: -2.2, bottom: 1.3, top: 2.6 };
+    const strip: Box = { left: -6.5, right: -2.1, bottom: 1.3, top: 2.6 };
     const colX = (stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2;
     const COL_BOTTOM = -3.5;
     const COL_TOP = 0.6;
     /** One scale for the white column and the amber source channels (before the layer norm). */
     const SUM_SCALE = 10;
+    /** One scale for the channels after the layer norm and after block 8. */
+    const BLOCK_SCALE = 2;
+    /** A channel column of the kit, with full-opacity ticks wide enough to read at the size of the recap. */
+    const column = (values: readonly number[], scale: number, color: m.Color, x = colX): m.Mobject => {
+      const c = channelColumn(values, x, COL_BOTTOM, COL_TOP, scale, color, 0.6);
+      c.submobjects.slice(1).forEach((tick) => tick.setStroke(color, { width: 1.6, opacity: 1 }));
+      return c;
+    };
     // Middle: the dial of bin 15 (the dial circle is length 1).
     const centre: m.Point = [0, -0.4];
     const U = 1.0;
@@ -45,7 +53,7 @@ export default defineChapter({
     const [f65, f66, f67] = H.istft.frames as [(typeof H.istft.frames)[0], (typeof H.istft.frames)[0], (typeof H.istft.frames)[0]];
     const T0 = f65.start;
     const T1 = f67.start + 600;
-    const tx = (sample: number): number => 2.2 + ((sample - T0) * 4.5) / (T1 - T0);
+    const tx = (sample: number): number => 1.9 + ((sample - T0) * 4.5) / (T1 - T0);
     const SCALE = 0.46;
     const HALF = 0.55;
     const rowBox = (start: number, n: number, y: number): Box => ({ left: tx(start), right: tx(start + n - 1), bottom: y - HALF, top: y + HALF });
@@ -53,6 +61,7 @@ export default defineChapter({
     const windowed = (f: typeof f66): number[] => f.frame_samples.map((v, n) => v * w[n]!);
 
     let band: m.Mobject;
+    let channels: m.Mobject;
 
     return [
       paragraph`["recap"] One frame enters as one hundred ninety-five numbers, the source of its pitch joins its channels, and eight blocks change the channels while the field grows to twenty-seven frames on each side.`({
@@ -64,22 +73,23 @@ export default defineChapter({
         band = frameMarker(strip);
         s.play(m.FadeIn(sentence), m.FadeIn(band), { runTime: 0.8 });
         const inputs = [...H.input.hidden[3]!, ...H.input.condition[3]!];
-        const violet = channelColumn(inputs, colX, COL_BOTTOM, COL_TOP, 1, TOKEN, 0.6);
+        const violet = column(inputs, 1, TOKEN);
         s.play(m.Create(violet), { runTime: 0.7 });
-        const white = channelColumn(H.input.embedded, colX, COL_BOTTOM, COL_TOP, SUM_SCALE, INK, 0.6);
+        const white = column(H.input.embedded, SUM_SCALE, INK);
         s.play(m.ReplacementTransform(violet, white), { runTime: 0.8 });
-        const amber = channelColumn(H.input.source_in, colX + 1.4, COL_BOTTOM, COL_TOP, SUM_SCALE, PITCH, 0.6);
+        const amber = column(H.input.source_in, SUM_SCALE, PITCH, colX + 1.4);
         s.play(m.FadeIn(amber), { runTime: 0.4 });
         s.play(amber.animate.shift([-1.4, 0]), { runTime: 0.8 });
-        const sum = channelColumn(H.input.block_input, colX, COL_BOTTOM, COL_TOP, 0.8, INK, 0.6);
-        s.play(m.FadeOut(amber), m.ReplacementTransform(white, sum), { runTime: 0.6 });
+        channels = column(H.input.block_input, BLOCK_SCALE, INK);
+        s.play(m.FadeOut(amber), m.ReplacementTransform(white, channels), { runTime: 0.6 });
       }),
       say`Eight blocks change the channels a little at a time, and the output sees twenty-seven frames on each side.`,
-      show`The white band on the strip widens from frame 66 to frames 39 to 93.``60%`((s) => {
+      show`The white band on the strip widens from frame 66 to frames 39 to 93, while the white channel column changes into the real output of block 8.``60%`((s) => {
         const wide = frameMarker(strip, H.settings.field_first, H.settings.field_last + 1)
           .setStroke(INK, { width: 1.5, opacity: 0.7 })
           .setFill(INK, { opacity: 0.12 });
-        s.play(m.FadeIn(frameMarker(strip)), m.Transform(band, wide, { runTime: 2.5 }));
+        const last = column(H.blocks.last_output, BLOCK_SCALE, INK);
+        s.play(m.FadeIn(frameMarker(strip)), m.Transform(band, wide), m.ReplacementTransform(channels, last), { runTime: 2.5 });
       }),
 
       paragraph`["recap"] For each bin below the edge, the trunk turns the source phasor and sets its length; the inverse STFT turns the bins into three hundred samples.`({
