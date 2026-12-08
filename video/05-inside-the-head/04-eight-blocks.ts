@@ -26,11 +26,6 @@ export default defineChapter({
       frameMarker(bandBox, FRAME - STEP * k, FRAME + STEP * k + 1)
         .setStroke(INK, { width: 1.5, opacity: 0.55 })
         .setFill(INK, { opacity: 0.1 });
-    const bandText = (k: number): m.Mobject =>
-      label(`${k} convolution${k > 1 ? "s" : ""} · frames ${FRAME - STEP * k} to ${FRAME + STEP * k}`, INK, 16).moveTo([
-        (stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2,
-        0.48,
-      ]);
     const [first, last] = [H.settings.field_first, H.settings.field_last];
     const pullPoint = (f: number): m.Point => [
       stripX(strip, f + 0.5),
@@ -39,6 +34,10 @@ export default defineChapter({
 
     const blocks: m.Mobject[] = [];
     let bandRect: m.Mobject;
+    // The band label: its three numbers count up in place at each step.
+    let count: m.DecimalNumberMobject;
+    let lo: m.DecimalNumberMobject;
+    let hi: m.DecimalNumberMobject;
     let bandTag: m.Mobject;
     let curve: m.Mobject;
 
@@ -78,7 +77,13 @@ export default defineChapter({
         s.play(m.FadeIn(sentence), m.FadeIn(marker));
         bandRect = band(0);
         s.play(m.FadeIn(bandRect));
-        bandTag = bandText(1);
+        count = m.Integer(1, { fontSize: 16, color: INK });
+        lo = m.Integer(FRAME - STEP, { fontSize: 16, color: INK, groupWithCommas: false });
+        hi = m.Integer(FRAME + STEP, { fontSize: 16, color: INK, groupWithCommas: false });
+        bandTag = m
+          .VGroup(label("convolutions:", INK, 16), count, label("· frames", INK, 16), lo, label("to", INK, 16), hi)
+          .arrange(m.RIGHT, { buff: 0.1 })
+          .moveTo([(stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2, 0.48]);
         s.play(m.Transform(bandRect, band(1)), m.FadeIn(bandTag));
       }),
       say`The input layer and the eight blocks make nine of them, so one output frame sees twenty-seven frames on each side.`,
@@ -88,7 +93,9 @@ export default defineChapter({
           s.play(
             box.animate.setStroke(INK, { width: 2.5, opacity: 1 }),
             m.Transform(bandRect, band(k)),
-            m.Transform(bandTag, bandText(k)),
+            m.ChangeDecimalToValue(count, k),
+            m.ChangeDecimalToValue(lo, FRAME - STEP * k),
+            m.ChangeDecimalToValue(hi, FRAME + STEP * k),
             { runTime: 0.6 },
           );
         }
