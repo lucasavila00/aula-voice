@@ -34,12 +34,15 @@ export default defineChapter({
       }
       return m.VGroup(...parts);
     };
+    /** Faint lines at phase 0 and 10 radians in the phase box. */
     const zeroLine = (box: Box, lo: number, hi: number): m.Mobject => {
-      const y = box.bottom + ((box.top - box.bottom) * (0 - lo)) / (hi - lo);
-      return m.VGroup(
-        m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }),
-        label("0", DIM, 16).moveTo([box.right + 0.25, y]),
-      );
+      const parts: m.Mobject[] = [];
+      for (const v of [0, 10]) {
+        const y = box.bottom + ((box.top - box.bottom) * (v - lo)) / (hi - lo);
+        parts.push(m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
+        parts.push(label(String(v), DIM, 16).moveTo([box.right + 0.25, y]));
+      }
+      return m.VGroup(...parts);
     };
     const name = (box: Box, first: string, second: string, color: m.Color): m.Mobject => {
       const y = (box.top + box.bottom) / 2;
