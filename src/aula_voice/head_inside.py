@@ -206,6 +206,7 @@ def collect(model, p, frame_of):
             "aperiodic": rounded(steps["aperiodic"][i], 3),
             "harmonic_magnitude": rounded(steps["harmonic"][i].abs(), 4),
             "aperiodic_magnitude": rounded(steps["noisy"][i].abs(), 4),
+            "magnitude": rounded((steps["harmonic"][i] + steps["noisy"][i]).abs(), 4),
             "source_feature": rounded(steps["features"][i, :head.bins], 3),
         }
 
