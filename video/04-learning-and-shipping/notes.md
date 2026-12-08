@@ -53,7 +53,7 @@ From the CSV (arm 23 milestones):
 - **Expected quality** (`docs/model.md`): clearly better than tiny-voca; a bit below Kokoro (less consonant detail, flatter prosody in questions and long sentences). The largest risk is a **metallic** sound from adversarial training of a small head; the plan has a fallback. The video states the plan's target, not how a sample sounds.
 - **Pitch stress test** (`docs/model.md`): probe 0 measures pitch error and glide against Kokoro's F0 on fixed durations. It is a measure idea for this video, not a listening claim.
 
-## Weight files (release v0.2.12)
+## Weight files (release v0.2.13)
 
 | File | Bytes |
 | --- | ---: |
