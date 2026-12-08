@@ -147,14 +147,16 @@ export default defineChapter({
         const outL = piece(out.slice(0, quarter), o, OUT);
         const outR = piece(out.slice(quarter - 1), o + quarter - 1, OUT);
         const text = label("300 output samples", WAVE, 16).moveTo([-4.3, OUT]);
-        s.play(...copies.map((c, i) => m.Transform(c, dropped[i]!)));
+        // The copies fade as they leave their rows and fade in at the bottom: they do not cross the grey curve.
+        s.add(...copies);
+        s.play(...copies.map((c) => m.FadeOut(c, { shift: [0, -0.4] })), ...dropped.map((d) => m.FadeIn(d, { shift: [0, -0.4] })));
         s.play(
-          m.Transform(copies[0]!, sumL),
-          m.Transform(copies[1]!, sumL.copy()),
-          m.Transform(copies[2]!, sumR),
-          m.Transform(copies[3]!, sumR.copy()),
+          m.Transform(dropped[0]!, sumL),
+          m.Transform(dropped[1]!, sumL.copy()),
+          m.Transform(dropped[2]!, sumR),
+          m.Transform(dropped[3]!, sumR.copy()),
         );
-        s.remove(...copies);
+        s.remove(...dropped);
         s.add(sumL, sumR);
         const divisor = envCurve.copy();
         s.play(divisor.animate.shift([0, OUT - (-2.05 + 0.8 * 0.75)]));
@@ -180,7 +182,7 @@ export default defineChapter({
         const burstText = label(`frame ${t}: burst of t`, DIM, 16).moveTo([tx(t * 300 + 150), -2.25]);
         const size = label("600 samples, 25 ms", DIM, 16);
         size.moveTo([tx(t * 300 - 150) - size.width / 2 - 0.1, 1.3]);
-        s.play(m.Create(wave, { runTime: 1.5 }), m.FadeIn(axisLine, ends));
+        s.play(m.FadeIn(wave, axisLine, ends));
         s.play(m.Create(burstHump), m.FadeIn(burstText, size));
       }),
       say`The burst of the t in "steps" gets a window of its own, and the vowel starts in a later one.`,
