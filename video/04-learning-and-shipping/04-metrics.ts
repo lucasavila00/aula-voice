@@ -37,7 +37,7 @@ export default defineChapter({
       show`A red-framed box fades in: CPP, cepstral peak prominence, with a line that higher means more twang.``50%`((s) => {
         s.play(m.FadeIn(cppBox, cppTitle, cppBody));
       }),
-      say`Cepstral peak prominence, or CPP, rises with that ring. Kokoro sits at one point zero four nine. The student sits at one point zero eight nine — a small gap that means a slightly stronger metallic ring than the teacher.`,
+      say`Cepstral peak prominence, or CPP, rises with that ring. Kokoro sits at one point zero four nine, and the student at one point zero eight nine. That small gap means a slightly stronger metallic ring than the teacher's.`,
       show`Under the line, the two numbers: Kokoro one point zero four nine, student one point zero eight nine.``40%`((s) => {
         s.play(m.FadeIn(cppNums));
       }),

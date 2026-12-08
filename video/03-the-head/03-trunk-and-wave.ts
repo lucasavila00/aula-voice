@@ -135,7 +135,7 @@ export default defineChapter({
         s.play(m.FadeIn(between));
         assembled = m.VGroup(grid, harmonics, between);
       }),
-      say`Magnitude is a continuous level, not on or off: the source marks where the lines sit; the trunk writes how loud each bin is.`,
+      say`The source marks where the lines sit, and the trunk writes how loud each bin is, as a continuous level.`,
 
       paragraph`Across frames the same grid repeats: each frame has its own six hundred and one complex bins. The inverse STFT turns one frame's bins into a one-thousand-two-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
         sources: [NOTES, CODE, MODEL],
@@ -154,7 +154,7 @@ export default defineChapter({
         s.play(m.FadeIn(up, down, tLabels));
         assembled = m.VGroup(assembled, up, down, tLabels);
       }),
-      say`The inverse STFT turns one frame's bins into a window, then hop three hundred with overlap-add keeps three hundred new samples.`,
+      say`The inverse STFT turns one frame's bins into a window, and overlap-add with a hop of three hundred keeps three hundred new samples.`,
       show`The grid leaves. A green wave grows: 300 samples. Under it: soft window · hop 300 · overlap-add.``100%`((s) => {
         const w = m.Polyline(...sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const wName = label("300 samples / frame", WAVE, 22).moveTo([0, -1.0]);

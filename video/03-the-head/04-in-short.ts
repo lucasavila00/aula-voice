@@ -67,7 +67,7 @@ export default defineChapter({
         s.play(m.GrowArrow(a), m.Create(w), m.FadeIn(name));
         chain = m.VGroup(chain, a, w, name);
       }),
-      say`With a fixed aperiodic table and no noise input, the same tokens give the same wave.`,
+      say`The aperiodic table is fixed and there is no noise input, so the same tokens give the same wave.`,
       show`A second identical green wave draws under the first. A note under the chain: same tokens → same wave.``60%`((s) => {
         const w2 = m
           .Polyline(...sinePoints(4.3, 6.5, 1.2, 0.4, 3))
@@ -80,7 +80,7 @@ export default defineChapter({
       paragraph`In one line: body input and curves in, harmonic source from pitch, STFT features into a ConvNeXt trunk, spectrum out, inverse STFT to three hundred samples per frame at twenty-four kilohertz.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`In one line: body input and curves in, source from pitch, trunk edits the spectrum, inverse STFT writes the wave.`,
+      say`The body input and the curves go in, the source comes from pitch, the trunk edits the spectrum, and the inverse STFT writes the wave.`,
       show`A faint recap strip across the bottom: 192+3 → source → 601 bins → trunk → 300 samples.``40%`((s) => {
         const strip = label("192+3 → source → 601 bins → trunk → 300 samples", FAINT, 18).moveTo([0.5, -2.0]);
         s.play(m.FadeIn(strip));

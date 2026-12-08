@@ -137,7 +137,7 @@ export default defineChapter({
       paragraph`After expand, the model predicts pitch, voicing and energy for each frame from the frame timeline. Pitch is how high the voice is. Inside the model that number is the log of F0 — the fundamental frequency — against two hundred hertz; this picture draws it on an axis in octaves so a doubling is one equal step, and only where the sister voicing prediction marks the frame voiced.`({
         sources: [NOTES, MODEL],
       }),
-      say`After expand, the model predicts pitch, voicing and energy for each frame.`,
+      say`After Expand, the model predicts three curves for each frame: pitch, voicing and energy.`,
       say`Here is the predicted pitch curve for one sentence.`,
       show`An empty plot, the token strip of the plain sample under it with no symbols, and the pitch axis name at the left. The amber pitch curve of the plain sample draws from left to right, with gaps.``100%`((s) => {
         s.play(m.FadeIn(mainStrip, pitchName));
@@ -156,26 +156,26 @@ export default defineChapter({
       paragraph`To see what the head does with pitch, we keep everything else and replace only the predicted pitch before the head. These overrides are probes, not the model doing the edit on its own.`({
         sources: [NOTES, SAMPLES, MODEL],
       }),
-      say`To see what the head does with pitch, we keep everything else and replace only the predicted pitch before the head.`,
-      say`That override is a probe, not the model's normal behaviour. First, make the curve flat.`,
+      say`We keep everything else and replace only the predicted pitch before the head.`,
+      say`This override is a probe of what the head does with pitch. The model does not make this edit on its own. First, make the curve flat.`,
       show`The plain curve turns grey and stays. An amber copy of it, made from the same frames, flattens in place into one horizontal line at the mean height of the voiced frames, with the same gaps.``60%`((s) => {
         s.add(grey);
         s.bringToBack(grey);
         s.play(m.Transform(plain, flat));
       }),
-      say`Every voiced frame gets the same pitch: the mean of the prediction. The head still gets a pitch number, but with no contour.`,
-      say`The sample with flat pitch.`,
+      say`Every voiced frame gets the same pitch, the mean of the prediction. The head still gets a pitch number with no contour.`,
+      say`Here is the sample with flat pitch.`,
       embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
-      say`Next, shift every voiced frame by one fixed step: one octave up.`,
+      say`Next, shift every voiced frame up by one octave.`,
       show`The flat line leaves. An amber copy of the grey curve slides up, whole, by exactly one rung.``100%`((s) => {
         s.play(m.Transform(plain, up, { runTime: 2 }));
       }),
-      say`Same shape, same voiced frames: only the pitch value moves.`,
+      say`The shape and the voiced frames stay the same, and only the pitch value moves.`,
       show`A short vertical arrow, as long as the space between two rungs, joins one frame of the grey curve to the same frame of the amber one.``40%`((s) => {
         s.play(m.GrowArrow(arrowUp));
       }),
-      say`The head follows that pitch value as an input. This is not the model doing octaves on its own.`,
-      say`The sample one octave up.`,
+      say`The head follows that pitch value as an input. The model does not make this shift on its own.`,
+      say`Here is the sample one octave up.`,
       embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
 
       paragraph`Pitch, voicing and energy go into the head to make the wave. Each pitch edit overrode only the predicted pitch before that path.`({

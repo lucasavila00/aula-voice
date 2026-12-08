@@ -147,7 +147,7 @@ export default defineChapter({
           "../src/aula_voice/config.py",
         ],
       }),
-      say`First, the text.`,
+      say`The chain starts with the text.`,
       show`Layout of the chapter. The metaphor is a row of the objects, in the order that the video made them, each one drawn as in its own chapter: token strip, three curves, head, wave. The chain is one row, from left to right: token strip, three curves, head, wave. The strip, the curve column and the wave are each 3.2 units wide, with 218 frames across that width, so a frame has the same width in each (about 190 px at 480p for each object, against the 2.2 units of chapter 8, which already reads); the head box is 1 unit wide and 3.45 tall, tall enough to span the three curve rows and their baselines; the gaps are 0.55. The row is centred under the heading. First move: in the left column, the sentence of main-plain fades in, one line after another (not written on), as three stacked lines in font size 30, "She keeps the", "fresh bread on" and "the top shelf.". Nothing else is on screen. Texts on screen: 3.``25%`((s) => {
         s.play(m.LaggedStart(...lines.map((line) => m.FadeIn(line)), { lagRatio: 0.5, runTime: 2 }));
       }),
@@ -175,15 +175,15 @@ export default defineChapter({
       show`A grey arrow grows from the right end of the token strip, to the right, into the middle column. At its end, three thin baselines appear, stacked: the places of the three curves, at the same scale as the strip (the same width for 218 frames). No name yet. Texts on screen: 1.``25%`((s) => {
         s.play(m.GrowArrow(arrowIn), m.Create(bases));
       }),
-      say`Pitch: how high the voice is.`,
+      say`The pitch curve shows how high the voice is.`,
       show`The amber pitch curve of main-plain draws in, left to right, on the top baseline, on the octave axis, with its gaps. The name pitch appears over its left end. Texts on screen: 2.``50%`((s) => {
         s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchName));
       }),
-      say`Voicing: which frames are voiced.`,
+      say`The voicing bar marks the voiced frames.`,
       show`The teal voicing bar of main-plain grows on the middle baseline, in the same frames as the pitch curve. The name voicing appears over its left end. Texts on screen: 3.``50%`((s) => {
         s.play(m.Create(voicing, { runTime: 2 }), m.FadeIn(voicingName));
       }),
-      say`Energy: how loud each frame is.`,
+      say`Energy is how loud each frame is.`,
       show`The blue energy curve of main-plain draws in, left to right, on the bottom baseline. The name energy appears over its left end. Texts on screen: 4.``50%`((s) => {
         s.play(m.Create(energy, { runTime: 2 }), m.FadeIn(energyName));
       }),
@@ -192,7 +192,7 @@ export default defineChapter({
         s.play(m.GrowFromEdge(headBox, m.LEFT), m.FadeIn(headLabel));
         s.play(m.Create(feeds), m.Create(dashed), { runTime: 1.5 });
       }),
-      say`The wave comes out.`,
+      say`Here is the wave.`,
       show`A short grey arrow grows from the right side of the head box to the left end of the wave (the gap is 0.55). The green wave of main-plain grows from the tip of the arrow, left to right, as a mirrored outline, at the same width as the token strip. The name wave appears above it. Texts on screen: 6.``100%`((s) => {
         s.play(m.GrowArrow(arrowOut));
         s.play(m.GrowFromEdge(wave, m.LEFT), m.FadeIn(waveName), { runTime: 1.5 });
@@ -239,7 +239,6 @@ export default defineChapter({
         s.play(m.Transform(headBox, shortBox), modelLabel.animate.moveTo([MODEL.x, Y0]));
       }),
       say`Tokens go into the model, and the model writes the wave.`,
-      say`Same tokens give the same wave.`,
     ];
   },
 });

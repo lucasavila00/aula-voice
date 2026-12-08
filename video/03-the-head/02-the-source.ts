@@ -79,7 +79,7 @@ export default defineChapter({
       paragraph`The STFT of that source uses the same window as the inverse: one thousand two hundred samples, so again six hundred and one bins at twenty hertz. For each bin the head keeps three numbers — log magnitude and the cosine and sine of the phase — one thousand eight hundred and three features for the trunk. Bins above the five kilohertz cut have no source.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The STFT of that source uses the same one-thousand-two-hundred-sample window, so again six hundred and one bins at twenty hertz.`,
+      say`The STFT of that source uses the same one-thousand-two-hundred-sample window, so it again has six hundred and one bins at twenty hertz.`,
       show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins · 20 Hz appears above it.``75%`((s) => {
         s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(
@@ -99,7 +99,7 @@ export default defineChapter({
         stft = m.VGroup(bars, phase, name, win);
         s.play(m.FadeIn(bars, { lagRatio: 0.08 }), m.Create(phase), m.FadeIn(name, win));
       }),
-      say`For each bin: log magnitude, cosine of phase, sine of phase — one thousand eight hundred and three features for the trunk.`,
+      say`Each bin gives three features: log magnitude, cosine of phase and sine of phase. That makes one thousand eight hundred and three features for the trunk.`,
       show`The seeded-phase note leaves. Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
         s.play(source.animate.setOpacity(0.2));
         const box = greyBox(5.0, -2.35, 3.6, 0.9, 0.4);

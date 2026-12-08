@@ -131,7 +131,7 @@ export default defineChapter({
       paragraph`One edit overrides only the predicted energy before the head: every voiced frame uses one energy. The head makes a new wave from the same pitch and voicing and the new energy.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
       }),
-      say`Now one change, again an override before the head. Take the voiced frames.`,
+      say`Now we make one change, again as an override before the head. Take the voiced frames.`,
       show`A teal voicing bar grows from the left under the energy plot, one bar for each voiced stretch.``50%`((s) => {
         s.add(voicedLabel);
         s.play(m.LaggedStart(...[...voiced].map((piece) => m.GrowFromEdge(piece, m.LEFT)), { lagRatio: 0.3 }), { runTime: 2 });

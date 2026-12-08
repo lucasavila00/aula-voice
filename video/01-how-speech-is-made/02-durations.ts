@@ -172,7 +172,7 @@ export default defineChapter({
           m.FadeIn(...lifted.map((item) => item.symbol)),
         );
       }),
-      say`That timeline is what the model reads next to predict pitch, voicing and energy.`,
+      say`The model reads that timeline to predict pitch, voicing and energy.`,
 
       paragraph`Change only the lengths: every token between the pads gets the same length. Expand rebuilds the timeline, so the three curves are predicted again.`({
         sources: [
@@ -208,7 +208,7 @@ export default defineChapter({
           "../src/aula_voice/samples.py",
         ],
       }),
-      say`Equal lengths rebuild the timeline. The curves are predicted again on that new timeline.`,
+      say`Equal lengths rebuild the timeline, and the model then predicts all three curves again.`,
       show`the ruler and the two rows move up, and three empty plots appear below them on the same ruler, one for pitch, one for voicing and one for energy``40%`((s) => {
         const up: m.Point = [0, -EARLY];
         s.play(

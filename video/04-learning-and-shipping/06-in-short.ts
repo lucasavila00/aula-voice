@@ -67,7 +67,7 @@ export default defineChapter({
       show`An arrow grows into a chip named thirty-four point one megabytes. Texts on screen: 4.``40%`((s) => {
         s.play(m.GrowArrow(shipArrow), m.FadeIn(fileChip, fileLabel));
       }),
-      say`The same tokens always give the same wave — and a small twang remains: CPP at one point zero eight nine.`,
+      say`The same tokens always give the same wave. A small twang remains, with a CPP of one point zero eight nine.`,
       show`At the bottom, the token strip of main-plain slides in from the left. An arrow takes it into the green wave. Notes: same tokens to same wave, and CPP one point zero eight nine, small twang remains. Texts on screen: 6.``60%`((s) => {
         s.play(m.FadeIn(strip, { shift: [-1, 0] }));
         s.play(m.GrowArrow(sameArrow), m.GrowFromEdge(wave, m.LEFT), m.FadeIn(sameNote, twangNote));

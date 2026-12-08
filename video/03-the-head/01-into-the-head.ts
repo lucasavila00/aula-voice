@@ -133,7 +133,7 @@ export default defineChapter({
         bins = m.VGroup(cells, title);
         s.play(m.FadeIn(cells, title));
       }),
-      say`Six hundred and one bins, twenty hertz apart, from zero to twelve kilohertz.`,
+      say`There are six hundred and one bins, twenty hertz apart, from zero to twelve kilohertz.`,
       show`Labels grow under the ends of the row: 0 Hz and 12 kHz. A note: 20 Hz apart.``40%`((s) => {
         const a0 = label("0 Hz", DIM, 18).moveTo([LEFT, GRID_Y - H / 2 - 0.4]);
         const a1 = label("12 kHz", DIM, 18).moveTo([RIGHT, GRID_Y - H / 2 - 0.4]);
@@ -154,7 +154,7 @@ export default defineChapter({
       paragraph`Those bins are the short-time Fourier transform of a one-thousand-two-hundred-sample window — fifty milliseconds of the wave. The inverse transform turns the same bins back into that window of samples.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`Those bins are the short-time Fourier transform of a one-thousand-two-hundred-sample window.`,
+      say`Those bins are the short-time Fourier transform, or STFT, of a one-thousand-two-hundred-sample window.`,
       show`A long sample strip grows under the bins, then compresses upward into the bin row — window to spectrum.``100%`((s) => {
         const strip = m
           .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
@@ -167,7 +167,7 @@ export default defineChapter({
         s.play(strip.animate.moveTo([0, GRID_Y]).stretchToFitHeight(H).setOpacity(0.15), { runTime: 1.5 });
         s.play(m.FadeOut(strip));
       }),
-      say`Fifty milliseconds of the wave. The inverse turns the same bins back into that window of samples.`,
+      say`That window is fifty milliseconds of the wave, and the inverse STFT turns the same bins back into its samples.`,
       show`A sample strip grows back out under the bins — spectrum to window. The same window label stays.``75%`((s) => {
         const out = m
           .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
@@ -221,8 +221,8 @@ export default defineChapter({
         s.play(m.Create(w, { runTime: 2.2 }), m.FadeIn(marks, tip));
         wave = m.VGroup(w, marks, tip);
       }),
-      say`Only three hundred new samples stay for that frame, and the wave grows by that slice each step.`,
-      say`Eighty frames each second, at twenty-four kilohertz.`,
+      say`Only three hundred new samples stay for that frame, and each step grows the wave by that slice.`,
+      say`That makes eighty frames each second, at twenty-four kilohertz.`,
       show`A final note under the wave: 80 frames / s · 24 kHz.``25%`((s) => {
         const tip = label("80 frames / s · 24 kHz", DIM, 18).moveTo([0, -1.9]);
         s.play(m.FadeIn(tip));

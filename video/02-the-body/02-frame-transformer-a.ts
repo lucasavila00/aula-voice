@@ -57,13 +57,13 @@ export default defineChapter({
         curves = m.VGroup(box, a1, a2, a3);
         s.play(m.FadeIn(box), m.GrowArrow(a1), m.GrowArrow(a2), m.GrowArrow(a3));
       }),
-      say`Pitch: how high the voice is, as log F0 against two hundred hertz. F0 is the fundamental frequency.`,
+      say`Pitch is how high the voice is. The model writes it as log F0, the fundamental frequency, against two hundred hertz.`,
       show`An amber chip: pitch.``25%`((s) => {
         const c = chip("pitch", "log F0 / 200 Hz", -3.2, -2.6, PITCH);
         s.play(m.FadeIn(c));
         curves = m.VGroup(curves, c);
       }),
-      say`Voicing: yes or no for each frame. Energy: how loud the frame is.`,
+      say`Voicing is a yes or no for each frame, and energy is how loud the frame is.`,
       show`A teal chip and a blue chip fade in.``40%`((s) => {
         const v = chip("voicing", "0 or 1", 0, -2.6, VOICE);
         const e = chip("energy", "loudness", 3.2, -2.6, ENERGY);

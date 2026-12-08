@@ -116,12 +116,12 @@ export default defineChapter({
     paragraph`The video asks how a small model makes speech. This model is a narrator for aula videos. The video follows one sentence, as five rows on one time axis, from the tokens to the wave.`({
       sources: ["01-how-speech-is-made/notes.md", "../README.md", "../src/aula_voice/model.py"],
     }),
-    say`How does a small model make speech?`,
+    say`This video follows how a small model turns text into speech.`,
     show`The stack of "main-plain" draws in from the left, five rows on one time axis, from top to bottom: the token strip, the pitch curve, the voicing bar, the energy curve and the wave, with no labels yet.``100%`((s) => {
       s.add(bases);
       s.play(m.Create(stripReal), m.Create(pitch), m.Create(voicing), m.Create(energy), m.Create(wave), { runTime: 2 });
     }),
-    say`This small model is a narrator for aula videos. Here is one sentence that it makes, in five rows.`,
+    say`The model is a narrator for aula videos. Here is one sentence that it makes, in five rows.`,
     say`All five rows share one time axis.`,
     show`An arrow along the bottom of the stack, pointing right, is the time axis. It has the label "time" at its end.``25%`((s) => {
       s.play(m.Create(axis), m.FadeIn(timeLabel));
@@ -136,7 +136,7 @@ export default defineChapter({
         "../src/aula_voice/model.py",
       ],
     }),
-    say`First, the text.`,
+    say`Here is the sentence as text.`,
     show`The five rows fade out, and the time axis stays. The sentence of the sample appears, one piece after another, in three pieces of three words above the empty stack.``25%`((s) => {
       s.play(m.FadeOut(stripReal, pitch, voicing, energy, wave), m.FadeIn(...english, { lagRatio: 0.4, runTime: 2 }));
     }),
@@ -183,16 +183,16 @@ export default defineChapter({
       s.play(m.FadeIn(expandNote));
     }),
     say`From that timeline the model predicts three curves.`,
-    say`Pitch: how high the voice is. Drawn only where the frame is voiced.`,
+    say`The pitch curve shows how high the voice is, and it shows only on voiced frames.`,
     show`The Expand note leaves. The amber pitch curve draws in from the left under the strip, with the label "pitch". It has gaps where the frame is not voiced.``50%`((s) => {
       s.play(m.FadeOut(expandNote));
       s.play(m.Create(pitch, { runTime: 2 }), m.FadeIn(pitchLabel));
     }),
-    say`Voicing: which frames use the vocal folds.`,
+    say`The voicing bar marks the frames that use the vocal folds.`,
     show`The teal voicing bar draws in under the pitch curve, with the label "voicing".``75%`((s) => {
       s.play(m.Create(voicing), m.FadeIn(voicingLabel));
     }),
-    say`Energy: how loud each frame is.`,
+    say`Energy is how loud each frame is.`,
     show`The blue energy curve draws in under the voicing bar, with the label "energy".``75%`((s) => {
       s.play(m.Create(energy), m.FadeIn(energyLabel));
     }),

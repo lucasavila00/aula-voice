@@ -84,7 +84,7 @@ export default defineChapter({
       show`A teal chip named voicing from sound class fades in near the top.``40%`((s) => {
         s.play(m.FadeIn(voiceChip));
       }),
-      say`Each token's class — vowel, voiced consonant, unvoiced consonant, or pause — sets whether those frames are voiced. A pause takes the nearest sound; quiet frames stay unvoiced.`,
+      say`The class of each token sets whether its frames are voiced: vowel, voiced consonant, unvoiced consonant, or pause. A pause takes the nearest sound, and quiet frames stay unvoiced.`,
       show`A dim line under the chip: token class to frames, pause takes nearest sound, quiet stays off.``50%`((s) => {
         s.play(m.FadeIn(voiceRules));
       }),
@@ -99,7 +99,7 @@ export default defineChapter({
         s.play(m.FadeIn(stripLate, stripLateName, lateHint));
       }),
       say`A student that learns those windows gets word times about forty-five milliseconds late, and about seven tenths of a second of silence after the last sound.`,
-      say`Training uses own-sound labels: each window is shifted onto that token's own sound.`,
+      say`Training uses own-sound labels, which shift each window onto the token's own sound.`,
       show`A grey arrow grows down. A second strip named own-sound grows under it with the true symbols — g, ɒ, t in their own boxes.``100%`((s) => {
         s.play(m.FadeOut(lateHint));
         s.play(m.GrowArrow(shiftArrow));
