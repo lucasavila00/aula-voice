@@ -54,7 +54,7 @@ Make the data again with:
 9. **Aperiodic part.** `exp(min(aperiodic, 6)) × noise row t`. The noise row is the STFT of the noise in time with the window of the frame, divided by √(Σ w²), so each bin has a mean power of 1 (`time_noise_spectrum`).
    - Frame 66: the mean magnitude over the bins is **0.006** for the aperiodic part and **0.94** for the harmonic part. The largest aperiodic magnitude is **0.31** (bin 94, 3,760 Hz).
    - Over the sentence, the aperiodic part of the wave peaks at **0.022** (frame 61); the whole wave peaks at **0.73** (frame 40), and at **0.48** in the vowel of "eight".
-   - The /s/ of "steps" (frame 82): the harmonic part has a mean magnitude of about **5.5 to 6.0** in the bins 6 to 10 kHz (bins 150 to 249), above the output band edge, where the trunk sets the phase. The aperiodic part there is below **0.004**.
+   - The /s/ of "steps" (frame 82): the harmonic part has a mean magnitude of about **5.5 to 6.0** in the bins 6 to 10 kHz (bins 150 to 249), above the output band edge, where the trunk sets the phase. The aperiodic part there has a mean magnitude below **0.004** (its largest bin is **0.083**, bin 177).
 10. **Inverse STFT** (`Head.forward`, `istft_crop`): `irfft` of the 301 bins → **600** samples; times the Hann window; overlap-add with hop 300; divide by the sum of the squared windows; drop 150 samples at each end. The sum of the squared windows over the 300 samples of a frame goes from **0.5** to **1.0**. Output samples 19,800 to 20,099 are frame 66.
 
 ## The window size (`Config.head_fft` comment in `config.py`)
