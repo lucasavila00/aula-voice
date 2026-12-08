@@ -1,13 +1,17 @@
-# The listening page on GitHub Pages: https://lucasavila00.github.io/aula-voice/
-# It is made from listen/ only (no Drive): `aula_voice.listen site`. The Python comes from uv.lock.
+# The model files for aula on GitHub Pages: https://lucasavila00.github.io/aula-voice/models/
+# models/files.json pins each file: its family, name, source URL, bytes and SHA-256. The job
+# downloads each file and checks it. A wrong file stops the deploy. The files are not in git.
+# A file is served at models/<family>/<sha256>/<file>, with LICENSE and NOTICE in
+# models/<family>/. A URL never changes: keep each file that a published aula version pins.
 name: Pages
 
 on:
   push:
     branches: [main]
     paths:
-      - "listen/**"
-      - "src/aula_voice/listen.py"
+      - "models/**"
+      - "NOTICE"
+      - "LICENSE"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,24 +27,30 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
-        with:
-          version: "0.9.26"
-          python-version: "3.12"
-
-      # The site needs the standard library only: no dependency groups (no torch).
-      - name: Install dependencies
-        run: uv sync --locked --no-default-groups
-
-      - name: Build the page from listen/
-        run: uv run --frozen --no-default-groups python -m aula_voice.listen site --root . --site _site
+      - name: Download and check the pinned files
+        run: |
+          set -euo pipefail
+          count=$(jq length models/files.json)
+          for i in $(seq 0 $((count - 1))); do
+            family=$(jq -r ".[$i].family" models/files.json)
+            file=$(jq -r ".[$i].file" models/files.json)
+            url=$(jq -r ".[$i].url" models/files.json)
+            bytes=$(jq -r ".[$i].bytes" models/files.json)
+            sha=$(jq -r ".[$i].sha256" models/files.json)
+            dir="_site/models/$family/$sha"
+            mkdir -p "$dir"
+            curl -fsSL --retry 3 -o "$dir/$file" "$url"
+            test "$(stat -c %s "$dir/$file")" = "$bytes" || { echo "::error::$file has the wrong size"; exit 1; }
+            echo "$sha  $dir/$file" | sha256sum --check --strict
+            cp LICENSE NOTICE "_site/models/$family/"
+          done
 
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
