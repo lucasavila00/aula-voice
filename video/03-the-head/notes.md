@@ -20,7 +20,7 @@ The sources of the video "The Head". Each paragraph names the files below in `so
 | Soft edge | **1** octave: the harmonics fade to 0 at **5,001.6** Hz | `Config.source_fade` |
 | Pitch clamp | **50–600** Hz | `Config.f0_min` / `f0_max` |
 | Source phase | seeded (`hash32`) | `Config.source_phase` |
-| Aperiodic part | on (fixed phase table, 256 frames) | `Config.source_aperiodic` |
+| Aperiodic part | on (fixed noise in time: sample n is `hash32(NOISE_SEED + n)`) | `Config.source_aperiodic` |
 
 Frame t of the output covers samples `[t·300, (t+1)·300)` of the wave (`model.py` docstring).
 
@@ -47,7 +47,7 @@ The source inside the head reads **only** `condition[..., 0]` (pitch). Voicing a
 4. **Source features.** Per bin: scaled log magnitude, cos(phase), sin(phase) → **1,803** = 3 × 601. Linear `source_in`: 1,803 → 256.
 5. **Body path.** `cat(hidden, condition)` → **195** → `embed` Conv1d → **256**. Add `source_in` features.
 6. **Trunk.** 8 ConvNeXt blocks at 256 channels → `out` → **1,803** = 3 × 601 with `source_aperiodic`: **log magnitude** (full harmonic level per bin — not a gain on the source magnitude), **phase correction** (added to the source phase), **aperiodic log magnitude**.
-7. **Spectrum** (`ConvNeXtSourceHead.spectrum`): harmonic = `polar(exp(log_mag), phase_Δ) * source_phasor`; aperiodic = `exp(aperiodic) * noise[t mod 256]` (fixed table); **sum**. Magnitudes clipped at exp(6). Source features tell the trunk where F0 lines sit; the source phasor is the source's only up to 2.5 kHz (plus two bins) and 1 above it; above ≈5 kHz the source is empty.
+7. **Spectrum** (`ConvNeXtSourceHead.spectrum`): harmonic = `polar(exp(log_mag), phase_Δ) * source_phasor`; aperiodic = `exp(aperiodic) * noise[t]` (row t of the STFT of the fixed noise in time, `time_noise_spectrum`); **sum**. Magnitudes clipped at exp(6). Source features tell the trunk where F0 lines sit; the source phasor is the source's only up to 2.5 kHz (plus two bins) and 1 above it; above ≈5 kHz the source is empty.
 8. **Inverse STFT.** `irfft` → 1,200 samples per frame; Hann window; overlap-add with hop 300; crop → **300** new samples for that frame (12.5 ms).
 
 ## Why each stage (mechanism, not history)
@@ -55,7 +55,7 @@ The source inside the head reads **only** `condition[..., 0]` (pitch). Voicing a
 - **Bin grid, not samples:** pitch and breath are structure in frequency (lines at k·F0, floor between); editing 601 bins is easier than writing 300 samples.
 - **Harmonic source:** voiced speech is nearly periodic; locking phase to F0 keeps harmonics coherent across frames.
 - **Predicted magnitude + phase correction (not a raw waveform):** the trunk writes levels on the grid; ISTFT already turns bins into samples; phase correction is a smooth nudge on the source phase.
-- **Aperiodic fixed table:** breath and noise between harmonics need magnitude freedom without a random seed (same tokens → same wave).
+- **Aperiodic fixed noise:** breath and noise between harmonics need magnitude freedom without a random seed (same tokens → same wave).
 - **ISTFT hop 300:** one frame in → 300 samples out; overlap-add makes the wave continuous and fast to compute.
 
 ## Left to the docs on purpose

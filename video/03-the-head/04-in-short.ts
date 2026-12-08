@@ -60,7 +60,7 @@ export default defineChapter({
       }),
       say`It predicts a magnitude and a small phase correction on the source, plus an aperiodic magnitude for breath and noise.`,
 
-      paragraph`An inverse STFT already knows how to turn that spectrum into samples: window one thousand two hundred, hop three hundred, overlap-add. With a fixed aperiodic table and no noise input, the same tokens give the same wave.`({
+      paragraph`An inverse STFT already knows how to turn that spectrum into samples: window one thousand two hundred, hop three hundred, overlap-add. The aperiodic noise is fixed and there is no noise input, so the same tokens give the same wave.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`An inverse STFT already knows how to turn that spectrum into samples.`,
@@ -71,7 +71,7 @@ export default defineChapter({
         s.play(m.GrowArrow(a), m.Create(w), m.FadeIn(name));
         chain = m.VGroup(chain, a, w, name);
       }),
-      say`The aperiodic table is fixed and there is no noise input, so the same tokens give the same wave.`,
+      say`The aperiodic noise is fixed and there is no noise input, so the same tokens give the same wave.`,
       show`A second identical green wave draws under the first. A note under the chain: same tokens → same wave.``40%`((s) => {
         const w2 = m
           .Polyline(...sinePoints(4.3, 6.5, 1.2, 0.4, 3))

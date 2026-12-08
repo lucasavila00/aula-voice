@@ -248,28 +248,12 @@ def hash32(value):
 # The fixed start phase of harmonic k (k = 1, 2, ...): 2 pi x hash32(SEED + k) / 2^32. Index 0 is unused.
 SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MAX_HARMONICS + 1))
 
-# The fixed phase table of the aperiodic part of the head convnext-src (Config.source_aperiodic, issue #101):
-# frame t, bin b gets the phase 2 pi x hash32(NOISE_SEED + (t mod NOISE_FRAMES) x 65536 + b) / 2^32. The table
-# repeats every NOISE_FRAMES frames (3.2 s). It is a fixed table, not noise: the same tokens give the same audio.
+# The seed of the aperiodic noise in time of the head convnext-src (Config.source_aperiodic, time_noise).
 NOISE_SEED = SEED + 1000003
-NOISE_FRAMES = 256
-
-
-def noise_phases(bins, frames=NOISE_FRAMES):
-    """The phases [frames, bins] (float64, in [0, 2 pi)) of the aperiodic part: hash32 of each entry."""
-    import numpy as np
-
-    value = (NOISE_SEED + np.arange(frames, dtype=np.uint64)[:, None] * 65536
-             + np.arange(bins, dtype=np.uint64)[None, :]) & 0xFFFFFFFF
-    for shift, factor in ((16, 0x7FEB352D), (15, 0x846CA68B)):   # hash32, with uint64 products
-        value ^= value >> np.uint64(shift)
-        value = (value * np.uint64(factor)) & 0xFFFFFFFF
-    value ^= value >> np.uint64(16)
-    return torch.from_numpy(2 * math.pi * value.astype(np.float64) / 2 ** 32)
 
 
 def time_noise(start, count):
-    """The aperiodic noise in time (Config.aperiodic_noise "time", issue #146): samples start .. start + count - 1
+    """The aperiodic noise in time (issue #146): samples start .. start + count - 1
     (float32 [count]). Sample n is hash32(NOISE_SEED + n), scaled to zero mean and unit variance: a function of
     the sample index only. hash32 is a bijection of the 32-bit integers, so the noise does not repeat for
     2^32 samples (49 hours)."""
@@ -416,9 +400,8 @@ class ConvNeXtSourceHead(SourcedHead):
     audio.
 
     With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
-    aperiodic part, added to the harmonic part. Config.aperiodic_noise says what it multiplies: "table", a
-    fixed phase for each frame and bin (noise_phases); "time" (issue #146), the STFT of a noise in time
-    (time_noise_spectrum), as the noise branch of NSF and DDSP.
+    aperiodic part, added to the harmonic part. It multiplies the STFT of a noise in time
+    (time_noise_spectrum, issue #146), as the noise branch of NSF and DDSP.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -434,17 +417,12 @@ class ConvNeXtSourceHead(SourcedHead):
             self.out = nn.Linear(c.head_channels, 3 * self.bins)
             with torch.no_grad():
                 self.out.bias[2 * self.bins:] = c.aperiodic_bias
-            if c.aperiodic_noise == "table":
-                noise = torch.polar(torch.ones(()), noise_phases(self.bins).float())
-            else:   # "time" (issue #146): the STFT of the noise in time, for every frame up to max_frames
-                noise = time_noise_spectrum(c, c.max_frames)
-            self.register_buffer("noise", noise, persistent=False)
+            # The STFT of the noise in time, for every frame up to max_frames. Not in the state: each model
+            # makes its own.
+            self.register_buffer("noise", time_noise_spectrum(c, c.max_frames), persistent=False)
 
     def noise_rows(self, frames):
-        """The noise spectrum of frames 0 .. frames - 1 [frames, bins]. "table": the fixed phase of frame t is row
-        t mod NOISE_FRAMES. "time" (issue #146): row t of the STFT of the noise in time."""
-        if self.config.aperiodic_noise == "table":
-            return self.noise[torch.arange(frames, device=self.noise.device) % NOISE_FRAMES]
+        """The noise spectrum of frames 0 .. frames - 1 [frames, bins]: row t of the STFT of the noise in time."""
         if frames <= self.noise.shape[0]:
             return self.noise[:frames]
         return time_noise_spectrum(self.config, frames).to(self.noise.device)

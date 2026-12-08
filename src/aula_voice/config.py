@@ -49,15 +49,10 @@ class Config:
     # but the same on every run). The key stays in config.json: aula checks it.
     source_phase: str = "seeded"
     # The aperiodic part of the head convnext-src (issue #101): a third output for each bin, the log magnitude
-    # of a part made from noise (Config.aperiodic_noise: the same on every run), added to the harmonic part.
+    # of a part made from noise in time (model.time_noise: the same on every run), added to the harmonic part.
     # The head can then make breath and noise between the harmonics without a periodic phase. False: no such
     # part (arm 16).
     source_aperiodic: bool = False
-    # What the aperiodic part multiplies (issue #146): "table" (a fixed phase for each frame and bin, which
-    # repeats every 256 frames; the overlapped frames do not agree, so the output is quieter than the request:
-    # the checkpoints and releases before #146), or "time" (the STFT of a noise in time, hash32 of the sample
-    # index, with the frames of the source: the output has the level that the head requests).
-    aperiodic_noise: str = "table"
     harmonic_limit: float = 0.47   # the highest harmonic of the source, as a fraction of the sample rate
     # The soft edge of the source of the head convnext-src (issue #138), in octaves: with a lowered
     # harmonic_limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0
@@ -89,10 +84,6 @@ class Config:
             raise ValueError(f"source_phase must be one of {SOURCE_PHASES}")
         if self.source_aperiodic and self.head != "convnext-src":
             raise ValueError("source_aperiodic is for the head convnext-src")
-        if self.aperiodic_noise not in APERIODIC_NOISES:
-            raise ValueError(f"aperiodic_noise must be one of {APERIODIC_NOISES}")
-        if self.aperiodic_noise != "table" and not self.source_aperiodic:
-            raise ValueError("aperiodic_noise is for a head with source_aperiodic")
         if not 0 < self.harmonic_limit < 0.5:
             raise ValueError("harmonic_limit is a fraction of the sample rate, between 0 and 0.5")
         if self.source_fade < 0 or (self.source_fade and (
@@ -129,8 +120,6 @@ class Config:
             del value["source_aperiodic"]
         if not self.source_fade:   # the same: the checkpoints of arm 35 stay as they were
             del value["source_fade"]
-        if self.aperiodic_noise == "table":   # the same: the checkpoints and releases before #146 stay as they were
-            del value["aperiodic_noise"]
         return value
 
     @classmethod
@@ -151,11 +140,13 @@ class Config:
 HEADS = ("convnext", "convnext-src")
 DURATION_LABELS = ("kokoro", "own-sound")
 SOURCE_PHASES = ("seeded",)
-APERIODIC_NOISES = ("table", "time")
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
 # The settings of removed experiments, at the only value that the code still makes:
 # - tiny-voca's source-filter head (run 3, issue #45): synth_hop, noise_hop, cep_causal, cep_anti, noise_cep.
 # - the harmonic head (issue #78): harmonic_gain_bias, aperiodic_cap.
 # - the stable source features of the head convnext-src (issue #99, arm 18): src_features ("phase" is kept).
+# - the fixed phase table of the aperiodic part (issues #101 and #146): aperiodic_noise ("time" is kept). The
+#   checkpoints and releases with the table (arm 36 and earlier, v0.2.11 and earlier) have no key: they load
+#   with the noise in time, which is not the sound that they learned.
 REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32,
-           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase"}
+           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase", "aperiodic_noise": "time"}

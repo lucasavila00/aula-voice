@@ -150,10 +150,10 @@ export default defineChapter({
       }),
       say`So each harmonic still follows F0 from frame to frame.`,
 
-      paragraph`The aperiodic spectrum is a level in every bin with a fixed phase table, not a random seed. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
+      paragraph`The aperiodic spectrum is a level in every bin on a fixed noise: sample n of the noise is a hash of n, not a random seed. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The aperiodic part puts a level in every bin — including between the lines and above five kilohertz — with a fixed phase table.`,
+      say`The aperiodic part puts a level in every bin — including between the lines and above five kilohertz — on a fixed noise.`,
       show`A faint violet floor fills every empty bin, including above 5 kHz.``35%`((s) => {
         const between = m.VGroup(
           ...Array.from({ length: N_BINS }, (_, i) => i)
