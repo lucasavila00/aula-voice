@@ -28,7 +28,7 @@ const freqX = (kHz: number): number => 0.6 + 1.8 * Math.log2(kHz / 2.5);
 export default defineChapter({
   heading: "One frame: the source",
   metaphor:
-    "one pitch number becomes a short stack of harmonics, then six hundred and one spectrum bins the trunk can read.",
+    "one pitch number becomes a short stack of harmonics, then three hundred and one spectrum bins the trunk can read.",
   camera: "off",
   rows: () => {
     let pitchChip: m.Mobject;
@@ -119,11 +119,11 @@ export default defineChapter({
         source = m.VGroup(source, tip);
       }),
 
-      paragraph`The STFT of that source uses the same window as the inverse: one thousand two hundred samples, so again six hundred and one bins at twenty hertz.`({
+      paragraph`The STFT of that source uses the same window as the inverse: six hundred samples, so again three hundred and one bins at forty hertz.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The STFT of that source uses the same one-thousand-two-hundred-sample window, so it again has six hundred and one bins at twenty hertz.`,
-      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 601 bins · 20 Hz appears above it.``75%`((s) => {
+      say`The STFT of that source uses the same six-hundred-sample window, so it again has three hundred and one bins at forty hertz.`,
+      show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 301 bins · 40 Hz appears above it.``75%`((s) => {
         s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(
           ...[0.95, 0.75, 0.55, 0.4, 0.28, 0.18].map((h, i) =>
@@ -137,20 +137,20 @@ export default defineChapter({
         const phase = m
           .Arc({ radius: 0.55, startAngle: -0.5, angle: 1.4, arcCenter: [6.3, -0.2] })
           .setStroke(PHASE, { width: 3, opacity: 0.9 });
-        const name = label("STFT · 601 bins · 20 Hz", INK, 18).moveTo([5.0, 1.0]);
-        const win = label("same window 1,200", DIM, 16).moveTo([5.0, 0.55]);
+        const name = label("STFT · 301 bins · 40 Hz", INK, 18).moveTo([5.0, 1.0]);
+        const win = label("same window 600", DIM, 16).moveTo([5.0, 0.55]);
         stft = m.VGroup(bars, phase, name, win);
         s.play(m.FadeIn(bars, { lagRatio: 0.08 }), m.Create(phase), m.FadeIn(name, win));
       }),
 
-      paragraph`For each bin the head keeps three numbers — log magnitude and the cosine and sine of the phase — one thousand eight hundred and three features for the trunk. Bins above five kilohertz have no source.`({
+      paragraph`For each bin the head keeps three numbers — log magnitude and the cosine and sine of the phase — nine hundred and three features for the trunk. Bins above five kilohertz have no source.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`Each bin gives three features: log magnitude, cosine of phase and sine of phase. That makes one thousand eight hundred and three features for the trunk.`,
-      show`The seeded-phase note leaves. Under the spectrum, a chip: 3 × 601 = 1,803 → trunk.``40%`((s) => {
+      say`Each bin gives three features: log magnitude, cosine of phase and sine of phase. That makes nine hundred and three features for the trunk.`,
+      show`The seeded-phase note leaves. Under the spectrum, a chip: 3 × 301 = 903 → trunk.``40%`((s) => {
         s.play(source.animate.setOpacity(0.2));
         const box = greyBox(5.0, -2.35, 3.6, 0.9, 0.4);
-        const t = label("3 × 601 = 1,803 → trunk", ENERGY, 18).moveTo([5.0, -2.35]);
+        const t = label("3 × 301 = 903 → trunk", ENERGY, 18).moveTo([5.0, -2.35]);
         const feat = m.VGroup(box, t);
         s.play(m.FadeIn(feat));
         stft = m.VGroup(stft, feat);
