@@ -2,7 +2,6 @@ import { defineChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   binAxis,
-  binCurve,
   type Box,
   DIM,
   frameMarker,
@@ -10,6 +9,9 @@ import {
   H,
   label,
   LEVEL,
+  logCurve,
+  logGrid,
+  logY,
   NOISE,
   paragraph,
   sampleTrace,
@@ -31,11 +33,11 @@ export default defineChapter({
     const bins: Box = { left: -5.3, right: 5.5, bottom: -0.55, top: 2.45 };
     const strip: Box = { left: -5.3, right: 5.5, bottom: -3.6, top: -1.75 };
     const trace: Box = { left: -5.3, right: 5.5, bottom: 1.35, top: 2.75 };
-    const LO = -3; // 0.001
-    const HI = 1.5; // about 32
-    const logs = (values: readonly number[]): number[] => values.map((v) => Math.log10(Math.max(v, 1e-3)));
-    const curve = (values: readonly number[], color: m.Color): m.Mobject => binCurve(logs(values), bins, LO, HI, color, 3);
-    const yOf = (v: number): number => bins.bottom + ((bins.top - bins.bottom) * (Math.log10(v) - LO)) / (HI - LO);
+    // The magnitudes in natural log units, on the kit's one log-magnitude scale. head.json keeps magnitudes to
+    // 0.0001, so a smaller (rounded) value draws at the log of 0.0001 (about -9.2).
+    const logs = (values: readonly number[]): number[] => values.map((v) => Math.log(Math.max(v, 1e-4)));
+    const curve = (values: readonly number[], color: m.Color): m.Mobject => logCurve(logs(values), bins, color, 3);
+    const yOf = (v: number): number => logY(bins, Math.log(v));
     const tokenTop = strip.bottom + (strip.top - strip.bottom) * 0.25;
     const outlineBox: Box = { ...strip, bottom: tokenTop + 0.08 };
 
@@ -73,16 +75,8 @@ export default defineChapter({
       }),
       say`An STFT with the frame's window turns the noise into bins, each with a mean power of one.`,
       show`The coral noise line folds down into a coral curve of the real noise magnitude of each bin over the bin axis.``60%`((s) => {
-        axis = m.VGroup(binAxis(bins), m.Line([bins.left, bins.bottom], [bins.left, bins.top]).setStroke(DIM, { width: 2, opacity: 1 }));
-        for (const [v, text] of [
-          [0.001, "0.001"],
-          [0.1, "0.1"],
-          [10, "10"],
-        ] as const) {
-          axis.add(m.Line([bins.left - 0.08, yOf(v)], [bins.left, yOf(v)]).setStroke(DIM, { width: 2, opacity: 1 }));
-          axis.add(label(text, DIM, 14).moveTo([bins.left - 0.42, yOf(v)]));
-        }
-        axis.add(label("magnitude (log)", DIM, 14).moveTo([bins.left + 0.9, bins.top + 0.2]));
+        axis = m.VGroup(binAxis(bins), logGrid(bins));
+        axis.add(label("log magnitude", DIM, 16).moveTo([bins.left + 0.75, bins.top + 0.2]));
         coral = curve(H.noise.row_magnitude, NOISE);
         coralTag = label("noise, per bin", NOISE, 18).moveTo([3.6, yOf(12)]);
         s.play(m.FadeIn(axis));

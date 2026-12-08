@@ -1,6 +1,6 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
-import { type Box, DIM, FRAME, frameMarker, frameStrip, H, INK, label, paragraph, stage, stripX } from "./kit.ts";
+import { type Box, DIM, FRAME, frameMarker, frameStrip, H, INK, label, paragraph, stripX, trunkRow } from "./kit.ts";
 
 const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
@@ -13,10 +13,12 @@ export default defineChapter({
   camera: "drift",
   rows: () => {
     // The row of the eight blocks and the bars of their changes (ratio 0.4 is 1 unit high).
-    const BLOCK_Y = 2.8;
+    const BLOCK_Y = 2.85; // the height of the trunk row in the picture of one block
     const BASE = 1.15;
     const BAR_SCALE = 2.5;
-    const blockX = (i: number): number => -5.6 + 1.6 * i;
+    // The trunk row of the head (the same drawing as in the picture of one block).
+    const row = trunkRow(BLOCK_Y);
+    const blockX = (i: number): number => row.xs[i]!;
     // The frame strip, the area of the pull curve above it, and the box of the band (both of them).
     const strip: Box = { left: -6.4, right: 6.4, bottom: -3.62, top: -1.65 };
     const pull: Box = { left: strip.left, right: strip.right, bottom: -1.45, top: 0.1 };
@@ -32,7 +34,6 @@ export default defineChapter({
       pull.bottom + (pull.top - pull.bottom) * (H.curves.reach[f] ?? 0),
     ];
 
-    const blocks: m.Mobject[] = [];
     let bandRect: m.Mobject;
     // The band label: its three numbers count up in place at each step.
     let count: m.DecimalNumberMobject;
@@ -46,9 +47,13 @@ export default defineChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`The eight blocks repeat these steps, each with its own weights.`,
-      show`A grey row of eight blocks along the top; under each block a white bar grows to the real ratio of its change to its input for frame 66.``100%`((s) => {
-        H.blocks.relative_change.forEach((_, i) => blocks.push(stage(blockX(i), BLOCK_Y, 1.3, 0.5, `block ${i + 1}`, 16)));
-        s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b)), { lagRatio: 0.15 }));
+      show`The grey trunk row along the top: a "first layer" box, eight blocks 1 to 8 and an "output layer" box, linked left to right; under each block a white bar grows to the real ratio of its change to its input for frame 66.``100%`((s) => {
+        s.play(
+          m.FadeIn(row.first),
+          m.FadeIn(row.last),
+          m.FadeIn(m.VGroup(...row.links)),
+          m.LaggedStart(...row.blocks.map((b) => m.FadeIn(b)), { lagRatio: 0.15 }),
+        );
         const baseLine = m.Line([blockX(0) - 0.7, BASE], [blockX(7) + 0.7, BASE]).setStroke(DIM, { width: 2, opacity: 1 });
         const caption = label(`change ÷ input · frame ${H.blocks.frame}`, DIM, 16).moveTo([0, 0.85]);
         s.play(m.Create(baseLine), m.FadeIn(caption));
@@ -71,7 +76,7 @@ export default defineChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`Each convolution of seven frames reaches three frames further on each side.`,
-      show`The frame strip appears below the blocks, with the white outline of frame 66; a faint white band around it widens to three frames on each side.``40%`((s) => {
+      show`The frame strip appears below the blocks, with the white outline of frame 66; a faint white band around it widens to three frames on each side, and the "first layer" box outlines in white.``40%`((s) => {
         const sentence = frameStrip(strip);
         const marker = frameMarker(strip);
         s.play(m.FadeIn(sentence), m.FadeIn(marker));
@@ -84,12 +89,12 @@ export default defineChapter({
           .VGroup(label("convolutions:", INK, 16), count, label("· frames", INK, 16), lo, label("to", INK, 16), hi)
           .arrange(m.RIGHT, { buff: 0.1 })
           .moveTo([(stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2, 0.48]);
-        s.play(m.Transform(bandRect, band(1)), m.FadeIn(bandTag));
+        s.play(row.first.submobjects[0]!.animate.setStroke(INK, { width: 2.5, opacity: 1 }), m.Transform(bandRect, band(1)), m.FadeIn(bandTag));
       }),
       say`The input layer and the eight blocks make nine of them, so one output frame sees twenty-seven frames on each side.`,
-      show`The band widens in eight more steps of three frames, one step for each block, to frames 39 to 93.``100%`((s) => {
+      show`The band widens in eight more steps of three frames, one step for each block (each block outlines in white), to frames 39 to 93.``100%`((s) => {
         for (let k = 2; k <= H.settings.head_blocks + 1; k++) {
-          const box = blocks[k - 2]!.submobjects[0]!;
+          const box = row.blocks[k - 2]!.submobjects[0]!;
           s.play(
             box.animate.setStroke(INK, { width: 2.5, opacity: 1 }),
             m.Transform(bandRect, band(k)),

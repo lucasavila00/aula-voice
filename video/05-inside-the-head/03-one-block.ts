@@ -1,6 +1,6 @@
 import { defineChapter, m, say, show } from "@beff/aula";
 
-import { arrow, channelColumn, DIM, FAINT, H, INK, label, paragraph, stage } from "./kit.ts";
+import { channelColumn, DIM, FAINT, H, INK, label, paragraph, trunkRow, type TrunkRow } from "./kit.ts";
 
 const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
@@ -77,6 +77,7 @@ export default defineChapter({
     let firstBox: m.Mobject;
     let lastBox: m.Mobject;
     let spanLine: m.Mobject;
+    let row: TrunkRow;
     let inputCol: m.Mobject;
     let inputTag: m.Mobject;
     let panel: m.Mobject;
@@ -95,21 +96,16 @@ export default defineChapter({
       }),
       say`The trunk of the head runs from the first layer to the output layer.`,
       show`A grey span appears along the top, from a grey "first layer" box at the left to a grey "output layer" box at the right.``40%`((s) => {
-        firstBox = stage(XI, SPAN_Y, 1.5, 0.5, "first layer", 18);
-        lastBox = stage(5.6, SPAN_Y, 1.7, 0.5, "output layer", 18);
-        spanLine = m.Line([XI + 0.75, SPAN_Y], [5.6 - 0.85, SPAN_Y]).setStroke(DIM, { width: 2, opacity: 1 });
+        row = trunkRow(SPAN_Y);
+        firstBox = row.first;
+        lastBox = row.last;
+        spanLine = m.Line([row.span[0], SPAN_Y], [row.span[1], SPAN_Y]).setStroke(DIM, { width: 2, opacity: 1 });
         s.play(m.FadeIn(firstBox), m.FadeIn(lastBox));
         s.play(m.Create(spanLine));
       }),
       say`Its middle is a stack of eight ConvNeXt blocks, each on the two hundred fifty-six channels.`,
       show`A grey row of eight small blocks fills the middle of the span, the first one outlined in white; the white channel column of frame 66 (the real input of block 1) stands below the first layer box.``40%`((s) => {
-        const blocks: m.Mobject[] = [];
-        const links: m.Mobject[] = [];
-        const xs = Array.from({ length: 8 }, (_, i) => -3.85 + i * 1.1);
-        xs.forEach((x, i) => blocks.push(stage(x, SPAN_Y, 0.75, 0.5, `${i + 1}`, 18)));
-        links.push(arrow([XI + 0.75, SPAN_Y], [xs[0] - 0.375, SPAN_Y]));
-        for (let i = 0; i < 7; i++) links.push(m.Line([xs[i] + 0.375, SPAN_Y], [xs[i + 1] - 0.375, SPAN_Y]).setStroke(DIM, { width: 2, opacity: 1 }));
-        links.push(arrow([xs[7] + 0.375, SPAN_Y], [5.6 - 0.85, SPAN_Y]));
+        const { blocks, links, xs } = row;
         const outline = m
           .Rectangle({ width: 0.85, height: 0.6 })
           .setStroke(INK, { width: 3, opacity: 1 })

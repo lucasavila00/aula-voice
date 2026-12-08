@@ -2,7 +2,6 @@ import { defineChapter, m, say, show } from "@beff/aula";
 
 import {
   binAxis,
-  binCurve,
   binX,
   type Box,
   DIM,
@@ -10,6 +9,8 @@ import {
   INK,
   label,
   LEVEL,
+  logCurve,
+  logGrid,
   paragraph,
   PHASE,
   phasorArrow,
@@ -74,9 +75,9 @@ export default defineChapter({
       say`Take bin fifteen, at six hundred hertz, the third harmonic of our frame.`,
       show`The bin axis with the blue curve of frame 66 runs along the top; a white mark on bin 15 drops a line to a dial at the lower left.``40%`((s) => {
         const axis = binAxis(box);
-        const curve = binCurve(H.output.vowel.log_magnitude, box, -5.5, 3.5, LEVEL);
+        const curve = logCurve(H.output.vowel.log_magnitude, box, LEVEL, 3);
         const curveName = label("frame 66", LEVEL, 18).moveTo([box.right - 0.5, box.top + 0.3]);
-        s.play(m.FadeIn(axis), m.Create(curve), m.FadeIn(curveName));
+        s.play(m.FadeIn(axis, logGrid(box)), m.Create(curve), m.FadeIn(curveName));
         mark = binMark(H.harmonic.this.bin, "bin 15 \u00b7 600 Hz");
         const dial = phasorDial(c1, U);
         const dialName = label("frame 66", DIM, 18).moveTo([c1[0] - 1.6, -3.55]);

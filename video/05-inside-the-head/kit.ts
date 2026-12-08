@@ -204,6 +204,44 @@ export function stage(x: number, y: number, width: number, height: number, text:
   return m.VGroup(box, label(text, INK, fontSize).moveTo([x, y]));
 }
 
+/** The parts of the trunk row: its end boxes, its eight blocks, the links between them and the x of each block. */
+export interface TrunkRow {
+  first: m.Mobject;
+  last: m.Mobject;
+  blocks: m.Mobject[];
+  links: m.Mobject[];
+  /** The x of the centre of each block. */
+  xs: number[];
+  /** The x of the right edge of the "first layer" box and of the left edge of the "output layer" box. */
+  span: [number, number];
+}
+
+/**
+ * The trunk row at height `y` (structure): a grey "first layer" box at the left, eight grey blocks "1" to "8"
+ * in the middle and a grey "output layer" box at the right, linked left to right (an arrow in, lines between
+ * the blocks, an arrow out). A chapter plays its parts.
+ */
+export function trunkRow(y: number): TrunkRow {
+  const FIRST_X = -5.65;
+  const LAST_X = 5.6;
+  const span: [number, number] = [FIRST_X + 0.75, LAST_X - 0.85];
+  const xs = Array.from({ length: H.settings.head_blocks }, (_, i) => -3.85 + i * 1.1);
+  const blocks = xs.map((x, i) => stage(x, y, 0.75, 0.5, `${i + 1}`, 18));
+  const links: m.Mobject[] = [arrow([span[0], y], [xs[0]! - 0.375, y])];
+  for (let i = 0; i + 1 < xs.length; i++) {
+    links.push(m.Line([xs[i]! + 0.375, y], [xs[i + 1]! - 0.375, y]).setStroke(DIM, { width: 2, opacity: 1 }));
+  }
+  links.push(arrow([xs[xs.length - 1]! + 0.375, y], [span[1], y]));
+  return {
+    first: stage(FIRST_X, y, 1.5, 0.5, "first layer", 18),
+    last: stage(LAST_X, y, 1.7, 0.5, "output layer", 18),
+    blocks,
+    links,
+    xs,
+    span,
+  };
+}
+
 // --- recurring object 1: the frame strip ----------------------------------------------------------
 
 /** The x of the start of `frame` in the strip `box` (the frames of `H.view` fill it). */
@@ -338,6 +376,34 @@ export function binCurve(values: readonly number[], box: Box, lo: number, hi: nu
     return [binX(box, b), box.bottom + (box.top - box.bottom) * t];
   });
   return m.Polyline(...points).setStroke(color, { width, opacity: 1 });
+}
+
+/** The one vertical scale of every log-magnitude curve (natural log units, as the head writes them). */
+export const LOG_LO = -14.5;
+export const LOG_HI = 4;
+
+/** A log-magnitude curve over the bins in `box`, on the one scale [LOG_LO, LOG_HI]. */
+export function logCurve(logs: readonly number[], box: Box, color: m.Color, width = 2.5): m.Mobject {
+  return binCurve(logs, box, LOG_LO, LOG_HI, color, width);
+}
+
+/** The y of the log value `v` in a log-magnitude `box`. */
+export function logY(box: Box, v: number): number {
+  return box.bottom + ((box.top - box.bottom) * (v - LOG_LO)) / (LOG_HI - LOG_LO);
+}
+
+/** Faint dashed lines at log values 0 and -10 across a log-magnitude `box`, with their values at the right. */
+export function logGrid(box: Box): m.Mobject {
+  const parts: m.Mobject[] = [];
+  for (const [v, text] of [
+    [0, "0"],
+    [-10, "−10"],
+  ] as const) {
+    const y = logY(box, v);
+    parts.push(m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
+    parts.push(label(text, DIM, 16).moveTo([box.right + 0.25, y]));
+  }
+  return m.VGroup(...parts);
 }
 
 // --- recurring object 4: the phasor dial ----------------------------------------------------------
