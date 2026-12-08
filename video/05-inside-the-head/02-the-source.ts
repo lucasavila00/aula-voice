@@ -32,16 +32,18 @@ export default defineChapter({
       paragraph`An STFT splits a window of six hundred source samples into frequencies.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`An STFT, a short-time Fourier transform, splits six hundred source samples around the frame into frequencies.`,
+      say`An STFT, a short-time Fourier transform, takes a window of six hundred source samples around the frame.`,
       show`A grey bracket spans the whole amber source line: the 600 samples of the window of frame 66.``30%`,
+      say`It splits these samples into frequencies.`,
+      show`The grey bracket leaves, the amber source line fades, and the amber curve of the source's log magnitude (real, 301 bins) draws over the bin axis from left to right.``100%`,
 
-      paragraph`The STFT gives three hundred and one bins, forty hertz apart, and the harmonics light every fifth bin.`({
+      paragraph`The STFT gives three hundred and one frequency bins, forty hertz apart, and the harmonics light every fifth bin.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`It gives three hundred and one bins, forty hertz apart.`,
-      show`The grey bracket leaves, the amber source line fades, and the amber curve of the source's log magnitude (real, 301 bins) draws over the bin axis from left to right.``100%`,
+      say`The STFT gives three hundred and one frequency bins, forty hertz apart.`,
+      show`The amber curve becomes 301 thin amber bars, one for each bin, over the bin axis.``40%`,
       say`The harmonics light every fifth bin, and the source is empty above five thousand one hundred hertz.`,
-      show`Small amber dots mark the peaks of the curve, one every fifth bin up to the 5 kHz line; right of it the curve lies flat on its floor.``40%`,
+      show`Small amber dots mark the tallest bars, one every fifth bin up to the 5 kHz line; right of it the bars lie flat on their floor.``40%`,
 
       paragraph`Each bin gives three numbers, and a linear layer maps the nine hundred and three numbers to two hundred fifty-six channels.`({
         sources: [NOTES, DATA, MODEL],

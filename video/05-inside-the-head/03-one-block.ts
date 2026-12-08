@@ -15,8 +15,10 @@ export default defineChapter({
       paragraph`The trunk of the head runs from the first layer to the output layer, and its middle is a stack of eight ConvNeXt blocks.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`The trunk of the head runs from the first layer to the output layer. Its middle is a stack of eight ConvNeXt blocks, each on the two hundred fifty-six channels.`,
-      show`A grey row of eight small blocks appears along the top, the first one outlined in white; the white channel column of frame 66 (the real input of block 1) stands at the left.``40%`,
+      say`The trunk of the head runs from the first layer to the output layer.`,
+      show`A grey span appears along the top, from a grey "first layer" box at the left to a grey "output layer" box at the right.``40%`,
+      say`Its middle is a stack of eight ConvNeXt blocks, each on the two hundred fifty-six channels.`,
+      show`A grey row of eight small blocks fills the middle of the span, the first one outlined in white; the white channel column of frame 66 (the real input of block 1) stands at the left.``40%`,
 
       paragraph`The first step of a block is a depthwise convolution, in which each channel mixes only its own seven frames.`({
         sources: [NOTES, DATA, MODEL],
