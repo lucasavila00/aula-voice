@@ -35,7 +35,7 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 
 - Never commit audio, datasets, checkpoints or model weights. They go in the ignored folders (`data/`, `runs/`, `checkpoints/`, `exports/`) or in a GitHub release.
 - Exception: the listening samples and their metrics in `listen/` are committed, so the page survives the deletion of checkpoints.
-- Exception: the speech samples of the explainer videos are committed under `video/01-how-speech-is-made/samples/` and `video/04-learning-and-shipping/samples/` (about 1.7 MB + teacher copies), with their SHA-256 in `manifest.json`: an `embed` plays a file of the project folder, so the clips must travel with the video. `tests/test_video_samples.py` checks them. `python -m aula_voice.samples` makes the same files.
+- Exception: the speech samples of the explainer videos are committed under `video/01-how-speech-is-made/samples/` `video/04-learning-and-shipping/samples/` (about 1.7 MB + teacher copies) and `video/05-inside-the-head/samples/` (about 0.26 MB), with their SHA-256 in `manifest.json`: an `embed` plays a file of the project folder, so the clips must travel with the video. `tests/test_video_samples.py` and `tests/test_head_inside.py` check them. `python -m aula_voice.samples` and `python -m aula_voice.head_inside` make the same files.
 - A release holds the exported model, pinned in aula by URL and SHA-256, with a model card.
 - Python code uses [uv](https://docs.astral.sh/uv/) (`pyproject.toml` and `uv.lock`), as aula's narration code does.
 
