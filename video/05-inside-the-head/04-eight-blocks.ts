@@ -1,6 +1,6 @@
-import { defineChapter, say, show } from "@beff/aula";
+import { defineChapter, m, say, show } from "@beff/aula";
 
-import { paragraph } from "./kit.ts";
+import { type Box, DIM, FRAME, frameMarker, frameStrip, H, INK, label, paragraph, stage, stripX } from "./kit.ts";
 
 const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
@@ -12,30 +12,114 @@ export default defineChapter({
   metaphor: "a white band on the time axis of the sentence that widens with each layer",
   camera: "drift",
   rows: () => {
+    // The row of the eight blocks and the bars of their changes (ratio 0.4 is 1 unit high).
+    const BLOCK_Y = 2.8;
+    const BASE = 1.15;
+    const BAR_SCALE = 2.5;
+    const blockX = (i: number): number => -5.6 + 1.6 * i;
+    // The frame strip, the area of the pull curve above it, and the box of the band (both of them).
+    const strip: Box = { left: -6.4, right: 6.4, bottom: -3.62, top: -1.65 };
+    const pull: Box = { left: strip.left, right: strip.right, bottom: -1.45, top: 0.1 };
+    const bandBox: Box = { ...strip, top: pull.top };
+    const STEP = (H.settings.head_kernel - 1) / 2; // 3 frames on each side for each convolution
+    const band = (k: number): m.Mobject =>
+      frameMarker(bandBox, FRAME - STEP * k, FRAME + STEP * k + 1)
+        .setStroke(INK, { width: 1.5, opacity: 0.55 })
+        .setFill(INK, { opacity: 0.1 });
+    const bandText = (k: number): m.Mobject =>
+      label(`${k} convolution${k > 1 ? "s" : ""} · frames ${FRAME - STEP * k} to ${FRAME + STEP * k}`, INK, 16).moveTo([
+        (stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2,
+        0.48,
+      ]);
+    const [first, last] = [H.settings.field_first, H.settings.field_last];
+    const pullPoint = (f: number): m.Point => [
+      stripX(strip, f + 0.5),
+      pull.bottom + (pull.top - pull.bottom) * (H.curves.reach[f] ?? 0),
+    ];
+
+    const blocks: m.Mobject[] = [];
+    let bandRect: m.Mobject;
+    let bandTag: m.Mobject;
+    let curve: m.Mobject;
+
     return [
       paragraph`The eight blocks repeat the same steps with their own weights, and each adds a change to the channels.`({
         sources: [NOTES, DATA, MODEL],
       }),
       say`The eight blocks repeat these steps, each with its own weights.`,
-      show`A grey row of eight blocks along the top; under each block a white bar grows to the real ratio of its change to its input for frame 66.``100%`,
+      show`A grey row of eight blocks along the top; under each block a white bar grows to the real ratio of its change to its input for frame 66.``100%`((s) => {
+        H.blocks.relative_change.forEach((_, i) => blocks.push(stage(blockX(i), BLOCK_Y, 1.3, 0.5, `block ${i + 1}`, 16)));
+        s.play(m.LaggedStart(...blocks.map((b) => m.FadeIn(b)), { lagRatio: 0.15 }));
+        const baseLine = m.Line([blockX(0) - 0.7, BASE], [blockX(7) + 0.7, BASE]).setStroke(DIM, { width: 2, opacity: 1 });
+        const caption = label(`change ÷ input · frame ${H.blocks.frame}`, DIM, 16).moveTo([0, 0.85]);
+        s.play(m.Create(baseLine), m.FadeIn(caption));
+        const bars = H.blocks.relative_change.map((r, i) =>
+          m
+            .Rectangle({ width: 0.55, height: r * BAR_SCALE })
+            .setStroke(INK, { width: 0 })
+            .setFill(INK, { opacity: 0.85 })
+            .moveTo([blockX(i), BASE + (r * BAR_SCALE) / 2]),
+        );
+        const values = H.blocks.relative_change.map((r, i) =>
+          label(r.toFixed(2), INK, 16).moveTo([blockX(i), BASE + r * BAR_SCALE + 0.17]),
+        );
+        s.play(m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2, runTime: 2 }));
+        s.play(m.FadeIn(...values));
+      }),
       say`In our frame, each block adds a change of about one fifth to two fifths of its input.`,
 
       paragraph`Each convolution of seven frames reaches three frames further on each side, and the nine convolutions of the head reach twenty-seven frames on each side.`({
         sources: [NOTES, DATA, MODEL],
       }),
       say`Each convolution of seven frames reaches three frames further on each side.`,
-      show`The frame strip appears below the blocks, with the white outline of frame 66; a faint white band around it widens to three frames on each side.``40%`,
+      show`The frame strip appears below the blocks, with the white outline of frame 66; a faint white band around it widens to three frames on each side.``40%`((s) => {
+        const sentence = frameStrip(strip);
+        const marker = frameMarker(strip);
+        s.play(m.FadeIn(sentence), m.FadeIn(marker));
+        bandRect = band(0);
+        s.play(m.FadeIn(bandRect));
+        bandTag = bandText(1);
+        s.play(m.Transform(bandRect, band(1)), m.FadeIn(bandTag));
+      }),
       say`The input layer and the eight blocks make nine of them, so one output frame sees twenty-seven frames on each side.`,
-      show`The band widens in eight more steps of three frames, one step for each block, to frames 39 to 93.``100%`,
+      show`The band widens in eight more steps of three frames, one step for each block, to frames 39 to 93.``100%`((s) => {
+        for (let k = 2; k <= H.settings.head_blocks + 1; k++) {
+          const box = blocks[k - 2]!.submobjects[0]!;
+          s.play(
+            box.animate.setStroke(INK, { width: 2.5, opacity: 1 }),
+            m.Transform(bandRect, band(k)),
+            m.Transform(bandTag, bandText(k)),
+            { runTime: 0.6 },
+          );
+        }
+      }),
       say`That is about a third of a second each way.`,
 
       paragraph`The gradient of the frame's output measures the real pull of each input frame: zero outside the twenty-seven frames on each side, and largest near the frame.`({
         sources: [NOTES, DATA, TRACE],
       }),
       say`The gradient of the frame's output measures the real pull of each input frame.`,
-      show`A white curve of the real pull of each input frame draws over the band, from frame 39 to frame 93.``100%`,
+      show`A white curve of the real pull of each input frame draws over the band, from frame 39 to frame 93.``100%`((s) => {
+        const points: m.Point[] = [];
+        for (let f = first; f <= last; f++) points.push(pullPoint(f));
+        curve = m.Polyline(...points).setStroke(INK, { width: 3, opacity: 1 });
+        const tag = label(`pull on frame ${FRAME}`, DIM, 16).moveTo([-5.4, (pull.bottom + pull.top) / 2]);
+        s.play(m.FadeIn(tag));
+        s.play(m.Create(curve), { runTime: 2.5 });
+      }),
       say`It is zero outside these frames, and most of it comes from nine frames before to six frames after.`,
-      show`The part of the curve above a tenth of its peak, frames 57 to 72, fills in white.``30%`,
+      show`The part of the curve above a tenth of its peak, frames 57 to 72, fills in white.``30%`((s) => {
+        const peak = Math.max(...H.curves.reach);
+        const core: number[] = [];
+        for (let f = first; f <= last; f++) if ((H.curves.reach[f] ?? 0) > peak / 10) core.push(f);
+        const top = core.map(pullPoint);
+        const fill = m
+          .Polygon([top[0]![0], pull.bottom], ...top, [top[top.length - 1]![0], pull.bottom])
+          .setStroke(INK, { width: 0 })
+          .setFill(INK, { opacity: 0.85 });
+        s.play(m.FadeIn(fill));
+        s.bringToFront(curve);
+      }),
     ];
   },
 });
