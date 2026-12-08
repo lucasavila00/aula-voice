@@ -78,7 +78,7 @@ export default defineChapter({
         const white = column(H.input.embedded, SUM_SCALE, INK);
         s.play(m.ReplacementTransform(violet, white), { runTime: 0.8 });
         const amber = column(H.input.source_in, SUM_SCALE, PITCH, colX + 1.4);
-        s.play(m.FadeIn(amber), { runTime: 0.4 });
+        s.play(m.TransformFromCopy(frameMarker(strip), amber), { runTime: 0.6 });
         s.play(amber.animate.shift([-1.4, 0]), { runTime: 0.8 });
         channels = column(H.input.block_input, BLOCK_SCALE, INK);
         s.play(m.FadeOut(amber), m.ReplacementTransform(white, channels), { runTime: 0.6 });
