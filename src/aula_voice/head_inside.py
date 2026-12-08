@@ -327,6 +327,8 @@ def collect(model, p, frame_of):
         "blocks": {
             "frame": t,
             "gamma_mean_abs": [round(float(b.gamma.detach().abs().mean()), 4) for b in head.blocks],
+            # the 256 channels of the frame after the last block
+            "last_output": rounded(block[-1, t], 3),
             # |change| / |input| of the frame in each block
             "relative_change": [round(float((block[i, t] - previous[i, t]).norm() / previous[i, t].norm()), 4)
                                 for i in range(len(head.blocks))],

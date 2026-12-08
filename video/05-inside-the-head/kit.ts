@@ -158,7 +158,8 @@ export interface HeadData {
     change: number[];
     output: number[];
   };
-  blocks: { frame: number; gamma_mean_abs: number[]; relative_change: number[] };
+  /** `last_output`: the 256 channels of frame 66 after block 8. */
+  blocks: { frame: number; gamma_mean_abs: number[]; relative_change: number[]; last_output: number[] };
   output: { vowel: FrameOutput; next: FrameOutput; s: FrameOutput; t: FrameOutput };
   harmonic: { number: number; this: Phasors; next: Phasors; high: Phasors; high_next: Phasors; source_step: number };
   noise: { frame: number; samples: number[]; row_magnitude: number[]; row_angle: number[] };
