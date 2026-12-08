@@ -20,7 +20,7 @@ The sources of the video "The Head". Each paragraph names the files below in `so
 | Soft edge | **1** octave: the harmonics fade to 0 at **5,001.6** Hz | `Config.source_fade` |
 | Pitch clamp | **50–600** Hz | `Config.f0_min` / `f0_max` |
 | Source phase | seeded (`hash32`) | `Config.source_phase` |
-| Aperiodic part | on; noise in time (`aperiodic_noise` "time") | `Config.source_aperiodic`, `Config.aperiodic_noise` |
+| Aperiodic part | on; noise in time | `Config.source_aperiodic` |
 
 Frame t of the output covers samples `[t·300, (t+1)·300)` of the wave (`model.py` docstring).
 
@@ -48,7 +48,7 @@ The source inside the head reads **only** `condition[..., 0]` (pitch). Voicing a
 5. **Body path.** `cat(hidden, condition)` → **195** → `embed` Conv1d → **256**. Add `source_in` features.
 6. **Trunk.** 8 ConvNeXt blocks at 256 channels → `out` → **903** = 3 × 301 with `source_aperiodic`: **log magnitude** (full harmonic level per bin — not a gain on the source magnitude), **phase correction** (added to the source phase), **aperiodic log magnitude**.
 7. **Spectrum** (`ConvNeXtSourceHead.spectrum`): harmonic = `polar(exp(log_mag), phase_Δ) * source_phasor`; aperiodic = `exp(aperiodic) * noise_rows(T)[t]`, row t of the STFT of the noise in time (below); **sum**. Magnitudes clipped at exp(6). Source features tell the trunk where F0 lines sit; the source phasor is the source's only up to 2.5 kHz (plus two bins) and 1 above it; above ≈5 kHz the source is empty.
-   **The noise in time** (`aperiodic_noise` "time"; `time_noise`, `time_noise_spectrum`). Sample n of the noise is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance: a function of the sample index only, with no repeat for 2³² samples (about 49 hours). Its STFT has the frames and the 600-sample Hann window of the source STFT, divided by the square root of the sum of the squared window, so each bin has a mean power of 1. The trunk's aperiodic magnitude scales each bin of it. No random seed: the same tokens give the same wave.
+   **The noise in time** (`time_noise`, `time_noise_spectrum`). Sample n of the noise is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance: a function of the sample index only, with no repeat for 2³² samples (about 49 hours). Its STFT has the frames and the 600-sample Hann window of the source STFT, divided by the square root of the sum of the squared window, so each bin has a mean power of 1. The trunk's aperiodic magnitude scales each bin of it. No random seed: the same tokens give the same wave.
 8. **Inverse STFT.** `irfft` → 600 samples per frame; Hann window; overlap-add with hop 300; crop → **300** new samples for that frame (12.5 ms).
 
 ## Why each stage (mechanism, not history)
