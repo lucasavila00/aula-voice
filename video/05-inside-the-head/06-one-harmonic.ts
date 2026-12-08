@@ -61,7 +61,6 @@ export default defineChapter({
     let arc66: m.Mobject;
     let blue66: m.Mobject;
     let amber67: m.Mobject;
-    let turns: m.Mobject;
     let ghost: m.Mobject;
     let arc67: m.Mobject;
     let blue67: m.Mobject;
@@ -122,16 +121,14 @@ export default defineChapter({
         const total = 7 + rest / TAU;
         const t = m.ValueTracker(0);
         const spin = m.alwaysRedraw(() => phasorArrow(c2, start + t.getValue() * TAU, U, PITCH));
-        const count = m.alwaysRedraw(() => label(`${t.getValue().toFixed(2)} turns`, PITCH, 18).moveTo([c2[0] + 1.6, -3.55]));
-        s.play(m.Create(dial), m.FadeIn(dialName), m.FadeIn(spin), m.FadeIn(count), { runTime: 0.6 });
+        s.play(m.Create(dial), m.FadeIn(dialName), m.FadeIn(spin), { runTime: 0.6 });
         s.play(t.animate({ rateFunc: m.smooth }).setValue(total), { runTime: 3 });
-        s.remove(spin, count);
+        s.remove(spin);
         amber67 = m.VGroup(
           phasorArrow(c2, h67.source_angle, U, PITCH),
           label("1", PITCH, 18).moveTo(outside(c2, h67.source_angle, 0.2)),
         );
-        turns = label(`${total.toFixed(2)} turns`, PITCH, 18).moveTo([c2[0] + 1.6, -3.55]);
-        s.add(amber67, turns);
+        s.add(amber67);
       }),
       say`The trunk's angle moves by only a quarter of a radian.`,
       show`The pink arc of frame 67 (real, minus 1.84 radians) appears next to a faint copy of the arc of frame 66 (minus 1.58), and the blue arrow of frame 67 grows to its real length 2.42.``50%`((s) => {
@@ -155,7 +152,7 @@ export default defineChapter({
       }),
       say`The head drops the phase of the source in every bin from two thousand six hundred hertz up.`,
       show`The white mark moves to bin 80, at 3,200 Hz, to the right of the amber dashed line; on both dials the amber arrows go to angle zero.``40%`((s) => {
-        s.play(m.FadeOut(arc66, blue66, ghost, arc67, blue67, turns));
+        s.play(m.FadeOut(arc66, blue66, ghost, arc67, blue67));
         const next = binMark(hi66.bin, "bin 80 \u00b7 3,200 Hz");
         const a66 = m.VGroup(phasorArrow(c1, hi66.source_angle, U, PITCH), label("1", PITCH, 18).moveTo(tipAt(c1, hi66.source_angle, U + 0.3)));
         const a67 = m.VGroup(phasorArrow(c2, hi67.source_angle, U, PITCH), label("1", PITCH, 18).moveTo(tipAt(c2, hi67.source_angle, U + 0.3)));
