@@ -268,6 +268,36 @@ def noise_phases(bins, frames=NOISE_FRAMES):
     return torch.from_numpy(2 * math.pi * value.astype(np.float64) / 2 ** 32)
 
 
+def time_noise(start, count):
+    """The aperiodic noise in time (Config.aperiodic_noise "time", issue #146): samples start .. start + count - 1
+    (float32 [count]). Sample n is hash32(NOISE_SEED + n), scaled to zero mean and unit variance: a function of
+    the sample index only. hash32 is a bijection of the 32-bit integers, so the noise does not repeat for
+    2^32 samples (49 hours)."""
+    import numpy as np
+
+    value = (NOISE_SEED + np.arange(start, start + count, dtype=np.int64)) & 0xFFFFFFFF
+    value = value.astype(np.uint64)
+    for shift, factor in ((16, 0x7FEB352D), (15, 0x846CA68B)):   # hash32, with uint64 products
+        value ^= value >> np.uint64(shift)
+        value = (value * np.uint64(factor)) & 0xFFFFFFFF
+    value ^= value >> np.uint64(16)
+    uniform = (value.astype(np.float64) + 0.5) / 2 ** 32   # in (0, 1), mean 1/2, variance 1/12
+    return torch.from_numpy((uniform - 0.5) * math.sqrt(12.0)).float()
+
+
+def time_noise_spectrum(c, frames):
+    """The STFT [frames, bins] (complex64) of the noise in time, with the frames of SourcedHead.source_spectrum
+    (frame t: the window over samples [t*hop - (size - hop)/2, t*hop + (size + hop)/2)), divided by the square
+    root of the sum of the squared window, so each bin has a mean power of 1. The noise goes on before sample 0
+    and after the end (no zero padding), so row t is the same for every length."""
+    size, hop = c.istft_fft, c.hop
+    pad = (size - hop) // 2
+    samples = time_noise(-pad, (frames - 1) * hop + size)
+    window = hann(size)
+    segments = samples.unfold(0, size, hop)[:frames]
+    return torch.fft.rfft(segments * window, dim=-1) / window.square().sum().sqrt()
+
+
 def fade_level(k, harmonics, fade):
     """The level of harmonic k in the soft edge (Config.source_fade, issue #138): 1 up to the band limit
     (k <= harmonics, the number of harmonics below the limit), then a raised cosine on a log scale that
@@ -386,7 +416,9 @@ class ConvNeXtSourceHead(SourcedHead):
     audio.
 
     With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
-    aperiodic part whose phase comes from a fixed table (noise_phases), added to the harmonic part.
+    aperiodic part, added to the harmonic part. Config.aperiodic_noise says what it multiplies: "table", a
+    fixed phase for each frame and bin (noise_phases); "time" (issue #146), the STFT of a noise in time
+    (time_noise_spectrum), as the noise branch of NSF and DDSP.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -402,8 +434,20 @@ class ConvNeXtSourceHead(SourcedHead):
             self.out = nn.Linear(c.head_channels, 3 * self.bins)
             with torch.no_grad():
                 self.out.bias[2 * self.bins:] = c.aperiodic_bias
-            self.register_buffer("noise", torch.polar(torch.ones(()), noise_phases(self.bins).float()),
-                                 persistent=False)
+            if c.aperiodic_noise == "table":
+                noise = torch.polar(torch.ones(()), noise_phases(self.bins).float())
+            else:   # "time" (issue #146): the STFT of the noise in time, for every frame up to max_frames
+                noise = time_noise_spectrum(c, c.max_frames)
+            self.register_buffer("noise", noise, persistent=False)
+
+    def noise_rows(self, frames):
+        """The noise spectrum of frames 0 .. frames - 1 [frames, bins]. "table": the fixed phase of frame t is row
+        t mod NOISE_FRAMES. "time" (issue #146): row t of the STFT of the noise in time."""
+        if self.config.aperiodic_noise == "table":
+            return self.noise[torch.arange(frames, device=self.noise.device) % NOISE_FRAMES]
+        if frames <= self.noise.shape[0]:
+            return self.noise[:frames]
+        return time_noise_spectrum(self.config, frames).to(self.noise.device)
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
@@ -431,9 +475,8 @@ class ConvNeXtSourceHead(SourcedHead):
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
         total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase) * phasor
-        if aperiodic:   # Config.source_aperiodic: the fixed phase of frame t is row t mod NOISE_FRAMES
-            rows = torch.arange(total.shape[1], device=total.device) % NOISE_FRAMES
-            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise[rows]
+        if aperiodic:   # Config.source_aperiodic
+            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise_rows(total.shape[1])
         if mask is not None:
             total = total * mask[..., None]   # no sound from the padded frames: their overlap would reach the row
         return total.real, total.imag
