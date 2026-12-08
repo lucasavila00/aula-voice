@@ -147,6 +147,8 @@ export interface HeadData {
     input_neighbours: number[][];
     /** The 7 weights of each of the 256 channels of the depthwise convolution of block 1. */
     depthwise_weight: number[][];
+    /** The bias of each of the 256 channels of the depthwise convolution of block 1. */
+    depthwise_bias: number[];
     depthwise: number[];
     normed: number[];
     /** The 768 values of the expansion, before the GELU. */

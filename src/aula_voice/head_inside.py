@@ -315,6 +315,7 @@ def collect(model, p, frame_of):
             "input": rounded(steps["block_input"][t], 3),
             "input_neighbours": rounded(steps["block_input"][t - 3:t + 4], 3),
             "depthwise_weight": rounded(head.blocks[0].depthwise.weight[:, 0], 4),
+            "depthwise_bias": rounded(head.blocks[0].depthwise.bias, 4),
             "depthwise": rounded(steps["depthwise"][t], 3),
             "normed": rounded(steps["normed"][t], 3),
             "inner": rounded(steps["inner"][t], 3),   # the 768 values before the GELU
