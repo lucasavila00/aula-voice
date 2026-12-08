@@ -48,7 +48,11 @@ export default defineChapter({
     const cond = (k: number): m.Mobject =>
       m.VGroup(
         ...H.input.condition[k]!.map((v, j) =>
-          channelColumn([v], colX(k), condY(j) - SLOT / 2, condY(j) + SLOT / 2, SCALE, condColors[j]!, HALF),
+          m.VGroup(
+            channelColumn([v], colX(k), condY(j) - SLOT / 2, condY(j) + SLOT / 2, SCALE, condColors[j]!, HALF),
+            // A dot on the zero line, so that a value near zero is still visible.
+            m.Dot([colX(k), condY(j)], { radius: 0.045, color: condColors[j]! }),
+          ),
         ),
       );
 
@@ -109,7 +113,7 @@ export default defineChapter({
       }),
       say`One hundred ninety-two of them come from the body, the part of the model before the head.`,
       say`Three more give the pitch, the voicing and the energy of the frame.`,
-      show`Three short ticks join under the violet column: amber for pitch, teal for voicing, blue for energy (the real values of frame 66).``35%`((s) => {
+      show`Three short ticks, each from a small dot on its zero line, join under the violet column: amber for pitch, teal for voicing, blue for energy (the real values of frame 66).``35%`((s) => {
         const ticks = cond(3);
         const tags = m.VGroup(
           ...["pitch", "voicing", "energy"].map((text, j) => label(text, condColors[j]!, 16).moveTo([0.1, condY(j)])),
