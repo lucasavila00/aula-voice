@@ -49,7 +49,7 @@ export const ENERGY = "#5C8DDA";
 export const WAVE = "#A8DB7D";
 /** Violet: body input / tokens (same as other videos' TOKEN). */
 export const TOKEN = "#AA8DE2";
-/** Violet (alias): phase / the aperiodic table — same hue as TOKEN; phase marks use stroke, tokens use fill. */
+/** Violet (alias): phase / the aperiodic noise — same hue as TOKEN; phase marks use stroke, tokens use fill. */
 export const PHASE = "#AA8DE2";
 /** Red: a fault or a broken harmonic. */
 export const FAULT = "#E4635D";

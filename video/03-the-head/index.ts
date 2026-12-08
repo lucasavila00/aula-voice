@@ -13,7 +13,7 @@ export default defineProject({
   storyboard: `How the narrator's head works as one concrete machine (\`convnext-src\` in \`src/aula_voice/model.py\`). No research history. \`03-the-head/notes.md\` lists the numbers.
 
 Chapter ideas:
-1. **One frame through the head** — body input 192 → a row of 601 bins (magnitude as height, phase as angle) → STFT of a 1,200-sample window → iSTFT → hop 300 with 4× overlap-add → 300 new samples.
+1. **One frame through the head** — body input 192 → a row of 301 bins (magnitude as height, phase as angle) → STFT of a 600-sample window → iSTFT → hop 300 with 2× overlap-add → 300 new samples.
 2. **The source** — pitch → harmonics at k·F0 up to ≈5 kHz → source STFT features.
 3. **Trunk to wave** — trunk fills magnitude, phase Δ, aperiodic on the bin grid; assemble; iSTFT out.
 4. **Why this machine** — recap.
