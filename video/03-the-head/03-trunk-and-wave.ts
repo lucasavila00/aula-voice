@@ -20,7 +20,7 @@ const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 const ARCH = "../docs/arch/run-6-arm-23.md";
 
-/** Schematic bin centres for one octave-ish strip (not all 601). Indices mark harmonic-ish slots. */
+/** Schematic bin centres for one octave-ish strip (not all 301). Indices mark harmonic-ish slots. */
 const N_BINS = 24;
 const BIN_LEFT = -5.2;
 const BIN_RIGHT = 4.6;
@@ -48,7 +48,7 @@ function stage(title: string, detail: string, x: number, y: number, color: m.Col
 export default defineChapter({
   heading: "One frame: trunk to wave",
   metaphor:
-    "a grid of six hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
+    "a grid of three hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
   camera: "off",
   rows: () => {
     let why: m.Mobject;
@@ -122,9 +122,9 @@ export default defineChapter({
       say`The trunk fills every bin: magnitude, a phase correction, and an aperiodic magnitude.`,
       show`Three chips under the grid: magnitude · predicted level, phase Δ · nudge on source phase, aperiodic · noise level.``40%`((s) => {
         trunkOut = m.VGroup(
-          stage("magnitude", "level · × 601", -3.6, -2.0, ENERGY),
-          stage("phase Δ", "nudge · × 601", 0.0, -2.0, PHASE),
-          stage("aperiodic", "breath · × 601", 3.6, -2.0, PHASE),
+          stage("magnitude", "level · × 301", -3.6, -2.0, ENERGY),
+          stage("phase Δ", "nudge · × 301", 0.0, -2.0, PHASE),
+          stage("aperiodic", "breath · × 301", 3.6, -2.0, PHASE),
         );
         s.play(m.FadeIn(trunkOut));
       }),
@@ -150,10 +150,10 @@ export default defineChapter({
       }),
       say`So each harmonic still follows F0 from frame to frame.`,
 
-      paragraph`The aperiodic spectrum is a level in every bin with a fixed phase table, not a random seed. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
+      paragraph`The aperiodic spectrum is a level in every bin, times the spectrum of a fixed noise. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The aperiodic part puts a level in every bin — including between the lines and above five kilohertz — with a fixed phase table.`,
+      say`The aperiodic part puts a level in every bin — including between the lines and above five kilohertz — on a fixed noise.`,
       show`A faint violet floor fills every empty bin, including above 5 kHz.``35%`((s) => {
         const between = m.VGroup(
           ...Array.from({ length: N_BINS }, (_, i) => i)
@@ -165,10 +165,27 @@ export default defineChapter({
       }),
       say`The source marks where the lines sit, and the trunk writes a continuous level for each bin.`,
 
-      paragraph`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`({
+      paragraph`The noise is a fixed wave in time: sample n is a hash of n, scaled to zero mean and unit variance. The head takes its STFT with the frames and the window of the head, so each noise bin has a mean power of one, and the trunk's level scales it.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`Across frames the same grid repeats: each frame has its own six hundred and one complex bins.`,
+      say`The noise is a fixed wave in time, and each of its samples is a hash of the sample's index.`,
+      show`A thin violet noise trace grows from left to right above the bin row, with the label noise · sample n = hash(n).``60%`((s) => {
+        const points: m.Point[] = [];
+        for (let i = 0; i <= 120; i++) {
+          const r = Math.sin((i + 1) * 12.9898) * 43758.5453;
+          points.push([BIN_LEFT + (i / 120) * 7.2, 2.0 + 0.32 * (r - Math.floor(r) - 0.5)]);
+        }
+        const trace = m.Polyline(...points).setStroke(PHASE, { width: 2, opacity: 0.9 });
+        const name = label("noise · sample n = hash(n)", PHASE, 16).moveTo([BIN_LEFT + 7.2 + 1.6, 2.0]);
+        s.play(m.Create(trace, { runTime: 1.4 }), m.FadeIn(name));
+        why = m.VGroup(why, trace, name);
+      }),
+      say`The head takes its STFT with the same window, and the trunk's level scales each noise bin.`,
+
+      paragraph`Across frames the same grid repeats: each frame has its own three hundred and one complex bins.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Across frames the same grid repeats: each frame has its own three hundred and one complex bins.`,
       show`The three chips and the Hz axis labels leave. Two faint copies of the bin row stack above and below — neighbouring frames — with labels frame t−1, t and t+1.``50%`((s) => {
         // Drop axis captions before stacking so they do not cross the copied bin fills.
         s.play(m.FadeOut(trunkOut, why));
@@ -183,7 +200,7 @@ export default defineChapter({
         assembled = m.VGroup(assembled, up, down, tLabels);
       }),
 
-      paragraph`The inverse STFT turns one frame's bins into a one-thousand-two-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
+      paragraph`The inverse STFT turns one frame's bins into a six-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`The inverse STFT turns one frame's bins into a window, and overlap-add with a hop of three hundred keeps three hundred new samples.`,
