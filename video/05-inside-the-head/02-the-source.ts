@@ -253,7 +253,10 @@ export default defineChapter({
       say`A layer norm then puts the sum on one scale.`,
       show`The white column shrinks in place to the real values after the layer norm, at the same ±15 scale, almost to its axis; then it widens in a zoom while the scale tag changes to ±1.5.``100%`((s) => {
         const small15 = column(H.input.block_input, midX, SCALE, INK);
-        s.play(...morph(white, small15), { runTime: 1.2 });
+        // The cut marks leave first, so that none floats while its tick shrinks.
+        s.play(m.FadeOut(white.submobjects[1]!), { runTime: 0.3 });
+        s.play(m.ReplacementTransform(white.submobjects[0]!, small15.submobjects[0]!), { runTime: 1.2 });
+        s.remove(white.submobjects[1]!);
         s.wait(0.3);
         const normed = column(H.input.block_input, midX, NORM_SCALE, INK);
         const newScale = scaleTag(NORM_SCALE, midX);
