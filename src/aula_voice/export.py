@@ -170,6 +170,8 @@ def head_spectrum(head, source, hidden, condition, zero):
 
 
 def source_graph(model):
+    if model.config.aperiodic_noise != "table":
+        raise NotImplementedError("the ONNX graph has no aperiodic noise in time yet (issue #147)")
     return SourceGraph(model.config) if model.config.head == "convnext-src" else None
 
 

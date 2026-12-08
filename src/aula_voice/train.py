@@ -45,7 +45,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import HEADS, SOURCE_PHASES, Config
+from .config import APERIODIC_NOISES, HEADS, SOURCE_PHASES, Config
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
                      masked_mean)
@@ -62,8 +62,9 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
-        "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
-# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are in the model configuration, which a resume also checks; out
+        "source_aperiodic", "aperiodic_noise", "harmonic_limit", "source_fade", "switch_data")
+# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `aperiodic_noise`, `harmonic_limit` and `source_fade` are
+# in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
 # still trains: --head-only-mel (the fallback of the plan: the head alone on the mel spectrograms; never run).
@@ -276,7 +277,8 @@ class Trainer:
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         self.config = c = Config(head=args.head, source_phase=args.source_phase,
                                  head_fft=args.head_fft,
-                                 source_aperiodic=args.source_aperiodic, harmonic_limit=args.harmonic_limit,
+                                 source_aperiodic=args.source_aperiodic, aperiodic_noise=args.aperiodic_noise,
+                                 harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data))
@@ -561,6 +563,9 @@ class Trainer:
 
         from .export import export
 
+        if self.config.aperiodic_noise == "time":   # no ONNX graph for it yet (issue #147)
+            return {"export_skipped": "aperiodic_noise time"}
+
         began = time.monotonic()
         model = copy.deepcopy(self.system.model).float().cpu().eval()
         clips = self.validation_set
@@ -721,6 +726,10 @@ def parser():
     p.add_argument("--source-aperiodic", action="store_true",
                    help="--head convnext-src: add an aperiodic part with a fixed phase table to the head's output "
                         "(Config.source_aperiodic, issue #101)")
+    p.add_argument("--aperiodic-noise", default="table", choices=APERIODIC_NOISES,
+                   help="--source-aperiodic: what the aperiodic part multiplies (Config.aperiodic_noise, issue #146): "
+                        "'table' (a fixed phase table; the checkpoints before #146) or 'time' (the STFT of a noise in "
+                        "time). A checkpoint of either loads with --init-from: the noise has no weights")
     p.add_argument("--harmonic-limit", type=float, default=Config.harmonic_limit,
                    help="The band limit of the source, as a fraction of the sample rate (Config.harmonic_limit; "
                         "0.47: 11.3 kHz). Above it, the head convnext-src has no source phase (issue #101)")
