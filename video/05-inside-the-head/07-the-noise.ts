@@ -48,6 +48,10 @@ export default defineChapter({
     let blueTag: m.Mobject;
     let frameTag: m.Mobject;
     let marker: m.Mobject;
+    let green: m.Mobject;
+    let aper: m.Mobject;
+    /** Rounds as notes.md does: half up, on the value of head.json in thousandths. */
+    const round = (v: number, digits: number): string => (Math.round(Math.round(v * 1000) / 10 ** (3 - digits)) / 10 ** digits).toFixed(digits);
 
     return [
       paragraph`The aperiodic part starts from a noise in time that is a fixed function of the sample index.`({
@@ -101,12 +105,13 @@ export default defineChapter({
       say`The aperiodic part of the wave peaks at about two hundredths, and the whole wave at about seven tenths.`,
       show`The frame strip appears at the bottom with two outlines: the green outline of the whole wave, and the coral outline of the aperiodic part, almost flat.``60%`((s) => {
         const whole = frameStrip(strip);
-        const aper = waveOutline(outlineBox, H.curves.peak_aperiodic, NOISE);
+        green = whole.submobjects[1]!;
+        aper = waveOutline(outlineBox, H.curves.peak_aperiodic, NOISE);
         const peak = Math.max(...H.curves.peak);
         const peakA = Math.max(...H.curves.peak_aperiodic);
         const tags = m.VGroup(
-          label(`whole wave · peak ${peak.toFixed(2)}`, WAVE, 16).moveTo([-2.6, strip.top + 0.28]),
-          label(`aperiodic · peak ${peakA.toFixed(3)}`, NOISE, 16).moveTo([2.6, strip.top + 0.28]),
+          label(`whole wave · peak ${round(peak, 2)}`, WAVE, 16).moveTo([-2.6, strip.top + 0.28]),
+          label(`aperiodic · peak ${round(peakA, 3)}`, NOISE, 16).moveTo([2.6, strip.top + 0.28]),
         );
         s.play(m.FadeIn(whole), m.FadeIn(tags));
         s.play(m.FadeIn(aper));
@@ -142,8 +147,17 @@ export default defineChapter({
       }),
       embed`The clip head-whole.wav, 1.8 seconds: the whole wave of the sentence, while the strip with both outlines stays on screen.`("samples/head-whole.wav"),
       say`Here is the harmonic part alone.`,
+      show`The coral outline of the aperiodic part dims on the strip; the green outline of the whole wave stays.``25%`((s) => {
+        s.play(aper.animate.setStroke(NOISE, { width: 1.5, opacity: 0.15 }).setFill(NOISE, { opacity: 0.05 }));
+      }),
       embed`The clip head-harmonic.wav, 1.8 seconds: the harmonic part alone, while the strip stays on screen.`("samples/head-harmonic.wav"),
       say`And here is the aperiodic part alone.`,
+      show`The coral outline of the aperiodic part comes back, and the green outline of the whole wave dims.``25%`((s) => {
+        s.play(
+          aper.animate.setStroke(NOISE, { width: 1.5, opacity: 1 }).setFill(NOISE, { opacity: 0.5 }),
+          green.animate.setStroke(WAVE, { width: 1.5, opacity: 0.15 }).setFill(WAVE, { opacity: 0.05 }),
+        );
+      }),
       embed`The clip head-aperiodic.wav, 1.8 seconds: the aperiodic part alone, while the strip stays on screen.`("samples/head-aperiodic.wav"),
     ];
   },
