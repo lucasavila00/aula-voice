@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -49,7 +49,8 @@ const feed = (from: m.Point, x: number, y: number, color: m.Color): m.Mobject[] 
 
 const zeros = plain.peak.map(() => 0);
 
-export default defineChapter({
+export default AulaChapter({
+  id: "energy",
   heading: "Energy",
   metaphor: "a loudness line that is pressed flat.",
   camera: "off",

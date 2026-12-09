@@ -1,11 +1,12 @@
 /** The kit of the video "The Head": its palette, its theme and the paragraph of the method.
  * Schematic machine drawings with real rates/shapes from the code. No sample curves from curves.json. */
-import { m, type Lexicon } from "@beff/aula";
+import { m, type Lexicon, type Reading } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 export const paragraph = methodParagraph;
 
-export const lexicon: Lexicon = {
+/** The readings for the voices of aula. */
+const aulaReadings: Record<string, Reading> = {
   aula: { phonemes: "ˈWlə" },
   ConvNeXt: { say: "conv next" },
   CPP: { say: "C P P" },
@@ -28,6 +29,16 @@ export const lexicon: Lexicon = {
   PyTorch: { say: "pie torch" },
   RPD: { say: "R P D" },
   RTX: { say: "R T X" },
+};
+
+/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
+ * reading of "aula". */
+export const lexicon: Lexicon = {
+  aula: aulaReadings,
+  phonon: {
+    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
+    aula: { say: "ow la" },
+  },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------

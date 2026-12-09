@@ -1,8 +1,9 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { DIM, FAINT, INK, LABEL, paragraph } from "./kit.ts";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "metrics",
   heading: "Metrics",
   metaphor: "CPP as a twang meter, with Kokoro's number beside the student's.",
   camera: "off",

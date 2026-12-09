@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -50,7 +50,8 @@ const bracket = (frame0: number, frame1: number, y: number, color: m.Color = DIM
   m.Polyline([x(frame0), y + 0.1], [x(frame0), y], [x(frame1), y], [x(frame1), y + 0.1]).setStroke(color, { width: 2, opacity: 1 });
 const boxesOf = (strip: m.Mobject) => strip.submobjects[0]!.submobjects;
 
-export default defineChapter({
+export default AulaChapter({
+  id: "durations",
   heading: "Durations",
   metaphor: "a row of planks on a ruler: each plank is as long as its token.",
   camera: "off",

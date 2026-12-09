@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { arrow, chip, DIM, ENERGY, INK, label, paragraph, PITCH, TOKEN, VOICE } from "./kit.ts";
 
@@ -6,7 +6,8 @@ const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 const MODEL = "../docs/model.md";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "frame-transformer-a",
   heading: "Frame transformer A",
   metaphor: "a stack that reads the frame strip and writes three curves: pitch, voicing and energy.",
   camera: "off",

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -61,7 +61,8 @@ function dashedFeed(points: m.Point[]): m.Mobject {
   return m.VGroup(...lines, tip);
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "in-short",
   heading: "In short",
   metaphor: "a row of the objects of the video, from the tokens to the wave, each in its place in the chain.",
   camera: "off",

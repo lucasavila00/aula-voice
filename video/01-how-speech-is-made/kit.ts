@@ -1,13 +1,14 @@
 /** The kit of the video "How Speech Is Made": its palette, its theme, the data of the samples and the
  * drawings of the recurring objects. A chapter draws each of them with these functions. */
-import { m, type Lexicon } from "@beff/aula";
+import { m, type Lexicon, type Reading } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import curves from "./curves.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
 
-export const lexicon: Lexicon = {
+/** The readings for the voices of aula. */
+const aulaReadings: Record<string, Reading> = {
   aula: { phonemes: "ˈWlə" },
   bf_emma: { say: "B F emma" },
   eSpeak: { say: "e speak" },
@@ -21,6 +22,16 @@ export const lexicon: Lexicon = {
   NG: { say: "N G" },
   prosody: { say: "prosody" },
   PyTorch: { say: "pie torch" },
+};
+
+/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
+ * reading of "aula". */
+export const lexicon: Lexicon = {
+  aula: aulaReadings,
+  phonon: {
+    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
+    aula: { say: "ow la" },
+  },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------

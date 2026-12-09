@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   binAxis,
@@ -24,7 +24,8 @@ const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 const TRACE = "../src/aula_voice/head_inside.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "the-noise",
   heading: "The aperiodic part",
   metaphor: "a ribbon of noise samples, cut by the frame's window and laid over the frequency axis",
   camera: "drift",

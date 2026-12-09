@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -46,7 +46,8 @@ function lateGot(tokens: readonly Token[]): Token[] {
   return out;
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "labels-and-data",
   heading: "Labels and data",
   metaphor: "voicing from each token's sound class, and duration windows shifted onto each token's own sound.",
   camera: "off",
@@ -92,7 +93,7 @@ export default defineChapter({
       paragraph`Kokoro's raw duration windows are one token late against its audio: the window of token i holds the sound of token i + 1.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/durfix.py"],
       }),
-      say`Kokoro's raw duration windows are one token late against its audio: the window of a token holds the sound of the next token.`,
+      say`Kokoro's raw duration windows are one token late against its audio. The window of a token holds the sound of the next token.`,
       show`The voicing chip leaves. A chip named own-sound durations fades in. Below it, the five boxes of got appear with late IPA: each box shows the next token's symbol. A label reads Kokoro raw.``75%`((s) => {
         s.play(m.FadeOut(voiceChip, voiceRules));
         s.play(m.FadeIn(ownSound, gotWord));
@@ -102,7 +103,7 @@ export default defineChapter({
       paragraph`A student that learns those windows gets word times about forty-five milliseconds late and about seven tenths of a second of silence after the last sound. Training uses own-sound labels: each window is shifted onto that token's own sound.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/durfix.py"],
       }),
-      say`A student that learns those windows gets word times about forty-five milliseconds late, and about seven tenths of a second of silence after the last sound.`,
+      say`A student that learns those windows gets word times about forty-five milliseconds late. It also gets about seven tenths of a second of silence after the last sound.`,
       say`Training uses own-sound labels, which shift each window onto the token's own sound.`,
       show`A grey arrow grows down. A second strip named own-sound grows under it with the true symbols — g, ɒ, t in their own boxes.``100%`((s) => {
         s.play(m.FadeOut(lateHint));

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { DIM, FAINT, INK, paragraph, WAVE } from "./kit.ts";
 
@@ -12,7 +12,8 @@ function row(label: string, value: string, y: number): { label: m.Mobject; value
   };
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "training",
   heading: "Training",
   metaphor: "predict, compare to the teacher, then a GAN that scores how real the wave looks.",
   camera: "off",
@@ -49,7 +50,7 @@ export default defineChapter({
       show`A third row: losses, then wave and labels.``40%`((s) => {
         s.play(m.FadeIn(rows[2]!.label, rows[2]!.value, rows[2]!.rule));
       }),
-      say`Later, a GAN starts: a second network that scores how real short crops of the wave look, so the student also learns to fool that judge.`,
+      say`Later, a GAN starts: a second network that scores how real short crops of the wave look. So the student also learns to fool that judge.`,
       show`A fourth row: GAN, then later, scores realism. A green note under the card: second network, scores how real short crops look.``50%`((s) => {
         s.play(m.FadeIn(rows[3]!.label, rows[3]!.value, rows[3]!.rule));
         s.play(m.FadeIn(ganNote));

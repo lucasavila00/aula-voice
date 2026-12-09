@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   binAxis,
@@ -23,7 +23,8 @@ const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 const CONFIG = "../src/aula_voice/config.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "one-harmonic",
   heading: "One harmonic, two frames",
   metaphor: "two dials, one for each frame, where the arrows of one bin turn",
   camera: "off",

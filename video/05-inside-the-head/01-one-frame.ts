@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   type Box,
@@ -22,7 +22,8 @@ const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "one-frame",
   heading: "One frame goes in",
   metaphor: "one column of numbers cut out of the sentence strip and fed into the machine from the left",
   camera: "push-in",

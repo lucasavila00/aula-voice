@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 
 import { lexicon, theme } from "./kit.ts";
 import oneFrame from "./01-one-frame.ts";
@@ -11,7 +11,8 @@ import theNoise from "./07-the-noise.ts";
 import backToSamples from "./08-back-to-samples.ts";
 import inShort from "./09-in-short.ts";
 
-export default defineProject({
+export default AulaVideo({
+  id: "inside-the-head",
   title: "Inside the Head",
   theme,
   lexicon,

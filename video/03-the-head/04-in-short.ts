@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   arrow,
@@ -18,7 +18,8 @@ const NOTES = "03-the-head/notes.md";
 const MODEL = "../docs/model.md";
 const CODE = "../src/aula_voice/model.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "in-short",
   heading: "Why this machine",
   metaphor:
     "one causal chain: voiced speech is nearly periodic, so lock phase to pitch, let the trunk edit a spectrum, and let an inverse STFT lay the samples — the same tokens give the same wave.",
@@ -84,7 +85,7 @@ export default defineChapter({
       paragraph`In one line: body input and curves in, harmonic source from pitch, STFT features into a ConvNeXt trunk, spectrum out, inverse STFT to three hundred samples per frame at twenty-four kilohertz.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The body input and the curves go in, the source comes from pitch, the trunk edits the spectrum, and the inverse STFT writes the wave.`,
+      say`The body input and the curves go in, and the source comes from pitch. The trunk edits the spectrum, and the inverse STFT writes the wave.`,
       show`A faint recap strip across the bottom: 192+3 → source → 301 bins → trunk → 300 samples.``30%`((s) => {
         const strip = label("192+3 → source → 301 bins → trunk → 300 samples", FAINT, 18).moveTo([0.5, -2.0]);
         s.play(m.FadeIn(strip));

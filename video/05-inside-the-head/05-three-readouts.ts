@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { binAxis, binCurve, channelColumn, DIM, FAINT, H, INK, label, LEVEL, logCurve, logGrid, NOISE, paragraph, PHASE, PITCH, type Box } from "./kit.ts";
 
@@ -6,7 +6,8 @@ const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "three-readouts",
   heading: "Three numbers for each bin",
   metaphor: "the channel column fans out into three curves over the frequency axis",
   camera: "push-in",
@@ -46,7 +47,7 @@ export default defineChapter({
       paragraph`The output layer maps the two hundred fifty-six channels to nine hundred and three numbers, three for each of the three hundred and one bins.`({
         sources: [NOTES, DATA, MODEL],
       }),
-      say`After the last block, a layer norm and a linear layer turn the two hundred fifty-six channels into nine hundred and three numbers.`,
+      say`After the last block comes a layer norm and a linear layer. They turn the two hundred fifty-six channels into nine hundred and three numbers.`,
       show`The white channel column (the real output of block 8 for frame 66) at the left fans out to the right into three stacked bin axes.``60%`((s) => {
         const column = channelColumn(H.blocks.last_output, colX, colBottom, colTop, 4, INK, 0.4);
         const count = label("256", DIM, 16).moveTo([colX, colBottom - 0.25]);

@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -21,7 +21,8 @@ function label(text: string, x: number, y: number, color: m.Color = DIM, fontSiz
   return t.moveTo([x + t.width / 2, y]);
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "voicing",
   heading: "Voicing",
   metaphor: "a switch under each frame: the pitch line is drawn only where the switch is on.",
   camera: "off",
@@ -170,7 +171,7 @@ export default defineChapter({
       }),
       say`Here is the sample with every frame unvoiced.`,
       embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
-      say`Its mel distance from the plain sample is also about one tenth, so a voicing override barely moves the wave, unlike a pitch override.`,
+      say`Its mel distance from the plain sample is also about one tenth. So a voicing override barely moves the wave, unlike a pitch override.`,
     ];
   },
 });

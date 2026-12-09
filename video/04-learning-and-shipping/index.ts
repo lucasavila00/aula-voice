@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 
 import { lexicon, theme } from "./kit.ts";
 import theTeacher from "./01-the-teacher.ts";
@@ -8,7 +8,8 @@ import metrics from "./04-metrics.ts";
 import smallAndShipping from "./05-small-and-shipping.ts";
 import inShort from "./06-in-short.ts";
 
-export default defineProject({
+export default AulaVideo({
+  id: "learning-and-shipping",
   title: "Learning and Shipping",
   theme,
   lexicon,

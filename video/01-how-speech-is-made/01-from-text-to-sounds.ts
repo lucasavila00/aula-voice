@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -40,7 +40,8 @@ function feed(y: number, lane: number, boxTop: number, color: m.Color, dashed: b
   return m.VGroup(...lines, tip);
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "from-text-to-sounds",
   heading: "From text to sounds",
   metaphor: "a stack of rows on one time axis, built one row at a time.",
   camera: "off",

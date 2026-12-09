@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 
 import { lexicon, theme } from "./kit.ts";
 import intoTheHead from "./01-into-the-head.ts";
@@ -6,7 +6,8 @@ import theSource from "./02-the-source.ts";
 import trunkAndWave from "./03-trunk-and-wave.ts";
 import whyThisMachine from "./04-in-short.ts";
 
-export default defineProject({
+export default AulaVideo({
+  id: "the-head",
   title: "The Head",
   theme,
   lexicon,

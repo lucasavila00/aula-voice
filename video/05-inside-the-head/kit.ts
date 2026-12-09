@@ -1,13 +1,14 @@
 /** The kit of the video "Inside the Head": its palette, its theme, the real values of `head.json` and the
  * drawings of the recurring objects. A chapter draws each recurring object with these functions. */
-import { m, type Lexicon } from "@beff/aula";
+import { m, type Lexicon, type Reading } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import raw from "./head.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
 
-export const lexicon: Lexicon = {
+/** The readings for the voices of aula. */
+const aulaReadings: Record<string, Reading> = {
   aula: { phonemes: "ˈWlə" },
   ConvNeXt: { say: "conv next" },
   STFT: { say: "S T F T" },
@@ -22,6 +23,16 @@ export const lexicon: Lexicon = {
   phasor: { say: "fay zor" },
   phasors: { say: "fay zors" },
   gamma: { say: "gamma" },
+};
+
+/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
+ * reading of "aula". */
+export const lexicon: Lexicon = {
+  aula: aulaReadings,
+  phonon: {
+    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
+    aula: { say: "ow la" },
+  },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -30,7 +30,8 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
   return m.Arrow(from, to, { buff: 0.05, color: DIM, strokeWidth: 5, tipLength: 0.2 });
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "in-short",
   heading: "In short",
   metaphor: "one closing picture: a small deterministic student distilled from Kokoro.",
   camera: "off",
