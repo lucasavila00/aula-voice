@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -39,7 +39,8 @@ const structureBox = (cx: number, cy: number, width: number, height: number): m.
     .setFill(FAINT, { opacity: 0.35 })
     .moveTo([cx, cy]);
 
-export default defineChapter({
+export default AulaChapter({
+  id: "the-teacher",
   heading: "The teacher",
   metaphor:
     "a student who learns from a teacher: the teacher's audio, token lengths, and the pitch of that audio.",
@@ -112,7 +113,7 @@ export default defineChapter({
       paragraph`Pitch labels come from Kokoro's own F0 curve on that audio — the fundamental frequency the teacher used to drive its sine source. That curve feeds the student with the audio and the durations.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md"],
       }),
-      say`Pitch labels come from Kokoro's own F0 curve on that audio — F0 is the fundamental frequency, how high the voice is.`,
+      say`Pitch labels come from Kokoro's own F0 curve on that audio. F0 is the fundamental frequency, how high the voice is.`,
       show`The brace, the arrow, the wave row, the token strip, and the row names leave. The Kokoro box stays. Out of it, Kokoro's wave grows as a green outline, named audio. Under it a pitch plot opens. Texts on screen: 5.``50%`((s) => {
         s.play(m.FadeOut(brace, braceArrow, wave1, audioName1, strip, durationsName, studentBox, studentTitle));
         s.play(m.GrowFromPoint(wave3, kokoroOut), m.FadeIn(audioName3));

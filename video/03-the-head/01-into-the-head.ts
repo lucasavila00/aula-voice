@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   DIM,
@@ -64,7 +64,8 @@ function phaseTick(i: number, angle: number): m.Mobject {
     });
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "into-the-head",
   heading: "One frame through the head",
   metaphor:
     "one strip of body numbers becomes a row of frequency bins, then a short slice of wave that overlaps its neighbours.",
@@ -167,7 +168,7 @@ export default defineChapter({
         s.play(strip.animate.moveTo([0, GRID_Y]).stretchToFitHeight(H).setOpacity(0.15), { runTime: 1.5 });
         s.play(m.FadeOut(strip));
       }),
-      say`That window is twenty-five milliseconds of the wave, and the inverse STFT turns the same bins back into its samples.`,
+      say`That window is twenty-five milliseconds of the wave. The inverse STFT turns the same bins back into its samples.`,
       show`A sample strip grows back out under the bins — spectrum to window. The same window label stays.``75%`((s) => {
         const out = m
           .Rectangle({ width: RIGHT - LEFT, height: 0.45 })

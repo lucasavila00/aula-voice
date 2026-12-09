@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   arrow,
@@ -45,7 +45,8 @@ function stage(title: string, detail: string, x: number, y: number, color: m.Col
   return m.VGroup(box, label(title, color, 18).moveTo([x, y + 0.22]), label(detail, DIM, 15).moveTo([x, y - 0.28]));
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "trunk-and-wave",
   heading: "One frame: trunk to wave",
   metaphor:
     "a grid of three hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
@@ -94,7 +95,7 @@ export default defineChapter({
         grid = cells;
         s.play(m.FadeIn(cells, axis, left, fadeLabel, mid, right), m.Create(fade), m.Create(cut));
       }),
-      say`The harmonic source lights bins at F0, two F0, three F0, full up to two and a half kilohertz, and they fade out by five.`,
+      say`The harmonic source lights bins at F0, two F0, three F0. They are full up to two and a half kilohertz, and they fade out by five.`,
       show`Amber bars grow in the harmonic slots: full height up to the 2.5 kHz mark, then shorter on a smooth curve to almost nothing at the 5 kHz mark. Bins above 5 kHz stay empty.``40%`((s) => {
         const bars = harmIdx.map((i) => binRect(i, PITCH, 0.75, BIN_H * 0.95 * fadeLevel(i)));
         harmonics = m.VGroup(...bars);
@@ -153,7 +154,7 @@ export default defineChapter({
       paragraph`The aperiodic spectrum is a level in every bin, times the spectrum of a fixed noise. The two spectra add. Magnitude here is a continuous level: the source marks where the lines sit; the trunk writes how loud each bin is.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The aperiodic part puts a level in every bin — including between the lines and above five kilohertz — on a fixed noise.`,
+      say`The aperiodic part puts a level in every bin, on a fixed noise. That includes the bins between the lines and above five kilohertz.`,
       show`A faint violet floor fills every empty bin, including above 5 kHz.``35%`((s) => {
         const between = m.VGroup(
           ...Array.from({ length: N_BINS }, (_, i) => i)
@@ -203,7 +204,7 @@ export default defineChapter({
       paragraph`The inverse STFT turns one frame's bins into a six-hundred-sample window, then hop three hundred with overlap-add keeps three hundred new samples — twelve and a half milliseconds — and stitches the frames into a continuous wave.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The inverse STFT turns one frame's bins into a window, and overlap-add with a hop of three hundred keeps three hundred new samples.`,
+      say`The inverse STFT turns one frame's bins into a window. Overlap-add with a hop of three hundred keeps three hundred new samples.`,
       show`The grid leaves. A green wave grows: 300 samples. Under it: soft window · hop 300 · overlap-add.``50%`((s) => {
         const w = m.Polyline(...sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const wName = label("300 samples / frame", WAVE, 22).moveTo([0, -1.0]);

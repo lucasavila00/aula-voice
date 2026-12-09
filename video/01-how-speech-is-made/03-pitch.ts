@@ -1,4 +1,4 @@
-import { defineChapter, embed, m, say, show } from "@beff/aula";
+import { AulaChapter, embed, m, say, show } from "@beff/aula";
 
 import {
   baseline,
@@ -34,7 +34,8 @@ const STRIP: Box = { left: PLOT.left, right: PLOT.right, bottom: -3.1, top: -2.7
 const text = (value: string, color: m.Color, fontSize = 24) => m.Text(value, { fontSize, color });
 const at = (mob: m.Mobject, point: m.Point, edge: m.Point) => mob.moveTo(point, { alignedEdge: edge });
 
-export default defineChapter({
+export default AulaChapter({
+  id: "pitch",
   heading: "Pitch",
   metaphor:
     "a ladder of octaves: the pitch curve is a line on a ladder, and each rung is twice as high as the one below it.",

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { type Box, DIM, FRAME, frameMarker, frameStrip, H, INK, label, paragraph, stripX, trunkRow } from "./kit.ts";
 
@@ -7,7 +7,8 @@ const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 const TRACE = "../src/aula_voice/head_inside.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "eight-blocks",
   heading: "Eight blocks see wider",
   metaphor: "a white band on the time axis of the sentence that widens with each layer",
   camera: "drift",

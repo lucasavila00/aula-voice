@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   binAxis,
@@ -23,7 +23,8 @@ const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 const CONFIG = "../src/aula_voice/config.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "the-source",
   heading: "The source joins",
   metaphor: "the pitch of the frame grows a comb of harmonics on the frequency axis, and the comb is poured into the channel column",
   camera: "drift",
@@ -115,7 +116,7 @@ export default defineChapter({
         s.play(m.FadeIn(small));
         s.play(m.FadeIn(f0Tag, { shift: [0, 0.4], scale: 0.4 }));
       }),
-      say`From the pitch curve alone, the head builds a source, a sum of sines at F0, two times F0, three times F0, and up.`,
+      say`The head builds a source from the pitch curve alone. It sums sines at F0, two times F0, three times F0, and up.`,
       show`The real 600 samples of the source around frame 66 draw as an amber line across the upper middle.``100%`((s) => {
         line = sampleTrace(H.source.samples, trace, 2.7, PITCH, 1.5);
         lineTag = label(`source · frame ${H.source.frame}`, PITCH, 18).moveTo([4.6, (trace.top + trace.bottom) / 2]);

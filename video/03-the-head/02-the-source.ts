@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import {
   arrow,
@@ -25,7 +25,8 @@ const LEVEL_RIGHT = 3.2;
 const LEVEL_BASE = 1.05;
 const freqX = (kHz: number): number => 0.6 + 1.8 * Math.log2(kHz / 2.5);
 
-export default defineChapter({
+export default AulaChapter({
+  id: "the-source",
   heading: "One frame: the source",
   metaphor:
     "one pitch number becomes a short stack of harmonics, then three hundred and one spectrum bins the trunk can read.",
@@ -122,7 +123,7 @@ export default defineChapter({
       paragraph`The STFT of that source uses the same window as the inverse: six hundred samples, so again three hundred and one bins at forty hertz.`({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
-      say`The STFT of that source uses the same six-hundred-sample window, so it again has three hundred and one bins at forty hertz.`,
+      say`The STFT of that source uses the same six-hundred-sample window. So it again has three hundred and one bins at forty hertz.`,
       show`The sine stack compresses into a spectrum on the right: amber magnitude bars and a violet phase mark. The name STFT · 301 bins · 40 Hz appears above it.``75%`((s) => {
         s.play(source.animate.setOpacity(0.35), pitchChip.animate.setOpacity(0.55));
         const bars = m.VGroup(

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { DIM, INK, PITCH, WAVE, frames, paragraph, sample, tokenStrip, waveShape } from "./kit.ts";
 
@@ -26,7 +26,8 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
   return m.Arrow(from, to, { buff: 0, color: DIM, strokeWidth: 5, tipLength: 0.22 });
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "small-and-shipping",
   heading: "Small and shipping",
   metaphor: "a size comparison, one shipped file, then the same tokens through one box to one wave.",
   camera: "off",

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { channelColumn, DIM, FAINT, H, INK, label, paragraph, trunkRow, type TrunkRow } from "./kit.ts";
 
@@ -6,7 +6,8 @@ const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "one-block",
   heading: "Inside one block",
   metaphor: "the white channel column passes through the stations of one block, left to right, and comes out a little changed",
   camera: "breathe",
@@ -203,7 +204,7 @@ export default defineChapter({
         innerTag = tag("linear · 768", XE);
         s.play(m.TransformFromCopy(normCol, innerCol), m.FadeIn(innerTag), { runTime: 1.5 });
       }),
-      say`A GELU keeps the positive values and pushes the negative ones close to zero, so only seventeen percent stay above one hundredth.`,
+      say`A GELU keeps the positive values and pushes the negative ones close to zero. So only seventeen percent stay above one hundredth.`,
       show`The left (negative) ticks of the 768 column shrink to near zero (the real values after the GELU), and the ticks at or below 0.01 turn grey; the white ticks that stay are the 17 percent.``50%`((s) => {
         const after = channelColumn(B.expanded, XE, LO_IN, TOP, INNER, INK, HW_IN);
         const geluTag = tag("after GELU", XE);
@@ -246,7 +247,7 @@ export default defineChapter({
         s.play(m.ReplacementTransform(projTag, changeTag), { runTime: 0.5 });
         projTag = changeTag;
       }),
-      say`The block adds this change to its input, and for our frame the change is about one fifth as long as the input.`,
+      say`The block adds this change to its input. For our frame, the change is about one fifth as long as the input.`,
       show`The change column slides back onto the input column at the left, which becomes the real output of block 1; two grey bars under it compare the lengths 1.36 and 7.32.``60%`((s) => {
         // Each tick of the change moves to the tip of the input tick of its channel.
         const changeRows = byRow(projCol, 256, LO, TOP);

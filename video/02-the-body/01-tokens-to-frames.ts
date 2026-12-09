@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { arrow, chip, DIM, INK, label, paragraph, TOKEN } from "./kit.ts";
 
@@ -6,7 +6,8 @@ const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 const MODEL = "../docs/model.md";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "tokens-to-frames",
   heading: "Tokens to frames",
   metaphor: "a strip of token boxes stretches into a longer strip of frames — Expand copies each token across its length.",
   camera: "off",
@@ -81,7 +82,7 @@ export default defineChapter({
         s.play(m.Transform(before, after));
         frames = m.VGroup(before, name);
       }),
-      say`For each token, it copies the encoder state into as many frames as the length, so each frame carries the sound of its token.`,
+      say`For each token, it copies the encoder state into as many frames as the length. So each frame carries the sound of its token.`,
     ];
   },
 });

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { binAxis, binX, DIM, FAINT, H, hann, hannHump, label, LEVEL, paragraph, sampleTrace, WAVE, type Box } from "./kit.ts";
 
@@ -7,7 +7,8 @@ const DATA = "05-inside-the-head/head.json";
 const MODEL = "../src/aula_voice/model.py";
 const CONFIG = "../src/aula_voice/config.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "back-to-samples",
   heading: "Bins back to samples",
   metaphor: "window-shaped tiles of samples that overlap by half and add into one strip of wave",
   camera: "off",
@@ -84,7 +85,7 @@ export default defineChapter({
         s.play(m.Create(hump66));
         s.play(m.Transform(line66, sampleTrace(windowed(f66), box, SCALE)));
       }),
-      say`The frames before and after do the same, three hundred samples apart, so each sample of sound is the sum of two windowed frames.`,
+      say`The frames before and after do the same, three hundred samples apart. So each sample of sound is the sum of two windowed frames.`,
       show`The windowed green lines of frames 65 and 67 (real) slide in, one row above and one row below, each shifted by half a window; grey lines join the overlapping halves.``100%`((s) => {
         const line65 = sampleTrace(windowed(f65), rowBox(f65.start, 600, ROW65), SCALE);
         const line67 = sampleTrace(windowed(f67), rowBox(f67.start, 600, ROW67), SCALE);

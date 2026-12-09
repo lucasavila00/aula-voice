@@ -1,11 +1,12 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { arrow, chip, DIM, INK, label, paragraph, PITCH, TOKEN, WAVE } from "./kit.ts";
 
 const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "in-short",
   heading: "In short",
   metaphor: "one strip from tokens to the one-hundred-ninety-two-number body input that feeds the head.",
   camera: "off",
