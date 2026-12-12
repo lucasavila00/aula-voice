@@ -139,11 +139,14 @@ class KokoroLabels:
     batch of a cue, as aula makes them (`aula tokens`). The durations are made only when they are
     asked for (they need a Kokoro run). The cache holds the aula pin: another pin empties it."""
 
-    def __init__(self, kokoro_dir: Path, cache: Path):
+    def __init__(self, kokoro_dir: Path, cache: Path, language: str | None = None, voice: str | None = None):
         self.kokoro_dir = kokoro_dir
         self.cache_path = cache
+        self.language = language  # None is English: aula tokens gets no language flag
+        self.voice = voice  # None loads bf_emma
         saved = json.loads(cache.read_text()) if cache.exists() else {}
-        self.cache = saved.get("cues", {}) if saved.get("aula") == aula_text.PIN else {}
+        same_pin = saved.get("aula") == aula_text.PIN and saved.get("language") == language
+        self.cache = saved.get("cues", {}) if same_pin else {}
         self._kokoro = None
 
     def prepare(self, cues: list[dict]):
@@ -151,7 +154,8 @@ class KokoroLabels:
         missing = [c for c in cues if c["id"] not in self.cache]
         if not missing:
             return
-        found = aula_text.token_batches([c["text"] for c in missing])
+        texts = [c["text"] for c in missing]
+        found = aula_text.token_batches(texts) if self.language is None else aula_text.token_batches(texts, language=self.language)
         for cue, batches in zip(missing, found):
             if not batches:
                 raise ValueError(f"cue {cue['id']} has no phonemes")
@@ -166,7 +170,7 @@ class KokoroLabels:
         if self._kokoro is None:
             from ..data.kokoro import Kokoro
 
-            self._kokoro = Kokoro(self.kokoro_dir, "cpu")
+            self._kokoro = Kokoro(self.kokoro_dir, "cpu") if self.voice is None else Kokoro(self.kokoro_dir, "cpu", voice=self.voice)
         return self._kokoro
 
     def durations(self, cue: dict) -> list[list[int]]:
@@ -178,7 +182,10 @@ class KokoroLabels:
         return [b["durations"] for b in batches]
 
     def save(self):
-        write_atomic(self.cache_path, json.dumps({"aula": aula_text.PIN, "cues": self.cache}, ensure_ascii=False))
+        payload = {"aula": aula_text.PIN, "cues": self.cache}
+        if self.language:
+            payload["language"] = self.language
+        write_atomic(self.cache_path, json.dumps(payload, ensure_ascii=False))
 
 
 class TinyVocaFrontend:

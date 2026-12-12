@@ -27,7 +27,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from ..data.pins import WHISPER_REPO, WHISPER_REVISION
+from ..config import LANGUAGE_EN, LANGUAGE_PT
+from ..data.pins import VOICE_PT, WHISPER_REPO, WHISPER_REVISION
 from ..data.screen import NORMALIZATION
 from .cues import aula_commit, load_cues, read_cues, spread, write_atomic, write_cues
 from .systems import KokoroLabels, TinyVocaFrontend, parse_system, synthesize
@@ -66,14 +67,29 @@ def percent(x: float | None, digits: int = 1) -> str:
 
 
 def report(r: dict) -> str:
+    portuguese = r.get("language") == LANGUAGE_PT
+    raw_name = (
+        f"Whisper's basic normalizer (version `{r.get('normalization', '-')}`)"
+        if portuguese
+        else "Whisper's English normalizer"
+    )
+    if portuguese:
+        testset_line = (
+            f"- Test set: {r['testset']['cues']} of {r['testset']['all_cues']} cues "
+            "(the validation clips of the set, and the 9 probes)."
+        )
+    else:
+        testset_line = (
+            f"- Test set: {r['testset']['cues']} of {r['testset']['all_cues']} cues of aula's `projects/` "
+            f"(aula commit `{r['testset']['aula_commit']}`)."
+        )
     lines = [
         "# Gate evaluation",
         "",
         f"- Date: {r['date']}. aula-voice commit: `{r['commit']}`.",
-        f"- Test set: {r['testset']['cues']} of {r['testset']['all_cues']} cues of aula's `projects/` "
-        f"(aula commit `{r['testset']['aula_commit']}`).",
+        testset_line,
         f"- Whisper: `{r['whisper']}`, greedy. Comparison: the data screen's, version "
-        f"`{r.get('normalization', '-')}` (fixed), and Whisper's English normalizer alone (raw).",
+        f"`{r.get('normalization', '-')}` (fixed), and {raw_name} alone (raw).",
         "",
         "## Systems",
         "",
@@ -88,7 +104,7 @@ def report(r: dict) -> str:
         lines.append(f"| {name} | `{s['spec']}` | `{s['sha256'][:12]}` | {size.get('fp32_mb', 0):.1f} MB | {fp16} |")
     lines += ["", "## Word error rate", "",
               "Errors over all the words of the cues. \"Fixed\" is the data screen's comparison (brackets, "
-              "spelled letters, file dots and names fixed). \"Raw\" is Whisper's English normalizer alone. "
+              f"spelled letters, file dots and names fixed). \"Raw\" is {raw_name} alone. "
               "\"Compounds joined\" also joins two words that make one word of the other text "
               "(\"type script\" and \"typescript\"). The gate: run 1's fixed rate is at most Kokoro's plus "
               "0.5 points (see Gate).", "",
@@ -164,6 +180,9 @@ def main():
     parser.add_argument("--tiny-voca", type=Path, default=os.environ.get("TINY_VOCA") and Path(os.environ["TINY_VOCA"]),
                         help="a clone of tiny-voca with its .venv and weights/phonemizer (its front end)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="for Whisper")
+    parser.add_argument("--language", choices=(LANGUAGE_EN, LANGUAGE_PT), default=LANGUAGE_EN,
+                        help="en-GB uses whisper-small.en and the English normalizer. "
+                             "pt-BR uses whisper-small, language pt, and the basic normalizer.")
     parser.add_argument("--listen-cues", type=int, default=12, help="cues in the blind test (0: no page)")
     parser.add_argument("--listen-systems", nargs="*", help="systems in the blind test (default: all)")
     parser.add_argument("--listen-seed", type=int, help="for a test only: by default the draw is secret")
@@ -195,7 +214,12 @@ def main():
     cues = spread(all_cues, args.cues)
     print(f"test set: {len(cues)} of {len(all_cues)} cues", flush=True)
 
-    labels = KokoroLabels(args.kokoro, out / "cache" / "kokoro-labels.json")
+    portuguese = args.language == LANGUAGE_PT
+    labels = KokoroLabels(
+        args.kokoro, out / "cache" / "kokoro-labels.json",
+        language=LANGUAGE_PT if portuguese else None,
+        voice=VOICE_PT if portuguese else None,
+    )
     if any(s.kind != "tiny-voca" for s in systems):
         labels.prepare(cues)
     tiny = TinyVocaFrontend(args.tiny_voca, out / "cache" / "tiny-voca-frontend.json")
@@ -219,7 +243,11 @@ def main():
     # 3. Word error rate.
     from .wer import LongWhisper, score
 
-    whisper = LongWhisper(args.device)
+    whisper = LongWhisper(args.device, language=LANGUAGE_PT if portuguese else None)
+    result["whisper"] = f"{whisper.repo}@{whisper.revision}"
+    result["normalization"] = whisper.normalizer.version
+    if portuguese:
+        result["language"] = LANGUAGE_PT
     for system in systems:
         result["systems"][system.name]["wer"] = score(whisper, cues, out / "audio" / system.name)
         print(f"{system.name}: WER {percent(result['systems'][system.name]['wer']['wer'], 2)}", flush=True)

@@ -17,7 +17,12 @@ audio in git: the checkpoints will be deleted):
     listen/shared/<run>.jsonl                     the validation numbers on one shared set (scripts/shared_eval.py)
 
     uv run --frozen python -m aula_voice.listen site --root /path/to/aula-voice   # listen/ only
+    uv run --frozen python -m aula_voice.listen site --language pt-BR            # the Portuguese page
     python -m http.server --bind 127.0.0.1 --directory runs/listen/site 8765
+
+`--language pt-BR` reads `listen/probes-pt-br.json` and the runs `pt-br-smoke`, `pt-br-main` and
+`pt-br-ownpitch`. A run with no audio does not appear. The English page stays `probes.json` and
+run 0 to run 5.
 
 `site` writes index.html and manifest.json, and copies the audio, into the site
 folder. scripts/listen_step.py adds the audio of new steps to listen/ from local
@@ -68,6 +73,19 @@ RUNS = {
     "run4": "run 4 (run 1's recipe, aula 0.1.1 tokens, Kokoro F0 pitch)",
     "run5": "run 5 (run 4's set, voicing from the phonemes)",
 }
+# The Portuguese page (issue #165). A run appears once it has audio.
+PT_BR_RUNS = {
+    "pt-br-smoke": "pt-br smoke",
+    "pt-br-main": "pt-br main",
+    "pt-br-ownpitch": "pt-br own-pitch",
+}
+
+
+def run_label(run: str) -> str:
+    """The label of a run. An unknown run keeps its folder name."""
+    if run in RUNS:
+        return RUNS[run]
+    return PT_BR_RUNS.get(run, run)
 STEP = re.compile(r"^step-(\d{8})$")
 LISTEN = Path(__file__).resolve().parents[2] / "listen"
 
@@ -117,13 +135,15 @@ def make_probe_tokens(listen, probes, everything=False, token_batches=None, pin=
     (Path(listen) / "probe-tokens.json").write_text(text + "\n", encoding="utf-8")
 
 
-def scan(audio, probes):
+def scan(audio, probes, runs=None):
     """Find the audio files in `audio` (listen/audio). Returns the manifest: for each
     run, its steps in order, and for each step the file of each probe (None when
-    there is no file), as a path under the site folder. Kokoro has one file for each probe."""
+    there is no file), as a path under the site folder. Kokoro has one file for each probe.
+    `runs` defaults to the English table. A run other than run 0 and run 1 appears once it has audio."""
     audio = Path(audio)
+    table = RUNS if runs is None else runs
     runs = []
-    for run, label in RUNS.items():
+    for run, label in table.items():
         steps = []
         folder = audio / run
         for path in sorted(folder.iterdir()) if folder.is_dir() else []:
@@ -145,7 +165,7 @@ def step_label(step):
     return f"{step // 1000}k" if step % 1000 == 0 else str(step)
 
 
-def page(manifest, probes, losses="", pitch=None):
+def page(manifest, probes, losses="", pitch=None, language=None):
     """One block for each probe: a table with a column for each step and a row
     for each run (the same step is in the same column), and a last row for Kokoro.
     Each cell is a link to its audio file. The page has no <audio> element: the
@@ -207,17 +227,27 @@ figcaption { font-size: 12px; color: #333; }
 .legend i { display: inline-block; width: 14px; height: 2px; vertical-align: 3px; margin-right: 3px; }
 main svg { max-width: 100%; height: auto; }
 """
+    if language in ("pt-BR", "pt-br"):
+        about = """<p>The Portuguese model is the same student, distilled from Kokoro <b>pf_dora</b>.
+The runs are pt-br-smoke, pt-br-main and pt-br-ownpitch. A run appears once it has audio.
+<b>Kokoro</b> is the teacher. The rows:</p>"""
+        built = """<p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro.
+The page is built by <code>python -m aula_voice.listen site --language pt-BR</code>
+from <code>listen/probes-pt-br.json</code>.</p>"""
+    else:
+        about = """<p><b>Run 0</b> is tiny-voca's own recipe, trained on our data (the baseline). <b>Run 1</b> is our model:
+Kokoro bf_emma distilled into a model of about 8.4M parameters. The other runs change one part of run 1.
+<b>Kokoro</b> is the teacher. The rows:</p>"""
+        built = """<p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
+the CPU from the same text: the runs of our model and Kokoro from aula's token ids, run 0 from tiny-voca's own
+front end. The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>"""
     main = f"""<h1>aula-voice: listen to the training runs</h1>
 <p><a href="https://github.com/lucasavila00/aula-voice">aula-voice</a> trains a small text-to-speech model for
 <a href="https://github.com/lucasavila00/aula">aula</a>. The models are in the
 <a href="https://github.com/lucasavila00/aula-voice/releases">releases</a>.</p>
-<p><b>Run 0</b> is tiny-voca's own recipe, trained on our data (the baseline). <b>Run 1</b> is our model:
-Kokoro bf_emma distilled into a model of about 8.4M parameters. The other runs change one part of run 1.
-<b>Kokoro</b> is the teacher. The rows:</p>
+{about}
 <ul>{runs}<li>Kokoro (teacher)</li></ul>
-<p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro. All of them are spoken on
-the CPU from the same text: the runs of our model and Kokoro from aula's token ids, run 0 from tiny-voca's own
-front end. The page is built by <code>python -m aula_voice.listen site</code> from the files in <code>listen/</code>.</p>
+{built}
 <p class=help hidden>Click a cell to play it in the player on the right; it loops. A click on another cell of the
 same probe goes on from the same point of the speech. Space plays and pauses. The page gets each audio file only
 when you play it.</p>
@@ -337,7 +367,7 @@ def charts(metrics):
             caption = f"{key}: {trend(points)}. Last step {series[key][-1][0]:,}."
             figures.append(f"<figure>{chart(title, points)}<figcaption>{html.escape(caption)}</figcaption></figure>")
         if figures:
-            parts.append(f"<h3>{html.escape(RUNS.get(run, run))}</h3>\n<div class=charts>{''.join(figures)}</div>")
+            parts.append(f"<h3>{html.escape(run_label(run))}</h3>\n<div class=charts>{''.join(figures)}</div>")
     if not parts:
         return ""
     return ("<div class=losses>\n<h2>Training losses (from each run's training log)</h2>\n<p>Training data, not "
@@ -359,13 +389,15 @@ KOKORO_COLOR = "#191919"
 CURVE_RANGE = (-900, 600)
 
 
-def read_pitch(listen=LISTEN):
-    """(Kokoro's reference or None, {run: [rows in step order]}) from listen/pitch/."""
+def read_pitch(listen=LISTEN, runs=None, kokoro="kokoro.json"):
+    """(Kokoro's reference or None, {run: [rows in step order]}) from listen/pitch/.
+    The English reference is `kokoro.json`. The Portuguese page uses its own file."""
     folder = Path(listen) / "pitch"
-    path = folder / "kokoro.json"
+    table = RUNS if runs is None else runs
+    path = folder / kokoro
     reference = json.loads(path.read_text()) if path.is_file() else None
     rows = {}
-    for run in RUNS:
+    for run in table:
         found = jsonl(folder / f"{run}.jsonl") if (folder / f"{run}.jsonl").is_file() else []
         if found:
             rows[run] = sorted(found, key=lambda row: row["step"])
@@ -521,7 +553,7 @@ def curve_compare(reference, rows, width=1100, height=210):
         parts.append(f'<g class=curve data-run={run} fill=none stroke="{COLORS.get(run, "#666")}" stroke-width=1.5></g>')
     parts.append(f'<text class=missing x={left + 8} y={top + 14} fill="#a00"></text>')
     parts.append(f'<text x={left + w / 2} y={height - 3} text-anchor=middle fill="#666">frame (12.5 ms)</text>')
-    short = {run: RUNS[run].split(" (")[0] for run in runs}
+    short = {run: run_label(run).split(" (")[0] for run in runs}
     labels = [short[run] for run in runs]
     names = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
     options = "".join(f'<option value={step}{" selected" if step == default else ""}>{step_label(step)}</option>'
@@ -582,7 +614,7 @@ def pitch_section(reference, rows):
     """The numbers of the stress test, under probe 0: the two measures against the step, the pitch curves
     of the newest step of each run against Kokoro's, and a table."""
     e = html.escape
-    short = {run: RUNS[run].split(" (")[0] for run in rows}
+    short = {run: run_label(run).split(" (")[0] for run in rows}
     keys = [(short[run], COLORS.get(run, "#666"), False) for run in rows] + [("Kokoro", KOKORO_COLOR, True)]
     error = line_chart("pitch error (cents, lower is better)",
                        [(short[r], COLORS.get(r, "#666"), [(row["step"], row["error_cents"]) for row in found])
@@ -598,7 +630,7 @@ def pitch_section(reference, rows):
         by_step = {row["step"]: row for row in found}
         for key, name, fmt in (("error_cents", "error", "{:.0f}"), *((k, n, "{:.2f}") for k, n in MOVEMENT)):
             cells = "".join(f"<td>{number(by_step[s], key, fmt)}</td>" if s in by_step else "<td></td>" for s in steps)
-            lines.append(f'<tr><th class=run title="{e(RUNS[run])}">{e(short[run])} {name}</th>{cells}</tr>')
+            lines.append(f'<tr><th class=run title="{e(run_label(run))}">{e(short[run])} {name}</th>{cells}</tr>')
     return f"""<div class=pitch>
 <p><b>The numbers of the stress test.</b> Each run speaks probe 0 on Kokoro's own durations; its pitch curve is
 compared with Kokoro's F0 curve, frame by frame. <b>Error</b>: the mean difference in cents on the frames that both
@@ -641,11 +673,12 @@ SHARED_SERIES = [
 ]
 
 
-def read_shared(listen=LISTEN):
+def read_shared(listen=LISTEN, runs=None):
     """{run: [rows in step order]} from listen/shared/."""
     folder = Path(listen) / "shared"
+    table = RUNS if runs is None else runs
     rows = {}
-    for run in RUNS:
+    for run in table:
         path = folder / f"{run}.jsonl"
         found = jsonl(path) if path.is_file() else []
         if found:
@@ -657,7 +690,7 @@ def shared_section(rows):
     """The validation charts: one chart for each number, one line for each run against the step."""
     if not rows:
         return ""
-    short = {run: RUNS[run].split(" (")[0] for run in rows}
+    short = {run: run_label(run).split(" (")[0] for run in rows}
     clips = sorted({row["clips"] for found in rows.values() for row in found})
     figures = []
     for key, title, y_format, reference in SHARED_SERIES:
@@ -741,14 +774,20 @@ def jsonl(path):
     return rows
 
 
-def write_site(site, listen=LISTEN):
-    """The page from listen/ only: index.html, manifest.json and a copy of the audio."""
+def write_site(site, listen=LISTEN, language=None):
+    """The page from listen/ only: index.html, manifest.json and a copy of the audio.
+    `language` `pt-BR` uses the Portuguese probes and runs. The default is the English page."""
     listen, site = Path(listen), Path(site)
-    probes = load_probes(listen)
-    manifest = scan(listen / "audio", [p["id"] for p in probes])
+    portuguese = language in ("pt-BR", "pt-br")
+    runs = PT_BR_RUNS if portuguese else None
+    if portuguese:
+        probes = json.loads((listen / "probes-pt-br.json").read_text(encoding="utf-8"))
+    else:
+        probes = load_probes(listen)
+    manifest = scan(listen / "audio", [p["id"] for p in probes], runs)
     manifest["probes"] = probes
     metrics = {}
-    for run in RUNS:
+    for run in (PT_BR_RUNS if portuguese else RUNS):
         path = listen / "metrics" / f"{run}.jsonl"
         if path.is_file():
             metrics[run] = read_metrics(path)
@@ -756,10 +795,16 @@ def write_site(site, listen=LISTEN):
     if (listen / "audio").is_dir():
         shutil.copytree(listen / "audio", site / "audio", dirs_exist_ok=True)
     (site / "manifest.json").write_text(json.dumps(manifest, indent=1))
-    reference, rows = read_pitch(listen)
+    if portuguese:
+        reference, rows = read_pitch(listen, PT_BR_RUNS, "kokoro-pt-br.json")
+        shared = read_shared(listen, PT_BR_RUNS)
+    else:
+        reference, rows = read_pitch(listen)
+        shared = read_shared(listen)
     stress = {STRESS: pitch_section(reference, rows)} if reference else {}
-    (site / "index.html").write_text(page(manifest, probes, shared_section(read_shared(listen)) + charts(metrics),
-                                          stress))
+    (site / "index.html").write_text(
+        page(manifest, probes, shared_section(shared) + charts(metrics), stress, language)
+    )
     return manifest
 
 
@@ -770,21 +815,33 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=Path.cwd(),
                         help="the aula-voice checkout with runs/")
     parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
-    parser.add_argument("--site", type=Path, help="default: ROOT/runs/listen/site")
+    parser.add_argument("--site", type=Path, help="default: ROOT/runs/listen/site (pt-BR: ROOT/runs/listen-pt-br/site)")
+    parser.add_argument("--language", choices=("en-GB", "pt-BR"), default="en-GB",
+                        help="pt-BR builds the Portuguese page from probes-pt-br.json")
     args = parser.parse_args(argv)
     root = args.root.resolve()
-    site = (args.site or root / "runs/listen/site").resolve()
+    portuguese = args.language == "pt-BR"
+    default_site = root / "runs/listen-pt-br/site" if portuguese else root / "runs/listen/site"
+    site = (args.site or default_site).resolve()
     if args.command == "tokens":
+        if portuguese:
+            raise SystemExit(
+                "The Portuguese probe tokens are already in listen/probe-tokens-pt-br.json. "
+                "This command writes the English probe-tokens.json."
+            )
         make_probe_tokens(args.listen, load_probes(args.listen), everything=args.all)
         print(f"Wrote {args.listen / 'probe-tokens.json'}" + (": make all steps of the page again" if args.all else ""),
               file=sys.stderr)
         return
     if args.command == "pitch":
-        reference, rows = read_pitch(args.listen)
+        if portuguese:
+            reference, rows = read_pitch(args.listen, PT_BR_RUNS, "kokoro-pt-br.json")
+        else:
+            reference, rows = read_pitch(args.listen)
         print(pitch_table(reference, rows))
         return
     if args.command == "site":
-        manifest = write_site(site, args.listen)
+        manifest = write_site(site, args.listen, args.language if portuguese else None)
         for run in manifest["runs"]:
             print(f'{run["run"]}: steps {[s["step"] for s in run["steps"]]}', file=sys.stderr)
         print(f"Wrote {site / 'index.html'}", file=sys.stderr)

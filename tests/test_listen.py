@@ -199,6 +199,44 @@ def test_the_probe_token_ids_of_the_repository_cover_each_probe():
         assert batches and all(b["phonemes"] and b["ids"] for b in batches)
 
 
+def test_the_portuguese_page_uses_its_probes_and_its_runs(tmp_path):
+    """The Portuguese page reads probes-pt-br.json and the runs of this issue.
+    A run with no audio does not appear. English audio in the same folder stays off the page."""
+    folder = tmp_path / "listen"
+    folder.mkdir()
+    probes = json.loads((listen.LISTEN / "probes-pt-br.json").read_text(encoding="utf-8"))
+    (folder / "probes-pt-br.json").write_text(json.dumps(probes), encoding="utf-8")
+    touch(folder / "audio/run1/step-00010000/p0.flac")
+    touch(folder / "audio/pt-br-smoke/step-00010000/p0.flac")
+    (folder / "audio/pt-br-main").mkdir(parents=True)
+
+    listen.write_site(tmp_path / "site", folder, language="pt-BR")
+
+    manifest = json.loads((tmp_path / "site/manifest.json").read_text())
+    assert [p["id"] for p in manifest["probes"]] == [f"p{n}" for n in range(9)]
+    assert [r["run"] for r in manifest["runs"]] == ["pt-br-smoke"]
+    index = (tmp_path / "site/index.html").read_text()
+    assert "pt-br smoke" in index and "pf_dora" in index
+    assert "data-run=run1" not in index and "data-run=pt-br-main" not in index
+    assert "Ele roda a vinte e quatro quilohertz" in index
+
+
+def test_the_pt_br_probe_tokens_of_the_repository_cover_each_probe():
+    """The fixed tokens of the Brazilian Portuguese probes (issue #165, step 1), made with Python misaki."""
+    from aula_voice.text import tokenize
+
+    probes = json.loads((listen.LISTEN / "probes-pt-br.json").read_text(encoding="utf-8"))
+    saved = json.loads((listen.LISTEN / "probe-tokens-pt-br.json").read_text(encoding="utf-8"))
+    assert saved["language"] == "pt-br"
+    assert [p["id"] for p in probes] == [f"p{n}" for n in range(9)]
+    assert [p["id"] for p in saved["probes"]] == [p["id"] for p in probes]
+    for probe, entry in zip(probes, saved["probes"], strict=True):
+        assert entry["text"] == probe["text"]
+        assert len(entry["batches"]) == 1
+        batch = entry["batches"][0]
+        assert batch["ids"] and tokenize(batch["phonemes"]) == batch["ids"]  # no symbol outside Kokoro's table
+
+
 def test_the_aula_pin_does_not_change_the_probe_token_ids(monkeypatch, tmp_path):
     from aula_voice import aula_text
 

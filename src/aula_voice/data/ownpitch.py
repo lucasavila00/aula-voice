@@ -46,14 +46,16 @@ def with_f0_input(model):
 class PitchedKokoro:
     """Kokoro that makes its audio on a given F0 curve."""
 
-    def __init__(self, directory: Path, device: str = "cuda"):
+    def __init__(self, directory: Path, device: str = "cuda", voice: str | None = None):
         import onnx
         import onnxruntime as ort
 
         from .pins import KOKORO_VOICE, kokoro_files
 
-        files = kokoro_files(directory)
-        self.styles = np.fromfile(files[f"{KOKORO_VOICE}.bin"], dtype="<f4").reshape(-1, STYLE)
+        voice = voice or KOKORO_VOICE
+        files = kokoro_files(directory, voice)
+        self.voice = voice
+        self.styles = np.fromfile(files[f"{voice}.bin"], dtype="<f4").reshape(-1, STYLE)
         options = ort.SessionOptions()
         options.use_deterministic_compute = True
         options.log_severity_level = 3
@@ -195,7 +197,11 @@ def main(argv=None):
     student = student_from_checkpoint(torch.load(args.checkpoint, map_location="cpu", weights_only=True))
     student = student.to(args.device).eval()
     student.source = f"{args.checkpoint.parent.name}/{args.checkpoint.name}"
-    relabel(args.source, args.out, student, PitchedKokoro(args.kokoro_dir, args.device))
+    from .pins import KOKORO_VOICE
+
+    manifest = json.loads((args.source / "manifest.json").read_text())
+    voice = manifest.get("settings", {}).get("voice", KOKORO_VOICE)
+    relabel(args.source, args.out, student, PitchedKokoro(args.kokoro_dir, args.device, voice))
 
 
 if __name__ == "__main__":

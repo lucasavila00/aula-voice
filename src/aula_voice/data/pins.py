@@ -12,7 +12,8 @@ from pathlib import Path
 KOKORO_REPO = "onnx-community/Kokoro-82M-v1.0-ONNX-timestamped"
 KOKORO_REVISION = "dd4401a9add81ac692d20e240d22ec9dda82cc29"
 KOKORO_VOICE = "bf_emma"
-# Local name: (path in the repository, SHA-256).
+# Local name: (path in the repository, SHA-256). English shards hash this dict.
+# The Portuguese voice is beside it, in KOKORO_PT_FILE. It is not an entry here.
 KOKORO_FILES = {
     "model.onnx": ("onnx/model.onnx", "651ea8291843a92276a4a003581a215cb07d15e47dde6fcfb1b768f9a1682054"),
     "tokenizer.json": ("tokenizer.json", "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34"),
@@ -22,9 +23,24 @@ KOKORO_FILES = {
     ),
 }
 
+# The language of a set and of config.json. English is the default. A missing language is English,
+# so an old set and an old checkpoint stay valid. The value is omitted when it is English.
+LANGUAGE_EN = "en-GB"
+LANGUAGE_PT = "pt-BR"
+# eSpeak NG voice names. The set and aula's CLI use LANGUAGE_PT. The estimate uses ESPEAK_PT.
+ESPEAK_EN = "en-gb"
+ESPEAK_PT = "pt-br"
+# The Portuguese teacher (issue #165). Kokoro loads this file in place of bf_emma.bin.
+VOICE_PT = "pf_dora"
+KOKORO_PT_FILE = ("voices/pf_dora.bin", "3da7b5b2d91847ebf5646f57631af6ececae3c29a89cd300f06edf9aa6cfe9ee")
+
 # The Whisper model that screens the clips (Hugging Face transformers).
 WHISPER_REPO = "openai/whisper-small.en"
 WHISPER_REVISION = "e8727524f962ee844a7319d92be39ac1bd25655a"
+# The multilingual model for Portuguese. A commit, not the name main. Whisper's language code is "pt".
+WHISPER_PT_REPO = "openai/whisper-small"
+WHISPER_PT_REVISION = "973afd24965f72e36ca33b3055d56a652f456b4d"
+WHISPER_LANGUAGE_PT = "pt"
 
 
 def file_sha256(path: Path) -> str:
@@ -51,10 +67,24 @@ def fetch(url: str, path: Path, sha256: str) -> Path:
     return path
 
 
-def kokoro_files(directory: Path) -> dict[str, Path]:
-    """The pinned Kokoro files in `directory`, downloaded and checked."""
+def kokoro_file_table(voice: str = KOKORO_VOICE) -> dict[str, tuple[str, str]]:
+    """The pinned files Kokoro loads for `voice`. English is `KOKORO_FILES`, the hash of an English shard."""
+    if voice == KOKORO_VOICE:
+        return KOKORO_FILES
+    if voice == VOICE_PT:
+        return {
+            "model.onnx": KOKORO_FILES["model.onnx"],
+            "tokenizer.json": KOKORO_FILES["tokenizer.json"],
+            f"{VOICE_PT}.bin": KOKORO_PT_FILE,
+        }
+    raise ValueError(f"unknown Kokoro voice {voice}")
+
+
+def kokoro_files(directory: Path, voice: str = KOKORO_VOICE) -> dict[str, Path]:
+    """The pinned Kokoro files of `voice` in `directory`, downloaded and checked."""
     base = f"https://huggingface.co/{KOKORO_REPO}/resolve/{KOKORO_REVISION}/"
-    return {name: fetch(base + remote, directory / name, sha) for name, (remote, sha) in KOKORO_FILES.items()}
+    table = kokoro_file_table(voice)
+    return {name: fetch(base + remote, directory / name, sha) for name, (remote, sha) in table.items()}
 
 
 # The RMVPE pitch tracker (rmvpe.py, issue #33): RVC's weights (MIT), on Hugging Face.
