@@ -5,15 +5,22 @@ run time. So it does not phonemize in Python. It runs aula's text path in Node, 
 many texts: misaki's British G2P with eSpeak NG (Kokoro's own front end, ported to Rust in aula's
 engine, byte-equal to Python misaki 0.9.4), batches of at most 510, and Kokoro's token table.
 
-The pin: aula's CLI is the npm package `@beff/aula-cli`, at one version in the root `package.json`
-and in `pnpm-lock.yaml` (issue #56). Install it once, at the root of this repository, with
-`pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names it. A change of the pin changes
-the shard settings, so the shards are made again.
+The pin of an English set: aula's CLI is the npm package `@beff/aula-cli`, at one version in the
+root `package.json` and in `pnpm-lock.yaml` (issue #56). Install it once, at the root of this
+repository, with `pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names it. A change of
+the pin changes the shard settings, so the shards are made again.
+
+Portuguese tokens are not that package. `@beff/aula-cli` 0.30.0 has no `--language`. Set
+`AULA_CLI` to `packages/aula-cli-src/src/cli.ts` of a checkout that has the flag (aula#1422).
+`AULA_PYTHON` is the Python with `phonemizer` and `espeakng-loader` (default: this interpreter).
+The English command never reads `AULA_CLI`, so an English set keeps its hash.
 """
 
 import json
+import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 PACKAGE = "@beff/aula-cli"
@@ -47,18 +54,71 @@ def cli() -> Path:
     return path
 
 
+def _english(language: str | None) -> bool:
+    return language in (None, "en", "en-GB", "en-gb")
+
+
+def local_aula_revision() -> str | None:
+    """The git revision of the checkout in `AULA_CLI`, or none when the variable is unset.
+
+    A Portuguese set records it. An English set does not call this."""
+    raw = os.environ.get("AULA_CLI")
+    if not raw:
+        return None
+    directory = Path(raw).resolve().parent
+    for _ in range(8):
+        if (directory / ".git").exists():
+            done = subprocess.run(
+                ["git", "-C", str(directory), "rev-parse", "HEAD"],
+                capture_output=True,
+                text=True,
+            )
+            return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None
+        if directory.parent == directory:
+            return None
+        directory = directory.parent
+    return None
+
+
+def _command(language: str | None) -> tuple[list[str], dict[str, str] | None]:
+    """The `aula tokens` command, and an environment for a Portuguese run.
+
+    English is the pinned npm binary, with no `--language` and with no extra environment.
+    Portuguese is `AULA_CLI` (a `cli.ts` runs under `node`)."""
+    if _english(language):
+        return [str(cli()), "tokens"], None
+    raw = os.environ.get("AULA_CLI")
+    if not raw:
+        raise RuntimeError(
+            "Portuguese tokens need a local aula with --language pt-BR. "
+            "Set AULA_CLI to packages/aula-cli-src/src/cli.ts of that checkout "
+            "(https://github.com/lucasavila00/aula/pull/1423). "
+            "The npm pin stays the English one."
+        )
+    path = Path(raw)
+    if not path.is_file():
+        raise RuntimeError(f"AULA_CLI is not a file: {path}")
+    if node_major() < NODE_MAJOR:
+        raise RuntimeError(f"aula's text code needs Node {NODE_MAJOR} or newer on the PATH")
+    if path.suffix == ".ts":
+        command = ["node", str(path), "tokens", "--language", str(language)]
+    else:
+        command = [str(path), "tokens", "--language", str(language)]
+    env = os.environ.copy()
+    env.setdefault("AULA_PYTHON", sys.executable)
+    return command, env
+
+
 def token_batches(texts: list[str], language: str | None = None) -> list[list[dict]]:
     """For each text, its batches as aula makes them: one `{"phonemes", "ids"}` per Kokoro run,
     the ids without the pad tokens. One Node process for all.
 
-    A language other than English adds `--language` (aula's code is `pt-BR`). English sends
-    `[cli, "tokens"]` with no language flag: the pinned CLI has no such flag, and the phonemes
-    of the English tests stay the same."""
+    English sends `[cli, "tokens"]` with no language flag: the pinned CLI has no such flag, and
+    the phonemes of the English tests stay the same. Portuguese sends `--language pt-BR` to the
+    checkout in `AULA_CLI`."""
     if not texts:
         return []
-    command = [str(cli()), "tokens"]
-    if language not in (None, "en", "en-GB", "en-gb"):
-        command += ["--language", language]
+    command, env = _command(language)
     lines = "".join(json.dumps({"id": str(i), "text": t}, ensure_ascii=False) + "\n" for i, t in enumerate(texts))
     done = subprocess.run(
         command,
@@ -66,6 +126,7 @@ def token_batches(texts: list[str], language: str | None = None) -> list[list[di
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env=env,
     )
     if done.returncode != 0:
         raise RuntimeError(f"aula tokens failed ({done.returncode}): {done.stderr.strip()}")

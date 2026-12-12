@@ -238,6 +238,12 @@ def settings(
     if language == LANGUAGE_PT:
         made["normalization"] = NORMALIZATION_PT
         made["whisper"] = {"repo": pins.WHISPER_PT_REPO, "revision": pins.WHISPER_PT_REVISION}
+        # The checkout that runs `aula tokens --language pt-BR`. Unset in a unit test, so the
+        # test does not depend on a machine path. A data build sets AULA_CLI, and the shard hash
+        # then includes this revision.
+        revision = aula_text.local_aula_revision()
+        if revision is not None:
+            made["text"] = {**made["text"], "aula_tokens": revision}
     return made
 
 

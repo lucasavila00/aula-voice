@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from aula_voice import aula_text
 from aula_voice.text import VOCAB, tokenize
 
@@ -23,8 +25,11 @@ def test_aula_tokens_at_the_pin():
 
 def _capture_tokens(monkeypatch):
     commands = []
+    real_run = aula_text.subprocess.run
 
-    def fake_run(command, input, capture_output, text, encoding):
+    def fake_run(command, **kwargs):
+        if "tokens" not in command:
+            return real_run(command, **kwargs)
         commands.append(list(command))
 
         class Done:
@@ -47,7 +52,21 @@ def test_english_token_batches_send_no_language(monkeypatch):
     assert commands == [["aula", "tokens"], ["aula", "tokens"]]
 
 
-def test_portuguese_token_batches_pass_language(monkeypatch):
+def test_portuguese_token_batches_use_the_local_cli(monkeypatch, tmp_path):
+    """Portuguese calls the checkout in AULA_CLI. English keeps the pinned binary."""
+    script = tmp_path / "cli.ts"
+    script.write_text("// local\n")
+    monkeypatch.setenv("AULA_CLI", str(script))
     commands = _capture_tokens(monkeypatch)
+    aula_text.token_batches(["Hello."])
     aula_text.token_batches(["olá"], language="pt-BR")
-    assert commands == [["aula", "tokens", "--language", "pt-BR"]]
+    assert commands == [
+        ["aula", "tokens"],
+        ["node", str(script), "tokens", "--language", "pt-BR"],
+    ]
+
+
+def test_portuguese_token_batches_need_a_local_cli(monkeypatch):
+    monkeypatch.delenv("AULA_CLI", raising=False)
+    with pytest.raises(RuntimeError, match="AULA_CLI"):
+        aula_text.token_batches(["olá"], language="pt-BR")

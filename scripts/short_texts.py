@@ -19,6 +19,9 @@ phrases are headings so (a capital first letter, speed 0.9); the other half stay
 
 Left out: a text that is in the base set (the same words after `testset.normalize`), a repeat, and a text
 too close to the test set (aula's `projects/`). The list is the same on each run: fixed inputs and seeds.
+
+`--language pt-BR` reads `texts/pt-br/` and keeps accented words. That list has 3,208 texts
+(127 one-word headings, 731 short headings, 1,000 words, 1,350 phrases).
 """
 
 import argparse
@@ -45,6 +48,10 @@ TECH = ROOT / "texts" / "short_headings.txt"
 HEADINGS = ROOT / "texts" / "headings.txt"
 PROSE = ROOT / "texts" / "aula_style.txt"
 EXAMPLES_STYLE = ROOT / "texts" / "aula_examples_style.txt"
+PT_TECH = ROOT / "texts" / "pt-br" / "short_headings.txt"
+PT_HEADINGS = ROOT / "texts" / "pt-br" / "headings.txt"
+PT_PROSE = ROOT / "texts" / "pt-br" / "aula_style.txt"
+PT_EXAMPLES = ROOT / "texts" / "pt-br" / "aula_examples_style.txt"
 
 # Small words: a word or a phrase does not start or end with one.
 SMALL = set(
@@ -57,6 +64,20 @@ SMALL = set(
     get gets got make makes made let lets say says said like way ways thing things""".split()
 )
 WORD = re.compile(r"^[A-Za-z][a-z]+(?:-[a-z]+)?$")
+# A Portuguese content word may carry an accent. The first letter may be a capital.
+PT_WORD = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ][a-zà-öø-ÿ]+(?:-[a-zà-öø-ÿ]+)?$")
+PT_SMALL = set(
+    """a o os as um uma uns umas de do da dos das em no na nos nas num numa
+    por pelo pela pelos pelas para com sem sob sobre entre até desde contra
+    e ou mas nem que se como quando onde porque
+    não sim já também só ainda muito mais menos bem mal
+    ele ela eles elas eu tu você vocês nós me te lhe
+    seu sua seus suas meu minha meus minhas nosso nossa
+    é são era eram foi foram ser estar está estão
+    ao à aos às este esta estes estas esse essa esses essas
+    isto isso aquilo aqui ali lá já então depois antes agora
+    cada todo toda todos todas outro outra outros outras""".split()
+)
 CHUNK = re.compile(r"[^.,;:!?()\"“”—]+")
 
 
@@ -72,11 +93,11 @@ def as_heading(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def heading_texts() -> list[str]:
-    """Headings of `MAX_WORDS` words or fewer: `texts/headings.txt`, the chapter names of the examples-style
+def heading_texts(headings: Path = HEADINGS, examples: Path = EXAMPLES_STYLE, prose: Path = PROSE) -> list[str]:
+    """Headings of `MAX_WORDS` words or fewer: the headings file, the chapter names of the examples-style
     narration ("# Topic: Name") and the batch names of the aula-style prose ("# batch 01: web browsers")."""
-    out = [line for line in plain_lines(HEADINGS)]
-    for path in (EXAMPLES_STYLE, PROSE):
+    out = [line for line in plain_lines(headings)]
+    for path in (examples, prose):
         for line in path.read_text(encoding="utf-8").splitlines():
             match = re.match(r"^#\s*(?:batch \d+|[^:]+):\s*(.+)$", line)
             if match and "," not in match.group(1):
@@ -84,10 +105,10 @@ def heading_texts() -> list[str]:
     return [as_heading(t) for t in out if 1 <= len(t.split()) <= MAX_WORDS]
 
 
-def prose_chunks() -> list[list[str]]:
+def prose_chunks(prose: Path = PROSE, examples: Path = EXAMPLES_STYLE) -> list[list[str]]:
     """The runs of words between punctuation marks of the aula-style prose."""
     chunks = []
-    for path in (PROSE, EXAMPLES_STYLE):
+    for path in (prose, examples):
         for line in plain_lines(path):
             for chunk in CHUNK.findall(line):
                 words = chunk.split()
@@ -96,19 +117,19 @@ def prose_chunks() -> list[list[str]]:
     return chunks
 
 
-def content_words(chunks: list[list[str]]) -> list[str]:
+def content_words(chunks: list[list[str]], pattern=WORD, small: set[str] = SMALL) -> list[str]:
     """Each content word once (lower case, 4 letters or more, not a small word), in first-seen order."""
     seen, out = set(), []
     for words in chunks:
         for word in words:
             low = word.lower()
-            if WORD.match(word) and len(low) >= 4 and low not in SMALL and low not in seen:
+            if pattern.match(word) and len(low) >= 4 and low not in small and low not in seen:
                 seen.add(low)
                 out.append(low)
     return out
 
 
-def phrases(chunks: list[list[str]], rng: random.Random) -> list[str]:
+def phrases(chunks: list[list[str]], rng: random.Random, pattern=WORD, small: set[str] = SMALL) -> list[str]:
     """One run of 2 to 4 plain words from each chunk that has one: the words are letters only, and the
     first and last are not small words."""
     out = []
@@ -118,8 +139,8 @@ def phrases(chunks: list[list[str]], rng: random.Random) -> list[str]:
         rng.shuffle(starts)
         for start in starts:
             run = words[start:start + size]
-            if all(WORD.match(w) or w.lower() in SMALL for w in run) and \
-                    run[0].lower() not in SMALL and run[-1].lower() not in SMALL:
+            if all(pattern.match(w) or w.lower() in small for w in run) and \
+                    run[0].lower() not in small and run[-1].lower() not in small:
                 out.append(" ".join(run))
                 break
     return out
@@ -138,8 +159,24 @@ def base_texts(base: Path | None) -> set[str]:
     return out
 
 
-def build(testset: TestSet, base: set[str], seed: int = SEED, words: int = WORDS, count: int = PHRASES):
-    """The rows (source, text, speed) and the counts of what was left out."""
+def build(
+    testset: TestSet,
+    base: set[str],
+    seed: int = SEED,
+    words: int = WORDS,
+    count: int = PHRASES,
+    language: str | None = None,
+):
+    """The rows (source, text, speed) and the counts of what was left out.
+
+    `language` `pt-BR` reads `texts/pt-br/` and keeps accented words. The default is English."""
+    portuguese = language in ("pt-BR", "pt-br", "pt")
+    tech = PT_TECH if portuguese else TECH
+    pattern = PT_WORD if portuguese else WORD
+    small = PT_SMALL if portuguese else SMALL
+    headings = PT_HEADINGS if portuguese else HEADINGS
+    prose = PT_PROSE if portuguese else PROSE
+    examples = PT_EXAMPLES if portuguese else EXAMPLES_STYLE
     rng = random.Random(seed)
     seen = set(base)
     left = Counter()
@@ -164,13 +201,13 @@ def build(testset: TestSet, base: set[str], seed: int = SEED, words: int = WORDS
             rows.append((source, text, speed))
             kept += 1
 
-    add("short-tech", [as_heading(t) for t in plain_lines(TECH)])
-    add("short-heading", heading_texts())
-    chunks = prose_chunks()
-    pool = content_words(chunks)
+    add("short-tech", [as_heading(t) for t in plain_lines(tech)])
+    add("short-heading", heading_texts(headings, examples, prose))
+    chunks = prose_chunks(prose, examples)
+    pool = content_words(chunks, pattern, small)
     rng.shuffle(pool)
     add("short-word", pool, words, [HEADING_SPEED if rng.random() < HEADING_SHARE else 1.0 for _ in pool])
-    runs = phrases(chunks, rng)
+    runs = phrases(chunks, rng, pattern, small)
     rng.shuffle(runs)
     add("short-phrase", runs, count, [HEADING_SPEED if rng.random() < HEADING_SHARE else 1.0 for _ in runs])
     rng.shuffle(rows)
@@ -182,8 +219,11 @@ def main():
     parser.add_argument("--aula", type=Path, required=True, help="a clone of aula: its projects/ are the test set")
     parser.add_argument("--base", type=Path, help="the set that these clips join: its texts are left out")
     parser.add_argument("--out", type=Path, default=Path("data/texts/short.jsonl"))
+    parser.add_argument("--language", default=None, help="pt-BR reads texts/pt-br. The default is English.")
     args = parser.parse_args()
-    rows, left = build(TestSet.from_aula(args.aula), base_texts(args.base))
+    if args.language not in (None, "en", "en-GB", "en-gb", "pt-BR", "pt-br", "pt"):
+        raise SystemExit(f"unknown language {args.language}")
+    rows, left = build(TestSet.from_aula(args.aula), base_texts(args.base), language=args.language)
     numbers = Counter()
     lines = []
     for source, text, speed in rows:

@@ -23,7 +23,8 @@ from aula_voice.train import refuse_other_language
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from training_texts import A_SECONDS, B_TOKENS_PER_SECOND, estimate_seconds, frozen_phonemes, main  # noqa: E402
+import training_texts  # noqa: E402
+from training_texts import A_SECONDS, B_TOKENS_PER_SECOND, estimate_seconds, frozen_phonemes  # noqa: E402
 
 
 def test_english_settings_keep_the_english_hash():
@@ -110,10 +111,11 @@ def test_english_phonemes_stay_and_portuguese_phonemes_differ():
     assert estimate_seconds(count) == A_SECONDS + count / B_TOKENS_PER_SECOND
 
 
-def test_portuguese_texts_are_step_3(tmp_path, capsys):
-    with pytest.raises(SystemExit, match="step 3"):
-        main(["--aula", str(tmp_path), "--language", "pt-BR", "--out", str(tmp_path / "out.jsonl")])
-    assert not (tmp_path / "out.jsonl").exists()
+def test_portuguese_list_shares_and_sources():
+    assert round(sum(training_texts.PT_SHARES.values()), 10) == 1
+    for path in (training_texts.PT_PROSE, training_texts.PT_HEADINGS, training_texts.PT_EXAMPLES):
+        assert path.is_file()
+    assert training_texts.CV_PT_COMMIT == "5a4c810093f785121d45fe2f6c6b034042a1b1b4"
 
 
 def test_the_portuguese_normalizer_keeps_the_fixed_rules():
