@@ -46,11 +46,12 @@ def with_f0_output(path: Path) -> bytes:
 
 
 class Kokoro:
-    def __init__(self, directory: Path, device: str = "cuda", f0: bool = False):
+    def __init__(self, directory: Path, device: str = "cuda", f0: bool = False, voice: str = KOKORO_VOICE):
         import onnxruntime as ort
 
-        files = kokoro_files(directory)
-        self.styles = np.fromfile(files[f"{KOKORO_VOICE}.bin"], dtype="<f4").reshape(-1, STYLE)
+        files = kokoro_files(directory, voice)
+        self.voice = voice
+        self.styles = np.fromfile(files[f"{voice}.bin"], dtype="<f4").reshape(-1, STYLE)
         options = ort.SessionOptions()
         options.use_deterministic_compute = True
         options.log_severity_level = 3

@@ -1,5 +1,7 @@
 """aula's own text code (`aula tokens`) gives the token ids of the data pipeline."""
 
+from pathlib import Path
+
 from aula_voice import aula_text
 from aula_voice.text import VOCAB, tokenize
 
@@ -17,3 +19,35 @@ def test_aula_tokens_at_the_pin():
     assert all(i in VOCAB.values() for i in second["ids"])
     # A long text is more than one Kokoro run.
     assert len(aula_text.token_batches(["One more sentence here. " * 60])[0]) > 1
+
+
+def _capture_tokens(monkeypatch):
+    commands = []
+
+    def fake_run(command, input, capture_output, text, encoding):
+        commands.append(list(command))
+
+        class Done:
+            returncode = 0
+            stdout = '{"id":"0","batches":[{"phonemes":"a","ids":[1]}]}\n'
+            stderr = ""
+
+        return Done()
+
+    monkeypatch.setattr(aula_text.subprocess, "run", fake_run)
+    monkeypatch.setattr(aula_text, "cli", lambda: Path("aula"))
+    return commands
+
+
+def test_english_token_batches_send_no_language(monkeypatch):
+    """English stays `[aula, tokens]`. The pinned CLI has no --language flag."""
+    commands = _capture_tokens(monkeypatch)
+    assert aula_text.token_batches(["Hello."]) == [[{"phonemes": "a", "ids": [1]}]]
+    assert aula_text.token_batches(["Hello."], language="en-GB") == [[{"phonemes": "a", "ids": [1]}]]
+    assert commands == [["aula", "tokens"], ["aula", "tokens"]]
+
+
+def test_portuguese_token_batches_pass_language(monkeypatch):
+    commands = _capture_tokens(monkeypatch)
+    aula_text.token_batches(["olá"], language="pt-BR")
+    assert commands == [["aula", "tokens", "--language", "pt-BR"]]

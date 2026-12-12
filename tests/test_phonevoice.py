@@ -33,6 +33,17 @@ def test_token_classes_with_the_offset():
     assert token_classes(ids, offset=0).tolist() == [P, V, V, V, V, P, V, V, V, V, U, P, P]
 
 
+def test_portuguese_coracao():
+    """coração is k ˌ o ɾ a s ˈ ɐ ̃ ʊ ̃. k and s are unvoiced. The vowels and ɾ are voiced.
+    A stress mark takes the next sound. A nasal tilde takes the sound before it."""
+    ids = ids_of("kˌoɾasˈɐ̃ʊ̃")
+    # The window of each token holds its own sound (offset 0), pads included:
+    # $ k ˌ o ɾ a s ˈ ɐ ̃ ʊ ̃ $
+    classes = token_classes(ids, offset=0)
+    V, U, P = VOICED, UNV, PAUSED
+    assert classes.tolist() == [P, U, V, V, V, V, U, V, V, V, V, V, P]
+
+
 def test_unvoiced_phonemes_and_modifiers():
     ids = ids_of("pʰ tʃ s θ h ʔ")
     classes = token_classes(ids, offset=0)

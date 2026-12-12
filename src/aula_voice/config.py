@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
+from .data.pins import LANGUAGE_EN, LANGUAGE_PT
 from .text import VOCAB_SIZE
 
 
@@ -16,6 +17,10 @@ class Config:
     f0_max: float = 600.0
     pitch_reference_hz: float = 200.0
     speakers: tuple[str, ...] = ("bf_emma",)
+    # The language of the text. English is the default and is omitted from to_dict, so an old
+    # checkpoint and an English config.json stay loadable. A Portuguese run writes "pt-BR".
+    # The speaker name is a label: the embedding is by index, and one voice is id 0.
+    language: str = LANGUAGE_EN
     vocab_size: int = VOCAB_SIZE
     # tiny-voca's body (192 channels).
     channels: int = 192
@@ -94,6 +99,8 @@ class Config:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop):
             raise ValueError("head_fft is a whole number of hops, at least two")
+        if self.language not in (LANGUAGE_EN, LANGUAGE_PT):
+            raise ValueError(f"language must be {LANGUAGE_EN} or {LANGUAGE_PT}")
 
     @property
     def istft_fft(self):
@@ -120,6 +127,8 @@ class Config:
             del value["source_aperiodic"]
         if not self.source_fade:   # the same: the checkpoints of arm 35 stay as they were
             del value["source_fade"]
+        if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
+            del value["language"]
         return value
 
     @classmethod
@@ -134,6 +143,7 @@ class Config:
         for name, default in REMOVED.items():
             if name in value and value.pop(name) != default:
                 raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
+        value.setdefault("language", LANGUAGE_EN)  # a checkpoint with no language is English
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 

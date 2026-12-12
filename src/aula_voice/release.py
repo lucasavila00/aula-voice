@@ -22,7 +22,7 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 
-from .config import Config
+from .config import LANGUAGE_EN, Config
 from .export import INPUTS, OUTPUTS, export
 from .model import Student
 from .text import PAD, VOCAB_SIZE, VOWEL_IDS
@@ -43,6 +43,14 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def _student_config(config):
+    """The student settings of config.json. English omits `language`."""
+    value = asdict(config) | {"speakers": list(config.speakers)}
+    if value.get("language") == LANGUAGE_EN:
+        del value["language"]
+    return value
+
+
 def release_config(config, state, checkpoint_sha256, step=None):
     """The contents of config.json."""
     return {
@@ -50,7 +58,8 @@ def release_config(config, state, checkpoint_sha256, step=None):
         "format_version": FORMAT_VERSION,
         "architecture": "aula_voice.model.Student",
         # Every setting, also at its default (issue #140): aula checks each one and refuses a missing key.
-        "student_config": asdict(config) | {"speakers": list(config.speakers)},
+        # English omits the language, so an English config.json keeps its bytes. A Portuguese release writes it.
+        "student_config": _student_config(config),
         "sample_rate": config.sample_rate,
         "hop": config.hop,
         "voices": list(config.speakers),

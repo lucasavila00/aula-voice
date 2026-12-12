@@ -3,8 +3,9 @@
 The model and the comparison are the data pipeline's screen (aula_voice.data.screen):
 `openai/whisper-small.en` at a pinned revision, greedy decoding, and on both texts either Whisper's
 English normalizer alone ("raw") or the screen's fixed comparison ("fixed": brackets, spelled
-letters, file dots, names; version `NORMALIZATION`). A cue longer than 30 s is transcribed in
-Whisper's long-form mode (with timestamps).
+letters, file dots, names; version `NORMALIZATION`). Portuguese uses `openai/whisper-small`,
+language `pt`, Whisper's basic normalizer, and `NORMALIZATION_PT`. A cue longer than 30 s is
+transcribed in Whisper's long-form mode (with timestamps).
 
 The rate of a system is over all its words: the sum of the word errors over the sum of the words of
 the texts. The gate (in __main__.py): run 1's fixed rate is at most Kokoro's plus 0.5 points. The
@@ -22,7 +23,6 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from ..data.pins import WHISPER_REPO, WHISPER_REVISION
 from ..data.screen import NORMALIZATION, SAMPLE_RATE, Whisper, edit_distance
 from .cues import write_atomic
 
@@ -62,7 +62,8 @@ class LongWhisper(Whisper):
         with self.torch.inference_mode():
             tokens = self.model.generate(inputs.input_features.to(self.device, self.dtype),
                                          attention_mask=inputs.attention_mask.to(self.device), num_beams=1,
-                                         do_sample=False, return_timestamps=True, condition_on_prev_tokens=False)
+                                         do_sample=False, return_timestamps=True, condition_on_prev_tokens=False,
+                                         **self.generate_options())
         return self.processor.batch_decode(tokens, skip_special_tokens=True)[0].strip()
 
 
@@ -72,8 +73,9 @@ def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) 
     index = json.loads((folder / "index.json").read_text())
     cache_path = folder / "wer.json"
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    if cache.get("whisper") != f"{WHISPER_REPO}@{WHISPER_REVISION}" or cache.get("model_sha256") != index["model_sha256"]:
-        cache = {"whisper": f"{WHISPER_REPO}@{WHISPER_REVISION}", "model_sha256": index["model_sha256"], "cues": {}}
+    pin = f"{whisper.repo}@{whisper.revision}"
+    if cache.get("whisper") != pin or cache.get("model_sha256") != index["model_sha256"]:
+        cache = {"whisper": pin, "model_sha256": index["model_sha256"], "cues": {}}
     todo = [c for c in cues if c["id"] not in cache["cues"]]
     short, long = [], []
     for cue in todo:
@@ -94,7 +96,7 @@ def score(whisper: LongWhisper, cues: list[dict], folder: Path, batch: int = 8) 
     rows = {}
     for cue in cues:
         rows[cue["id"]] = compare(whisper.normalizer, cue["text"], cache["cues"][cue["id"]]["heard"])
-    return rates(rows)
+    return rates(rows, whisper.normalizer.version)
 
 
 def compare(normalizer, text: str, heard: str) -> dict:
@@ -107,10 +109,10 @@ def compare(normalizer, text: str, heard: str) -> dict:
             "joined_errors": edit_distance(*joined)}
 
 
-def rates(rows: dict) -> dict:
+def rates(rows: dict, normalization: str = NORMALIZATION) -> dict:
     """The rates of a system over its cues: errors over all the words."""
     total = lambda key: sum(r[key] for r in rows.values())  # noqa: E731
-    return {"normalization": NORMALIZATION, "wer": total("errors") / max(total("words"), 1),
+    return {"normalization": normalization, "wer": total("errors") / max(total("words"), 1),
             "words": total("words"), "errors": total("errors"),
             "wer_raw": total("raw_errors") / max(total("raw_words"), 1), "words_raw": total("raw_words"),
             "errors_raw": total("raw_errors"),

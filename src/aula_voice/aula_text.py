@@ -47,14 +47,21 @@ def cli() -> Path:
     return path
 
 
-def token_batches(texts: list[str]) -> list[list[dict]]:
+def token_batches(texts: list[str], language: str | None = None) -> list[list[dict]]:
     """For each text, its batches as aula makes them: one `{"phonemes", "ids"}` per Kokoro run,
-    the ids without the pad tokens. One Node process for all."""
+    the ids without the pad tokens. One Node process for all.
+
+    A language other than English adds `--language` (aula's code is `pt-BR`). English sends
+    `[cli, "tokens"]` with no language flag: the pinned CLI has no such flag, and the phonemes
+    of the English tests stay the same."""
     if not texts:
         return []
+    command = [str(cli()), "tokens"]
+    if language not in (None, "en", "en-GB", "en-gb"):
+        command += ["--language", language]
     lines = "".join(json.dumps({"id": str(i), "text": t}, ensure_ascii=False) + "\n" for i, t in enumerate(texts))
     done = subprocess.run(
-        [str(cli()), "tokens"],
+        command,
         input=lines,
         capture_output=True,
         text=True,

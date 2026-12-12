@@ -53,17 +53,26 @@ def test_two_exports_give_the_same_bytes(tmp_path):
 
 
 def test_config_json_has_every_setting():
-    """config.json writes every field of Config, also at its default, and reads back the same (#140)."""
+    """config.json writes every field of Config, also at its default, and reads back the same (#140).
+    English omits the language, so an English release keeps its bytes. A Portuguese release writes it."""
     from dataclasses import fields
 
-    from aula_voice.config import Config
+    from aula_voice.config import LANGUAGE_EN, LANGUAGE_PT, Config
     from aula_voice.release import release_config
 
     for config in (Config(), Config(head="convnext-src", source_phase="seeded", source_aperiodic=True,
                                     harmonic_limit=0.1042, head_fft=600)):
         written = release_config(config, {}, "x")["student_config"]
-        assert set(written) == {field.name for field in fields(Config)}
+        names = {field.name for field in fields(Config)}
+        names.remove("language")
+        assert config.language == LANGUAGE_EN and "language" not in written
+        assert set(written) == names
         assert Config.from_dict(written) == config
+
+    portuguese = Config(language=LANGUAGE_PT, speakers=("pf_dora",))
+    written = release_config(portuguese, {}, "x")["student_config"]
+    assert written["language"] == LANGUAGE_PT and written["speakers"] == ["pf_dora"]
+    assert Config.from_dict(written) == portuguese
 
 
 # The student_config of the release v0.2.10 (exports/v0.2.10/config.json): every setting of its day, also the

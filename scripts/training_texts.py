@@ -2,6 +2,9 @@
 
     uv run --frozen python scripts/training_texts.py --aula ../aula --out data/texts/train.jsonl
 
+`--language pt-BR` selects the Portuguese length estimate (eSpeak NG `pt-br`). The Portuguese
+sources and the text list are step 3 of issue #165. The command stops, and it writes no list.
+
 The list is the same on each run: it comes only from pinned inputs and fixed seeds.
 
 | Source | Share of the speech | Input | License |
@@ -126,36 +129,50 @@ def read_numbers(text: str) -> str:
 
 
 _espeak_lock = threading.Lock()
-_backend = None
+_backends: dict = {}
 
 
-def _espeak(text: str) -> str:
-    """eSpeak NG `en-gb` phonemes of `text` (a piece with no punctuation), with stress marks."""
-    global _backend
+def espeak_voice(language: str | None) -> str:
+    """The eSpeak NG voice of a language. English is `en-gb`. Portuguese is `pt-br`."""
+    if language in (None, "en", "en-GB", "en-gb"):
+        return "en-gb"
+    if language in ("pt", "pt-BR", "pt-br"):
+        return "pt-br"
+    raise ValueError(f"unknown language {language}")
+
+
+def _espeak(text: str, language: str = "en-gb") -> str:
+    """eSpeak NG phonemes of `text` (a piece with no punctuation), with stress marks.
+    `language` is an eSpeak voice: `en-gb` or `pt-br`."""
     with _espeak_lock:
-        if _backend is None:
+        backend = _backends.get(language)
+        if backend is None:
             import espeakng_loader
             from phonemizer.backend import EspeakBackend
             from phonemizer.backend.espeak.wrapper import EspeakWrapper
 
             EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
             EspeakWrapper.set_library(espeakng_loader.get_library_path())
-            _backend = EspeakBackend("en-gb", with_stress=True, preserve_punctuation=False)
-        return " ".join(_backend.phonemize([text], strip=True)[0].split())
+            backend = EspeakBackend(language, with_stress=True, preserve_punctuation=False)
+            _backends[language] = backend
+        return " ".join(backend.phonemize([text], strip=True)[0].split())
 
 
-def frozen_phonemes(text: str) -> str:
-    """The old eSpeak NG phonemes of `text`: only for the length estimate of the frozen list."""
+def frozen_phonemes(text: str, language: str = "en-gb") -> str:
+    """The eSpeak NG phonemes of `text`, for the length estimate. English (`en-gb`) is the old
+    front end of the frozen English list. Portuguese (`pt-br` or `pt-BR`) uses eSpeak NG `pt-br`
+    from the locked `espeakng-loader`. The seconds fit stays the English one."""
+    voice = espeak_voice(language)
     pieces: list[str] = []
     at = 0
     trimmed = read_numbers(text.strip())
     for match in _PUNCTUATION.finditer(trimmed):
         if match.start() > at:
-            pieces.append(_espeak(trimmed[at : match.start()]))
+            pieces.append(_espeak(trimmed[at : match.start()], voice))
         pieces.append(match.group(0))
         at = match.end()
     if at < len(trimmed):
-        pieces.append(_espeak(trimmed[at:]))
+        pieces.append(_espeak(trimmed[at:], voice))
     return "".join(p for p in "".join(pieces) if p in VOCAB).strip()
 
 
@@ -166,16 +183,19 @@ B_TOKENS_PER_SECOND = 19.3
 
 
 def estimate_seconds(tokens: int) -> float:
+    """Seconds for a token count. The fit is Kokoro `bf_emma` (`A_SECONDS`, `B_TOKENS_PER_SECOND`).
+    Portuguese uses the same fit. A wrong estimate only changes how many texts are left over."""
     return A_SECONDS + tokens / B_TOKENS_PER_SECOND
 
 
 _seconds_cache: dict[str, float] = {}
 
 
-def seconds(text: str) -> float:
-    if text not in _seconds_cache:
-        _seconds_cache[text] = estimate_seconds(len(tokenize(frozen_phonemes(text))))
-    return _seconds_cache[text]
+def seconds(text: str, language: str = "en-gb") -> float:
+    key = text if language in (None, "en-gb") else f"{language}\0{text}"
+    if key not in _seconds_cache:
+        _seconds_cache[key] = estimate_seconds(len(tokenize(frozen_phonemes(text, language))))
+    return _seconds_cache[key]
 
 
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
@@ -440,12 +460,23 @@ def headings(rng: random.Random) -> list[str]:
     return out
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--aula", type=Path, required=True, help=f"a clone of aula that has commit {AULA_COMMIT}")
     parser.add_argument("--out", type=Path, default=Path("data/texts/train.jsonl"))
     parser.add_argument("--cache", type=Path, help="where the downloaded sources go (default: next to --out)")
-    args = parser.parse_args()
+    parser.add_argument("--language", default=None,
+                        help="pt-BR selects the Portuguese length estimate. The Portuguese text list is step 3. "
+                             "The default is English.")
+    args = parser.parse_args(argv)
+    if args.language in ("pt-BR", "pt-br", "pt"):
+        raise SystemExit(
+            "The Portuguese sources are step 3 of issue #165. This command does not write the text list. "
+            "The length estimate is ready: frozen_phonemes uses eSpeak NG pt-br, and estimate_seconds "
+            "keeps the English fit."
+        )
+    if args.language not in (None, "en", "en-GB", "en-gb"):
+        raise SystemExit(f"unknown language {args.language}")
     cache = args.cache or args.out.parent / "sources"
     testset = TestSet.from_aula(args.aula)
     goal = HOURS * 3600

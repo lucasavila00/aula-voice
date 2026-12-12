@@ -2,9 +2,10 @@
 
 The comparison (the data screen and the gate's word error rate use the same one):
 
-- **Raw:** both texts go through Whisper's English normalizer (lower case, no punctuation, numbers
-  as digits, British and American spellings made the same), so "$250,000" and "250,000 dollars"
-  match. Curly quotes are made plain first.
+- **Raw:** both texts go through Whisper's normalizer. English uses the English normalizer (lower
+  case, no punctuation, numbers as digits, British and American spellings made the same), so
+  "$250,000" and "250,000 dollars" match. Portuguese uses Whisper's basic normalizer
+  (`tokenizer.basic_normalize`). Curly quotes are made plain first.
 - **Fixed** (the screen and the gate use it): the raw rules, and also
   1. brackets become commas first, because Whisper's normalizer deletes the words between brackets;
   2. a run of two or more single letters becomes one word, on both sides ("s v g" and "svg");
@@ -16,8 +17,9 @@ The comparison (the data screen and the gate's word error rate use the same one)
   7. a few names that Whisper does not know: when the text holds the name, the words that Whisper
      writes for it become the name ("aller" or "all or" for "aula").
 
-`NORMALIZATION` names this version. It is in each shard's settings and in each report, so a change
-to the rules makes the shards again.
+`NORMALIZATION` names the English version. It is in each English shard's settings and in each
+report, so a change to the rules makes the shards again. Portuguese uses `NORMALIZATION_PT`:
+the same fixed rules, and Whisper's basic normalizer. The English name stays `fixed-2`.
 
 A clip is refused above 15% word error rate. A text of fewer than 7 words may have one error
 (one error in 6 words is 17%).
@@ -32,9 +34,20 @@ from collections.abc import Callable
 
 import numpy as np
 
-from .pins import WHISPER_REPO, WHISPER_REVISION
+from .pins import (
+    LANGUAGE_EN,
+    LANGUAGE_PT,
+    WHISPER_LANGUAGE_PT,
+    WHISPER_PT_REPO,
+    WHISPER_PT_REVISION,
+    WHISPER_REPO,
+    WHISPER_REVISION,
+)
 
-NORMALIZATION = "fixed-2"  # change it with any change to the rules: the shards are made again
+NORMALIZATION = "fixed-2"  # change it with any change to the English rules: the shards are made again
+# Portuguese: the same fixed rules, Whisper's basic normalizer, language pt. A new name, so an
+# English shard keeps the hash of fixed-2.
+NORMALIZATION_PT = "fixed-pt-1"
 SAMPLE_RATE = 16000
 MAX_WER = 0.15
 SHORT_WORDS = 7  # a reference shorter than this may have one word error
@@ -118,12 +131,15 @@ def replace_words(words: list[str], variants: list[list[str]], name: str) -> lis
 
 
 class Normalizer:
-    """The comparison of a text and a transcript. `english` is Whisper's English normalizer."""
+    """The comparison of a text and a transcript. `english` is Whisper's normalizer: the English
+    one, or the basic one for Portuguese. `version` is `fixed-2` for English."""
 
     version = NORMALIZATION
 
-    def __init__(self, english: Callable[[str], str]):
+    def __init__(self, english: Callable[[str], str], version: str | None = None):
         self.english = english
+        if version is not None:
+            self.version = version
 
     def raw(self, text: str) -> list[str]:
         return self.english(text.translate(QUOTES)).split()
@@ -157,7 +173,7 @@ class Normalizer:
 
 
 class Whisper:
-    def __init__(self, device: str = "cuda"):
+    def __init__(self, device: str = "cuda", language: str | None = None):
         import torch
         from transformers import WhisperForConditionalGeneration, WhisperProcessor
         from transformers.utils import logging
@@ -167,14 +183,29 @@ class Whisper:
 
         self.torch = torch
         self.device = device
+        self.language = language or LANGUAGE_EN
+        # English: whisper-small.en, the English normalizer, no language on generate.
+        # Portuguese: whisper-small, the basic normalizer, language pt, task transcribe.
+        self.portuguese = self.language == LANGUAGE_PT
+        self.repo = WHISPER_PT_REPO if self.portuguese else WHISPER_REPO
+        self.revision = WHISPER_PT_REVISION if self.portuguese else WHISPER_REVISION
         self.dtype = torch.float16 if device == "cuda" else torch.float32
-        self.processor = WhisperProcessor.from_pretrained(WHISPER_REPO, revision=WHISPER_REVISION)
-        self.normalizer = Normalizer(self.processor.tokenizer.normalize)
+        self.processor = WhisperProcessor.from_pretrained(self.repo, revision=self.revision)
+        if self.portuguese:
+            self.normalizer = Normalizer(self.processor.tokenizer.basic_normalize, version=NORMALIZATION_PT)
+        else:
+            self.normalizer = Normalizer(self.processor.tokenizer.normalize)
         self.model = (
-            WhisperForConditionalGeneration.from_pretrained(WHISPER_REPO, revision=WHISPER_REVISION, dtype=self.dtype)
+            WhisperForConditionalGeneration.from_pretrained(self.repo, revision=self.revision, dtype=self.dtype)
             .to(device)
             .eval()
         )
+
+    def generate_options(self) -> dict:
+        """The language arguments of `generate`. English passes none."""
+        if not self.portuguese:
+            return {}
+        return {"language": WHISPER_LANGUAGE_PT, "task": "transcribe"}
 
     def normalize(self, text: str) -> list[str]:
         """The raw words (Whisper's normalizer only)."""
@@ -194,6 +225,7 @@ class Whisper:
                 num_beams=1,
                 do_sample=False,
                 max_new_tokens=200,
+                **self.generate_options(),
             )
         decoded = self.processor.batch_decode(tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False)
         return [t.strip() for t in decoded]

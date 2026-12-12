@@ -45,7 +45,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import HEADS, SOURCE_PHASES, Config
+from .config import HEADS, LANGUAGE_EN, SOURCE_PHASES, Config
+from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
                      masked_mean)
@@ -248,13 +249,29 @@ def write_wav(path, audio, sample_rate):
     soundfile.write(str(path), np.asarray(audio, dtype=np.float32), sample_rate, subtype="PCM_16")
 
 
+def manifest_settings(data) -> dict:
+    """The settings of a set. A missing manifest is empty: the language is then English."""
+    manifest = Path(data) / "manifest.json"
+    if not manifest.is_file():
+        return {}
+    return json.loads(manifest.read_text()).get("settings") or {}
+
+
 def duration_labels(data) -> str:
     """The kind of duration labels of a set (Config.duration_labels): "own-sound" when the set was made
     by `aula_voice.data durfix` (issue #81), else "kokoro"."""
-    manifest = Path(data) / "manifest.json"
-    if not manifest.is_file():
-        return "kokoro"
-    return "own-sound" if "durations" in json.loads(manifest.read_text())["settings"] else "kokoro"
+    return "own-sound" if "durations" in manifest_settings(data) else "kokoro"
+
+
+def refuse_other_language(data, state) -> None:
+    """Stop when `--init-from` is another language than the set. A missing language is English.
+    The same language is the fine-tune, and it is allowed."""
+    found = manifest_settings(data).get("language", LANGUAGE_EN)
+    checkpoint = (state.get("config") or {}).get("language", LANGUAGE_EN)
+    if found != checkpoint:
+        raise ValueError(
+            f"the set is {found} and the checkpoint is {checkpoint}: --init-from needs the same language"
+        )
 
 
 
@@ -286,13 +303,18 @@ class Trainer:
         self.args, self.log = args, log
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
+        of_set = manifest_settings(args.data)
+        language = of_set.get("language", LANGUAGE_EN)
+        voice = of_set.get("voice", KOKORO_VOICE)
         self.config = c = Config(head=args.head, source_phase=args.source_phase,
                                  head_fft=args.head_fft,
                                  source_aperiodic=args.source_aperiodic,
                                  harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
                                  voiced_vowels=args.pitch_labels != "kokoro",
-                                 duration_labels=duration_labels(args.data))
+                                 duration_labels=duration_labels(args.data),
+                                 speakers=(voice,),
+                                 language=language)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -344,6 +366,7 @@ class Trainer:
             self.resume(found)
         elif args.init_from:
             state = torch.load(args.init_from, map_location="cpu", weights_only=True)
+            refuse_other_language(args.data, state)
             fresh = load_matching(self.system.model, state["model"])
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
 
