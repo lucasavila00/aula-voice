@@ -199,6 +199,22 @@ def test_the_probe_token_ids_of_the_repository_cover_each_probe():
         assert batches and all(b["phonemes"] and b["ids"] for b in batches)
 
 
+def test_the_pt_br_probe_tokens_of_the_repository_cover_each_probe():
+    """The fixed tokens of the Brazilian Portuguese probes (issue #165, step 1), made with Python misaki."""
+    from aula_voice.text import tokenize
+
+    probes = json.loads((listen.LISTEN / "probes-pt-br.json").read_text(encoding="utf-8"))
+    saved = json.loads((listen.LISTEN / "probe-tokens-pt-br.json").read_text(encoding="utf-8"))
+    assert saved["language"] == "pt-br"
+    assert [p["id"] for p in probes] == [f"p{n}" for n in range(9)]
+    assert [p["id"] for p in saved["probes"]] == [p["id"] for p in probes]
+    for probe, entry in zip(probes, saved["probes"], strict=True):
+        assert entry["text"] == probe["text"]
+        assert len(entry["batches"]) == 1
+        batch = entry["batches"][0]
+        assert batch["ids"] and tokenize(batch["phonemes"]) == batch["ids"]  # no symbol outside Kokoro's table
+
+
 def test_the_aula_pin_does_not_change_the_probe_token_ids(monkeypatch, tmp_path):
     from aula_voice import aula_text
 
