@@ -5,7 +5,7 @@
 `--language pt-BR` writes the Portuguese list. The shares are aula-style prose and headings 50%,
 Common Voice Portuguese 30% (CC0, a pinned commit), examples-style narration 19% and templates 1%.
 The length estimate uses eSpeak NG `pt-br` and the English seconds fit. The English list does not
-change. The tokens of the data build come from a local aula (`AULA_CLI`, aula#1422), not from the
+change. The tokens of the data build come from a local aula (`AULA_CLI`, aula#1423), not from the
 npm pin.
 
 The list is the same on each run: it comes only from pinned inputs and fixed seeds.

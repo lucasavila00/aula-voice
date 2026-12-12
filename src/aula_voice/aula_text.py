@@ -10,17 +10,16 @@ root `package.json` and in `pnpm-lock.yaml` (issue #56). Install it once, at the
 repository, with `pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names it. A change of
 the pin changes the shard settings, so the shards are made again.
 
-Portuguese tokens are not that package. `@beff/aula-cli` 0.30.0 has no `--language`. Set
-`AULA_CLI` to `packages/aula-cli-src/src/cli.ts` of a checkout that has the flag (aula#1422).
-`AULA_PYTHON` is the Python with `phonemizer` and `espeakng-loader` (default: this interpreter).
-The English command never reads `AULA_CLI`, so an English set keeps its hash.
+Portuguese tokens are not that package. `@beff/aula-cli` has no `--language`. They come from the
+local aula build named by `AULA_CLI`: the path of `packages/aula-cli-src/src/cli.ts` of a checkout
+that has the flag (aula#1423). It runs fully in aula's engine under `node`. aula runs no Python
+for this. The English command never reads `AULA_CLI`, so an English set keeps its hash.
 """
 
 import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 PACKAGE = "@beff/aula-cli"
@@ -80,13 +79,13 @@ def local_aula_revision() -> str | None:
     return None
 
 
-def _command(language: str | None) -> tuple[list[str], dict[str, str] | None]:
-    """The `aula tokens` command, and an environment for a Portuguese run.
+def _command(language: str | None) -> list[str]:
+    """The `aula tokens` command.
 
-    English is the pinned npm binary, with no `--language` and with no extra environment.
-    Portuguese is `AULA_CLI` (a `cli.ts` runs under `node`)."""
+    English is the pinned npm binary, with no `--language`. Portuguese is the local build in
+    `AULA_CLI` (a `cli.ts` runs under `node`). Neither needs Python."""
     if _english(language):
-        return [str(cli()), "tokens"], None
+        return [str(cli()), "tokens"]
     raw = os.environ.get("AULA_CLI")
     if not raw:
         raise RuntimeError(
@@ -104,9 +103,7 @@ def _command(language: str | None) -> tuple[list[str], dict[str, str] | None]:
         command = ["node", str(path), "tokens", "--language", str(language)]
     else:
         command = [str(path), "tokens", "--language", str(language)]
-    env = os.environ.copy()
-    env.setdefault("AULA_PYTHON", sys.executable)
-    return command, env
+    return command
 
 
 def token_batches(texts: list[str], language: str | None = None) -> list[list[dict]]:
@@ -118,7 +115,7 @@ def token_batches(texts: list[str], language: str | None = None) -> list[list[di
     checkout in `AULA_CLI`."""
     if not texts:
         return []
-    command, env = _command(language)
+    command = _command(language)
     lines = "".join(json.dumps({"id": str(i), "text": t}, ensure_ascii=False) + "\n" for i, t in enumerate(texts))
     done = subprocess.run(
         command,
@@ -126,7 +123,6 @@ def token_batches(texts: list[str], language: str | None = None) -> list[list[di
         capture_output=True,
         text=True,
         encoding="utf-8",
-        env=env,
     )
     if done.returncode != 0:
         raise RuntimeError(f"aula tokens failed ({done.returncode}): {done.stderr.strip()}")
