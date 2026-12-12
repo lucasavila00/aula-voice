@@ -1,0 +1,56 @@
+[
+ {
+  "id": "p0",
+  "kind": "Pitch stress test",
+  "text": "Ele roda a vinte e quatro quilohertz. Quilohertz, não megahertz. O narrador lê cada parágrafo da aula em um só fôlego.",
+  "why": "the pitch should glide smoothly up and down on the stressed syllables ('roda', 'hertz', 'não', 'parágrafo') and over the long last phrase; a level held in each sound and then a jump sounds like bad auto-tune."
+ },
+ {
+  "id": "p1",
+  "kind": "Yes/no question",
+  "text": "A compilação terminou antes do tempo limite?",
+  "why": "the pitch should rise at the end."
+ },
+ {
+  "id": "p2",
+  "kind": "Wh-question",
+  "text": "Por que a página para de responder quando o laço roda?",
+  "why": "the pitch should fall at the end, unlike 1."
+ },
+ {
+  "id": "p3",
+  "kind": "Long sentence with clauses",
+  "text": "Quando o processo termina a primeira passagem, ele grava os resultados no disco, e o programa principal só os lê depois que o último arquivo é fechado.",
+  "why": "pauses at the commas, and the pitch should not go flat over a long sentence."
+ },
+ {
+  "id": "p4",
+  "kind": "Contrast",
+  "text": "Não o primeiro arquivo. O segundo.",
+  "why": "a stress on 'primeiro' and 'segundo', and a full stop between the two parts."
+ },
+ {
+  "id": "p5",
+  "kind": "Numbers and units",
+  "text": "Ele roda a vinte e quatro quilohertz, a cerca de oito passos por segundo.",
+  "why": "numbers said as words, with natural rhythm."
+ },
+ {
+  "id": "p6",
+  "kind": "Heading",
+  "text": "Do texto aos sons",
+  "why": "a heading of a lesson: a short phrase with no verb, and the pitch falls at the end."
+ },
+ {
+  "id": "p7",
+  "kind": "Single words",
+  "text": "Coração. Não. Água. Também. Português. Brasil. Tarde. Hoje.",
+  "why": "each word alone, with its own stress: the nasal vowels, the final 'l' and the 'ti' that mark the Brazilian accent."
+ },
+ {
+  "id": "p8",
+  "kind": "English technical word",
+  "text": "O modelo dá uma duração para cada token.",
+  "why": "an English technical word inside a Portuguese sentence, said the way a Brazilian developer says it."
+ }
+]
