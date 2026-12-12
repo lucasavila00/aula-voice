@@ -24,6 +24,8 @@ permanent milestone every `--milestone-every` steps; the run resumes by itself f
 checkpoint in `--out`, and `--steps` may grow then: no schedule depends on it; validation samples and an ONNX export
 check every `--sample-every` steps.
 `--head convnext-src` gives a harmonic source at F0 to the ConvNeXt head as input (issues #78 and #90).
+`--parts durations` trains only the text encoder and the duration predictor (issue #165). The loss is
+the duration loss alone, at weight 1. There is no adversarial phase, no critics and no audio check.
 """
 
 import argparse
@@ -45,7 +47,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import HEADS, LANGUAGE_EN, SOURCE_PHASES, Config
+from .config import HEADS, LANGUAGE_EN, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
@@ -70,6 +72,13 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
 # The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
 # still trains: --head-only-mel (the fallback of the plan: the head alone on the mel spectrograms; never run).
 REMOVED_RECIPE = {"head_only_mel": False}
+# Flags of the head and of the adversarial phase. --parts durations rejects them when they are not
+# the default: the user passed them. A default is the user not passing the flag.
+DURATION_FLAG_ERRORS = (
+    "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "head_fft",
+    "gan_start", "gan_ratio", "gan_ramp", "feature_matching", "gan_scale_max",
+    "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors",
+)
 # Written over every --latest-every steps, next to the rotating checkpoints (a rented machine can stop).
 LATEST = "latest.pt"
 # What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
@@ -101,6 +110,30 @@ def masked_std(value, mask):
     return (((value - mean[:, None]).square() * mask).sum(1) / count + 1e-8).sqrt()
 
 
+def duration_loss(model, batch):
+    """Squared error of log(1 + frames), on the tokens that are not padding.
+
+    The predictor learns the durations at speed 1: at inference the speed only divides them
+    (model.predict_durations). A clip made at speed 0.9 has durations of about d / 0.9, so its
+    target is d x 0.9. Returns the loss, the encoder state, the token mask and the speeds.
+    """
+    hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+    output = model.duration(hidden, token_mask)[..., 0].float()
+    speeds = batch["speeds"][:, None].float()
+    loss = masked_mean((output - torch.log1p(batch["durations"].float() * speeds)).square(), token_mask)
+    return loss, hidden, token_mask, speeds
+
+
+def refuse_duration_flags(args):
+    """Head flags and adversarial flags are an error with --parts durations, unless left at the default."""
+    defaults = {action.dest: action.default for action in parser()._actions}
+    bad = [name for name in DURATION_FLAG_ERRORS if getattr(args, name) != defaults[name]]
+    if not bad:
+        return
+    flags = ", ".join("--" + name.replace("_", "-") for name in bad)
+    raise ValueError(f"--parts durations trains no head and no adversarial phase: {flags}")
+
+
 class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
@@ -118,8 +151,10 @@ class TrainingSystem(nn.Module):
         # Issue #120: the text encoder and the predictors do not change, so the model's prosody stays the one that
         # the set's audio was made on. Only the acoustic stack, the head and the mel head train.
         self.freeze_predictors = freeze_predictors
-        self.phase = PhaseLoss()
         self.model = Student(config)
+        if config.parts == "durations":
+            return
+        self.phase = PhaseLoss()
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
         self.frame_mel = FrameMel(config.sample_rate, config.hop, config.n_fft, config.n_mels)
@@ -131,14 +166,11 @@ class TrainingSystem(nn.Module):
 
     def objective(self, batch, teacher_probability, weights=WEIGHTS):
         """Loss on whole utterances. Returns ``(loss, terms, auxiliary)``."""
+        if self.model.config.parts == "durations":
+            return self._duration_objective(batch)
         m, c = self.model, self.model.config
-        hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
-        output = m.duration(hidden, token_mask)[..., 0].float()
-        # The predictor learns the durations at speed 1: at inference the speed only divides them
-        # (model.predict_durations). A clip made at speed 0.9 has durations of about d / 0.9, so its
-        # target is d x 0.9. The frames below still use the real durations of the clip.
-        speeds = batch["speeds"][:, None].float()
-        duration = masked_mean((output - torch.log1p(batch["durations"].float() * speeds)).square(), token_mask)
+        # The speed rule is duration_loss. The frames below still use the real durations of the clip.
+        duration, hidden, token_mask, speeds = duration_loss(m, batch)
         frames, frame_mask, lengths, owner = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
         if not torch.equal(lengths, batch["frame_lengths"]):
             raise ValueError("durations do not sum to the frame count")
@@ -198,6 +230,22 @@ class TrainingSystem(nn.Module):
                 duration_length_ratio=(predicted_frames / lengths).mean(),
                 duration_length_error=((predicted_frames - lengths).abs() / lengths).mean())
         return loss, terms, {"wave": wave, "reconstruction": weights["stft"] * stft + weights["mel"] * mel}
+
+    def _duration_objective(self, batch):
+        """The duration loss alone, at weight 1. The batch needs tokens, durations, lengths, speakers, speeds."""
+        m = self.model
+        duration, hidden, token_mask, speeds = duration_loss(m, batch)
+        loss = duration
+        with torch.no_grad():
+            predicted = m.predict_durations(hidden, token_mask, speeds).sum(1)
+            lengths = batch["durations"].sum(1).clamp_min(1)
+            terms = {
+                "duration": duration,
+                "base_loss": loss.detach(),
+                "duration_length_ratio": (predicted / lengths).mean(),
+                "duration_length_error": ((predicted - lengths).abs() / lengths).mean(),
+            }
+        return loss, terms, {}
 
 
 def crops(fake, real, lengths, size, count):
@@ -301,6 +349,8 @@ def same_config(value, config):
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
+        if args.parts == "durations":
+            refuse_duration_flags(args)
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         of_set = manifest_settings(args.data)
@@ -314,7 +364,8 @@ class Trainer:
                                  voiced_vowels=args.pitch_labels != "kokoro",
                                  duration_labels=duration_labels(args.data),
                                  speakers=(voice,),
-                                 language=language)
+                                 language=language,
+                                 parts=args.parts)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -333,19 +384,28 @@ class Trainer:
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors).to(self.device)
-        self.critics = Discriminators().to(self.device)
+        # Critics right after the student, as before: their initial weights draw the next random numbers.
+        if args.parts == "durations":
+            self.critics = None
+        else:
+            self.critics = Discriminators().to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
                                            weight_decay=0.01)
-        self.critic_optimizer = torch.optim.AdamW(self.critics.parameters(), lr=args.learning_rate, betas=betas,
-                                                  weight_decay=0.0)
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(
             self.optimizer, lambda s: learning_rate(s, args.warmup, args.lr_half_life))
-        self.critic_scheduler = torch.optim.lr_scheduler.LambdaLR(
-            self.critic_optimizer, lambda s: learning_rate(s, 1, args.lr_half_life))
         fp16 = self.precision == "fp16"
         self.scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
-        self.critic_scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
+        if self.critics is None:
+            self.critic_optimizer = None
+            self.critic_scheduler = None
+            self.critic_scaler = None
+        else:
+            self.critic_optimizer = torch.optim.AdamW(self.critics.parameters(), lr=args.learning_rate, betas=betas,
+                                                      weight_decay=0.0)
+            self.critic_scheduler = torch.optim.lr_scheduler.LambdaLR(
+                self.critic_optimizer, lambda s: learning_rate(s, 1, args.lr_half_life))
+            self.critic_scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
         self.sampler = BucketSampler(self.train_set.lengths, args.batch_frames, args.max_batch, args.seed)
         self.recipe = {k: v for k, v in vars(args).items() if k not in FREE}
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
@@ -354,6 +414,8 @@ class Trainer:
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
+        if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
+            self.recipe.pop("parts", None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
         self.step, self.nonfinite = 0, 0
         self.out = Path(args.out)
@@ -374,18 +436,25 @@ class Trainer:
 
     def state(self):
         cuda = self.device.type == "cuda"
-        return {
+        value = {
             "format": CHECKPOINT_FORMAT, "config": self.config.to_dict(), "recipe": self.recipe,
             "datasets": self.datasets, "step": self.step, "nonfinite": self.nonfinite, "precision": self.precision,
             # `model` shares its tensors with `system`, so it costs no space; `aula_voice.export
             # --checkpoint` reads it.
             "model": self.system.model.state_dict(), "system": self.system.state_dict(),
-            "critics": self.critics.state_dict(), "optimizer": self.optimizer.state_dict(),
-            "critic_optimizer": self.critic_optimizer.state_dict(), "scheduler": self.scheduler.state_dict(),
-            "critic_scheduler": self.critic_scheduler.state_dict(), "scaler": self.scaler.state_dict(),
-            "critic_scaler": self.critic_scaler.state_dict(), "sampler": self.sampler.state(),
+            "optimizer": self.optimizer.state_dict(),
+            "scheduler": self.scheduler.state_dict(), "scaler": self.scaler.state_dict(),
+            "sampler": self.sampler.state(),
             "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state(self.device) if cuda else None,
         }
+        if self.critics is not None:
+            value.update(
+                critics=self.critics.state_dict(),
+                critic_optimizer=self.critic_optimizer.state_dict(),
+                critic_scheduler=self.critic_scheduler.state_dict(),
+                critic_scaler=self.critic_scaler.state_dict(),
+            )
+        return value
 
     def load(self, state):
         if state.get("format") != CHECKPOINT_FORMAT or not same_config(state["config"], self.config):
@@ -399,14 +468,16 @@ class Trainer:
         if changed:
             raise ValueError(f"the recipe changed: {changed}. Start a new run with --init-from")
         self.system.load_state_dict(state["system"])
-        self.critics.load_state_dict(state["critics"])
         self.optimizer.load_state_dict(state["optimizer"])
-        self.critic_optimizer.load_state_dict(state["critic_optimizer"])
         self.scheduler.load_state_dict(state["scheduler"])
-        self.critic_scheduler.load_state_dict(state["critic_scheduler"])
-        for scaler, key in ((self.scaler, "scaler"), (self.critic_scaler, "critic_scaler")):
-            if scaler.is_enabled() and state[key]:
-                scaler.load_state_dict(state[key])
+        if self.scaler.is_enabled() and state["scaler"]:
+            self.scaler.load_state_dict(state["scaler"])
+        if self.critics is not None:
+            self.critics.load_state_dict(state["critics"])
+            self.critic_optimizer.load_state_dict(state["critic_optimizer"])
+            self.critic_scheduler.load_state_dict(state["critic_scheduler"])
+            if self.critic_scaler.is_enabled() and state["critic_scaler"]:
+                self.critic_scaler.load_state_dict(state["critic_scaler"])
         if switched:
             # The sampler's batches are clip numbers of the old data: the new data starts a new sampler.
             self.log(json.dumps({"switch_data": {"step": state["step"], "from": state["datasets"],
@@ -470,7 +541,33 @@ class Trainer:
             return True
         return False
 
+    def _duration_step(self):
+        """One step of a timing run: the duration loss only. No critics and no adversarial term."""
+        args = self.args
+        batch = collate([self.train_set[i] for i in self.sampler.next()], self.device)
+        self.optimizer.zero_grad(set_to_none=True)
+        with self.autocast():
+            loss, metrics, _ = self.system.objective(batch, 0.0)
+        self.scaler.scale(loss).backward()
+        self.scaler.unscale_(self.optimizer)
+        grad = nn.utils.clip_grad_norm_(self.system.trainable(), args.grad_clip)
+        if self.finite(grad, self.scaler):
+            self.scaler.step(self.optimizer)
+            self.nonfinite = 0
+        else:
+            self.nonfinite += 1
+            if self.nonfinite > 20:
+                raise FloatingPointError("more than 20 steps in a row with inf or NaN gradients")
+        self.scaler.update()
+        self.scheduler.step()
+        self.step += 1
+        values = {k: float(v.detach()) for k, v in metrics.items()}
+        return {**values, "loss": float(loss.detach()), "grad_norm": float(grad),
+                "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
+
     def train_step(self):
+        if self.args.parts == "durations":
+            return self._duration_step()
         args, recipe, step = self.args, self.recipe, self.step
         system, critics = self.system, self.critics
         batch = collate([self.train_set[i] for i in self.sampler.next()], self.device)
@@ -546,7 +643,28 @@ class Trainer:
                                      device_type=self.device.type)
 
     @torch.no_grad()
+    def _validate_durations(self, batch_size):
+        system, clips = self.system, self.validation_set
+        system.eval()
+        order = sorted(self.validation_indices, key=lambda i: clips.lengths[i])
+        totals, weight = defaultdict(float), 0
+        with self.rng_fork():
+            for start in range(0, len(order), batch_size):
+                batch = collate([clips[i] for i in order[start:start + batch_size]], self.device)
+                size = len(batch["frame_lengths"])
+                with self.autocast():
+                    _, metrics, _ = system.objective(batch, 0.0, self.recipe["weights"])
+                for key in ("duration", "duration_length_ratio", "duration_length_error"):
+                    if key in metrics:
+                        totals["validation_" + key] += float(metrics[key]) * size
+                weight += size
+        system.train()
+        return {key: value / weight for key, value in totals.items()}
+
+    @torch.no_grad()
     def validate(self, batch_size=8):
+        if self.args.parts == "durations":
+            return self._validate_durations(batch_size)
         system, clips = self.system, self.validation_set
         system.eval()
         order = sorted(self.validation_indices, key=lambda i: clips.lengths[i])
@@ -637,8 +755,9 @@ class Trainer:
             stop["signal"] = signal.Signals(number).name
 
         previous = {s: signal.signal(s, handle) for s in (signal.SIGTERM, signal.SIGINT)}
-        counts = {"inference": sum(p.numel() for p in self.system.model.parameters()),
-                  "critics": sum(p.numel() for p in self.critics.parameters())}
+        counts = {"inference": sum(p.numel() for p in self.system.model.parameters())}
+        if self.critics is not None:
+            counts["critics"] = sum(p.numel() for p in self.critics.parameters())
         self.write({"event": "start", "step": self.step, "resumed_from": self.resumed_from,
                     "precision": self.precision, "device": str(self.device), "parameters": counts,
                     "train_clips": len(self.train_set), "validation_clips": len(self.validation_set),
@@ -672,7 +791,7 @@ class Trainer:
                 extra = {}
                 if args.eval_every and step % args.eval_every == 0:
                     extra.update(self.validate())
-                if args.sample_every and step % args.sample_every == 0:
+                if args.parts != "durations" and args.sample_every and step % args.sample_every == 0:
                     extra.update(self.samples())
                     if args.export_check:
                         extra.update(self.export_check())
@@ -682,7 +801,10 @@ class Trainer:
                 elapsed = time.monotonic() - began
                 timed_out = args.max_minutes and elapsed >= args.max_minutes * 60
                 # A milestone: the start of the adversarial phase, and every --milestone-every steps.
-                boundary = step == args.gan_start or bool(args.milestone_every and step % args.milestone_every == 0)
+                # A timing run has no adversarial phase, so only --milestone-every applies.
+                boundary = bool(args.milestone_every and step % args.milestone_every == 0)
+                if args.parts != "durations":
+                    boundary = boundary or step == args.gan_start
                 if args.latest_every and step % args.latest_every == 0:
                     began_latest = time.monotonic()
                     atomic_save(self.state(), self.out / LATEST)
@@ -706,6 +828,10 @@ def parser():
     p = argparse.ArgumentParser(description="Train the student (run 1)")
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
     p.add_argument("--out", type=Path, required=True, help="The run folder: checkpoints, metrics.jsonl, samples")
+    p.add_argument("--parts", default="full", choices=PARTS,
+                   help="full: the whole student (the default; omitted from the recipe and the config). "
+                        "durations: the text encoder and the duration predictor only, and the duration loss only "
+                        "(issue #165). A head flag is an error with durations")
     p.add_argument("--steps", type=int, default=300000,
                    help="Total steps. No schedule depends on it, so a resumed run may get a larger value and "
                         "continues as if it had been planned that long")

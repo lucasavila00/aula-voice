@@ -48,6 +48,11 @@ def test_two_exports_give_the_same_bytes(tmp_path):
     first = release(path, tmp_path / "a")
     second = release(path, tmp_path / "b")
     assert [p.name for p in first] == [WEIGHTS, CONFIG, ONNX]
+    import onnx
+
+    graph = onnx.load(str(first[-1]), load_external_data=False)
+    assert [i.name for i in graph.graph.input] == ["input_ids", "voice", "speed"]
+    assert [o.name for o in graph.graph.output] == ["audio", "durations"]
     for a, b in zip(first, second):
         assert a.read_bytes() == b.read_bytes(), a.name
 
@@ -65,13 +70,15 @@ def test_config_json_has_every_setting():
         written = release_config(config, {}, "x")["student_config"]
         names = {field.name for field in fields(Config)}
         names.remove("language")
-        assert config.language == LANGUAGE_EN and "language" not in written
+        names.remove("parts")
+        assert config.language == LANGUAGE_EN and "language" not in written and "parts" not in written
         assert set(written) == names
         assert Config.from_dict(written) == config
 
     portuguese = Config(language=LANGUAGE_PT, speakers=("pf_dora",))
     written = release_config(portuguese, {}, "x")["student_config"]
     assert written["language"] == LANGUAGE_PT and written["speakers"] == ["pf_dora"]
+    assert "parts" not in written
     assert Config.from_dict(written) == portuguese
 
 

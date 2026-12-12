@@ -28,7 +28,7 @@ from training_texts import A_SECONDS, B_TOKENS_PER_SECOND, estimate_seconds, fro
 
 def test_english_settings_keep_the_english_hash():
     made = settings(1.0, 15.0, 256)
-    assert "language" not in made and "voice" not in made
+    assert "language" not in made and "voice" not in made and "parts" not in made
     assert made["normalization"] == "fixed-2" == NORMALIZATION
     assert made["whisper"] == {"repo": "openai/whisper-small.en", "revision": WHISPER_REVISION}
     assert made["whisper"]["repo"] == WHISPER_REPO
@@ -52,6 +52,7 @@ def test_portuguese_settings_name_the_language_and_the_voice():
 
 def test_english_config_omits_the_language():
     assert "language" not in Config().to_dict()
+    assert "parts" not in Config().to_dict()
     assert Config.from_dict(Config().to_dict()) == Config()
     portuguese = Config(language=LANGUAGE_PT, speakers=(VOICE_PT,))
     assert portuguese.to_dict()["language"] == LANGUAGE_PT

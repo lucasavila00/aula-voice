@@ -21,6 +21,10 @@ class Config:
     # checkpoint and an English config.json stay loadable. A Portuguese run writes "pt-BR".
     # The speaker name is a label: the embedding is by index, and one voice is id 0.
     language: str = LANGUAGE_EN
+    # Which parts of the student to build. "full" is everything and is omitted from to_dict, so an
+    # English checkpoint and an English config.json keep their bytes. "durations" is the text encoder
+    # and the duration predictor only (issue #165).
+    parts: str = "full"
     vocab_size: int = VOCAB_SIZE
     # tiny-voca's body (192 channels).
     channels: int = 192
@@ -101,6 +105,8 @@ class Config:
             raise ValueError("head_fft is a whole number of hops, at least two")
         if self.language not in (LANGUAGE_EN, LANGUAGE_PT):
             raise ValueError(f"language must be {LANGUAGE_EN} or {LANGUAGE_PT}")
+        if self.parts not in PARTS:
+            raise ValueError(f"parts must be one of {PARTS}")
 
     @property
     def istft_fft(self):
@@ -111,7 +117,8 @@ class Config:
         """The settings. With the default head, the head choice and the settings of the other heads are not
         written, so the dict (and the checkpoints and config.json) stay as they were before the choice.
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
-        it is off, and `duration_labels` only when it is not "kokoro"."""
+        it is off, `duration_labels` only when it is not "kokoro", `language` only when it is not English,
+        and `parts` only when it is not the full student."""
         value = asdict(self)
         del value["aperiodic_bias"]   # a start value of training only: never written
         if self.head == "convnext":
@@ -129,6 +136,8 @@ class Config:
             del value["source_fade"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
+        if self.parts == "full":   # the same: old checkpoints and English config.json have no parts
+            del value["parts"]
         return value
 
     @classmethod
@@ -144,11 +153,13 @@ class Config:
             if name in value and value.pop(name) != default:
                 raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
         value.setdefault("language", LANGUAGE_EN)  # a checkpoint with no language is English
+        value.setdefault("parts", "full")  # a checkpoint with no parts is the whole student
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 
 HEADS = ("convnext", "convnext-src")
 DURATION_LABELS = ("kokoro", "own-sound")
+PARTS = ("full", "durations")
 SOURCE_PHASES = ("seeded",)
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
 # The settings of removed experiments, at the only value that the code still makes:

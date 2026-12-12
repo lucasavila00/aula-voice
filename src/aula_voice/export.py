@@ -21,6 +21,9 @@ with the start phases as 226 stored numbers; there is no noise.
 
 With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators).
+
+`export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
+out. A full student still uses `export`.
 """
 
 import argparse
@@ -38,6 +41,8 @@ from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, source_band, ConvNeX
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
+DURATION_INPUTS = ("input_ids", "voice")
+DURATION_OUTPUTS = ("durations",)
 
 
 class _FrameOwners(torch.autograd.Function):
@@ -321,6 +326,41 @@ def example_inputs(length=40):
     return ids, torch.tensor([0]), torch.tensor([1.0])
 
 
+class DurationExportable(nn.Module):
+    """The timing model: token ids and a voice in, integer frames out (issue #165).
+
+    The rounding is `Student.predict_durations` at speed 1. There is no speed input and no audio.
+    """
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, input_ids, voice):
+        # predict_durations uses expm1, which ONNX opset 17 cannot export. exp(x) - 1 is the same
+        # rounding the full synthesis graph uses, and it matches predict_durations at speed 1.
+        m = self.model
+        lengths = torch.full(
+            (input_ids.shape[0],), input_ids.shape[1], dtype=torch.long, device=input_ids.device)
+        hidden, mask = m.encode(input_ids, lengths, voice)
+        output = m.duration(hidden, mask)[..., 0].float()
+        frames = torch.round(torch.exp(output.clamp(0, math.log1p(400))) - 1).long().clamp_min(1)
+        return frames * mask.to(frames.dtype)
+
+
+def export_durations(model, path, opset=17):
+    """Write the timing ONNX graph: input_ids and voice in, durations out."""
+    model.eval()
+    wrapper = DurationExportable(model).eval()
+    ids, voice, _speed = example_inputs()
+    with torch.no_grad():
+        torch.onnx.export(wrapper, (ids, voice), str(path), input_names=list(DURATION_INPUTS),
+                          output_names=list(DURATION_OUTPUTS),
+                          dynamic_axes={"input_ids": {1: "tokens"}, "durations": {1: "tokens"}},
+                          opset_version=opset, do_constant_folding=True, dynamo=False)
+    return path
+
+
 def export(model, path, opset=17, given_durations=False):
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
@@ -365,9 +405,14 @@ def main():
             model = Student(Config.from_dict(state["config"]))
         model.load_state_dict(state.get("model", state))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    export(model, args.output)
+    if model.config.parts == "durations":
+        export_durations(model, args.output)
+        inputs, outputs = DURATION_INPUTS, DURATION_OUTPUTS
+    else:
+        export(model, args.output)
+        inputs, outputs = INPUTS, OUTPUTS
     meta = {"sample_rate": model.config.sample_rate, "hop": model.config.hop, "voices": list(model.config.speakers),
-            "inputs": list(INPUTS), "outputs": list(OUTPUTS)}
+            "inputs": list(inputs), "outputs": list(outputs)}
     args.output.with_suffix(".json").write_text(json.dumps(meta, indent=1) + "\n")
     print(f"wrote {args.output} ({args.output.stat().st_size / 1e6:.1f} MB)")
     if args.fp16:

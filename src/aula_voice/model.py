@@ -462,6 +462,10 @@ class ConvNeXtSourceHead(SourcedHead):
 
 # --- The whole model -------------------------------------------------------------------------------
 
+# The modules of a timing model (Config.parts "durations"). A full Student has these under the same
+# names and shapes, so a timing state dict loads into it.
+TIMING_MODULES = ("tokens", "voices", "encoder", "duration")
+
 
 class Student(nn.Module):
     def __init__(self, config=Config()):
@@ -472,6 +476,13 @@ class Student(nn.Module):
         self.encoder = Stack(c, c.encoder_layers)
         # One output per token: log(1 + frames). Kokoro gives every token at least one frame.
         self.duration = Predictor(c, 1)
+        if c.parts == "durations":
+            # The text encoder and the duration predictor only. No frame position, prosody, acoustic
+            # stack or head (issue #165).
+            names = {name for name, _ in self.named_children()}
+            if names != set(TIMING_MODULES):
+                raise RuntimeError(f"a durations model has {sorted(names)}")
+            return
         self.frame_voices = nn.Embedding(len(c.speakers), c.channels)
         self.frame_position = nn.Linear(3, c.channels)
         self.prosody_stack = Stack(c, c.prosody_layers)
@@ -533,6 +544,8 @@ class Student(nn.Module):
     @torch.inference_mode()
     def synthesize(self, tokens, lengths, speakers, speed=1.0):
         """Free-running synthesis: predicted durations, pitch, voicing and energy."""
+        if self.config.parts == "durations":
+            raise RuntimeError("a durations model predicts frames, not audio")
         hidden, mask = self.encode(tokens, lengths, speakers)
         durations = self.predict_durations(hidden, mask, speed)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
@@ -546,13 +559,16 @@ class Student(nn.Module):
 
 
 def parameter_counts(model):
+    def present(*names):
+        return [getattr(model, name) for name in names if hasattr(model, name)]
+
     groups = {
-        "embeddings": [model.tokens, model.voices, model.frame_voices, model.frame_position],
-        "text encoder": [model.encoder],
-        "duration predictor": [model.duration],
-        "frame transformer A + prosody": [model.prosody_stack, model.prosody_head, model.prosody_projection],
-        "frame transformer B": [model.acoustic_stack],
-        "head": [model.head],
+        "embeddings": present("tokens", "voices", "frame_voices", "frame_position"),
+        "text encoder": present("encoder"),
+        "duration predictor": present("duration"),
+        "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_projection"),
+        "frame transformer B": present("acoustic_stack"),
+        "head": present("head"),
     }
     counts = {name: sum(p.numel() for m in mods for p in m.parameters()) for name, mods in groups.items()}
     counts["total"] = sum(p.numel() for p in model.parameters())
