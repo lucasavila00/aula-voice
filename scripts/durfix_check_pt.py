@@ -1,18 +1,22 @@
-"""Check the word starts of a Portuguese set against MMS_FA (issue #165, step 4).
+"""Check the word starts of a Portuguese or Spanish set against MMS_FA (issue #165 step 4, #172).
 
-The one-off check of issue #70 (scripts/durfix_check.py, commit c3f3357), for Portuguese. It reads a
-finished set with durfix labels, and for the first clips of the validation split it compares the
-start of each word, from the labels, with the start that torchaudio's MMS_FA gives on the clip's audio.
-The error is the label less the aligner, in ms (more than 0: late).
+The one-off check of issue #70 (scripts/durfix_check.py, commit c3f3357), for Portuguese and for
+Spanish. It reads a finished set with durfix labels, and for the first clips of the validation
+split it compares the start of each word, from the labels, with the start that torchaudio's
+MMS_FA gives on the clip's audio. The error is the label less the aligner, in ms (more than 0:
+late).
 
 MMS_FA reads Latin letters without accents. A word is lower case, with its accents removed, and its
 marks dropped. A word with a number, or with no letters, has no aligner start and is left out.
+The check itself needs no language (the accents are stripped either way); `--language pt-BR` or
+`--language es-419` records the language in the output and must match the set's settings.
 
 If the median absolute error of a word start is within KEEP_MS, the constants of durfix stay at the
 set's own frames. Else the first frames are moved by the median signed error, in frames, and the set
 must be made again. Run it from the aula-voice checkout, with torchaudio:
 
     uv run --frozen --with 'torchaudio>=2.8,<2.12' python scripts/durfix_check_pt.py --set data/sets/SET
+    uv run --frozen --with 'torchaudio>=2.8,<2.12' python scripts/durfix_check_pt.py --set data/sets/SET --language es-419
 
 It prints one JSON line.
 """
@@ -85,9 +89,13 @@ def aligned_starts_ms(parts, audio, words, device: str) -> list[float | None]:
     return starts
 
 
-def measure(set_dir: Path, clips: int, device: str) -> dict:
+def measure(set_dir: Path, clips: int, device: str, language: str | None = None) -> dict:
     manifest = json.loads((set_dir / "manifest.json").read_text())
-    durations = manifest["settings"]["durations"]
+    settings = manifest.get("settings") or {}
+    found = settings.get("language")  # an English set omits it
+    if language is not None and found is not None and language != found:
+        raise ValueError(f"--language {language} but the set is {found}")
+    durations = settings["durations"]
     parts = load_aligner(device)
     errors, used, skipped = [], 0, 0
     for row, arrays in iter_clips(set_dir, split="validation"):
@@ -110,6 +118,7 @@ def measure(set_dir: Path, clips: int, device: str) -> dict:
         first = round(first + float(np.median(values)) / FRAME_MS)
     return {
         "set": str(set_dir),
+        "language": language or found,
         "clips": used,
         "skipped_clips": skipped,
         "words": len(errors),
@@ -126,11 +135,15 @@ def measure(set_dir: Path, clips: int, device: str) -> dict:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--set", type=Path, required=True, help="a finished Portuguese set with durfix labels")
+    parser.add_argument("--set", type=Path, required=True,
+                        help="a finished Portuguese or Spanish set with durfix labels")
+    parser.add_argument("--language", choices=("pt-BR", "es-419"), default=None,
+                        help="the language of the set (pt-BR or es-419); recorded in the output and "
+                             "checked against the set settings. Left out: the set's own language")
     parser.add_argument("--clips", type=int, default=CLIPS)
     parser.add_argument("--device", default="cpu")
     args = parser.parse_args(argv)
-    print(json.dumps(measure(args.set, args.clips, args.device), ensure_ascii=False))
+    print(json.dumps(measure(args.set, args.clips, args.device, args.language), ensure_ascii=False))
 
 
 if __name__ == "__main__":
