@@ -178,11 +178,12 @@ def given_durations(config, ids, durations):
     return correct([0, *ids, 0], durations).tolist()
 
 
-def load_tokens(listen):
-    """(probes, {probe id: batches}) from listen/probes.json and listen/probe-tokens.json. Read here, not
-    with aula_voice.listen, so that the code of an older branch can run this script."""
-    probes = json.loads((listen / "probes.json").read_text(encoding="utf-8"))
-    saved = {p["id"]: p for p in json.loads((listen / "probe-tokens.json").read_text(encoding="utf-8"))["probes"]}
+def load_tokens(listen, language="en-GB"):
+    """(probes, {probe id: batches}) from listen/probes.json and listen/probe-tokens.json (pt-BR: the
+    -pt-br files). Read here, not with aula_voice.listen, so that the code of an older branch can run this script."""
+    suffix = "-pt-br" if language == "pt-BR" else ""
+    probes = json.loads((listen / f"probes{suffix}.json").read_text(encoding="utf-8"))
+    saved = {p["id"]: p for p in json.loads((listen / f"probe-tokens{suffix}.json").read_text(encoding="utf-8"))["probes"]}
     for probe in probes:
         if probe["id"] not in saved or saved[probe["id"]]["text"] != probe["text"]:
             raise ValueError(f"probe {probe['id']}: no token ids for its text in probe-tokens.json")
@@ -241,8 +242,9 @@ def step(args):
     from aula_voice.config import Config
     from aula_voice.model import Student
 
-    probes, tokens = load_tokens(args.listen)
-    reference = json.loads((args.listen / "pitch" / "kokoro.json").read_text())["batches"]
+    probes, tokens = load_tokens(args.listen, args.language)
+    portuguese = args.language == "pt-BR"
+    reference = None if portuguese else json.loads((args.listen / "pitch" / "kokoro.json").read_text())["batches"]
     rows_path = args.listen / "pitch" / f"{args.run}.jsonl"
     rows = read_rows(rows_path)
     torch.set_num_threads(args.threads)
@@ -268,6 +270,9 @@ def step(args):
         for probe in missing:
             listen.write_flac(out / f"{probe['id']}.flac", listen.join_batches(tokens[probe["id"]], speak),
                               Config().sample_rate)
+        if portuguese:
+            print(f"{args.run} {step_number}: {len(missing)} clips", file=sys.stderr)
+            continue
         curves = [student_curve(model, batch["ids"], given_durations(model.config, batch["ids"], ref["durations"]))
                   for batch, ref in zip(tokens[STRESS], reference)]
         rows[step_number] = {"step": step_number, **pitch_stress(reference, curves),
@@ -287,6 +292,8 @@ def main(argv=None):
     parser.add_argument("--listen", type=Path, required=True, help="the listen/ folder of aula-voice")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="kokoro: the checkout with data/kokoro")
     parser.add_argument("--force", action="store_true", help="make the pitch rows (not the audio) again")
+    parser.add_argument("--language", choices=("en-GB", "pt-BR"), default="en-GB",
+                        help="pt-BR: the nine Portuguese probes (listen/probes-pt-br.json); no pitch rows")
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_intermixed_args(argv)
     if args.command == "kokoro":
