@@ -44,6 +44,22 @@ def test_portuguese_coracao():
     assert classes.tolist() == [P, U, V, V, V, V, U, V, V, V, V, V, P]
 
 
+def test_spanish_tokens():
+    """Spanish tokens of the probes (issue #172): s and p are unvoiced, the stress mark takes the
+    next vowel, and the Spanish sounds ʝ, β, ɲ, ɾ and ð are voiced. The jota x is unvoiced."""
+    V, U, P = VOICED, UNV, PAUSED
+    # $ s a p ˈ a t o $ (zapato): the stress mark takes the class of the next vowel.
+    assert token_classes(ids_of("sapˈato"), offset=0).tolist() == [P, U, V, U, V, V, U, V, P]
+    # $ ʝ ˈ u β j a $ (lluvia): every sound is voiced.
+    assert token_classes(ids_of("ʝˈuβja"), offset=0).tolist() == [P, V, V, V, V, V, V, P]
+    # $ ɲ a n d ˈ u $ (ñandú): ɲ is voiced.
+    assert token_classes(ids_of("ɲandˈu"), offset=0).tolist() == [P, V, V, V, V, V, V, P]
+    # $ p ˈ e ɾ o $ (perro, one tap in es-419): p is unvoiced, the tap is voiced.
+    assert token_classes(ids_of("pˈero"), offset=0).tolist() == [P, U, V, V, V, V, P]
+    # $ p ˈ a x i n a $ (página): the jota x is unvoiced.
+    assert token_classes(ids_of("pˈaxina"), offset=0).tolist() == [P, U, V, V, U, V, V, V, P]
+
+
 def test_unvoiced_phonemes_and_modifiers():
     ids = ids_of("pʰ tʃ s θ h ʔ")
     classes = token_classes(ids, offset=0)
