@@ -1,3 +1,1385 @@
-# Narración al estilo de los ejemplos de aula, en español neutro de América Latina (issue #173).
-# El español de texts/aula_examples_style.txt, línea por línea.
-# Escrito para este repositorio por un LLM. Licencia: Apache-2.0, como el resto de este repositorio.
+# Narración en el estilo de los videos de ejemplo de aula (las frases de examples/ de aula), para el texto de entrenamiento (issue #173).
+# Escrito para este repositorio por un modelo de lenguaje, en seis lotes: dinero y economía, computación,
+# matemáticas, física e ingeniería, ciencias de la vida y de la Tierra, sociedad y medios. Los autores no
+# leyeron projects/ de aula (el conjunto de prueba). Números, unidades, fechas, versiones, código y nombres de archivo
+# y las matemáticas están escritos como los dice el narrador, como pide la regla de texto hablado de aula.
+# Los montos están en dólares. Una frase (un párrafo de narración) por línea. Una línea que empieza con # nombra un capítulo: las frases
+# bajo ella son un tema, así que las líneas vecinas se pueden unir en segmentos más largos.
+# Licencia: Apache-2.0, como el resto de este repositorio.
+# Dinero y economía: Interés compuesto
+Imagina una sola moneda a la izquierda de la pantalla. Son cien dólares, guardados en una cuenta de ahorros que paga cinco por ciento al año.
+Después del primer año, la barra crece cinco dólares. Así de simple. El saldo ahora es ciento cinco.
+En el segundo año, el interés se paga sobre todo el saldo, no solo sobre los primeros cien. Por eso la barra crece cinco dólares con veinticinco centavos, no cinco.
+Esos veinticinco centavos extra son interés sobre interés. Aquí parecen muy pequeños. Observa lo que hacen con el tiempo.
+Después de diez años, el saldo es de unos ciento sesenta y tres dólares. Después de treinta, es de unos cuatrocientos treinta y dos.
+La fórmula detrás de la curva es P por uno más r, todo elevado a n. P es la suma inicial, r es la tasa y n cuenta los años.
+La línea se curva hacia arriba porque el crecimiento de cada año se mide contra una base más grande. Esa curvatura es lo que significa el interés compuesto.
+# Dinero y economía: La regla del setenta y dos
+Aquí tienes un atajo que los banqueros han usado durante siglos. Para saber cuánto tarda el dinero en duplicarse, divide setenta y dos entre la tasa anual.
+Al seis por ciento, setenta y dos entre seis es doce. Así que el saldo se duplica en unos doce años.
+Al nueve por ciento, se duplica en unos ocho años. Al tres por ciento, tarda unos veinticuatro.
+Observa las dos curvas en la pantalla. La azul crece al tres por ciento, la naranja al nueve. En el año veinticuatro, la azul se ha duplicado una vez, mientras que la naranja se ha duplicado tres veces.
+La regla no es exacta. La respuesta verdadera para el seis por ciento es once coma nueve años, pero el error es pequeño para tasas comunes.
+También funciona al revés. Si los precios suben al cuatro por ciento al año, el valor de un dólar se reduce a la mitad en unos dieciocho años.
+# Dinero y economía: Cómo funciona una hipoteca con pagos
+Imagina una casa que cuesta trescientos mil dólares. El comprador paga sesenta mil de entrada y pide prestados los otros doscientos cuarenta mil.
+El préstamo dura veinticinco años, a una tasa fija del cuatro por ciento. El pago mensual es de unos mil doscientos sesenta y siete dólares.
+Cada pago tiene dos partes. La porción oscura paga el interés de ese mes. La porción clara devuelve parte del préstamo.
+En el primer mes, el interés se lleva unos ochocientos dólares. Solo unos cuatrocientos sesenta van a reducir la deuda.
+Ahora adelanta quince años. El pago es el mismo, pero las porciones se han intercambiado. Ahora la mayor parte reduce el saldo.
+Esto ocurre porque el interés se cobra sobre lo que todavía se debe. A medida que el saldo baja, el interés baja con él, y queda más de cada pago para el préstamo.
+En todo el plazo, el comprador paga unos trescientos ochenta mil dólares en total. Ciento cuarenta mil de eso son intereses.
+# Dinero y economía: Tasas fijas y variables
+Dos vecinos piden el mismo préstamo el mismo día. Uno fija la tasa por cinco años. El otro toma una tasa variable que sigue al banco central.
+Durante el primer año, las líneas de la gráfica van una junto a la otra. Ambos pagan casi lo mismo.
+Entonces el banco central sube su tasa dos puntos porcentuales. La línea variable salta. La línea fija no se mueve en absoluto.
+En un préstamo de doscientos mil dólares, una subida de dos puntos puede agregar más de doscientos dólares a cada pago mensual.
+Pero el riesgo funciona en ambos sentidos. Si las tasas bajan, quien tiene el trato variable paga menos, mientras que el pago fijo se mantiene igual.
+Una tasa fija es una especie de seguro. El prestatario paga una pequeña prima, a menudo oculta en una tasa un poco más alta, para conocer el pago por adelantado.
+# Dinero y economía: La inflación y el precio del pan
+Imagina una barra de pan en un estante. En el año dos mil, cuesta cincuenta centavos.
+Cada año, la etiqueta sube un poco. Dos por ciento un año, tres al siguiente, a veces más.
+Veinticuatro años después, la misma barra cuesta alrededor de un dólar cuarenta. Nada del pan ha cambiado. El dólar ha cambiado.
+La inflación es una subida general de los precios en la economía. Que un precio suba no es inflación. Que la mayoría de los precios suba al mismo tiempo sí lo es.
+Los estadísticos la siguen con una canasta de bienes: pan, renta, gasolina, cortes de cabello, facturas de teléfono, cientos de artículos en total. Valoran la canasta cada mes.
+Si la canasta costó mil dólares el año pasado y mil treinta este año, la inflación es del tres por ciento.
+# Dinero y economía: Rendimientos reales y nominales
+Una ahorradora gana el cuatro por ciento sobre su depósito. Esa es la tasa nominal, el número impreso en el estado de cuenta.
+Pero en el mismo año, los precios subieron un seis por ciento. Observa las dos barras. El saldo creció, pero la canasta creció más rápido.
+Su rendimiento real es aproximadamente la tasa nominal menos la inflación. Cuatro menos seis da menos dos por ciento.
+Tiene más dólares que antes. Puede comprar menos con ellos.
+La fórmula exacta es uno más la tasa nominal, dividido entre uno más la inflación, menos uno. Para números pequeños, la resta simple es lo bastante cercana.
+Por eso los economistas siguen preguntando si una tasa es real o nominal. Un préstamo al diez por ciento suena caro, pero no si los precios suben al doce por ciento.
+# Dinero y economía: El presupuesto del hogar
+Imagina un ingreso mensual de dos mil cuatrocientos dólares, dibujado como una barra larga en la parte superior.
+Debajo aparecen los gastos en bloques. La renta se lleva la parte más grande, novecientos. La comida, trescientos cincuenta. El transporte, unos ciento ochenta.
+Luego vienen los artículos más pequeños: energía, teléfono, seguro, una membresía de gimnasio. Cada uno es modesto. Juntos llenan casi todo el espacio.
+Lo que queda al final son unos ciento veinte dólares. Ese es el margen.
+Una guía común divide el ingreso en cincuenta, treinta y veinte: la mitad para necesidades, tres décimas para gustos y una quinta parte para ahorros. Este hogar está lejos de eso, sobre todo por la renta.
+Ahora sube la renta un diez por ciento. Noventa dólares al mes desaparecen, y el margen se reduce a treinta.
+Los costos fijos pequeños importan más de lo que parecen. Vuelven cada mes, sin que nadie tenga que elegirlos de nuevo.
+# Dinero y economía: El presupuesto de una ciudad
+Ahora aumenta la escala. Una ciudad de dos millones de personas gasta unos cuatro mil millones de dólares al año.
+El lado izquierdo de la pantalla muestra de dónde viene el dinero. Los impuestos locales sobre la propiedad aportan alrededor de un tercio. Las transferencias del gobierno nacional aportan casi la mitad. Las tarifas y los cargos cubren el resto.
+El lado derecho muestra a dónde va. Las escuelas se llevan la mayor parte, luego la atención social, luego las calles y el transporte público.
+La mayor parte de este gasto es difícil de cambiar rápidamente. Los salarios de los maestros y los contratos de atención duran años.
+Por eso, cuando una transferencia se reduce un cinco por ciento, la ciudad no puede simplemente gastar un cinco por ciento menos en todo. Recorta donde puede: bibliotecas, parques, el horario de una piscina.
+Por eso los cambios pequeños en la parte superior suelen aparecer como cambios grandes en los servicios más visibles.
+# Dinero y economía: Cómo funcionan las bandas del impuesto sobre la renta
+Un error común es pensar que pasar a una banda más alta hace que todo tu ingreso se grave a la tasa más alta. No es así.
+Imagina una escalera. Los primeros doce mil dólares de ingreso están en el escalón inferior, donde la tasa es cero.
+El bloque siguiente, hasta cincuenta mil, se grava al veinte por ciento. Todo lo que está por encima se grava al cuarenta por ciento.
+Toma a alguien que gana cincuenta y dos mil dólares. Solo los dos mil superiores están en el escalón del cuarenta por ciento.
+Su impuesto es el veinte por ciento de treinta y ocho mil, más el cuarenta por ciento de dos mil. Eso es siete mil seiscientos, más ochocientos, para un total de ocho mil cuatrocientos dólares.
+Divide eso entre el ingreso total, y la tasa promedio es de alrededor del dieciséis por ciento. La tasa marginal, sobre el próximo dólar ganado, es del cuarenta por ciento.
+Ambos números son verdaderos. Responden a preguntas distintas.
+# Dinero y economía: Impuesto al valor agregado
+Una carpintera compra madera por cien dólares, más veinte dólares de impuesto al valor agregado.
+La convierte en una mesa y la vende a una tienda por trescientos, más sesenta dólares de impuesto. Paga a la oficina de impuestos la diferencia: sesenta menos veinte, que son cuarenta.
+La tienda vende la mesa por quinientos, más cien de impuesto. Entrega cien menos sesenta, es decir, otros cuarenta.
+Observa la columna de la derecha. Veinte, luego cuarenta, luego cuarenta. Juntos suman cien, que es exactamente el veinte por ciento del precio final.
+Cada negocio paga impuesto solo sobre el valor que agregó. Todo el peso recae en el último comprador, el que no puede recuperarlo.
+Este diseño tiene un efecto útil. Todo negocio quiere un recibo de su proveedor, así que cada eslabón de la cadena revisa el anterior.
+# Dinero y economía: Tipos de cambio
+A la izquierda hay un dólar. A la derecha, una pila de euros. Hoy, un dólar compra alrededor de un euro quince.
+Un tipo de cambio es solo un precio: el precio de una moneda en términos de otra.
+Supón que el tipo baja a un euro cinco. Una turista estadounidense en Lisboa ahora recibe menos euros por cada dólar. Su café se siente más caro.
+Pero una empresa alemana que compra máquinas estadounidenses ahora necesita menos euros por cada dólar del precio. Las exportaciones estadounidenses parecen más baratas.
+El mismo movimiento ayuda a un grupo y perjudica a otro. Los exportadores suelen celebrar una moneda más débil. Los importadores y los viajeros no.
+El tipo se mueve con el comercio, con las tasas de interés y con lo que los inversionistas esperan después. Grandes flujos de dinero pueden empujarlo varios por ciento en un solo día.
+# Dinero y economía: Paridad del poder adquisitivo
+Imagina la misma hamburguesa, vendida en dos países. En uno cuesta cinco dólares. En el otro cuesta seiscientos yenes.
+Si el tipo de mercado es de ciento cincuenta yenes por dólar, la hamburguesa en yenes cuesta cuatro dólares. Parece barata.
+La paridad del poder adquisitivo hace una pregunta simple. ¿Qué tipo de cambio haría que la hamburguesa costara lo mismo en ambos lugares?
+Aquí, seiscientos dividido entre cinco da ciento veinte yenes por dólar. Según esta medida, el yen está subvaluado en aproximadamente una quinta parte.
+Una hamburguesa es, por supuesto, una prueba muy tosca. Las comparaciones reales usan una canasta amplia, pero la idea es la misma.
+Los economistas usan estas tasas ajustadas para comparar los niveles de vida. Un salario que parece pequeño a tasas de mercado puede rendir mucho más en casa.
+# Dinero y economía: Qué es una acción
+Imagina una empresa pequeña cortada en mil porciones iguales. Cada porción es una acción.
+Si tienes diez porciones, tienes el uno por ciento de la empresa. Recibes el uno por ciento de cualquier dividendo y el uno por ciento de los votos.
+Supón que la empresa gana cincuenta mil dólares este año y reparte la mitad. Cada acción recibe veinticinco dólares.
+El precio de una acción en el mercado es otra cosa. Es lo que los compradores creen que valen hoy todos los pagos futuros.
+Una medida común es la relación entre precio y ganancias. Una acción que cuesta quinientos dólares, con ganancias de veinticinco por acción, tiene una relación de veinte a uno.
+Una relación alta significa que los compradores esperan que las ganancias crezcan. Si ese crecimiento no llega, el precio puede caer mucho, aun cuando la empresa siga siendo rentable.
+# Dinero y economía: Los bonos y su rendimiento
+Un bono es un préstamo que puedes vender. El gobierno pide prestados mil dólares durante diez años y promete treinta dólares de interés cada año.
+Esos treinta dólares son el cupón. Sobre el precio de mil, eso da un rendimiento del tres por ciento.
+Ahora los bonos nuevos empiezan a pagar el cinco por ciento. Nadie pagará mil completos por el bono viejo, con su cupón más débil.
+Su precio baja, hasta que los treinta dólares al año vuelven a parecer un rendimiento justo. Observa el balancín en la pantalla. A medida que el rendimiento sube por un extremo, el precio baja por el otro.
+Esta es la primera regla de los bonos. Los precios y los rendimientos se mueven en direcciones opuestas.
+Los bonos más largos oscilan más. Un bono al que le quedan treinta años puede perder una quinta parte de su precio tras una subida de tasas que apenas mueve a un bono a dos años.
+# Dinero y economía: La curva de rendimiento
+Alinea los bonos del gobierno según el tiempo que les queda. A la izquierda, tres meses. A la derecha, treinta años. Marca cada rendimiento como un punto.
+Por lo general, la línea sube. Quienes prestan quieren más por dejar su dinero inmovilizado durante más tiempo.
+A veces la curva se invierte. Los rendimientos cortos suben por encima de los largos, y la línea baja.
+Esa forma indica que los inversionistas esperan que las tasas bajen en el futuro, a menudo porque esperan que la economía se debilite.
+En Estados Unidos, una curva invertida ha precedido a la mayoría de las recesiones desde los años mil novecientos setenta. También ha dado algunas falsas alarmas.
+Así que la curva es una señal, no un pronóstico. Muestra lo que el mercado espera, y el mercado puede equivocarse.
+# Dinero y economía: Diversificación
+Aquí hay dos tiendas en una misma calle. Una vende paraguas. La otra vende helado.
+En un año lluvioso, la tienda de paraguas va bien y la de helado sufre. En un año soleado, los papeles se intercambian.
+Si solo tienes una de ellas, tu ingreso oscila con el clima. Si tienes la mitad de cada una, las oscilaciones en gran parte se cancelan.
+Eso es diversificación. Renuncias a la posibilidad del mejor año para evitar el peor.
+Funciona mejor cuando las inversiones no se mueven juntas. Veinte acciones en la misma industria dan mucha menos protección que cinco en industrias distintas.
+Observa la línea combinada. Su promedio es el mismo que el de cada tienda por separado, pero es mucho más suave.
+# Dinero y economía: Fondos indexados y comisiones
+Un fondo indexado no intenta elegir ganadores. Simplemente compra cada acción de una lista, como las cien empresas más grandes, en proporción a su tamaño.
+Como nadie recibe pago por elegir, la comisión es baja. A menudo cero coma uno por ciento al año, a veces menos.
+Un fondo administrado activamente podría cobrar uno coma cinco por ciento. Esa diferencia suena pequeña.
+Imagina dos inversionistas, cada uno pone diez mil dólares, que ganan un seis por ciento al año antes de las comisiones, durante cuarenta años.
+El inversionista de baja comisión termina con unos noventa y nueve mil dólares. El de alta comisión termina con unos cincuenta y ocho mil.
+Gran parte de la diferencia no son las comisiones pagadas. Es el crecimiento que el dinero de las comisiones nunca tuvo.
+# Dinero y economía: Pensiones
+Una pensión es un puente largo entre los años de trabajo y la jubilación. El dinero entra por un extremo y sale décadas después.
+En un plan de contribuciones definidas, el trabajador y la empresa empleadora pagan cada uno una parte del salario en un fondo. Digamos, cinco por ciento del trabajador y tres por ciento de la empresa.
+El fondo se invierte. Lo que vale en la jubilación depende de cuánto entró y de cómo les fue a los mercados.
+En un plan de beneficios definidos, la promesa es distinta. La pensión es una fracción del salario final, quizá una sesentava parte por cada año de servicio.
+Así, cuarenta años de trabajo darían cuarenta sesentavas partes, o dos tercios del salario final, cada año de por vida.
+En el primer tipo, el trabajador asume el riesgo. En el segundo, lo asume la empresa. Por eso la mayoría de los empleadores privados pasaron del segundo al primero.
+# Dinero y economía: Cómo el seguro agrupa el riesgo
+Un pueblo tiene mil casas. En un año típico, una de ellas se quema, y reconstruirla cuesta doscientos mil dólares.
+Ninguna familia sola podría afrontar esa pérdida fácilmente. Pero mil familias juntas sí pueden.
+Si cada una paga doscientos dólares al año en un fondo común, el fondo reúne doscientos mil. Eso cubre el incendio.
+La aseguradora agrega un margen para costos y años malos, así que la prima real puede ser de doscientos cincuenta.
+Esto solo funciona porque los incendios son raros y en su mayoría independientes. Un incendio no causa el siguiente.
+Una inundación es distinta. Puede afectar a cientos de casas a la vez. Por eso la cobertura contra inundaciones es más difícil de comprar y a menudo necesita ayuda del Estado.
+# Dinero y economía: Riesgo moral y selección adversa
+El seguro cambia el comportamiento. Una vez que el auto está totalmente cubierto, algunos conductores tienen un poco menos de cuidado. Los economistas llaman a esto riesgo moral.
+Las aseguradoras responden con un deducible. El conductor paga los primeros trescientos dólares de cualquier reclamo, así que parte del riesgo queda con él.
+Un segundo problema aparece incluso antes de vender la póliza. Las personas con más ganas de comprar cobertura suelen ser las que esperan reclamar.
+Imagina un fondo en el que los clientes más seguros se van porque el precio es demasiado alto para ellos. El riesgo promedio sube, así que el precio sube, y más clientes se van.
+Esta espiral se llama selección adversa. En el peor caso, el mercado se reduce hasta casi no existir.
+# Dinero y economía: Oferta y demanda
+Dos líneas se cruzan en medio de la pantalla. La que baja es la demanda. La que sube es la oferta.
+La demanda baja porque los compradores quieren más de algo cuando es más barato. La oferta sube porque los vendedores ofrecen más cuando el precio es más alto.
+Donde se cruzan está el precio de mercado. Aquí, las fresas se venden a cuatro dólares el kilo, y mil kilos cambian de manos cada día.
+Ahora una helada tardía destruye parte de la cosecha. La línea de oferta se desplaza hacia la izquierda.
+Al precio anterior, los compradores quieren más de lo que hay. Así que el precio sube, hasta unos cinco dólares con cincuenta, hasta que ambos lados se encuentran de nuevo.
+Se venden menos fresas, y cada una cuesta más. Nadie tuvo que planear esto. Vino del desplazamiento de una línea.
+# Dinero y economía: Elasticidad de precio
+Algunos bienes apenas responden al precio. Sube el precio de la gasolina un diez por ciento, y la mayoría de las personas sigue manejando al trabajo.
+Otros responden con fuerza. Sube el precio de una marca de papas fritas un diez por ciento, y muchos compradores simplemente toman la marca que está al lado.
+La elasticidad mide esta respuesta. Es el cambio porcentual en la cantidad, dividido entre el cambio porcentual en el precio.
+Para la gasolina a corto plazo, la cifra puede ser de aproximadamente menos cero coma dos. Una subida del diez por ciento reduce la demanda solo un dos por ciento.
+Para las papas fritas, puede ser menos tres. La misma subida reduce las ventas un treinta por ciento.
+Por eso los impuestos tienden a recaer sobre bienes como el combustible, el tabaco y el alcohol. La gente sigue comprando, así que el impuesto sigue recaudando.
+# Dinero y economía: Márgenes de un pequeño negocio
+Una panadería pequeña vende un pastel por veinte dólares. La harina, la mantequilla, los huevos y la caja cuestan seis. Quedan catorce.
+Esos catorce son el margen bruto: el setenta por ciento del precio. Parece saludable.
+Pero la panadería también paga renta, salarios, energía y comisiones de tarjetas. Repartidos en el mes, suman doce dólares por pastel vendido.
+Así que el margen neto es de dos dólares. Diez por ciento. Observa lo fina que se ha vuelto la barra verde.
+Ahora supón que las ventas bajan una quinta parte. Los costos fijos siguen igual, así que cada pastel debe cargar más de ellos. El margen neto puede desaparecer por completo.
+Por eso muchas empresas pequeñas se preocupan menos por el precio de la mantequilla y más por cuántos clientes entran por la puerta.
+# Dinero y economía: El punto de equilibrio
+En la pantalla, una línea plana muestra los costos fijos de un puesto de café: ochocientos dólares a la semana, pase lo que pase.
+Cada taza se vende por tres dólares y cuesta un dólar en granos, leche y el vaso. Así, cada venta aporta dos dólares para cubrir los costos fijos.
+Divide ochocientos entre dos, y la respuesta es cuatrocientos. El puesto debe vender cuatrocientas tazas a la semana solo para equilibrar.
+Por debajo de ese punto, el puesto pierde dinero. Por encima, cada taza extra es ganancia.
+Sube el precio a tres dólares con cincuenta, y cada taza aporta dos dólares con cincuenta. El equilibrio baja a trescientas veinte tazas. Ese es el argumento para cobrar más, si los clientes se quedan.
+# Dinero y economía: Tarjetas de pago
+Toca una tarjeta en una tienda a las nueve y media de la mañana, y sucede mucho en menos de dos segundos.
+El terminal envía la solicitud al banco de la tienda, que la pasa por la red de la tarjeta hasta el banco que la emitió.
+El banco emisor revisa el saldo o el límite de crédito, ejecuta sus controles antifraude y responde sí o no.
+La tienda ve la aprobación. Pero el dinero aún no se mueve. Se liquida después, por lo general en uno o dos días.
+Por este servicio, la tienda paga una comisión. En una venta de cincuenta dólares, una comisión del uno y medio por ciento cuesta setenta y cinco centavos.
+La mayor parte de esa comisión va al banco emisor. Una parte paga las recompensas y la devolución de dinero que disfrutan algunos titulares de tarjetas.
+# Dinero y economía: Cómo se detecta el fraude con tarjetas
+Una tarjeta usada en Manchester a las nueve y treinta, y luego en Bangkok a las nueve y cuarenta, levanta una alerta.
+Los sistemas antifraude dan una puntuación a cada pago. Revisan el monto, el lugar, la hora del día, el tipo de tienda y cómo se comporta normalmente esa tarjeta.
+Una puntuación por encima de un umbral puede bloquear el pago, o enviar un mensaje de texto al titular pidiéndole que confirme.
+Si fijas el umbral demasiado bajo, los clientes honestos siguen siendo bloqueados. Si lo fijas demasiado alto, pasa más fraude.
+Imagina las dos curvas cruzándose. En algún punto entre ellas está el equilibrio que elige cada banco.
+Las tarjetas con chip hicieron mucho más difícil copiar una tarjeta en una tienda. Así que el fraude se trasladó a internet, donde la tarjeta no está presente, y nuevos controles lo siguieron hasta allí.
+# Dinero y economía: PIB
+PIB significa producto interno bruto. Es el valor de todos los bienes y servicios finales producidos en un país en un año.
+Final es la palabra clave. La harina que compra una panadería no se cuenta por separado, porque su valor ya está dentro del precio del pan.
+Hay tres formas de medirlo, y en teoría coinciden. Sumar todo el gasto. Sumar todos los ingresos. O sumar el valor agregado en cada etapa de la producción.
+La visión del gasto es la que más se dibuja. Es el consumo, más la inversión, más el gasto del gobierno, más las exportaciones menos las importaciones.
+Un país con un PIB de dos billones de dólares y sesenta y siete millones de personas tiene unos treinta mil dólares de producción por persona.
+El PIB mide la actividad, no el bienestar. El cuidado no remunerado en el hogar queda fuera, mientras que el costo de limpiar después de una inundación sí se cuenta.
+# Dinero y economía: Crecimiento y recesiones
+Dibuja el PIB a lo largo de cincuenta años, y la línea sube, pero no suavemente. Oscila y a veces cae.
+Un crecimiento del dos por ciento al año suena modesto. En treinta y cinco años, duplica el tamaño de la economía.
+Una regla práctica común lo llama recesión cuando el PIB cae durante dos trimestres seguidos.
+Mira el año dos mil ocho. La línea baja con fuerza y tarda varios años en volver a donde estaba.
+Luego, el año dos mil veinte. La caída es aun más profunda, pero la recuperación llega mucho más rápido, cuando se levantan los confinamientos.
+La forma de la recuperación importa tanto como la profundidad de la caída. Una caída corta y brusca puede hacer menos daño duradero que una larga y poco profunda.
+# Dinero y economía: Desempleo
+Imagina la población adulta como un círculo grande. Dentro de él, un círculo más pequeño contiene la fuerza laboral: todos los que tienen empleo o lo buscan activamente.
+Los estudiantes, los jubilados y quienes no buscan están fuera de él. No se les cuenta como desempleados.
+La tasa de desempleo es la proporción sin empleo de ese círculo interior. Si uno coma cinco millones buscan entre treinta y tres millones, la tasa es de alrededor del cuatro coma cinco por ciento.
+Algo de desempleo es normal. La gente deja un empleo y tarda algunas semanas en encontrar el siguiente.
+El tipo más difícil dura más. Una fábrica cierra, y las habilidades de sus trabajadores ya no coinciden con los empleos cercanos.
+Observa lo que ocurre cuando la gente deja de buscar. Sale del círculo interior, y la tasa baja, aun cuando nadie encontró trabajo.
+# Dinero y economía: Bancos centrales y tasas de interés
+Un banco central fija una sola tasa de interés a corto plazo. En el Reino Unido, el Banco de Inglaterra fija la Bank Rate.
+Los bancos comerciales pagan esta tasa por el dinero que toman prestado de un día para otro, y la ganan por el dinero que dejan en el banco central. Así fija el piso de las demás tasas.
+Cuando la inflación es demasiado alta, el banco central sube la tasa. Pedir prestado se vuelve más caro, ahorrar parece mejor y el gasto se frena.
+Un gasto más lento quita presión a los precios. Pero el efecto no es instantáneo. Puede tardar un año y medio o dos años en mostrarse por completo.
+Muchos bancos centrales buscan una inflación del dos por ciento. No de cero, porque un poco de inflación deja espacio para bajar las tasas cuando vienen problemas.
+Así, la tasa de tu hipoteca, el rendimiento de tus ahorros y el precio de tus compras están todos vinculados, vagamente, a un número fijado en una reunión.
+# Dinero y economía: Aranceles y comercio
+Un país importa acero a quinientos dólares la tonelada. Sus propios molinos pueden fabricar acero, pero solo a seiscientos dólares.
+Ahora el gobierno agrega un arancel del veinticinco por ciento a las importaciones. El acero importado ahora cuesta seiscientos veinticinco dólares la tonelada.
+Los molinos locales de repente pueden competir. Venden más y contratan más trabajadores. Ese es el efecto que el arancel buscaba tener.
+Pero mira el otro lado de la pantalla. Todo fabricante de autos, constructor y fabricante de herramientas que compra acero ahora paga más.
+Algunas de esas empresas suben sus propios precios. Algunas recortan empleos. Y el otro país puede responder con aranceles propios, sobre otros bienes.
+Las ganancias están concentradas y son fáciles de ver. Los costos se reparten entre millones de compradores, lo que los hace más difíciles de notar.
+# Dinero y economía: Ventaja comparativa
+Dos países producen tela y vino. Uno es mejor en ambos. ¿Debería producirlo todo por sí mismo?
+David Ricardo, al escribir en mil ochocientos diecisiete, argumentó que no. La respuesta está en lo que cada país sacrifica.
+Digamos que el primer país puede hacer un barril de vino en el tiempo que le toma hacer dos rollos de tela. El segundo debe sacrificar cuatro rollos de tela por cada barril.
+Así, el vino es más barato, en tela perdida, en el primer país. La tela es más barata, en vino perdido, en el segundo.
+Si cada uno produce aquello que sacrifica menos para producir y comercian entre sí, hay más de ambos para repartir.
+Eso es la ventaja comparativa. Ser mejor en todo no significa que debas hacerlo todo.
+En resumen: el crecimiento compuesto premia el tiempo, los precios solo significan algo frente a lo que compran, y todo comercio, impuesto y tasa tiene ganadores en un lado de la imagen y pagadores en el otro.
+# Computación: Archivos, carpetas y rutas
+Imagina un árbol boca abajo. Arriba hay una carpeta, la raíz, y todas las demás cuelgan debajo de ella.
+Una ruta es el recorrido desde la raíz hasta un archivo. Léela de izquierda a derecha: barra home, barra anna, barra notes punto te equis te. Cada barra baja un nivel.
+Ahora sigue una ruta más corta. Una ruta relativa empieza donde ya estás, así que la carpeta source barra audio significa la carpeta audio dentro de la carpeta source, aquí mismo.
+Dos puntos significan la carpeta padre. Escribe punto punto barra config punto json, y el programa sube un nivel antes de buscar el archivo.
+Observa lo que ocurre cuando dos carpetas comparten un nombre. No chocan, porque sus rutas completas difieren. Solo la ruta entera tiene que ser única.
+Windows escribe la misma idea con barras invertidas y una letra de unidad, como C dos puntos barra invertida users. El árbol es el mismo; solo cambia la puntuación.
+# Computación: Cómo el texto se convierte en bytes
+Una computadora no guarda letras en absoluto. Guarda números, y una codificación es la tabla acordada que convierte cada número de nuevo en un carácter.
+La vieja tabla ASCII usaba siete bits, suficiente para ciento veintiocho caracteres. Cubría las letras del inglés, los dígitos y algo de puntuación, y muy poco más.
+Unicode le da a cada carácter de cada escritura su propio número, llamado punto de código. Hay más de un millón de espacios, y unos ciento cincuenta mil ya están en uso.
+UTF ocho es la forma en que la mayor parte de la web escribe esos puntos de código. Una letra inglesa simple ocupa un byte. Una letra con acento ocupa dos, y muchos caracteres chinos ocupan tres.
+Mira el primer byte de cada carácter. Sus primeros bits indican al lector cuántos bytes siguen, así que un programa puede encontrar el inicio de cualquier carácter sin contar desde el principio.
+Cuando un archivo se lee con la tabla equivocada, los bytes no cambian, pero la pantalla se llena de símbolos extraños. Los datos están bien; la lectura es la equivocada.
+Por eso un archivo bien hecho indica su codificación, o simplemente usa UTF ocho en todas partes.
+# Computación: Bits, bytes y memoria
+Empieza con un solo interruptor. Está apagado o encendido, cero o uno, y eso es un bit.
+Alinea ocho de ellos y tienes un byte. Ocho interruptores dan dos elevado a ocho patrones, que son doscientos cincuenta y seis.
+Cada bit extra duplica la cuenta. Dieciséis bits guardan sesenta y cinco mil quinientos treinta y seis valores, y treinta y dos bits guardan poco más de cuatro mil millones.
+La memoria es una fila larga de bytes, cada uno con su propia dirección. Cuando un programa pide el byte número mil veinticuatro, el hardware busca exactamente ese.
+Aquí las unidades se vuelven resbalosas. Un kilobyte puede significar mil bytes o mil veinticuatro, según quién cuente.
+Una tarjeta gráfica de gama media puede tener ocho gigabytes. Eso son aproximadamente ocho mil millones de bytes, suficiente para un modelo modesto y sus datos de trabajo, pero no para uno muy grande.
+# Computación: Números de versión
+Mira una versión como tres punto doce punto uno. No es un decimal. Son tres contadores separados unidos por puntos.
+En el versionado semántico, el primer número es la versión mayor. Sube cuando el código antiguo puede romperse, así que pasar de Node veintiuno a Node veintidós merece cuidado.
+El número del medio es la versión menor. Agrega funciones pero promete que el código existente sigue funcionando.
+El último número es el parche. Corrige errores y nada más, así que la versión dos punto cuatro punto siete debería ser un cambio seguro por la dos punto cuatro punto seis.
+Ten en cuenta que la versión uno punto diez viene después de la uno punto nueve, no antes. Cada contador se compara como un número entero.
+Una versión anterior a uno punto cero hace promesas más débiles. En la versión cero punto tres, casi cualquier cosa puede cambiar.
+# Computación: Gestores de paquetes y archivos de bloqueo
+Un proyecto moderno rara vez está solo. Pide prestadas decenas de bibliotecas, y cada una de ellas pide prestadas más.
+Un gestor de paquetes las busca por ti. Tú indicas lo que necesitas en un archivo como package punto json o pyproject punto toml, y descarga el resto.
+Por lo general pides un rango, no una versión exacta. Cualquier versión desde la dos punto uno en adelante, pero por debajo de la tres, por ejemplo.
+El problema es que los rangos se desplazan. Una compilación que funcionó el lunes puede descargar una biblioteca más nueva el viernes y fallar.
+Un archivo de bloqueo detiene ese desplazamiento. Registra la versión exacta y una suma de verificación de cada paquete, así que la siguiente instalación obtiene los mismos bytes.
+Con uv, el archivo de bloqueo es uv punto lock. Hazle commit, y cada máquina que ejecute uv sync construye el mismo entorno, hasta el último parche.
+# Computación: Commits de Git
+Imagina un proyecto como una serie de instantáneas en una línea. Cada instantánea es un commit.
+Un commit guarda el estado completo de los archivos seguidos, más un mensaje corto, un autor y una hora. También apunta al commit anterior.
+Cada commit recibe un nombre formado por su propio contenido, un hash de cuarenta caracteres hexadecimales. La gente suele citar solo los primeros siete, como be cuatro a ocho e de ocho.
+Como el nombre viene del contenido, cambiar cualquier cosa en un commit antiguo le da un nombre nuevo. El historial no se puede editar en silencio.
+Antes de un commit, eliges qué entra. El comando git add pone los cambios en un área de preparación, y git commit los sella.
+Un buen mensaje dice qué cambió y por qué, en una primera línea corta de unos cincuenta caracteres.
+# Computación: Ramas y fusiones
+Ahora deja que la línea se bifurque. Una rama es simplemente una etiqueta móvil que apunta a un commit.
+Cuando haces commit en una rama, la etiqueta avanza contigo. La rama principal se queda donde estaba.
+Dos personas pueden trabajar en dos ramas a la vez. Obsérvalas separarse, cada una con sus propios commits.
+Para reunir el trabajo, haces una fusión. Git encuentra el último commit que ambas ramas comparten y combina los cambios hechos desde entonces.
+Si ambos lados cambiaron la misma línea, Git no puede elegir. Marca un conflicto y espera a que una persona decida.
+Un pull request es una solicitud cortés de fusión. Otros revisan los cambios, las pruebas se ejecutan, y el propietario hace la fusión cuando todo está en verde.
+Una fusión squash reúne todos los commits de la rama en un solo commit nuevo en main. El historial se mantiene corto y fácil de leer.
+# Computación: Compiladores e intérpretes
+Un procesador entiende solo su propio código de máquina. Todo otro lenguaje debe traducirse primero.
+Un compilador traduce todo el programa por anticipado. Rust y C funcionan así, y el resultado es un archivo que el procesador puede ejecutar directamente.
+Un intérprete traduce sobre la marcha, una instrucción a la vez. Eso hace que la primera ejecución empiece rápido, pero cada paso paga un pequeño costo.
+Python está en el medio. Compila tu archivo a bytecode, guardado en una carpeta llamada guion bajo guion bajo pycache, y una máquina virtual luego ejecuta ese bytecode.
+Los motores de JavaScript van más lejos. Observan qué funciones se ejecutan con más frecuencia y compilan esas rutas calientes a código de máquina mientras el programa se ejecuta.
+Así que la línea entre ambos no es nítida. La mayoría de los lenguajes reales combina ambas ideas.
+# Computación: Herramientas de compilación y compilaciones incrementales
+Un programa grande puede tener diez mil archivos fuente. Compilarlos todos tras cada cambio pequeño llevaría demasiado tiempo.
+Una herramienta de compilación guarda un mapa de qué depende de qué. Cambia un archivo, y reconstruye solo ese archivo y los archivos que lo usan.
+Aquí está el truco. La herramienta compara cada entrada con la última compilación, por su marca de tiempo o por un hash de su contenido.
+Si nada cambió, se reutiliza la salida anterior. Una compilación que tomó doce minutos desde cero puede tomar ocho segundos la segunda vez.
+Make, de los años mil novecientos setenta, sigue funcionando así. Las herramientas más nuevas agregan cachés remotos, así que todo un equipo puede compartir las mismas piezas compiladas.
+El peligro es una dependencia faltante. Si el mapa olvida un enlace, la herramienta omite una reconstrucción que debería haber hecho, y el programa ejecuta código antiguo.
+# Computación: Una solicitud web, paso a paso
+Escribes una dirección y presionas Enter. En unos cientos de milisegundos aparece una página. Muchas cosas ocurren en ese intervalo.
+Primero, el navegador encuentra la dirección numérica del servidor. Luego abre una conexión, por lo general en el puerto cuatrocientos cuarenta y tres para HTTP seguro.
+Luego envía una solicitud. La primera línea nombra un método, como GET, y una ruta, como barra index punto html.
+Debajo vienen los encabezados: pares cortos de nombre y valor. Uno dice qué navegador pregunta, otro dice qué idiomas prefiere el lector.
+El servidor responde con una línea de estado, sus propios encabezados y un cuerpo. Para una página web, el cuerpo es texto HTML.
+El navegador lee el HTML y encuentra enlaces a hojas de estilo, scripts e imágenes. Cada uno es otra solicitud, así que una sola página puede necesitar cincuenta o más.
+# Computación: Códigos de estado
+Toda respuesta HTTP empieza con un código de tres dígitos. El primer dígito indica la familia.
+Los códigos de la serie doscientos significan éxito. Doscientos es el sí sencillo: aquí está lo que pediste.
+Los de la serie trescientos apuntan a otro lugar. Tres cero uno dice que la página se mudó definitivamente, y el navegador sigue la nueva dirección por sí solo.
+Los de la serie cuatrocientos culpan al cliente. Cuatro cero cuatro significa no encontrado, y cuatro cero tres significa que no puedes ver esto.
+Los de la serie quinientos culpan al servidor. Quinientos es una falla general, y cinco cero tres dice que el servidor está demasiado ocupado o fuera de servicio.
+Así que, cuando una página falla, lee el primer dígito antes que cualquier otra cosa. Te dice de qué lado mirar.
+# Computación: Puertos y direcciones
+Una dirección IP encuentra una máquina. Un puerto encuentra un programa en esa máquina.
+Piensa en un bloque de departamentos. La dirección de la calle lleva el correo al edificio, y el número del departamento lo lleva a una puerta.
+En la versión cuatro del protocolo, una dirección son cuatro números de cero a doscientos cincuenta y cinco, como uno nueve dos punto uno seis ocho punto uno punto diez.
+Eso da unos cuatro mil trescientos millones de direcciones, lo que no basta para cada dispositivo de la Tierra. La versión seis usa ciento veintiocho bits en su lugar.
+Los números de puerto llegan hasta sesenta y cinco mil quinientos treinta y cinco. Los servidores web escuchan en el ochenta y en el cuatrocientos cuarenta y tres, por convención.
+Durante el desarrollo, un servidor suele ejecutarse en localhost, puerto tres mil o puerto ocho mil. Localhost siempre significa esta misma máquina, en uno dos siete punto cero punto cero punto uno.
+# Computación: Nombres y DNS
+La gente recuerda nombres, pero las redes enrutan por números. El sistema de nombres de dominio une ambos.
+Lee un nombre de derecha a izquierda. En docs punto example punto com, com es la parte superior, example está debajo de él, y docs está debajo de example.
+Tu computadora primero pregunta a un resolvedor cercano. Si el resolvedor no conoce la respuesta, pregunta a los servidores raíz, luego a los servidores de com, luego a los servidores de example.
+Cada respuesta viene con un tiempo de vida, quizá trescientos segundos. Hasta que ese tiempo se agota, el resolvedor guarda la respuesta y no vuelve a preguntar.
+Por eso un cambio de dirección puede tardar en extenderse. Las respuestas viejas permanecen en cachés por todo el mundo hasta caducar.
+# Computación: API y JSON
+Una API es una promesa entre dos programas. Un lado dice: envíame este tipo de solicitud, y yo enviaré este tipo de respuesta.
+En la web, la respuesta muy a menudo es JSON. Es texto plano, así que una persona puede leerlo con la misma facilidad que una máquina.
+JSON tiene solo unos pocos bloques básicos. El texto va entre comillas dobles, los números van solos, y las palabras true, false y null significan lo que dicen.
+Las llaves guardan un objeto: un conjunto de campos con nombre. Los corchetes guardan una lista, en orden.
+Imagina un registro de usuario. Tiene un campo llamado name, un campo llamado age con el valor treinta y cuatro, y un campo llamado roles que guarda una lista corta.
+Como los objetos se anidan dentro de objetos, una respuesta puede describir un pedido completo, con su cliente, sus artículos y el precio de cada artículo.
+El punto débil es que JSON no tiene comentarios ni fechas. Toda API tiene que acordar cómo escribir una fecha, y muchas eligen el formato ISO, con el año primero.
+# Computación: Tablas y consultas
+Una base de datos relacional guarda los datos en tablas. Cada fila es un registro, y cada columna es un campo.
+Imagina dos tablas una junto a la otra. A la izquierda, clientes, cada uno con un ID. A la derecha, pedidos, cada uno con el ID del cliente que lo hizo.
+Una consulta hace una pregunta en SQL. Selecciona el nombre de los clientes donde la ciudad es Leeds, por ejemplo.
+Para combinar tablas, las unes. La base de datos empareja cada pedido con su cliente por el ID compartido y devuelve una fila más ancha.
+Ahora suma. Agrupa los pedidos por cliente y suma los totales, y obtienes el gasto de cada cliente en una sola consulta corta.
+La belleza de SQL es que describes la respuesta, no los pasos. La base de datos elige su propio plan para encontrarla.
+# Computación: Índices
+Sin ayuda, una base de datos responde una pregunta leyendo cada fila. Con diez filas, eso es instantáneo. Con diez millones, es lento.
+Un índice es como el índice al final de un libro. Guarda los valores de una columna en orden, cada uno con un puntero a su fila.
+La mayoría de las bases de datos lo guarda como un árbol B, un árbol bajo y muy ancho. Incluso con mil millones de filas, una búsqueda puede tocar solo cuatro o cinco niveles.
+Observa cómo cae el costo. Una búsqueda que leía diez millones de filas ahora lee quizá unas decenas de páginas.
+Los índices no son gratuitos, sin embargo. Cada inserción y cada actualización deben cambiar también el índice, además de la tabla.
+Así que un buen diseño indexa las columnas por las que filtran las preguntas, y deja el resto en paz.
+# Computación: Cachés
+Buscar datos desde lejos es lento. Un caché guarda una copia cerca, así que la segunda solicitud es rápida.
+La idea aparece a todas las escalas. Un procesador guarda la memoria reciente en un caché diminuto en el chip, y un navegador guarda las páginas recientes en el disco.
+Mira la brecha de velocidad. Una lectura desde el primer caché del procesador tarda alrededor de un nanosegundo. Una lectura desde la memoria principal tarda alrededor de cien.
+Un acierto es cuando la copia está ahí. Un fallo es cuando no está, y el viaje lento debe ocurrir de todos modos.
+El espacio es limitado, así que algo debe salir. Muchos cachés descartan lo que se usó menos recientemente.
+La parte difícil es saber cuándo una copia está obsoleta. Si el original cambia y el caché no se entera, el programa sirve datos viejos.
+# Computación: CPU y GPU
+Una CPU es un puñado de trabajadores muy hábiles. Un chip típico de computadora de escritorio tiene ocho o dieciséis núcleos, cada uno capaz de seguir instrucciones complejas y con bifurcaciones rápidamente.
+Una GPU es un ejército de trabajadores simples. Una RTX veinte setenta tiene dos mil trescientos cuatro núcleos, y cada uno hace aritmética sencilla.
+Imagina una imagen de dos millones de píxeles. Cada píxel necesita la misma suma pequeña, así que la GPU entrega un píxel a cada trabajador y los hace todos casi a la vez.
+Entrenar una red neuronal es el mismo tipo de trabajo. En su mayor parte son enormes cuadrículas de números multiplicados entre sí, una y otra vez.
+La memoria suele ser el verdadero límite. Los ocho gigabytes de la tarjeta deben guardar el modelo, sus gradientes y un lote de ejemplos al mismo tiempo.
+La media precisión ayuda. Guardar cada número en dieciséis bits en lugar de treinta y dos reduce la memoria a la mitad y puede casi duplicar la velocidad.
+# Computación: Punto flotante
+Pide a una computadora cero coma uno más cero coma dos, y puede responder cero coma tres, seguido de muchos ceros y un cuatro suelto.
+Esto no es un error. El punto flotante guarda los números en binario, y una décima no tiene forma binaria exacta, igual que un tercio no tiene forma decimal exacta.
+Un número se guarda como un signo, una fracción y un exponente. Es notación científica, escrita en base dos.
+Un float de treinta y dos bits guarda unos siete dígitos significativos. Un double de sesenta y cuatro bits guarda unos quince o dieciséis.
+El float de media precisión de dieciséis bits guarda solo unos tres. Su mayor valor es sesenta y cinco mil quinientos cuatro, así que las sumas grandes pueden desbordarse a infinito.
+Por eso el entrenamiento con precisión mixta escala la pérdida hacia arriba antes del paso hacia atrás, y luego escala los gradientes hacia abajo.
+# Computación: Pruebas
+Una prueba es un programa pequeño que comprueba otro programa. Ejecuta una parte de código y compara el resultado con el esperado.
+Toma una función que suma impuestos. Dale cien dólares y una tasa del veinte por ciento, y la prueba comprueba que devuelva ciento veinte.
+Una prueba unitaria comprueba una parte pequeña por sí sola. Una prueba de integración comprueba que varias partes funcionen juntas, como el código y una base de datos real.
+Cuando una prueba falla, debe decir exactamente qué salió mal. Esperaba ciento veinte, obtuvo ciento dos, es mucho más útil que una falla a secas.
+Las buenas pruebas son rápidas y dan el mismo resultado cada vez. Una prueba que falla una vez cada cincuenta se llama inestable, y la gente pronto aprende a ignorarla.
+La cobertura mide cuántas líneas alcanzan las pruebas. Ochenta por ciento suena alto, pero no dice nada sobre si las comprobaciones son las correctas.
+# Computación: Integración continua
+Integración continua significa que cada cambio se compila y se prueba automáticamente, tan pronto como se envía.
+Imagina un pull request. Un minuto después de enviarlo, una máquina nueva se inicia en la nube, obtiene el código, instala los paquetes y ejecuta cada prueba.
+Los pasos están escritos en un archivo, a menudo en una carpeta llamada punto github barra workflows. Cada archivo describe trabajos, y cada trabajo es una lista de comandos.
+Entonces aparece una marca de verificación o una cruz junto al cambio. Verde significa que cada trabajo pasó; rojo significa que al menos uno falló.
+El valor está en que nadie tiene que recordar. Una prueba rota no puede pasar a la rama principal mientras el revisor mira hacia otro lado.
+Una máquina limpia también atrapa la excusa clásica. Si funciona en mi computadora pero falla en CI, algo en mi computadora no está escrito.
+# Computación: Registros y errores
+Cuando un programa se comporta mal, el registro suele ser el único testigo. Es un registro continuo de lo que hizo el programa, línea por línea.
+Cada línea suele empezar con una hora, hasta el milisegundo, luego un nivel como info, warning o error.
+Observa los niveles como un filtro. En funcionamiento normal, puedes mostrar solo las advertencias y lo que sea peor. Al depurar, activas el nivel debug y lo ves todo.
+Un error en Python termina con un traceback. Léelo desde abajo: la última línea nombra el error, como key error, y las líneas de arriba muestran dónde ocurrió.
+Un buen mensaje de error nombra la cosa, el valor y la causa. Archivo config punto yaml no encontrado en la carpeta de configuración, es un mensaje sobre el que una persona puede actuar.
+Los códigos de salida cuentan la misma historia a otros programas. Cero significa éxito. Cualquier otro número, como uno o dos, significa que algo salió mal.
+# Computación: El terminal y sus flags
+Un terminal es una ventana donde escribes comandos como palabras. Cada comando es el nombre de un programa, seguido de sus argumentos.
+Los flags cambian cómo se comporta un programa. Un flag corto es un guion y una letra, como guion v para detallado.
+Un flag largo usa dos guiones y una palabra completa, como guion guion output. Muchos programas aceptan ambas formas para la misma opción.
+Algunos flags llevan un valor. En guion guion out exports barra model punto o ene ene equis, el valor le dice al programa dónde escribir su archivo.
+El pipe une dos programas. La salida del primero se convierte en la entrada del segundo, así que puedes contar las palabras de un archivo en una línea corta.
+En caso de duda, prueba guion guion help. Casi todo programa imprime una guía corta de sus propios flags.
+# Computación: Cómo un programa dibuja un cuadro
+Una pantalla que se actualiza sesenta veces por segundo le da a un programa unos dieciséis coma siete milisegundos para dibujar cada cuadro.
+Cada cuadro empieza con la escena: dónde está cada objeto y cómo se movió desde el cuadro anterior.
+Luego, las formas se convierten en triángulos, y cada triángulo se proyecta desde tres dimensiones a la pantalla plana.
+Después, la GPU rellena los píxeles. Para cada uno, un programa pequeño llamado shader calcula su color a partir de la luz, la superficie y la textura.
+El cuadro terminado va a un búfer trasero. Cuando está completo, ambos búferes se intercambian, así que nunca ves una imagen dibujada a medias.
+Pierde el plazo, y el cuadro viejo permanece en pantalla otros dieciséis milisegundos. Ese cuadro repetido es lo que la gente siente como un tirón.
+A ciento cuarenta y cuatro cuadros por segundo, el presupuesto se reduce a menos de siete milisegundos.
+# Computación: El sonido como números
+El sonido es una onda de presión. Para guardarlo, una computadora mide esa onda muchas miles de veces por segundo.
+Cada medición es una muestra. A cuarenta y ocho kilohercios, hay cuarenta y ocho mil muestras en cada segundo de sonido.
+¿Por qué tantas? Una regla de la teoría del muestreo dice que necesitas más de dos muestras por ciclo del tono más agudo que quieres conservar.
+La audición humana llega hasta cerca de veinte kilohercios, así que veinticuatro kilohercios, la mitad de la tasa de muestreo, dejan un poco de espacio por encima.
+Cada muestra también necesita un tamaño. Dieciséis bits dan sesenta y cinco mil quinientos treinta y seis niveles, suficientes para que los pasajes tranquilos se mantengan limpios.
+Un modelo de voz suele trabajar a una tasa más baja, quizá veinticuatro kilohercios. La voz lleva la mayor parte de su significado muy por debajo de doce kilohercios.
+# Computación: Cómo funciona la síntesis de voz
+Un sistema de síntesis de voz convierte palabras escritas en sonido. Los modernos lo hacen en tres etapas generales.
+Al principio va la parte inicial. Limpia el texto, expande números y abreviaturas a palabras, y luego convierte esas palabras en fonemas, los sonidos básicos del idioma.
+Así, el año mil novecientos ochenta y cuatro se convierte en esas palabras habladas, y luego en una secuencia de fonemas, cada uno un token pequeño que el modelo conoce.
+En el medio está el modelo acústico. Lee los tokens y predice una imagen del sonido a lo largo del tiempo, a menudo un espectrograma mel, con ochenta bandas de frecuencia por cuadro.
+Al final viene el vocoder. Convierte esa imagen en una forma de onda real, muestra por muestra, quizá a veinticuatro kilohercios.
+Algunos modelos más nuevos fusionan las dos últimas etapas y van de los tokens directamente a la forma de onda en una sola red.
+# Computación: Duraciones y alineación
+Ahora mira más de cerca el tiempo. Cada fonema dura un tiempo distinto: una t corta, una vocal larga, una pausa en una coma.
+Un modelo de duración predice cuántos cuadros debe durar cada token. Un cuadro puede ser de unos doce milisegundos de sonido.
+Imagina los tokens en una fila y los cuadros en la fila de abajo. Cada token se extiende sobre su propia secuencia de cuadros, sin superponerse nunca al siguiente.
+Como las duraciones son explícitas, el tiempo de cada palabra se conoce antes de crear una sola muestra.
+Eso importa para el video. Si el narrador dice la palabra triángulo a los dos coma cuatro segundos, el triángulo puede aparecer exactamente en ese momento.
+Y, como no hay ruido aleatorio ni muestreo, el mismo texto da el mismo tiempo en cada ejecución.
+# Computación: Cómo una computadora lleva la hora
+La mayoría de las computadoras cuenta el tiempo como un solo número: los segundos desde la medianoche del primero de enero de mil novecientos setenta, en Londres.
+Ahora mismo esa cuenta está cerca de mil ochocientos millones. Obsérvala subir de uno en uno cada segundo, sin meses, sin semanas y sin zonas horarias.
+Convertirla en una fecha es la parte difícil. El programa debe conocer los años bisiestos, las zonas horarias y los relojes que se adelantan a finales de marzo.
+Los sistemas viejos guardaban la cuenta en treinta y dos bits con signo. Eso se agota a las tres y catorce de la madrugada del diecinueve de enero de dos mil treinta y ocho.
+Después de ese momento, el número da la vuelta a un valor negativo grande, y la fecha salta atrás a mil novecientos uno.
+La solución es simple: usar sesenta y cuatro bits. Eso dura unos doscientos noventa y dos mil millones de años, lo que debería bastar.
+# Computación: Compresión
+Un archivo comprimido dice lo mismo con menos bytes. El truco es encontrar patrones y describirlos una vez.
+Imagina una fila de píxeles: cuarenta blancos, luego tres negros, luego cuarenta blancos de nuevo. En lugar de ochenta y tres valores, puedes escribir solo tres pares cortos.
+El texto funciona de forma similar. Una palabra que aparece cien veces puede reemplazarse, después de su primer uso, por un puntero corto de vuelta a ella.
+Los métodos sin pérdida, como los que están dentro de los archivos zip, devuelven cada bit exactamente. Un archivo de texto suele reducirse a un tercio de su tamaño.
+Los métodos con pérdida descartan detalles que la gente apenas nota. Un archivo eme pe tres a ciento veintiocho kilobits por segundo tiene alrededor de una décima parte del tamaño del audio sin comprimir.
+Los datos aleatorios no se pueden comprimir en absoluto. Sin ningún patrón que describir, no hay nada que ahorrar.
+# Computación: Hashes y sumas de verificación
+Una función hash toma cualquier cantidad de datos y devuelve una huella corta, de longitud fija.
+SHA doscientos cincuenta y seis siempre devuelve doscientos cincuenta y seis bits, escritos como sesenta y cuatro caracteres hexadecimales, ya sea que la entrada sea un byte o un gigabyte.
+Cambia un solo bit de la entrada, y alrededor de la mitad de los bits de la salida cambian. Las dos huellas parecen no tener ninguna relación.
+Eso hace que un hash sea una comprobación fuerte. Cuando descargas un archivo de modelo, calculas su hash y lo comparas con el publicado.
+Si coinciden, el archivo es el que publicó el autor. Si difieren en un solo carácter, algo cambió en el camino, y no deberías usarlo.
+En resumen: las rutas encuentran archivos, las versiones los nombran, los hashes los prueban, y las pruebas y los registros te dicen cuándo algo salió mal.
+# Matemáticas: Área y perímetro de un jardín
+Imagina un jardín rectangular, de ocho metros de largo y cinco metros de ancho. Una cerca lo rodea por completo.
+Para hallar la longitud de la cerca, suma los cuatro lados. Ocho más cinco más ocho más cinco da veintiséis metros. Ese es el perímetro.
+El área es otra pregunta. Pregunta cuánto suelo hay dentro de la cerca. Ocho por cinco es cuarenta metros cuadrados.
+Ahora observa cómo cambia la forma. El jardín pasa a ser de diez metros por cuatro. El área sigue siendo cuarenta metros cuadrados, pero la cerca ha crecido a veintiocho.
+Estíralo más, a veinte metros por dos. El área se mantiene en cuarenta. El perímetro salta a cuarenta y cuatro metros.
+Así, el mismo suelo puede necesitar cantidades muy distintas de cerca. Las formas largas y delgadas salen caras de cercar.
+De todos los rectángulos con un área dada, el cuadrado necesita la menor cerca. Un cuadrado de unos seis coma tres metros de lado contiene cuarenta metros cuadrados con aproximadamente veinticinco metros de cerca.
+Si la cerca cuesta doce dólares con cincuenta el metro, el jardín largo y delgado cuesta quinientos cincuenta dólares. El casi cuadrado cuesta unos trescientos dieciséis.
+# Matemáticas: Fracciones en una recta numérica
+Aquí hay una recta numérica de cero a uno, cortada en cuatro piezas iguales. Cada pieza es un cuarto.
+Tres de esas piezas nos llevan a la marca etiquetada tres cuartos. El número de abajo dice cuántas piezas forman un entero; el de arriba dice cuántas tomamos.
+Ahora corta la misma recta en ocho piezas. La marca de tres cuartos cae exactamente en seis octavos.
+Esa es toda la idea de las fracciones equivalentes. Multiplica el número de arriba y el de abajo por el mismo número, y el punto en la recta no se mueve.
+Para sumar un tercio y un cuarto, necesitamos piezas del mismo tamaño. Los doceavos sirven para ambos. Un tercio es cuatro doceavos, un cuarto es tres doceavos, y juntos forman siete doceavos.
+Observa las dos flechas unirse extremo con extremo. Se detienen un poco después de la marca de la mitad, porque siete doceavos es solo un poco más que la mitad.
+Las fracciones con un mismo denominador son fáciles de comparar. Las fracciones sin él solo parecen difíciles.
+# Matemáticas: Razones en una receta
+Una receta de panqueques pide dos tazas de harina por tres tazas de leche. Escribimos eso como una razón de dos a tres.
+Observa el recipiente de la izquierda. Si duplicamos todo, cuatro tazas de harina se encuentran con seis tazas de leche. La razón sigue siendo dos a tres.
+Las razones describen la mezcla, no la cantidad. Una panadería pequeña y una fábrica grande pueden usar exactamente la misma razón.
+Supón que la panadería tiene quince tazas de leche. ¿Cuánta harina necesita? Quince es cinco veces tres, así que necesita cinco veces dos: diez tazas.
+Ahora divide la masa entre dos personas en una razón de tres a uno. Suma las partes primero. Tres más uno es cuatro, así que una persona recibe tres cuartos y la otra un cuarto.
+Si el recipiente tiene dos litros, eso es un litro y medio para la primera persona y medio litro para la segunda.
+El truco en ambos casos es el mismo: encuentra el tamaño de una parte y luego escala.
+# Matemáticas: Porcentajes hacia arriba y hacia abajo
+Una chaqueta cuesta ochenta dólares. En una liquidación, la tienda descuenta el veinte por ciento.
+Veinte por ciento significa veinte de cada cien, o una quinta parte. Una quinta parte de ochenta es dieciséis, así que la chaqueta ahora cuesta sesenta y cuatro dólares.
+Después de la liquidación, el precio vuelve a subir un veinte por ciento. Mucha gente espera volver a ochenta. Observa la barra: se queda corta.
+El veinte por ciento de sesenta y cuatro es doce dólares con ochenta. El nuevo precio es setenta y seis dólares con ochenta, no ochenta.
+Los dos cambios usaron puntos de partida distintos. El recorte se tomó de ochenta; la subida se tomó de un número más pequeño.
+Una forma rápida de aplicar un cambio porcentual es multiplicar. Un recorte del veinte por ciento es por cero coma ocho; una subida del veinte por ciento es por uno coma dos.
+Cero coma ocho por uno coma dos es cero coma nueve seis. Así que los dos pasos juntos dejan una pérdida del cuatro por ciento.
+Por eso una caída del cincuenta por ciento necesita una subida del cien por ciento para recuperarse. Cortar a la mitad es fácil; volver a duplicar es difícil.
+# Matemáticas: Interés compuesto
+Pon mil dólares en una cuenta de ahorros que paga cinco por ciento al año. Después de un año, el saldo es de mil cincuenta dólares.
+En el segundo año, el cinco por ciento se paga sobre el saldo nuevo. Eso agrega cincuenta y dos dólares con cincuenta, no cincuenta.
+Observa crecer las barras. Cada una es la barra anterior por uno coma cero cinco. Los escalones se hacen un poco más altos cada año.
+Después de diez años, el saldo es de unos mil seiscientos veintinueve dólares. El interés simple, pagado solo sobre los primeros mil, daría mil quinientos.
+La fórmula es corta: el monto es igual al principal por uno más r, todo elevado a n. Aquí r es cero coma cero cinco y n es el número de años.
+Una regla práctica útil es la regla del setenta y dos. Divide setenta y dos entre la tasa, y obtienes los años necesarios para duplicar. Al cinco por ciento, eso son unos catorce años y medio.
+La misma regla funciona en tu contra en una deuda. Una tarjeta que cobra veinticuatro por ciento al año duplica un saldo impago en unos tres años.
+# Matemáticas: Potencias y raíces
+Dos por dos por dos es ocho. Llamamos a eso dos elevado a tres, o dos al cubo.
+El número pequeño elevado cuenta cuántas veces aparece la base. Dos elevado a diez es mil veinticuatro.
+Observa subir la columna de potencias de dos: dos, cuatro, ocho, dieciséis, treinta y dos. Cada paso duplica el anterior.
+Ir en el otro sentido da las raíces. La raíz cuadrada de cuarenta y nueve es siete, porque siete al cuadrado es cuarenta y nueve.
+Algunas raíces no son números enteros. La raíz cuadrada de dos es aproximadamente uno coma cuatro uno cuatro, y sus dígitos nunca se repiten.
+Las potencias tienen reglas limpias. Dos al cubo por dos elevado a cuatro es dos elevado a siete: las potencias se suman. Dividir hace que se resten.
+Esa regla explica dos casos curiosos. Cualquier número elevado a cero es uno. Y dos elevado a menos uno es un medio.
+Una potencia fraccionaria es una raíz disfrazada. Nueve elevado a un medio es la raíz cuadrada de nueve, que es tres.
+# Matemáticas: Logaritmos
+Un logaritmo responde a una pregunta: ¿qué potencia necesito? El logaritmo en base diez de mil es tres, porque diez al cubo es mil.
+En esta escala, cada marca es diez veces la anterior. Uno, diez, cien, mil, diez mil: pasos iguales en la página, pasos enormes en valor.
+Por eso los logaritmos aparecen donde los números abarcan muchos tamaños. Los niveles de sonido en decibelios, las magnitudes de los terremotos y el pH de un líquido los usan todos.
+En la escala de decibelios, una subida de diez decibelios significa diez veces la potencia. Una subida de veinte significa cien veces.
+Los logaritmos convierten la multiplicación en suma. El logaritmo de a por b es igual al logaritmo de a más el logaritmo de b.
+Antes de las calculadoras electrónicas, los ingenieros usaban reglas de cálculo construidas sobre este hecho. Deslizar dos escalas logarítmicas una sobre la otra sumaba los logaritmos, y así multiplicaba los números.
+El logaritmo natural usa la base e, aproximadamente dos coma siete uno ocho. Aparece cada vez que algo crece en proporción a su propio tamaño.
+# Matemáticas: Resolver una ecuación lineal
+Aquí hay una balanza con una bolsa de peso desconocido y algunas pesas sueltas. La ecuación dice tres x más cuatro es igual a diecinueve.
+Lo que hagamos en un lado, debemos hacerlo en el otro, o la balanza se inclina.
+Primero resta cuatro de ambos lados. Tres x es igual a quince. Observa cómo las pesas sueltas desaparecen de cada platillo.
+Ahora divide ambos lados entre tres. Queda una bolsa, y pesa cinco. Así que x es igual a cinco.
+Comprueba siempre poniendo la respuesta de nuevo. Tres por cinco es quince, más cuatro es diecinueve. La balanza se mantiene en equilibrio.
+Los mismos pasos resuelven casos más difíciles. Con siete x menos dos es igual a dos x más trece, primero reúne los términos en x en un lado: cinco x es igual a quince, y x es igual a tres.
+Toda ecuación lineal con una incógnita tiene como máximo una respuesta. Eso cambia en cuanto x está al cuadrado.
+# Matemáticas: Gráficas de rectas
+En estos ejes, la recta pasa por cero, uno, luego por uno, tres, luego por dos, cinco.
+Cada paso de uno a la derecha eleva la recta en dos. Ese número es la pendiente, y aquí vale dos.
+Donde la recta cruza el eje vertical, x es cero e y es uno. Ese es el intercepto.
+Juntos dan la ecuación: y es igual a dos x más uno. En general, y es igual a m x más c, con m la pendiente y c el intercepto.
+Observa lo que ocurre cuando m cambia. Un m mayor hace la recta más inclinada. Un m negativo la inclina hacia abajo, de izquierda a derecha.
+Cambia c en su lugar, y la recta se desliza hacia arriba o hacia abajo sin girar. Las rectas paralelas comparten la misma pendiente.
+La tarifa de un taxi es un buen ejemplo. Si empieza en tres dólares y agrega dos dólares con cincuenta por kilómetro, la tarifa es y es igual a dos coma cinco x más tres.
+Un viaje de ocho kilómetros cuesta veintitrés dólares. La gráfica lo muestra de un vistazo.
+# Matemáticas: Cuadráticas y la parábola
+La gráfica de y es igual a x al cuadrado es una curva en forma de U llamada parábola. Su punto más bajo, el vértice, está en el origen.
+Agrega algunos términos: y es igual a x al cuadrado menos cinco x más seis. La curva conserva su forma pero se mueve.
+Donde cruza el eje x, y es cero. Para encontrar esos puntos, resolvemos x al cuadrado menos cinco x más seis es igual a cero.
+Esta se factoriza limpiamente. Es x menos dos, por x menos tres. Así que x es dos o x es tres.
+Observa los dos puntos aparecer en el eje, en dos y en tres. El vértice está a mitad de camino entre ellos, en dos y medio.
+Cuando factorizar es difícil, la fórmula cuadrática siempre funciona. x es igual a menos b, más o menos la raíz cuadrada de b al cuadrado menos cuatro a c, todo sobre dos a.
+La parte bajo la raíz, b al cuadrado menos cuatro a c, se llama discriminante. Si es positiva, hay dos cruces; si es cero, la curva solo toca el eje; si es negativa, no lo alcanza.
+Una pelota lanzada también sigue una parábola, si ignoramos el aire.
+# Matemáticas: Teorema de Pitágoras
+Aquí hay un triángulo rectángulo con lados de tres y cuatro centímetros. ¿Cuánto mide el lado inclinado?
+Construye un cuadrado en cada lado. El cuadrado pequeño tiene un área de nueve; el del medio, de dieciséis.
+El teorema de Pitágoras dice que los dos cuadrados más pequeños juntos igualan al mayor. Nueve más dieciséis es veinticinco.
+Así, el cuadrado del lado largo tiene un área de veinticinco, y el lado largo mide cinco centímetros.
+En símbolos, a al cuadrado más b al cuadrado es igual a c al cuadrado, donde c es el lado opuesto al ángulo recto. Ese lado es la hipotenusa.
+Tres, cuatro, cinco es el caso más conocido en números enteros. Cinco, doce, trece es otro.
+El teorema también mide distancias en un mapa. Una caminata de seiscientos metros hacia el este y ochocientos metros hacia el norte termina a un kilómetro del inicio, en línea recta.
+Los constructores han usado desde hace mucho una cuerda con nudos en tres, cuatro y cinco unidades para marcar un ángulo recto verdadero.
+# Matemáticas: Círculos y pi
+Envuelve un cordón alrededor de una lata, luego extiéndelo junto al ancho de la lata. Es solo un poco más de tres veces más largo.
+Esa razón, la distancia alrededor entre la distancia a través, es la misma para todo círculo. La llamamos pi, y vale aproximadamente tres coma uno cuatro uno seis.
+La distancia alrededor es la circunferencia. Es igual a pi por el diámetro, o dos pi r, donde r es el radio.
+Para el área, corta el círculo en cuñas delgadas y colócalas una tras otra. Obsérvalas formar un rectángulo aproximado.
+El rectángulo mide la mitad de la circunferencia de largo y un radio de alto. Su área es pi r por r, que es pi r al cuadrado.
+Una pizza de treinta centímetros de diámetro tiene un radio de quince. Su área es pi por doscientos veinticinco, aproximadamente setecientos siete centímetros cuadrados.
+Dos pizzas de veinte centímetros suenan a más. Juntas dan solo unos seiscientos veintiocho centímetros cuadrados.
+El área crece con el cuadrado del radio. Un poco más de ancho significa mucha más pizza.
+# Matemáticas: Ángulos y radianes
+Un giro completo son trescientos sesenta grados. Un ángulo recto son noventa, y una línea recta son ciento ochenta.
+El número trescientos sesenta es antiguo y conveniente. Se divide exactamente entre dos, tres, cuatro, cinco, seis, ocho, nueve, diez y doce.
+Los matemáticos suelen preferir otra unidad, el radián. Toma el radio de un círculo y dóblalo alrededor del borde. El ángulo que cubre es un radián.
+Un radián son unos cincuenta y siete coma tres grados. Un giro completo son dos pi radianes, así que medio giro es pi.
+En la graduación, noventa grados se lee pi sobre dos. Cuarenta y cinco grados se lee pi sobre cuatro.
+Los radianes hacen más simples muchas fórmulas. La longitud de un arco es simplemente r por theta, con theta en radianes.
+En la mayoría de los lenguajes de programación, la función math punto sin espera radianes. Pasar noventa por error da una respuesta extraña.
+# Matemáticas: Seno y coseno
+Imagina un punto moviéndose alrededor de un círculo de radio uno. Observa su sombra en el eje horizontal y en el eje vertical.
+La sombra horizontal es el coseno del ángulo theta. La sombra vertical es el seno.
+A cero grados, el punto está a la derecha. El coseno es uno, el seno es cero.
+Gira hasta noventa grados. Ahora el punto está arriba, el coseno es cero y el seno es uno.
+Como el radio es uno, Pitágoras da una regla limpia. Seno al cuadrado de theta más coseno al cuadrado de theta es igual a uno, para todo ángulo.
+Desenrolla la sombra vertical a lo largo de un eje de tiempo, y traza una onda suave. Esa es la curva del seno.
+La onda se repite en cada giro completo, cada dos pi radianes. La electricidad de la red en Gran Bretaña sigue una onda así cincuenta veces por segundo.
+El sonido, la luz y las mareas pueden construirse a partir de ondas senoidales de distintos tamaños y velocidades.
+# Matemáticas: Sumar una serie
+Suma los números del uno al cien. Se dice que un alumno joven lo hizo en unos instantes.
+Escribe la lista hacia adelante, luego escríbela hacia atrás debajo. Cada columna suma ciento uno.
+Hay cien columnas, así que las dos filas juntas suman diez mil cien. Una fila es la mitad de eso: cinco mil cincuenta.
+En general, la suma del uno a n es n por n más uno, sobre dos.
+Ahora una serie geométrica: un medio más un cuarto más un octavo, y así sucesivamente. Observa cómo el cuadrado se llena, pieza por pieza.
+Cada pieza cubre la mitad del hueco que queda. Las piezas nunca se detienen, pero el total nunca pasa de uno.
+Así, una serie infinita puede tener una suma finita. Un medio más un cuarto más un octavo y en adelante suma exactamente uno.
+# Matemáticas: Límites
+Mira la expresión uno sobre n. Cuando n es diez, vale cero coma uno. Cuando n es mil, vale cero coma cero cero uno.
+A medida que n crece, el valor se acerca a cero todo lo que queramos. Decimos que el límite de uno sobre n, cuando n tiende a infinito, es cero.
+El valor nunca llega realmente a cero. El límite describe hacia dónde se dirige, no dónde llega.
+Algunos límites son menos obvios. Toma uno más uno sobre n, todo elevado a n.
+Cuando n es igual a uno, vale dos. Cuando n es igual a diez, unos dos coma cinco nueve. En un millón, vale unos dos coma siete uno ocho.
+Observa los puntos asentarse en una recta. Esa recta es el número e, una de las constantes más importantes de las matemáticas.
+Los límites nos permiten hablar con precisión de lo infinitamente pequeño. El cálculo se construye sobre ellos.
+# Matemáticas: La derivada
+La posición de un auto se dibuja contra el tiempo. La curva se vuelve más inclinada a medida que el auto acelera.
+La inclinación en cualquier instante es la velocidad. Para medirla, elige dos puntos cercanos y traza una recta por ellos.
+Observa el segundo punto deslizarse hacia el primero. La recta gira hasta que solo toca la curva. Su pendiente es la derivada.
+Para f de x es igual a x al cuadrado, la derivada es dos x. Cuando x es igual a tres, la curva sube seis unidades por cada paso a lo largo del eje.
+Hay un patrón para las potencias. La derivada de x al cubo es tres x al cuadrado. La derivada de x elevado a n es n x elevado a n menos uno.
+Una constante tiene derivada cero. Una recta plana no sube nada.
+Donde la derivada es cero, la curva está momentáneamente plana. Ahí se esconden los picos y los valles, por lo que las derivadas encuentran los valores mejores y peores.
+# Matemáticas: La integral
+Ahora la pregunta inversa. Si conocemos la velocidad en cada instante, ¿qué distancia ha recorrido el auto?
+Bajo la curva de velocidad, dibuja rectángulos delgados. Cada uno es un tiempo corto multiplicado por la velocidad de entonces. Su área es una distancia pequeña.
+Suma todos los rectángulos. Obsérvalos volverse más delgados y más numerosos hasta llenar la forma exactamente.
+Esa área total es la integral. Para una velocidad constante de veinte metros por segundo durante diez segundos, es simplemente doscientos metros.
+Para una curva, necesitamos la regla. La integral de x al cuadrado de cero a tres es x al cubo sobre tres, tomada entre los extremos: nueve.
+La integración deshace la diferenciación. Este vínculo, el teorema fundamental del cálculo, fue expuesto por Newton y Leibniz a finales del siglo diecisiete.
+Así, una herramienta encuentra tasas, y la otra las suma de nuevo en totales.
+# Matemáticas: Vectores
+Una flecha en la pantalla apunta tres unidades a la derecha y dos unidades hacia arriba. Esa flecha es un vector, escrito tres, dos.
+Un vector tiene un tamaño y una dirección, pero no un lugar fijo. Deslízalo a cualquier sitio, y es el mismo vector.
+Para sumar dos vectores, pon la cola del segundo en la punta del primero. Observa cómo la flecha nueva va del inicio al final.
+Tres, dos más uno, cuatro da cuatro, seis. Las partes simplemente se suman.
+La longitud de tres, cuatro es cinco, de nuevo por Pitágoras.
+Multiplicar un vector por dos duplica su longitud pero conserva su dirección. Multiplicarlo por menos uno lo voltea.
+Un barco que va hacia el norte a seis kilómetros por hora, en una corriente que fluye hacia el este a dos, en realidad se mueve a lo largo de la suma de esas dos flechas. Su velocidad sobre el suelo es de unos seis coma tres kilómetros por hora.
+# Matemáticas: Matrices como transformaciones
+Una matriz es una cuadrícula de números. Esta tiene dos filas y dos columnas: dos, cero arriba, cero, uno abajo.
+Aplícala a cada punto de la imagen. Cada x se duplica, y cada y se mantiene igual. La cara en la pantalla se estira hacia los lados.
+Observa dónde caen las dos flechas básicas. Las columnas de la matriz te lo dicen: la primera flecha va a dos, cero, y la segunda se queda en cero, uno.
+Una matriz distinta, cero, menos uno arriba y uno, cero abajo, gira la imagen un cuarto de vuelta en sentido antihorario.
+Hacer una transformación tras otra es multiplicación de matrices. El orden importa: estirar y luego girar no es lo mismo que girar y luego estirar.
+El determinante indica cuánto cambian las áreas. Para el estiramiento, vale dos: toda forma duplica su área.
+Una GPU hace este tipo de aritmética millones de veces por segundo. Cada cuadro de un juego a sesenta cuadros por segundo está lleno de matrices.
+# Matemáticas: Probabilidad con dados
+Tira un dado justo. Tiene seis caras, así que la probabilidad de un cuatro es de una entre seis.
+Ahora tira dos dados y súmalos. Esta cuadrícula muestra los treinta y seis resultados posibles.
+Observa cómo se iluminan las diagonales. El siete aparece seis veces, más que cualquier otro total. El dos y el doce aparecen solo una vez cada uno.
+Así, la probabilidad de un siete es seis entre treinta y seis, o una entre seis. La probabilidad de un doce es de una entre treinta y seis.
+Las probabilidades van de cero, imposible, a uno, seguro. La probabilidad de que algo no ocurra es uno menos la probabilidad de que sí ocurra.
+Para eventos independientes, multiplica. La probabilidad de dos seises seguidos es un sexto por un sexto, una entre treinta y seis.
+Una trampa común es pensar que los dados recuerdan. Después de cinco tiradas sin un seis, la siguiente tirada sigue teniendo una probabilidad de una entre seis.
+# Matemáticas: Valor esperado
+Un juego cuesta dos dólares jugar. Tiras un dado. Un seis gana diez dólares; cualquier otro resultado no gana nada.
+¿Vale la pena? Imagina jugar seiscientas veces. Esperarías unos cien seises.
+Son mil dólares ganados, frente a mil doscientos dólares pagados. A largo plazo, pierdes unos treinta y tres centavos por juego.
+El valor esperado es el resultado promedio por jugada. Multiplica cada resultado por su probabilidad, y luego suma.
+Aquí es un sexto por diez, menos dos. Eso da menos un tercio de dólar.
+Una lotería funciona igual. La mayoría de los boletos paga en promedio mucho menos de lo que cuesta, porque el operador se queda con una parte.
+El valor esperado no dice lo que ocurrirá la próxima vez. Dice lo que ocurre en promedio, tras muchos intentos.
+# Matemáticas: Media, mediana y moda
+Cinco personas en una oficina pequeña ganan veinte, veintidós, veinticinco, veintiocho y ciento cincuenta mil dólares al año.
+La media los suma y divide entre cinco. Eso da cuarenta y nueve mil dólares.
+Pero mira las barras. Cuatro de las cinco personas ganan mucho menos que la media. Un salario grande la empujó hacia arriba.
+La mediana es el valor del medio cuando la lista está ordenada. Aquí es veinticinco mil, y el valor atípico no la mueve.
+La moda es el valor más común. En esta lista, cada valor aparece una vez, así que no hay moda.
+Para los ingresos y los precios de las casas, los informes suelen preferir la mediana por esta razón.
+Cada promedio responde a una pregunta un poco distinta. Una buena gráfica dice cuál usa.
+# Matemáticas: Dispersión y desviación estándar
+Dos clases tienen ambas una puntuación media en una prueba del sesenta por ciento. ¿Son parecidas?
+En la primera clase, cada puntuación está entre cincuenta y cinco y sesenta y cinco. En la segunda, las puntuaciones van de veinte a noventa y cinco.
+El rango, el más alto menos el más bajo, capta parte de esto. Pero una puntuación extraña puede cambiarlo mucho.
+La desviación estándar mira cada puntuación. Halla qué tan lejos está cada una de la media, eleva al cuadrado esas brechas, saca su promedio y extrae la raíz cuadrada.
+Para la primera clase vale unos tres puntos. Para la segunda, unos veinte.
+Observa cómo los puntos se dispersan a medida que crece la desviación estándar. Mismo centro, forma muy distinta.
+En el código, la función standard deviation en el módulo statistics de Python hace todo esto en una línea.
+# Matemáticas: La curva normal
+Mide la estatura de diez mil adultos y dibújala. Las barras forman una colina suave.
+Esa forma de campana es la curva normal. Es simétrica, con la media en el pico.
+Alrededor del sesenta y ocho por ciento de los valores están dentro de una desviación estándar de la media. Alrededor del noventa y cinco por ciento están dentro de dos.
+Si la estatura adulta tiene una media de ciento setenta centímetros y una desviación estándar de diez, alrededor del noventa y cinco por ciento de las personas están entre ciento cincuenta y ciento noventa.
+Observa cómo el área sombreada crece desde el centro hacia afuera. Más allá de tres desviaciones estándar, solo quedan unas tres personas de cada mil.
+Muchas mediciones siguen aproximadamente esta curva. Las sumas de muchos efectos aleatorios pequeños tienden hacia ella, sean como sean esos efectos por separado.
+Ese hecho, el teorema del límite central, es la razón por la que la curva de campana aparece tan a menudo.
+# Matemáticas: Muestreo y márgenes de error
+Una ciudad de dos millones de personas vota sobre un puente nuevo. Una encuesta pregunta solo a mil de ellas.
+¿Cómo pueden tan pocos hablar por tantos? Si la muestra es aleatoria, cada persona tiene la misma probabilidad de ser preguntada.
+Supón que el cincuenta y dos por ciento de la muestra dice que sí. La cifra verdadera probablemente está cerca, pero no es exactamente cincuenta y dos.
+Para una muestra aleatoria de mil, el margen de error es de unos tres puntos porcentuales hacia cada lado.
+Así, la encuesta sugiere un apoyo entre cuarenta y nueve y cincuenta y cinco por ciento. Observa la barra: ahora se superpone a la línea de la mitad.
+Duplicar la muestra no reduce el error a la mitad. El error se reduce con la raíz cuadrada del tamaño de la muestra, así que se necesitan cuatro mil personas para la mitad del margen.
+Y ningún tamaño de muestra puede corregir una muestra sesgada. Si solo responde un tipo de persona, el resultado es erróneo por grande que sea.
+# Matemáticas: Números primos
+Un número primo tiene exactamente dos factores: uno y sí mismo. Dos, tres, cinco, siete y once son los primeros cinco.
+Aquí hay una cuadrícula de los números hasta el cien. Tacha cada múltiplo de dos después del dos. Luego cada múltiplo de tres después del tres.
+Continúa con cinco y siete. Observa cómo la cuadrícula se adelgaza. Lo que queda son los veinticinco primos por debajo de cien.
+Este método es la criba de Eratóstenes, llamada así en honor a un estudioso griego que vivió hace más de dos mil años.
+Todo número entero mayor que uno se descompone en primos de exactamente una manera. Sesenta es dos por dos por tres por cinco.
+Euclides demostró que los primos nunca se agotan. Por más lejos que vayas, siempre hay otro.
+Los primos grandes protegen internet. Multiplicar dos primos con cientos de dígitos cada uno es rápido; dividir el producto de vuelta es, hasta donde se sabe, muy lento.
+# Matemáticas: Números binarios
+Contamos en decenas porque tenemos diez dedos. Una computadora cuenta de dos en dos, solo con cero y uno.
+En binario, cada columna vale el doble que la de su derecha: uno, dos, cuatro, ocho, dieciséis.
+Lee el número uno cero uno uno. Eso es un ocho, ningún cuatro, un dos y un uno. Juntos, once.
+Observa el contador avanzar: cero, uno, uno cero, uno uno, uno cero cero. Cada vez que una columna se llena, lleva una.
+Ocho dígitos binarios forman un byte, y un byte guarda valores de cero a doscientos cincuenta y cinco.
+Un kilobyte en el sentido binario son mil veinticuatro bytes, que es dos elevado a diez.
+Dieciséis gigabytes de memoria guardan unos ciento veintiocho mil millones de unos y ceros separados.
+Cada foto, canción y archivo en una computadora es, al final, una fila larga de estos dos dígitos.
+# Velocidad y aceleración: desde el reposo hasta la autopista
+Imagina un auto esperando en un semáforo en rojo. Su velocidad es cero, y la flecha sobre él no tiene longitud en absoluto.
+El semáforo se pone en verde. Cada segundo, el auto gana tres metros por segundo de velocidad. Esa ganancia constante es su aceleración: tres metros por segundo al cuadrado.
+Observa la barra de velocidad a la derecha. Después de un segundo marca tres, después de dos segundos seis, después de diez segundos treinta metros por segundo.
+Treinta metros por segundo suena poco, pero son ciento ocho kilómetros por hora. Para convertir, multiplica por tres coma seis.
+La distancia crece más rápido que la velocidad. La fórmula es un medio por a por t al cuadrado, así que en diez segundos el auto cubre ciento cincuenta metros.
+En la gráfica, la velocidad es una recta. La distancia es una curva que se dobla hacia arriba, porque cada segundo agrega más suelo que el anterior.
+Así, la aceleración es la pendiente de la línea de velocidad, y la distancia es el área debajo de ella.
+# Velocidad y aceleración: Distancia de frenado
+Ahora invierte la imagen. Un conductor ve un peligro y necesita detenerse.
+Primero viene el tiempo de reacción. Una cifra típica es de unos dos tercios de segundo, y durante ese tiempo el auto no frena en absoluto.
+A noventa kilómetros por hora, eso son veinticinco metros por segundo. En dos tercios de segundo, el auto recorre casi diecisiete metros antes de que empiecen siquiera los frenos.
+Luego actúan los frenos. En una carretera seca pueden quitar quizá siete metros por segundo de velocidad cada segundo.
+La distancia de frenado es v al cuadrado sobre dos a. Aquí eso da seiscientos veinticinco sobre catorce, o unos cuarenta y cinco metros.
+Mira la barra para el doble de la velocidad. No es el doble de larga, es cuatro veces más larga. La velocidad entra en la fórmula al cuadrado.
+Por eso un pequeño aumento de la velocidad cuesta tanta carretera cuando algo sale mal.
+# Objetos en caída: la misma atracción para todos
+Suelta un martillo y una pluma en la Luna, y caen juntos. Un astronauta hizo exactamente eso en el Apolo quince en mil novecientos setenta y uno.
+En la Tierra, el aire estropea el experimento. Quita el aire, y todo objeto cerca de la superficie gana unos nueve coma ocho metros por segundo de velocidad cada segundo.
+Observa cómo la bola sale de la torre. Después de un segundo cae poco menos de cinco metros. Después de dos segundos, casi veinte. Después de tres, unos cuarenta y cuatro.
+La regla es la misma que para el automóvil: un medio g t al cuadrado. Solo ha cambiado la letra.
+Una bola más pesada siente una atracción mayor, pero también necesita un empujón mayor para acelerar. Los dos efectos se cancelan exactamente.
+Esa cancelación es la razón por la que la masa desaparece de la ecuación, y por la que las dos bolas de la figura permanecen lado a lado.
+# Objetos en caída: velocidad terminal
+Ahora deja entrar el aire. La paracaidista en caída de la izquierda siente dos fuerzas: su peso tirando hacia abajo y la resistencia del aire empujando hacia arriba.
+Al principio, la resistencia del aire es minúscula. Crece aproximadamente con el cuadrado de la velocidad, así que aumenta rápidamente a medida que ella acelera.
+Observa las dos flechas. La de arriba se hace más larga hasta igualar a la de abajo.
+En ese momento la fuerza neta es cero, y la velocidad deja de aumentar. Para una persona tendida en posición horizontal, esta velocidad terminal es de unos cincuenta y cinco metros por segundo, o doscientos kilómetros por hora.
+Si se encoge con la cabeza primero, la flecha de la resistencia disminuye. Entonces la paracaidista cae más rápido, a veces por encima de ochenta metros por segundo.
+Abre el paracaídas, y el área aumenta por un factor de quizá veinte. El nuevo equilibrio se alcanza a solo cinco o seis metros por segundo.
+Un paracaídas no cancela la gravedad. Solo desplaza el punto donde se encuentran las dos flechas.
+# Fuerzas y palancas: el subibaja
+Imagina un subibaja con un niño en cada extremo. La tabla se inclina hacia el más pesado.
+Acerca al niño más pesado al centro, y la tabla se nivela. Lo que importa no es solo el peso, sino el peso por la distancia al pivote.
+Ese producto se llama momento, o par de fuerza, y se mide en newtons metro.
+A la izquierda, un niño de treinta kilogramos está sentado a dos metros del centro. A la derecha, un niño de cuarenta kilogramos está sentado a metro y medio. Ambos lados dan sesenta, así que se equilibran.
+Arquímedes entendió este principio hace más de dos mil años.
+Una palanca es el mismo subibaja. Empuja hacia abajo en el extremo largo, y el extremo corto levanta una carga pesada un poco.
+Nunca obtienes algo por nada. La fuerza disminuye en la misma proporción en que aumenta la distancia.
+# Fuerzas y palancas: engranajes y bicicletas
+Una bicicleta esconde sus palancas en un círculo. La biela del pedal es una palanca, y la cadena transmite la fuerza a la rueda trasera.
+Mira los dos piñones. El delantero tiene cuarenta y ocho dientes, el trasero dieciséis. Eso es una relación de tres a uno.
+Una vuelta de los pedales ahora hace girar la rueda tres veces. En terreno plano, eso da velocidad.
+En una subida, el ciclista cambia a un piñón trasero de treinta y dos dientes. La relación baja a uno y medio a uno.
+Cada empujón ahora mueve la bicicleta menos lejos, pero la fuerza en la carretera se duplica.
+La potencia, el trabajo realizado cada segundo, permanece más o menos igual. Un ciclista en buena forma puede mantener unos doscientos cincuenta vatios durante una hora.
+Los engranajes solo eligen cómo se divide esa potencia entre fuerza y velocidad.
+# Energía y potencia: levantar un peso
+Imagina una caja de cincuenta kilogramos al pie de una escalera. Súbela tres metros, y le das energía.
+La energía es m g h: cincuenta por nueve coma ocho por tres, unos mil cuatrocientos setenta julios.
+Un julio es poco. Una caloría alimentaria, del tipo que se imprime en una etiqueta, es de unos cuatro mil ciento ochenta y seis julios.
+Ahora suma el reloj. Si subes en diez segundos, tu potencia es de unos ciento cuarenta y siete vatios.
+Tarda treinta segundos en su lugar, y la energía es la misma, pero la potencia baja a un tercio.
+La potencia es energía entre tiempo. Los vatios son simplemente julios por segundo.
+# Energía y potencia: el kilovatio hora en tu factura
+Una factura de electricidad no cobra por potencia. Cobra por energía, en kilovatios hora.
+Un kilovatio hora son mil vatios durante una hora. Eso son tres coma seis millones de julios.
+A la izquierda, un hervidor eléctrico de dos kilovatios. Funciona durante tres minutos, una vigésima parte de una hora, y usa una décima parte de un kilovatio hora.
+A la derecha, una lámpara ele, e, de de diez vatios. Para usar esa misma décima parte de un kilovatio hora, tiene que permanecer encendida diez horas.
+A treinta centavos de dólar por kilovatio hora, un hervidor de té cuesta unos tres centavos de dólar.
+Un refrigerador nunca consume mucha potencia, pero nunca se detiene. En un año, puede usar trescientos kilovatios hora.
+Los números grandes de una factura suelen venir de cargas pequeñas que funcionan todo el día, o del calor.
+# Electricidad y circuitos: la ley de Ohm
+Imagina agua en una tubería. La presión la empuja, la tubería se resiste, y una cierta cantidad fluye cada segundo.
+Un cable funciona de una manera parecida. El voltaje es el empuje, la resistencia frena el flujo, y la corriente es el flujo mismo.
+La ley de Ohm relaciona los tres: V es igual a I R. El voltaje es igual a la corriente por la resistencia.
+Observa el medidor. Una batería de nueve voltios con una resistencia de trescientos ohmios produce una corriente de treinta miliamperios.
+Cambia a una resistencia de seiscientos ohmios, y la corriente se reduce a la mitad, a quince miliamperios.
+La potencia en la resistencia es I al cuadrado por R. A treinta miliamperios por trescientos ohmios, eso es aproximadamente un cuarto de vatio, y la resistencia se calienta.
+Así, duplicar la resistencia reduce la corriente a la mitad y, con el voltaje fijo, también reduce el calor a la mitad.
+# Electricidad y circuitos: en serie y en paralelo
+Aquí hay dos lámparas, conectadas una después de la otra. Esto es un circuito en serie.
+La misma corriente pasa por ambas. Sus resistencias se suman, así que cada lámpara brilla menos que si estuviera sola.
+Quita una lámpara, y el camino se interrumpe. Ambas se apagan.
+Ahora conéctalas lado a lado. Esto es un circuito en paralelo, y cada lámpara recibe el voltaje completo.
+Para dos resistencias iguales en paralelo, la resistencia total es la mitad de una. La batería tiene que suministrar el doble de corriente.
+Así se conectan las luces de una casa. Apaga una, y las demás continúan.
+También por eso demasiados calentadores en un solo cable de extensión pueden sobrecargarlo. Cada carga nueva agrega otro camino, y la corriente total no deja de aumentar.
+# Baterías: qué significa la etiqueta
+La etiqueta de la batería de un teléfono puede decir tres coma ocho cinco voltios y cinco mil miliamperios hora.
+Los miliamperios hora miden la carga. Cinco mil miliamperios hora podrían suministrar cinco amperios durante una hora, o medio amperio durante diez horas.
+Para obtener la energía, multiplica por el voltaje. Cinco amperios hora por tres coma ocho cinco voltios son unos diecinueve vatios hora.
+Los vatios hora son la forma más justa de comparar baterías. Una computadora portátil con una batería de sesenta vatios hora guarda unas tres veces más que ese teléfono.
+Un automóvil eléctrico puede llevar sesenta kilovatios hora. Eso es mil veces la computadora portátil.
+En el gráfico, el voltaje empieza cerca de cuatro coma dos cuando está llena y baja hacia tres a medida que se vacía. El teléfono se apaga mucho antes de que la celda esté realmente vacía, para protegerla.
+# La red eléctrica: mantener cincuenta hercios
+Imagina toda la red como una rueda gigante que gira. Todos los generadores grandes giran al mismo ritmo.
+En Gran Bretaña y en la mayor parte de Europa, esa rueda gira cincuenta veces por segundo. La frecuencia es de cincuenta hercios. En América del Norte es de sesenta.
+Cuando aumenta la demanda, la rueda se frena un poco. Cuando aumenta la oferta, se acelera.
+Los operadores mantienen la frecuencia dentro de una banda estrecha, unos cero coma dos hercios a cada lado de cincuenta.
+En el descanso de un partido importante de fútbol, millones de hervidores se encienden a la vez. La red tiene que conseguir varios cientos de megavatios extra en uno o dos minutos.
+Observa cómo baja la frecuencia en el gráfico y luego se recupera cuando responden las plantas de reserva y las baterías.
+La frecuencia es la propia alarma de la red. Todos los conectados pueden leerla en el mismo momento.
+# La red eléctrica: por qué un voltaje alto
+Una central eléctrica puede estar a cien kilómetros de la ciudad a la que suministra. Los cables entre ambos desperdician algo de energía en forma de calor.
+Esa pérdida es I al cuadrado por R. Reduce la corriente a la mitad, y la pérdida baja a un cuarto.
+Para transportar la misma potencia con menos corriente, sube el voltaje. La potencia es voltaje por corriente, así que diez veces el voltaje necesita una décima parte de la corriente.
+Los transformadores hacen esa subida. A la izquierda, el generador produce quizá veinticinco mil voltios. Un transformador lo eleva a cuatrocientos mil para las líneas largas.
+Cerca de la ciudad, otros transformadores lo reducen por etapas, hasta que el enchufe de una casa británica da doscientos treinta voltios.
+Por eso la transmisión usa corriente alterna: los transformadores solo funcionan con una corriente que cambia de dirección continuamente.
+# Imanes y motores: la fuerza sobre un cable
+Coloca un cable entre los polos de un imán y haz pasar una corriente por él. El cable salta hacia un lado.
+La fuerza es B I L: intensidad del campo por corriente por longitud. Duplica cualquiera de ellos, y el empujón se duplica.
+La intensidad del campo se mide en teslas. Un imán de refrigerador produce unos cinco milésimos de tesla. Un escáner de resonancia magnética de hospital produce uno y medio, o tres.
+Ahora dobla el cable en forma de bucle. Un lado es empujado hacia arriba, el otro hacia abajo, y el bucle empieza a girar.
+Observa lo que sucede en la parte superior del giro. Un anillo partido, llamado conmutador, invierte la corriente, así que el empujón mantiene el bucle girando en el mismo sentido.
+Ese es un motor simple de corriente continua. Los motores más grandes usan muchos bucles, imanes más fuertes y un ajuste cuidadoso del momento, pero la fuerza es la misma.
+# Imanes y motores: el generador
+Haz funcionar el motor al revés. En lugar de alimentarlo con corriente, gira el eje a mano.
+El cable en movimiento corta el campo magnético, y aparece un voltaje entre sus extremos. Michael Faraday descubrió este efecto en mil ochocientos treinta y uno.
+Gira más rápido, y el voltaje aumenta. Usa más vueltas de cable, y vuelve a aumentar.
+En la pantalla, la salida traza una onda suave. En cada media vuelta, el voltaje oscila de positivo a negativo.
+Un generador de una central eléctrica gira a tres mil revoluciones por minuto. Eso son cincuenta vueltas por segundo, lo que da a la red sus cincuenta hercios.
+Una turbina eólica, una dinamo de bicicleta y una central hidroeléctrica usan el mismo truco: mover un cable a través de un campo.
+# Calor y aislamiento: cómo se escapa el calor
+Imagina una casa en una noche fría. Dentro hay veinte grados Celsius, fuera hay cero.
+El calor fluye siempre de lo cálido a lo frío. La única pregunta es a qué velocidad.
+Los ingenieros clasifican una pared por su valor U, en vatios por metro cuadrado y por kelvin. Un valor U menor significa una fuga más lenta.
+Una pared vieja de ladrillo macizo puede tener un valor U de unos dos. Una pared moderna aislada puede llegar a cero coma dos, diez veces mejor.
+Toma una pared de cien metros cuadrados, con una diferencia de veinte grados. Con un valor U de dos, pierde cuatro mil vatios. Con cero coma dos, solo cuatrocientos.
+Mira los colores en la imagen térmica. Las manchas brillantes muestran ventanas, puertas y grietas, por donde el calor se escapa más rápido.
+# Presión y fluidos: el peso del agua
+Imagina un tanque alto de agua. Baja un manómetro por el lateral, y la lectura aumenta de forma constante con la profundidad.
+La presión extra es rho g h: densidad por gravedad por profundidad. Para el agua, cada diez metros agrega aproximadamente una atmósfera.
+En la superficie, el aire ya presiona hacia abajo con unos ciento un mil pascales. Eso es una atmósfera, o aproximadamente un bar.
+A diez metros de profundidad, un buceador siente dos bar. A treinta metros, cuatro bar.
+La forma del tanque no importa. Un tubo estrecho y un lago ancho de la misma profundidad dan la misma presión en el fondo.
+Ese resultado sorprendente es la razón por la que las represas son gruesas en la base. Es la profundidad del agua detrás de ellas, no el tamaño del lago, lo que determina el empuje.
+# Presión y fluidos: el elevador hidráulico
+Observa los dos pistones unidos por una tubería llena de aceite. El pequeño de la izquierda tiene una superficie de un centímetro cuadrado. El grande de la derecha tiene cincuenta.
+La presión en un fluido cerrado se transmite por igual en todas las direcciones. Blaise Pascal describió esto en el siglo diecisiete.
+Empuja hacia abajo el pistón pequeño con diez newtons. La misma presión en el pistón grande da quinientos newtons.
+Eso es una ganancia de fuerza de cincuenta a uno, solo por la relación de las áreas.
+Pero mira las distancias. Para elevar el pistón grande un centímetro, el pequeño debe recorrer cincuenta.
+La energía que entra es igual a la energía que sale, menos un poco de fricción. Un gato para automóvil y el brazo de una excavadora intercambian distancia por fuerza de esta manera.
+# Ondas sonoras y decibelios: lo que oímos
+Imagina el cono de un altavoz que empuja el aire hacia adelante y hacia atrás. Cada empujón comprime el aire, y esa compresión se propaga hacia afuera.
+En el aire a veinte grados Celsius, el sonido viaja a unos trescientos cuarenta y tres metros por segundo.
+Cuenta los segundos entre el relámpago y el trueno, y divide por tres. Eso da la distancia en kilómetros.
+El número de empujones cada segundo es la frecuencia. El la central en un piano es de cuatrocientos cuarenta hercios.
+Los oídos jóvenes y sanos oyen desde unos veinte hercios hasta veinte kilohercios. Con la edad, el extremo superior baja, a menudo a doce o catorce kilohercios.
+La longitud de onda es la velocidad entre la frecuencia. A cuatrocientos cuarenta hercios, cada onda mide unos setenta y ocho centímetros.
+# Ondas sonoras y decibelios: la escala logarítmica
+La escala de decibelios no cuenta de uno en uno. Cada diez decibelios significan diez veces la intensidad del sonido.
+Mira la escalera. Una habitación tranquila tiene unos treinta decibelios. El habla normal tiene unos sesenta. El tráfico intenso tiene unos ochenta.
+De treinta a sesenta no es el doble. Es mil veces la intensidad.
+Nuestros oídos siguen bastante bien esta escala. Un aumento de diez decibelios suena aproximadamente el doble de fuerte.
+Por encima de unos ochenta y cinco decibelios, una exposición prolongada empieza a dañar la audición. Cada tres decibelios extra reducen a la mitad el tiempo seguro.
+Así, ocho horas a ochenta y cinco equivalen a cuatro horas a ochenta y ocho, y solo unos quince minutos a cien.
+# Luz y lentes: curvar la luz
+Una pajilla en un vaso de agua parece quebrada en la superficie. La luz cambia de dirección al pasar del agua al aire.
+Esta curva es la refracción. Sucede porque la luz viaja más despacio en el agua, a aproximadamente tres cuartos de su velocidad en el vacío.
+Esa velocidad en el vacío es de casi trescientos mil kilómetros por segundo. Exactamente, es de doscientos noventa y nueve millones setecientos noventa y dos mil cuatrocientos cincuenta y ocho metros por segundo.
+Una lente convexa usa la refracción para reunir rayos paralelos en un solo punto. Ese punto es el foco.
+La distancia de la lente al foco es la distancia focal. Una distancia focal corta significa una lente potente.
+Los ópticos usan dioptrías: uno entre la distancia focal en metros. Una lente con una distancia focal de cincuenta centímetros tiene una potencia de dos dioptrías.
+# Luz y lentes: la cámara
+Imagina una cámara como una caja oscura con una lente al frente y un sensor atrás.
+Una lente de cincuenta milímetros en una cámara full frame da aproximadamente la vista de un ojo humano.
+La apertura determina cuánta luz entra. Se escribe como un número f, como efe dos coma ocho o efe ocho.
+Cada punto completo reduce la luz a la mitad. De efe dos coma ocho a efe cuatro es un punto, y de efe cuatro a efe cinco coma seis es otro.
+Observa el fondo a medida que se cierra la apertura. Con efe uno coma ocho se funde en un desenfoque. Con efe once, toda la escena está nítida.
+La velocidad del obturador hace el resto. Una quinientosava parte de un segundo congela a un corredor; una treintava parte lo deja barrerse.
+# Color: mezclar luz y mezclar pintura
+Dirige una luz roja, una verde y una azul hacia una pared blanca, y deja que los círculos se superpongan.
+Donde se encuentran el rojo y el verde, ves amarillo. Donde se encuentran los tres, ves blanco. Esto es la mezcla aditiva.
+Una pantalla de computadora funciona así. Cada píxel tiene tres luces diminutas, y cada una puede tener doscientos cincuenta y seis niveles.
+Doscientos cincuenta y seis al cubo son unos dieciséis coma siete millones de colores.
+La pintura hace lo contrario. Cada pigmento absorbe algunos colores y refleja el resto, así que mezclar quita luz.
+La tinta cian, magenta y amarilla juntas dan un marrón oscuro turbio, no un negro verdadero. Por eso las impresoras agregan un cartucho negro separado.
+# Radio y wifi: ondas sin cables
+Una onda de radio es el mismo tipo de onda que la luz, solo que con una longitud de onda mucho mayor.
+Una emisora de efe eme en cien megahercios tiene ondas de unos tres metros. La longitud de onda es igual a la velocidad de la luz entre la frecuencia.
+El wifi usa dos coma cuatro gigahercios y cinco gigahercios. A dos coma cuatro gigahercios, cada onda mide unos doce centímetros y medio.
+Las frecuencias más bajas atraviesan las paredes con más facilidad. Por eso la banda de dos coma cuatro a menudo llega al dormitorio del fondo cuando la de cinco gigahercios no lo hace.
+Las frecuencias más altas transportan más datos, porque hay más espacio en el espectro para canales anchos.
+Observa cómo disminuye la intensidad de la señal a medida que la computadora portátil se aleja. En el espacio abierto, duplica la distancia y la potencia baja a un cuarto.
+Las paredes, los pisos e incluso una pecera quitan más todavía. El agua absorbe bien las microondas.
+# Órbitas y satélites: caer alrededor de la Tierra
+Imagina un cañón en una montaña muy alta. Dispara una bola despacio, y se curva hacia el suelo cercano.
+Dispárala más rápido, y caerá más lejos. Isaac Newton dibujó esta imagen a finales del siglo diecisiete.
+A unos siete coma ocho kilómetros por segundo, el suelo se curva alejándose tan rápido como cae la bola. Nunca aterriza. Está en órbita.
+La Estación Espacial Internacional vuela a unos cuatrocientos kilómetros de altura. Da la vuelta a la Tierra en aproximadamente noventa y dos minutos.
+Eso significa unos dieciséis amaneceres cada día para la tripulación a bordo.
+Los astronautas se sienten sin peso, pero la gravedad allí arriba sigue siendo aproximadamente nueve décimas partes de su fuerza en la superficie. Simplemente están cayendo todo el tiempo, junto con la estación.
+# Órbitas y satélites: el anillo geoestacionario
+Aleja más la órbita, y tarda más en dar la vuelta.
+A unos treinta y seis mil kilómetros sobre el ecuador, una órbita tarda un día. Un satélite allí acompaña el giro de la Tierra.
+Visto desde el suelo, permanece inmóvil en el cielo. Por eso las antenas parabólicas de televisión por satélite apuntan a un punto fijo.
+El precio es la distancia. Una señal de radio necesita unos ciento veinte milisegundos para subir, y lo mismo para volver.
+En una llamada telefónica a través de un satélite así, un cuarto de segundo de retraso en cada sentido se nota fácilmente.
+Las constelaciones de órbita baja vuelan a unos quinientos cincuenta kilómetros. Su retraso es de decenas de milisegundos, pero cada satélite cruza el cielo en pocos minutos, así que se necesitan miles.
+# Puentes y cargas: la viga simple
+Imagina una tabla apoyada sobre un arroyo. Ponte en el centro, y se hunde.
+La parte superior de la tabla se comprime. Esto es compresión. La parte inferior se estira. Esto es tensión.
+En algún punto intermedio hay una línea sin tensión alguna, el eje neutro.
+Haz la tabla el doble de profunda, y será ocho veces más rígida. La rigidez crece con el cubo de la profundidad.
+Por eso las viguetas del piso se colocan de canto, y por eso las vigas de acero tienen la forma de una i mayúscula. El metal va donde la tensión es mayor, arriba y abajo.
+Los ingenieros agregan un factor de seguridad, a menudo de uno y medio o más, sobre la peor carga que esperan.
+# Motores y combustible: la energía en un litro
+Un litro de gasolina guarda unos treinta y cuatro megajulios de energía química. Eso es cerca de nueve kilovatios hora y medio.
+Un motor de automóvil típico convierte solo aproximadamente de un cuarto a un tercio de eso en trabajo en las ruedas.
+El resto sale en forma de calor, por el radiador y el tubo de escape.
+En el diagrama, sigue los cuatro tiempos: admisión, compresión, potencia y escape. Solo uno de cada cuatro tiempos realiza trabajo útil.
+A tres mil revoluciones por minuto, cada cilindro dispara veinticinco veces por segundo.
+Compáralo con un motor eléctrico, que convierte aproximadamente el noventa por ciento de su entrada en movimiento. Esa diferencia de eficiencia es la razón principal por la que un automóvil eléctrico necesita tanta menos energía por kilómetro.
+# Paneles solares y turbinas eólicas: de la luz del sol a los vatios
+En un día despejado al mediodía, la luz del sol aporta unos mil vatios a cada metro cuadrado del suelo.
+Un panel típico de silicio convierte aproximadamente el veinte por ciento de eso en electricidad. Así, un metro cuadrado produce aproximadamente doscientos vatios.
+Un panel de unos dos metros cuadrados tiene por tanto una potencia nominal cercana a cuatrocientos vatios.
+Pero el sol no está en su máximo todo el día, y algunos días están nublados. En el sur de Inglaterra, un panel de un kilovatio nominal produce unos novecientos kilovatios hora al año.
+Mira la curva diaria. Sube de cero al amanecer, alcanza su máximo hacia el mediodía y vuelve a cero al anochecer.
+El calor también reduce la producción. Por cada grado por encima de veinticinco Celsius, un panel pierde aproximadamente cero coma cuatro por ciento.
+# Paneles solares y turbinas eólicas: el cubo de la velocidad del viento
+La potencia del viento crece con el cubo de la velocidad del viento.
+Duplica el viento de cinco a diez metros por segundo, y la potencia disponible aumenta ocho veces.
+Por eso los emplazamientos de las turbinas se eligen con tanto cuidado. Un sitio con un poco más de viento puede producir mucha más energía.
+El área barrida también importa. Es pi r al cuadrado, así que duplicar la longitud de la pala da cuatro veces el área.
+Ninguna turbina puede capturar toda la energía. Albert Betz mostró en mil novecientos diecinueve que el límite es dieciséis veintisieteavos, aproximadamente el cincuenta y nueve por ciento.
+Las turbinas modernas alcanzan aproximadamente el cuarenta y cinco por ciento a su mejor velocidad del viento. Por encima de unos veinticinco metros por segundo, orientan sus palas fuera del viento y se detienen, para protegerse.
+# Medición y error: precisión y exactitud
+Imagina cuatro blancos, cada uno con un grupo de flechas.
+En el primero, las flechas están muy juntas justo en el centro. Eso es exacto y preciso a la vez.
+En el segundo, están muy juntas pero desplazadas hacia un lado. Preciso, pero no exacto. Algo desvía cada disparo en la misma dirección.
+Ese desvío constante es un error sistemático. Una balanza que siempre marca doscientos gramos de más tiene uno.
+En el tercer blanco, las flechas están dispersas alrededor del centro. Su promedio es correcto, pero cada disparo no es fiable. Eso es error aleatorio.
+Repite una medición muchas veces y toma la media, y el error aleatorio se reduce. Con cien lecturas, baja a una décima parte.
+Un error sistemático no se reduce, por muchas veces que lo repitas. Tienes que encontrarlo y corregirlo.
+# Las unidades del SI: siete unidades básicas
+Toda la ciencia mide con siete unidades básicas. Todo lo demás se construye a partir de ellas.
+Son el metro, el kilogramo, el segundo, el amperio, el kelvin, el mol y la candela.
+Mira el newton en el centro del gráfico. Es un kilogramo metro por segundo al cuadrado. El julio es un newton metro. El vatio es un julio por segundo.
+Los prefijos extienden la escala. Kilo significa mil, mega un millón, giga mil millones. Mili significa una milésima parte, micro una millonésima parte, nano una milmillonésima parte.
+En dos mil veintidós se agregaron cuatro prefijos nuevos: ronna y quetta arriba, ronto y quecto abajo. Quetta significa diez elevado a treinta.
+# Las unidades del SI: fijar el kilogramo
+Durante ciento treinta años, el kilogramo fue un único cilindro de metal, guardado cerca de París.
+Toda balanza del mundo remitía a ese único trozo de platino e iridio.
+Con el paso de las décadas, sus copias oficiales se alejaron de él en unos cincuenta microgramos. Nadie podía decir cuál había cambiado realmente.
+El veinte de mayo de dos mil diecinueve cambió la definición. Ahora el kilogramo se fija mediante la constante de Planck, un número de la naturaleza.
+Esa constante se fija exactamente en seis coma seis dos seis cero siete cero uno cinco veces diez elevado a menos treinta y cuatro julios segundo.
+Ahora cualquier laboratorio bien equipado puede realizar un kilogramo, usando un instrumento llamado balanza de Kibble.
+Así, toda unidad del sistema descansa ahora en constantes fijas, no en objetos que pueden desgastarse, desviarse o perderse.
+# Células y DNA: el código dentro de cada célula
+Imagina una sola célula de tu mejilla, demasiado pequeña para verla. Dentro de ella, un núcleo guarda unos dos metros de DNA, doblado en un espacio de apenas unas millonésimas de metro de ancho.
+El DNA es una escalera retorcida en espiral. Cada peldaño es un par de bases, y solo hay cuatro tipos: a, te, ge y ce.
+Observa cómo se emparejan. La a siempre está frente a la te, y la ge siempre está frente a la ce. Así, si conoces un lado de la escalera, conoces el otro.
+En mil novecientos cincuenta y tres, James Watson y Francis Crick publicaron esta doble hélice. Su modelo se apoyó mucho en imágenes de rayos X tomadas en el laboratorio de Rosalind Franklin.
+Un genoma humano guarda aproximadamente tres mil millones de pares de bases. Impreso en letras, llenaría miles de libros gruesos.
+Sin embargo, solo aproximadamente el uno o el dos por ciento codifica proteínas. El resto incluye interruptores, espaciadores y tramos largos cuya función aún se debate.
+Cuando una célula se divide, la escalera se abre por el centro, y cada mitad se convierte en un molde. Salen dos copias, cada una mitad vieja y mitad nueva.
+# Células y DNA: del gen a la proteína
+Un gen es un tramo de DNA que lleva la receta de una proteína. La célula no lo lee directamente. Primero hace una copia de trabajo, llamada RNA mensajero.
+Esa copia sale del núcleo y llega a un ribosoma. Allí el código se lee de tres letras en tres letras.
+Cada grupo de tres es un codón. Cuatro letras tomadas de tres en tres dan cuatro elevado a tres, o sesenta y cuatro codones posibles.
+Pero solo hay veinte aminoácidos para elegir. Así que varios codones significan lo mismo, y tres de ellos simplemente significan alto.
+En la pantalla, el ribosoma se desplaza a lo largo de la cadena, agregando un aminoácido por codón. Una proteína de trescientos aminoácidos necesita novecientas letras de código, más la señal de alto.
+La cadena terminada luego se dobla en una forma. Esa forma, no la cadena en sí, decide lo que hace la proteína.
+Cambia una letra en el lugar equivocado, y el plegamiento puede fallar. Así es como una sola mutación puede causar una enfermedad.
+# Genes y herencia: los guisantes de Mendel
+En la década de mil ochocientos sesenta, el monje Gregor Mendel cultivó miles de plantas de guisante en el jardín de un monasterio. Contó sus rasgos con un cuidado inusual.
+Toma el color de la flor. Cruza una planta púrpura pura con una blanca pura, y toda la descendencia es púrpura. El blanco parece desaparecer.
+Ahora permite que esa descendencia se cruce entre sí. En la siguiente generación, el blanco regresa, en aproximadamente una planta de cada cuatro.
+Mendel lo explicó con pares de factores, que ahora llamamos alelos. Cada progenitor transmite uno de sus dos.
+Mira la cuadrícula de la derecha. El púrpura es dominante, así que cualquier planta con al menos un alelo púrpura se ve púrpura. Solo la planta con dos alelos blancos es blanca.
+Tres cuadros púrpura, un cuadro blanco: una relación de tres a uno. Los conteos de Mendel se acercaron notablemente a eso.
+La lección es que la herencia viene en unidades. No se mezcla como la pintura.
+# El corazón: una bomba en dos mitades
+Imagina el corazón como dos bombas una junto a la otra. El lado derecho envía sangre a los pulmones. El lado izquierdo la envía al resto del cuerpo.
+Cada lado tiene dos cámaras: una aurícula que recoge la sangre y un ventrículo que la expulsa.
+En reposo, un corazón adulto late unas setenta veces por minuto. Cada latido mueve aproximadamente setenta mililitros desde el ventrículo izquierdo.
+Multiplica ambos. Setenta latidos por setenta mililitros son cerca de cinco litros por minuto, aproximadamente todo el volumen de sangre del cuerpo.
+Así, en reposo, tu sangre da una vuelta completa aproximadamente cada minuto. Durante el ejercicio intenso, el gasto puede aumentar cuatro o cinco veces.
+En una vida de ochenta años, eso suma casi tres mil millones de latidos.
+Las válvulas son puertas de un solo sentido. El sonido del latido es principalmente el cierre brusco de estas puertas.
+# El corazón: leer la presión arterial
+Una medición de presión arterial tiene dos números, como ciento veinte sobre ochenta. Ambos están en milímetros de mercurio.
+El primer número es el máximo, cuando el ventrículo se contrae. Esa es la presión sistólica.
+El segundo es el punto más bajo, mientras el corazón se vuelve a llenar entre latidos. Esa es la presión diastólica.
+Observa el trazado. Sube con fuerza con cada latido y luego se desvanece, como una ola en una playa.
+Muchas guías consideran una medición de ciento cuarenta sobre noventa o más, repetida en varios días, como presión arterial alta.
+Una sola medición prueba poco. La presión cambia con el estrés, el café, la postura e incluso el tamaño del manguito.
+La presión alta rara vez duele. Su daño se acumula en silencio durante años, en las arterias, los riñones y el cerebro.
+# Pulmones y oxígeno: la superficie de intercambio
+El aire tiene aproximadamente un veintiuno por ciento de oxígeno y cero coma cero cuatro por ciento de dióxido de carbono. Los pulmones existen para intercambiar uno por otro.
+Imagina un árbol al revés. La tráquea es el tronco, y se ramifica unas veintitrés veces antes de que terminen las vías aéreas.
+En los extremos están los pequeños sacos de aire, los alvéolos. Un adulto tiene alrededor de cuatrocientos ochenta millones.
+Extendida, su superficie cubriría aproximadamente el suelo de un apartamento pequeño, citado a menudo como unos setenta metros cuadrados.
+La pared entre el aire y la sangre es más fina que un micrómetro. El oxígeno simplemente se difunde de la concentración alta a la baja.
+En reposo, respiras aproximadamente de doce a dieciséis veces por minuto, cada vez aproximadamente medio litro.
+El aire exhalado aún guarda aproximadamente un dieciséis por ciento de oxígeno. Solo una cuarta parte del oxígeno que inhalas se usa realmente.
+# Vacunas e inmunidad: entrenar el cuerpo
+Imagina el sistema inmunitario como un servicio de seguridad con memoria larga. Una vez que ha encontrado a un invasor, lo reconoce mucho más rápido la próxima vez.
+El primer encuentro es lento. Puede tardar de una a dos semanas en aumentar la cantidad de anticuerpos.
+El segundo encuentro es rápido y fuerte. Observa la segunda curva: aumenta en días y sube muchas veces más alto.
+Una vacuna produce el primer encuentro sin la enfermedad. Muestra al cuerpo un fragmento inofensivo, o una copia, del germen.
+En mil setecientos noventa y seis, Edward Jenner usó material de la viruela bovina para proteger a un niño contra la viruela. La palabra vacuna viene del latín para vaca.
+La viruela fue declarada erradicada en mil novecientos ochenta. Sigue siendo la única enfermedad humana que ha sido eliminada.
+Algunas vacunas necesitan un refuerzo. La memoria se desvanece, y una segunda dosis unos meses después vuelve a subir la curva.
+# Vacunas e inmunidad: cómo se mide la eficacia
+Un ensayo informa que una vacuna tiene una eficacia del noventa por ciento. ¿Qué significa realmente ese número?
+Imagina dos grupos de diez mil personas. Uno recibe la vacuna, el otro recibe una inyección simulada.
+Durante el ensayo, cien personas enferman en el grupo simulado, y diez en el grupo de la vacuna.
+La vacuna eliminó noventa de cada cien casos que habrían ocurrido. Eso es una eficacia del noventa por ciento.
+Eso no significa que el diez por ciento de las personas vacunadas vaya a enfermar. En este ensayo, solo una de cada mil enfermó.
+El número también depende de lo que contó el ensayo. La eficacia contra cualquier infección suele ser menor que la eficacia contra la enfermedad grave.
+# Dosis de medicamentos: vida media
+Imagina un vaso de agua con colorante. Cada hora, vacías la mitad y lo completas con agua limpia.
+Un medicamento en la sangre se comporta de una manera muy parecida. El tiempo que tarda el nivel en bajar a la mitad es su vida media.
+Supón que un medicamento tiene una vida media de seis horas. Una dosis de cuatrocientos miligramos deja doscientos después de seis horas, cien después de doce, y cincuenta después de un día.
+La curva nunca toca el cero. Pero después de unas cinco vidas medias, queda menos del tres por ciento, y los médicos suelen considerarlo desaparecido.
+La cafeína es un caso conocido. En muchos adultos sanos, su vida media es de unas cinco horas, así que un café de la tarde sigue parcialmente activo a la hora de dormir.
+La regla en símbolos es simple: la cantidad que queda es igual a la dosis por un medio elevado a t entre h.
+# Dosis de medicamentos: el estado estable y la ventana
+Ahora administra la misma dosis otra vez, cada vida media. Observa la línea: cada dosis nueva se suma a lo que queda.
+Los picos suben, pero cada paso es menor. Después de cuatro o cinco dosis, el nivel sube y baja alrededor de una banda fija. Este es el estado estable.
+Por encima de la banda hay una línea donde empiezan los efectos secundarios. Por debajo hay una línea donde el medicamento no hace nada útil.
+El espacio entre ambas es la ventana terapéutica. Para la mayoría de los medicamentos es amplia. Para unos pocos, como el litio, es estrecha, y los médicos comprueban los niveles en la sangre.
+Una dosis doble tomada para compensar empuja el pico hacia la línea superior. Por eso el folleto informativo suele decir que no se haga.
+Los riñones y el hígado eliminan la mayoría de los medicamentos. Si se enlentecen con la edad o la enfermedad, la vida media aumenta, y la misma dosis se acumula más alto.
+# Sueño: el ciclo nocturno
+El sueño de una noche no es un solo estado prolongado. Es una serie de ciclos, cada uno de aproximadamente noventa minutos.
+Observa el gráfico. Baja del sueño ligero al sueño profundo, luego vuelve a subir hacia el sueño de movimientos oculares rápidos, llamado a menudo REM.
+Al principio de la noche, las etapas profundas son largas. Hacia la mañana, los periodos REM se alargan, a veces a media hora o más.
+Así, una noche de ocho horas contiene unos cinco ciclos. Redúcela a seis horas, y pierdes principalmente el sueño REM tardío.
+Muchos organismos de salud recomiendan de siete a nueve horas para los adultos. Los adolescentes necesitan más, más cerca de nueve.
+El reloj del cuerpo funciona con un ritmo de aproximadamente veinticuatro horas. La luz de la mañana lo reajusta. Las pantallas brillantes tarde en la noche pueden retrasarlo.
+# Nutrición y calorías: energía que entra, energía que sale
+Una caloría alimentaria es en realidad una kilocaloría: la energía necesaria para calentar un kilogramo de agua en un grado Celsius.
+Cada nutriente aporta una cantidad diferente. Un gramo de carbohidrato o de proteína da aproximadamente cuatro kilocalorías. Un gramo de grasa da aproximadamente nueve.
+Así que mira la etiqueta de la derecha. Veinte gramos de grasa aportan ciento ochenta kilocalorías, tanto como cuarenta y cinco gramos de azúcar.
+Una ingesta de referencia común es de dos mil kilocalorías al día para una mujer adulta y unas dos mil quinientas para un hombre.
+Tu cuerpo en reposo usa la mayor parte, solo para mantener funcionando el corazón, el cerebro y el hígado.
+Una caminata rápida de media hora quema quizá ciento cincuenta kilocalorías. Eso es aproximadamente dos galletas de chocolate.
+# Epidemias: el número de reproducción
+Imagina a una persona infectada en una multitud. En promedio, ¿a cuántas personas infectará?
+Ese promedio es el número básico de reproducción, escrito R cero. Supone que todavía nadie es inmune.
+Si R cero es tres, un caso se convierte en tres, luego en nueve, luego en veintisiete. Después de diez rondas, es tres elevado a diez, aproximadamente cincuenta y nueve mil.
+Si R está por debajo de uno, cada ronda es menor que la anterior, y el brote se reduce hasta desaparecer.
+El sarampión es una de las enfermedades más contagiosas conocidas. Su R cero se cita a menudo entre doce y dieciocho.
+La gripe estacional está mucho más baja, normalmente entre uno y dos. Aun así se propaga ampliamente, porque cada ronda es corta.
+R no lo fija solo el germen. También depende de cómo se encuentran las personas, se tocan y comparten el aire.
+# Epidemias: inmunidad colectiva y tiempo de duplicación
+Ahora agrega inmunidad. Si una fracción de la multitud está protegida, cada caso encuentra menos personas a quienes infectar.
+El umbral tiene una fórmula simple: uno menos uno entre R cero.
+Con un R cero de cuatro, eso es uno menos un cuarto: tres cuartos de la población deben ser inmunes.
+Para el sarampión, con un R cero cercano a quince, el umbral está por encima del noventa por ciento. Por eso la cobertura de la vacuna contra el sarampión debe ser tan alta.
+Otra cifra útil es el tiempo de duplicación. Si los casos se duplican cada tres días, cien casos se convierten en aproximadamente doce mil ochocientos en tres semanas.
+Observa cómo la línea cambia cuando la escala pasa a logarítmica. El crecimiento exponencial se convierte en una recta, y su pendiente muestra la velocidad.
+# Ensayos clínicos: una prueba justa
+Un medicamento nuevo parece prometedor. ¿Cómo sabemos que realmente funciona?
+Imagina dos grupos elegidos por sorteo, no por el médico. Eso es la aleatorización. Reparte las diferencias ocultas de manera uniforme.
+Un grupo recibe el medicamento. El otro recibe un placebo o el mejor tratamiento actual.
+Idealmente, ni el paciente ni el médico saben quién recibió qué. Este es un ensayo de doble ciego.
+En el archivo de resultados, outcomes punto csv, cada fila es un paciente y cada columna una medición. El plan de análisis se escribe antes de que nadie lo abra.
+Un valor p inferior a cero coma cero cinco es un umbral común. Significa que un resultado de este tamaño aparecería por azar menos de una vez de cada veinte, si el medicamento no hiciera nada.
+Eso es una prueba del azar, no del tamaño. Un beneficio mínimo en un ensayo enorme puede superarla fácilmente.
+# Ensayos clínicos: fases y costos
+Los medicamentos nuevos pasan por fases. La fase uno prueba la seguridad en un grupo pequeño, a menudo de veinte a cien voluntarios.
+La fase dos prueba el medicamento en unos cientos de pacientes, para encontrar una dosis y buscar un efecto.
+La fase tres es la importante, a menudo con miles de pacientes, a veces en decenas de países.
+La mayoría de los candidatos fracasa en el camino. Las estimaciones citadas comúnmente sitúan la proporción que llega a la aprobación en aproximadamente uno de cada diez de los que entran en la fase uno.
+Los informes de la industria estiman el costo total de llevar un medicamento al mercado en más de mil millones de dólares, aunque los métodos detrás de esas cifras se debaten.
+Después de la aprobación, la fase cuatro sigue vigilando. Los efectos secundarios raros, digamos uno de cada cincuenta mil, pueden aparecer solo cuando millones de personas toman el medicamento.
+# El ciclo del agua: la travesía de una gota
+Imagina una gota de agua en la superficie del mar. El sol la calienta, y sube en forma de vapor.
+Aproximadamente el noventa y siete por ciento del agua de la Tierra es océano salado. La mayor parte del agua dulce está atrapada en casquetes de hielo y glaciares.
+Los ríos y los lagos guardan menos del uno por ciento de toda el agua dulce. Aun así, esa fina porción suministra gran parte de lo que beben las personas.
+Muy arriba, el vapor se enfría y se condensa sobre partículas de polvo. Miles de millones de gotitas forman una nube.
+Cuando las gotitas se unen y se vuelven pesadas, caen en forma de lluvia o nieve.
+Una molécula de agua puede pasar aproximadamente nueve días en la atmósfera. En el océano profundo, puede permanecer más de mil años.
+El ciclo no tiene principio ni fin. El agua de tu vaso ha sido lluvia, río y mar muchas veces antes.
+# Tiempo y clima: ¿cuál es la diferencia?
+El tiempo es lo que sucede hoy. El clima es el patrón del tiempo durante treinta años o más.
+Imagina un perro con una correa. El perro se lanza a izquierda y derecha: eso es el tiempo. El dueño camina con paso firme por la calle: eso es el clima.
+Una semana fría en junio no refuta una tendencia al calentamiento. Un solo récord de calor tampoco la prueba.
+Los científicos comparan cada año con una línea de base, como el promedio de mil novecientos cincuenta y uno a mil novecientos ochenta. La diferencia se llama anomalía.
+En el archivo de datos global temps punto csv, la columna mean anomaly guarda un valor por año, en grados Celsius.
+Grafícalo, y el ruido de año en año es grande. Traza un promedio de diez años sobre él, y la tendencia se vuelve evidente.
+# Dióxido de carbono y temperatura: la curva de Keeling
+En mil novecientos cincuenta y ocho, Charles David Keeling comenzó a medir el dióxido de carbono en Mauna Loa, un volcán en Hawái.
+Las primeras lecturas estaban cerca de trescientas quince partes por millón. Eso significa trescientas quince moléculas en cada millón de moléculas de aire.
+Observa la línea. Sube y baja en dientes de sierra cada año. Las plantas del hemisferio norte absorben carbono en verano y lo liberan en invierno.
+Debajo de la oscilación, la línea sube de forma constante. En dos mil trece, la lectura diaria superó las cuatrocientas partes por millón por primera vez.
+Antes de la era industrial, el nivel era de aproximadamente doscientas ochenta. Las burbujas de aire atrapadas en núcleos de hielo muestran esto.
+Así, la subida desde entonces es aproximadamente la mitad más. La mayor parte ha venido desde la década de mil novecientos cincuenta.
+# Dióxido de carbono y temperatura: el registro del calentamiento
+El dióxido de carbono deja entrar la luz del sol pero absorbe parte del calor que la Tierra devuelve. Más dióxido de carbono significa una superficie más cálida.
+Mira el registro de temperatura junto a la curva de carbono. La temperatura global de la superficie ha subido aproximadamente uno coma dos grados Celsius desde finales del siglo diecinueve, según informa el IPCC.
+Eso puede parecer poco. Pero la parte más fría de la última edad de hielo fue solo aproximadamente cinco o seis grados más fría que el mundo preindustrial.
+El calentamiento no es uniforme. La tierra se calienta más rápido que el mar, y el Ártico se ha calentado aproximadamente tres o cuatro veces más rápido que el promedio global en las últimas décadas, según estiman varios estudios.
+Cada grado de calentamiento permite al aire retener aproximadamente un siete por ciento más de vapor de agua. Así, la lluvia intensa se vuelve más intensa.
+En resumen: más dióxido de carbono, más calor atrapado y una atmósfera más húmeda y más extrema.
+# Océanos y mareas: la atracción de la Luna
+Dos veces al día, el mar sube y baja en la mayoría de las costas. La causa es la gravedad, principalmente la de la Luna.
+Imagina la Tierra envuelta en agua. La Luna atrae el lado cercano un poco más que el centro, y el centro un poco más que el lado lejano.
+El agua se estira en dos abultamientos, uno frente a la Luna y otro en el lado opuesto. La Tierra gira debajo de ellos.
+Así, una costa atraviesa dos mareas altas en aproximadamente veinticuatro horas y cincuenta minutos. Los cincuenta minutos extra vienen del propio movimiento de la Luna a lo largo de su órbita.
+El Sol agrega su propia atracción, menor, un poco menos de la mitad de fuerte. Cuando el Sol y la Luna se alinean, en luna nueva y en luna llena, se producen las mareas vivas, con el mayor rango.
+En los cuartos de luna, tiran en ángulo recto, y el rango es el menor. Estas son las mareas muertas.
+En la bahía de Fundy en Canadá, el rango puede superar los quince metros. En gran parte del Mediterráneo, es solo de unas pocas decenas de centímetros.
+# Terremotos y placas: una corteza agrietada
+Imagina la corteza exterior de la Tierra como una cáscara de huevo agrietada. Los fragmentos son placas tectónicas, y hay aproximadamente quince principales.
+Derivan sobre una roca más caliente y blanda por debajo de ellas, a pocos centímetros por año. Eso es aproximadamente la velocidad a la que crecen las uñas.
+Donde dos placas se rozan entre sí, se quedan trabadas. La tensión se acumula durante décadas o siglos.
+Luego la roca se rompe, y las placas saltan en segundos. La liberación se propaga en forma de ondas sísmicas. Eso es un terremoto.
+Observa el mapa. La mayoría de los temblores sigue los bordes de las placas, como puntadas a lo largo de una costura.
+El anillo alrededor del Pacífico es la más activa de estas costuras. También alberga la mayoría de los volcanes activos del mundo.
+# Terremotos y placas: medir la magnitud
+Las escalas de magnitud son logarítmicas. Cada paso entero significa aproximadamente diez veces el movimiento del suelo en un sismógrafo.
+En energía, cada paso es aproximadamente treinta y dos veces mayor. Así, una magnitud siete libera aproximadamente mil veces la energía de una magnitud cinco.
+Mira el gráfico de barras. Una barra de magnitud seis es diminuta junto a una barra de magnitud ocho, que es aproximadamente mil veces más alta.
+Los temblores pequeños son comunes. En todo el mundo hay muchos miles de magnitud tres cada año, y aproximadamente uno de magnitud ocho o superior.
+El daño depende de algo más que la magnitud. La profundidad, la distancia, el tipo de suelo y la calidad de la construcción importan tanto como.
+Un suelo blando y húmedo puede temblar mucho más fuerte que una roca sólida a pocos kilómetros de distancia.
+# Volcanes: presión bajo tierra
+Imagina una botella de bebida gaseosa. El gas permanece disuelto mientras la tapa está puesta. Ábrela rápido, y la espuma sale con fuerza.
+El magma funciona de una manera parecida. Guarda vapor de agua y otros gases bajo una gran presión en el subsuelo profundo.
+A medida que sube, la presión baja, y el gas forma burbujas. El magma fluido les permite escapar suavemente. El magma viscoso las atrapa.
+Por eso las erupciones hawaianas a menudo derraman ríos de lava, mientras que otras explotan.
+El dieciocho de mayo de mil novecientos ochenta, el monte Santa Elena en el estado de Washington entró en erupción después de que su lado norte colapsara en un enorme deslizamiento de tierra. La explosión arrasó el bosque en aproximadamente seiscientos kilómetros cuadrados.
+La lava en sí es caliente, a menudo en torno a mil a mil doscientos grados Celsius. Pero suele moverse lo suficientemente despacio como para alejarse andando.
+# Suelo y rendimientos agrícolas: alimentar a la planta
+Imagina un puñado de buen suelo. Aproximadamente la mitad son granos minerales y un poco de materia orgánica. La otra mitad son espacios, llenos de aire y agua.
+Las plantas necesitan tres nutrientes principales de él: nitrógeno, fósforo y potasio. Los agricultores a menudo los escriben como ene, pe y ka.
+El nitrógeno es el que más a menudo escasea. El aire tiene aproximadamente un setenta y ocho por ciento de nitrógeno, sin embargo las plantas no pueden usarlo en esa forma.
+A principios del siglo veinte, el proceso Haber-Bosch hizo posible transformar el nitrógeno del aire en fertilizante a escala industrial.
+Observa la línea de rendimiento de la derecha. Los rendimientos de trigo en Inglaterra eran de unas dos toneladas por hectárea en la década de mil novecientos cuarenta. Hoy suelen rondar las ocho.
+Más fertilizante ayuda solo hasta cierto punto. Pasado ese punto, el nitrógeno extra se va a los ríos en lugar de al grano.
+# Cadenas alimentarias: la energía sube por la pirámide
+Imagina una pirámide de seres vivos. La hierba está en la base, los conejos por encima de ella, los zorros cerca de la cima.
+En cada paso hacia arriba, se pierde la mayor parte de la energía. Va a movimiento, calor corporal y desechos.
+Una regla práctica común dice que solo aproximadamente el diez por ciento pasa al siguiente nivel.
+Así, diez mil kilocalorías de hierba sostienen aproximadamente mil en conejos, y aproximadamente cien en zorros.
+Por eso hay muchos menos zorros que conejos, y por eso los depredadores superiores necesitan territorios tan grandes.
+También explica un punto sobre la comida. Comer plantas directamente alimenta a más personas por hectárea que dar primero esas plantas a los animales.
+# Cadenas alimentarias: el veneno que sube
+Ahora sigue una sustancia que el cuerpo no puede descomponer. En las décadas de mil novecientos cincuenta y sesenta, el insecticida DDT fue un ejemplo famoso.
+Una cantidad minúscula en el agua es absorbida por el plancton. Los peces pequeños comen una gran cantidad de plancton, y guardan la sustancia química en su grasa.
+Observa cómo los puntos se vuelven más brillantes en cada nivel. Los peces grandes comen muchos peces pequeños. Las aves rapaces comen muchos peces grandes.
+En la cima, la concentración puede ser millones de veces mayor que en el agua. Esto es la biomagnificación.
+En aves como el halcón peregrino y el águila calva, el DDT afinó las cáscaras de los huevos, y muchos huevos se rompieron antes de eclosionar.
+Después de las prohibiciones en muchos países a partir de la década de mil novecientos setenta, varias de estas poblaciones de aves se recuperaron.
+# Poblaciones de animales: crecimiento y límites
+Imagina unos pocos conejos liberados en una isla vacía con mucha hierba. Al principio, sus números explotan.
+Si cada pareja tiene suficientes crías para duplicar la población cada año, diez conejos se convierten en más de diez mil en diez años.
+Pero ninguna isla es infinita. A medida que escasea la comida, bajan los nacimientos y aumentan las muertes.
+Observa cómo se dobla la curva. Sube de forma empinada, luego se aplana en forma de S, nivelándose cerca de un techo.
+Ese techo es la capacidad de carga, escrita a menudo K. Es el número que la tierra puede sostener año tras año.
+Cerca de K, la población oscila hacia arriba y hacia abajo, a medida que vienen y van las estaciones buenas y malas.
+# Poblaciones de animales: depredadores y presas
+Durante siglos, la Compañía de la Bahía de Hudson compró pieles a tramperos en Canadá. Sus registros mostraron después un patrón sorprendente.
+Mira las dos líneas. Las liebres americanas suben y caen en un ciclo de aproximadamente diez años. Los números de linces las siguen, uno o dos años después.
+Más liebres significan más comida para los linces, así que los linces prosperan. Más linces significan más liebres comidas, así que las liebres disminuyen.
+Luego los linces pasan hambre, y la presión se levanta. Las liebres se recuperan, y el ciclo empieza de nuevo.
+La disponibilidad de comida y la enfermedad también moldean el ciclo de las liebres. Los ecólogos aún discuten cuánto importa cada factor.
+La misma idea aparece en ecuaciones simples: el cambio en las presas depende de los nacimientos menos la tasa a la que los depredadores las encuentran.
+# Ríos e inundaciones: la inundación de cien años
+Un río transporta la lluvia que cae en toda su cuenca. Su caudal se mide en metros cúbicos por segundo.
+Un arroyo pequeño puede transportar medio metro cúbico por segundo. El Támesis en Londres transporta en promedio aproximadamente sesenta y cinco.
+Imagina un hidrograma después de una tormenta. Primero cae la lluvia. El río alcanza su máximo horas, o incluso días, después.
+Los ingenieros hablan de la inundación de cien años. No significa una vez por siglo. Significa una probabilidad del uno por ciento en cualquier año determinado.
+En treinta años, la probabilidad de al menos una inundación así es aproximadamente uno menos cero coma nueve nueve elevado a treinta. Eso es aproximadamente el veintiséis por ciento.
+Así, una casa en esa zona enfrenta aproximadamente una probabilidad de una en cuatro de una inundación importante durante una hipoteca típica.
+# Ríos e inundaciones: por qué las ciudades se inundan más rápido
+En un bosque, la lluvia se filtra en el suelo y la hojarasca. Solo una fracción corre directamente al río.
+Ahora pavimenta el mismo suelo. Los techos, las carreteras y los estacionamientos arrojan casi todo de una vez.
+Observa los dos hidrogramas. La curva urbana sube antes, alcanza un máximo más alto y baja más rápido. La curva del bosque es baja y ancha.
+Los drenajes ayudan, pero cada uno está diseñado para una tormenta de cierto tamaño. Cuando la lluvia cae más rápido que, digamos, treinta milímetros por hora, los drenajes más viejos pueden desbordarse.
+Algunas ciudades ahora construyen parques destinados a inundarse. Retienen el agua durante unas horas y la liberan lentamente.
+En resumen, una inundación no se trata solo de cuánta lluvia cae. Se trata de la velocidad con que la tierra la envía ladera abajo.
+# Calendarios: por qué necesitamos años bisiestos
+Imagina la Tierra en su trayectoria alrededor del Sol. Una vuelta completa tarda aproximadamente trescientos sesenta y cinco días, cinco horas y cuarenta y nueve minutos.
+Un calendario de exactamente trescientos sesenta y cinco días se queda corto por casi un cuarto de día cada año. Eso parece poco.
+Observa la fecha del equinoccio de primavera en la franja de abajo. Después de cuatro años se ha desplazado un día entero. Después de un siglo, casi veinticinco días.
+El calendario juliano corrigió la mayor parte de esto. Agregó un día extra cada cuarto año, así que el año promedio pasó a tener trescientos sesenta y cinco días y un cuarto.
+Pero un cuarto es ligeramente demasiado. El exceso es de aproximadamente once minutos por año, y en el siglo dieciséis ya había crecido a aproximadamente diez días.
+En mil quinientos ochenta y dos, la reforma gregoriana quitó esos diez días. En partes de Europa, al jueves cuatro de octubre le siguió el viernes quince.
+También cambió la regla. Un año divisible por cien no es bisiesto, a menos que también sea divisible por cuatrocientos. Así, mil novecientos no fue bisiesto, pero dos mil sí lo fue.
+El nuevo promedio es trescientos sesenta y cinco coma dos cuatro dos cinco días. El error ahora es de aproximadamente un día en tres mil años.
+# Calendarios: la semana y el día de la semana
+Ahora mira un ciclo diferente: la semana de siete días. No encaja limpiamente en un mes ni en un año.
+Cincuenta y dos semanas hacen trescientos sesenta y cuatro días. Así, un año común es un día más largo que cincuenta y dos semanas, y un año bisiesto es dos días más largo.
+Por eso tu cumpleaños avanza un día de la semana cada año, y salta dos después del veintinueve de febrero.
+El ciclo gregoriano se repite exactamente cada cuatrocientos años. Ese intervalo contiene ciento cuarenta y seis mil noventa y siete días, que se divide entre siete sin resto.
+Un programa pequeño puede encontrar el día de la semana de cualquier fecha. Cuenta los días desde un lunes conocido y toma el resto de la división entre siete.
+En el código, eso a menudo es una sola línea: el conteo de días módulo siete. Un resto de cero significa lunes, uno significa martes, y así sucesivamente hasta seis.
+# Zonas horarias: un sol, muchos relojes
+Antes de los ferrocarriles, cada ciudad guardaba su propia hora. El mediodía era simplemente el momento en que el Sol estaba más alto sobre la iglesia local.
+Imagina dos ciudades a ciento cincuenta kilómetros de distancia, una al este y otra al oeste. Sus mediodías locales difieren en aproximadamente ocho o nueve minutos en latitudes medias.
+Para un horario de tren, eso es un caos. Un conductor que sale de una ciudad a las diez y quince llegaría a una ciudad cuyos relojes no coinciden con los suyos.
+En mil ochocientos cuarenta y siete, muchos ferrocarriles británicos adoptaron una sola hora basada en Greenwich. En pocos años, la mayoría de los relojes públicos en Gran Bretaña la siguió.
+La Tierra gira trescientos sesenta grados en veinticuatro horas. Eso son quince grados por hora, así que cada zona estándar tiene aproximadamente quince grados de ancho.
+En el mapa, las bandas no son rectas. Sus bordes rodean las fronteras, así que un país, o al menos una región, comparte un solo reloj.
+Algunas zonas están desplazadas media hora, y unas pocas tres cuartos. India, por ejemplo, está cinco horas y media por delante de Greenwich.
+# Zonas horarias: guardar la hora en software
+Ahora pasa del mapa a un servidor. Un servidor en Londres y un teléfono en Tokio deben acordar cuándo ocurrió un evento.
+La respuesta habitual es guardar cada momento en UTC, tiempo universal coordinado, y convertirlo a la hora local solo cuando se lo muestras a una persona.
+Muchos sistemas cuentan los segundos desde la medianoche UTC del primero de enero de mil novecientos setenta. Ese conteo se llama tiempo Unix.
+Un contador con signo de treinta y dos bits se agota a dos elevado a treinta y uno menos uno segundos. Ese momento cae temprano el diecinueve de enero de dos mil treinta y ocho.
+Observa cómo el contador de la derecha da la vuelta. Sin una corrección, la fecha saltaría de vuelta a diciembre de mil novecientos uno. La mayoría de los sistemas modernos ahora usan sesenta y cuatro bits en su lugar.
+Las reglas locales también cambian. Los gobiernos mueven sus relojes o eliminan el horario de verano, así que una biblioteca como la base de datos de zonas horarias i a ene a se actualiza varias veces al año.
+Una buena regla práctica: nunca escribas tu propia lógica de zonas horarias. Guarda UTC, conserva el nombre de la zona, y deja que una biblioteca probada haga el resto.
+# Mapas: escala y distancia
+Imagina un mapa de papel con una barra pequeña en una esquina. Esa barra es la escala, y relaciona el papel con el terreno.
+Una escala de uno a cincuenta mil significa que un centímetro en el mapa representa cincuenta mil centímetros en el terreno. Eso son quinientos metros.
+Así, un sendero que mide cuatro centímetros en este mapa tiene dos kilómetros. A cinco kilómetros por hora, lo recorres caminando en aproximadamente veinticuatro minutos.
+Ahora reduce la escala a la mitad, a uno a cien mil. La misma hoja cubre cuatro veces el área, porque tanto el ancho como el alto se duplican.
+El detalle disminuye en consecuencia. Los senderos pequeños y las casas aisladas desaparecen, y las carreteras se dibujan más anchas de lo que son en realidad, solo para que sigan visibles.
+Los excursionistas en Gran Bretaña a menudo llevan mapas de uno a veinticinco mil. A esa escala, cuatro centímetros hacen un kilómetro, lo que es fácil de juzgar a ojo.
+# Mapas: proyecciones y sus distorsiones
+No puedes aplanar la cáscara de una naranja sin rasgarla o estirarla. Lo mismo sucede con la Tierra.
+Todo mapa plano es una proyección, una regla que envía cada punto de la esfera a un punto de la página. Cada regla conserva algunas propiedades y renuncia a otras.
+La proyección de Mercator, de mil quinientos sesenta y nueve, conserva los ángulos. Una línea recta en ella es una línea de rumbo constante de la brújula, cosa que los marineros valoraban.
+El precio es el área. Observa Groenlandia a la izquierda: en un mapa de Mercator se ve aproximadamente tan grande como África.
+En realidad, África es aproximadamente catorce veces mayor. El estiramiento crece hacia los polos, y a sesenta grados al norte, las longitudes se duplican.
+Las proyecciones de áreas iguales corrigen los tamaños pero deforman las formas. No hay una elección perfecta, solo la adecuada para la tarea.
+# Población: crecimiento y tiempo de duplicación
+Imagina una ciudad de diez mil personas que crece un dos por ciento al año.
+Después de un año tiene diez mil doscientas. Al año siguiente, el dos por ciento se aplica al número mayor, así que la ciudad gana un poco más.
+Esto es crecimiento compuesto. Un atajo útil es la regla del setenta: divide setenta entre la tasa de crecimiento para obtener el tiempo de duplicación.
+Al dos por ciento, la ciudad se duplica en aproximadamente treinta y cinco años. Al siete por ciento, en aproximadamente diez.
+La población mundial superó los mil millones hacia mil ochocientos cuatro, y los ocho mil millones a finales de dos mil veintidós, según estimaciones de las Naciones Unidas.
+Observa cómo la curva se aplana a la derecha. Las tasas de crecimiento han bajado desde la década de mil novecientos sesenta, aunque los números absolutos siguen aumentando.
+# Población: ciudades y densidad
+La densidad es personas entre área. Una ciudad de dos millones repartida en quinientos kilómetros cuadrados tiene cuatro mil personas por kilómetro cuadrado.
+Ahora imagina los mismos dos millones en la mitad del terreno. La densidad se duplica a ocho mil.
+Una densidad alta hace que funcione el transporte público. Una línea de autobús necesita suficientes pasajeros a poca distancia a pie, a menudo tomados como cuatrocientos metros, para justificar un servicio frecuente.
+Una densidad baja separa las viviendas. Los viajes se hacen más largos, y la mayoría se hacen en automóvil.
+A la izquierda, un centro denso con edificios altos. A la derecha, un suburbio de casas aisladas. Ambos tienen la misma población, pero el suburbio cubre muchas veces el área.
+Los planificadores a menudo usan estas cifras para decidir dónde construir escuelas, clínicas y estaciones.
+# Censo: contar un país entero
+Un censo intenta contar a cada persona de un país en una sola noche.
+En Inglaterra y Gales, el censo se realiza cada diez años. El más reciente tuvo lugar el domingo veintiuno de marzo de dos mil veintiuno.
+Fue el primero allí en ser principalmente en línea. Los hogares respondieron en un teléfono o en una computadora, con formularios en papel para quienes lo pidieron.
+Incluso un conteo cuidadoso pasa por alto a personas. Así, los estadísticos hacen una segunda encuesta más pequeña en áreas de muestra y comparan las dos listas.
+Si la encuesta encuentra a cien personas y el censo captó a noventa y seis de ellas, el censo omitió aproximadamente a una de cada veinticinco en ese tipo de área.
+Luego las cifras se ajustan. El total publicado es una estimación construida a partir del conteo y la comprobación, no solo un recuento bruto.
+# Censo: privacidad y la regla de los cien años
+Las respuestas del censo guardan nombres, edades, empleos y vínculos familiares. Esa es información sensible.
+En el Reino Unido, las respuestas personales se mantienen cerradas durante cien años. El censo de mil novecientos veintiuno de Inglaterra y Gales se abrió al público en enero de dos mil veintidós.
+Hasta entonces solo se publican tablas resumen. Muestran conteos por área, grupo de edad y demás, nunca personas individuales.
+Las áreas pequeñas necesitan cuidado extra. Si una tabla mostrara a una persona de noventa años en un pueblo, cualquiera podría deducir quién era.
+Así, los estadísticos difuminan las celdas pequeñas, intercambian algunos registros entre áreas, o fusionan categorías raras en categorías mayores.
+# Elecciones: el primero que llega gana
+Imagina un solo escaño con tres candidatos. Cada votante marca un nombre, y el candidato con más votos gana.
+Este es el sistema del primero que llega. El ganador necesita una pluralidad, no una mayoría.
+Supongamos que A obtiene el cuarenta por ciento, B el treinta y cinco, y C el veinticinco. A se queda con el escaño, aunque el sesenta por ciento de los votantes eligió a otra persona.
+Ahora amplía la escala a un parlamento de seiscientos cincuenta escaños. Pequeñas ventajas en muchos escaños pueden convertirse en una amplia mayoría de escaños.
+Observa las barras de la derecha. Un partido con aproximadamente un tercio del voto nacional puede ganar más de la mitad de los escaños.
+Los defensores dicen que el sistema da ganadores claros y un representante local para cada área. Los críticos dicen que desperdicia muchos votos.
+# Elecciones: representación proporcional
+Con la representación proporcional, los escaños siguen más de cerca la proporción del voto.
+En un sistema de listas, cada partido presenta una lista ordenada. Un partido con el veinte por ciento del voto obtiene aproximadamente el veinte por ciento de los escaños.
+Los escaños todavía deben ser números enteros, así que una fórmula redondea las proporciones. Una regla común es el método D'Hondt.
+Divide los votos de cada partido entre uno, luego entre dos, luego entre tres, y así sucesivamente. Los resultados mayores ganan escaños, uno tras otro.
+Mira la tabla. El partido equis tiene sesenta mil votos, el partido i griega tiene treinta y cinco mil. El primer escaño va para equis, el segundo para i griega con treinta y cinco mil, y el tercero para equis con treinta mil.
+Muchos sistemas también establecen un umbral, a menudo del cinco por ciento, por debajo del cual un partido no gana ningún escaño.
+# Elecciones: boletas ordenadas
+En una boleta ordenada, cada votante numera a los candidatos en orden: primera elección, segunda elección, y así sucesivamente.
+Si nadie tiene más de la mitad de las primeras elecciones, se retira al candidato con menos.
+Observa cómo se mueven las boletas de ese candidato. Cada una va a la siguiente elección que sigue en carrera.
+El conteo se repite hasta que alguien supera el cincuenta por ciento de las boletas restantes.
+Esto evita el problema del candidato que divide el voto, donde dos candidatos parecidos dividen a sus votantes y permiten que gane un tercero.
+El costo es un conteo más lento, y resultados más difíciles de comprobar a mano.
+# Transporte: leer un horario
+Imagina una ruta de autobús con una parada cada cuatrocientos metros, y un autobús cada doce minutos.
+El horario de la derecha enumera salidas a las siete y cinco, las siete y diecisiete, las siete y veintinueve, y así sucesivamente.
+Si llegas en un momento al azar, tu espera promedio es la mitad del intervalo. Con un intervalo de doce minutos, eso son seis minutos.
+Ahora deja que los autobuses se agrupen. Llegan dos juntos, luego nada durante veinticuatro minutos.
+El intervalo promedio sigue siendo doce, pero ahora la mayoría de los pasajeros llega durante el intervalo largo. Su espera promedio se duplica a doce minutos.
+Por eso a los operadores les importa la regularidad, no solo la frecuencia. Un intervalo uniforme importa tanto como uno corto.
+# Transporte: el reloj de veinticuatro horas
+Los horarios ferroviarios a menudo usan el reloj de veinticuatro horas. Elimina cualquier duda entre la mañana y la noche.
+Las dos y media de la tarde se escribe catorce y treinta. Un cuarto para la medianoche se convierte en veintitrés y cuarenta y cinco.
+La propia medianoche es engañosa. Un tren a las cero cero diez sale diez minutos después de la medianoche, al inicio del día nuevo.
+Observa el tren de larga distancia en el mapa. Sale a las veintidós y quince y llega a las cero seis y cuarenta de la mañana siguiente, ocho horas y veinticinco minutos después.
+Un software que suma tiempos de viaje debe llevar la cuenta del día, y a veces de la zona horaria, o la llegada aparecerá antes que la salida.
+# Tráfico: por qué aparece una congestión de la nada
+Imagina una vía circular con automóviles espaciados de manera uniforme, todos a ochenta kilómetros por hora.
+Un conductor frena brevemente. El automóvil de atrás frena un poco más fuerte, y el siguiente aún más fuerte.
+Observa la banda roja. Viaja hacia atrás, contra el flujo, a aproximadamente quince a veinte kilómetros por hora.
+Investigadores en Japón mostraron esto en una pista circular en dos mil ocho. Con aproximadamente veinte automóviles, se formó una congestión sin obstáculo alguno.
+La capacidad de la vía alcanza su máximo a velocidades moderadas. Muchos estudios sitúan el máximo de un carril cerca de dos mil vehículos por hora.
+Por encima de esa densidad, las pequeñas perturbaciones crecen en lugar de desvanecerse. Los límites variables de velocidad intentan mantener el flujo justo por debajo de ese punto.
+# Transporte marítimo: el contenedor
+Antes de la década de mil novecientos cincuenta, los barcos se cargaban pieza por pieza. Los sacos, los barriles y las cajas se llevaban a bordo a mano.
+Un buque de carga podía pasar una semana o más en puerto, a menudo más tiempo del que pasaba en el mar.
+El contenedor de transporte cambió eso. En mil novecientos cincuenta y seis, Malcolm McLean envió un petrolero convertido desde Nueva Jersey hasta Houston con cincuenta y ocho contenedores.
+Los tamaños estándar miden veinte y cuarenta pies de largo. La capacidad de un barco se mide en te e u, unidades equivalentes a veinte pies.
+Una caja de cuarenta pies cuenta como dos te e u. Los barcos más grandes hoy transportan más de veinte mil.
+Imagina una grúa que levanta una caja cada dos minutos. Varias grúas pueden descargar miles de cajas en uno o dos días.
+# Transporte marítimo: velocidad, combustible y navegación lenta
+Ahora mira el combustible. El uso de combustible de un barco por hora aumenta aproximadamente con el cubo de su velocidad.
+Así, si un barco reduce su velocidad de veinticuatro nudos a dieciocho, su velocidad baja un cuarto. Su uso de combustible por hora baja a aproximadamente el cuarenta y dos por ciento.
+El viaje tarda más, así que el ahorro por viaje es menor, aproximadamente el cuarenta y cuatro por ciento en lugar del cincuenta y ocho.
+Después de dos mil ocho, muchas navieras adoptaron la navegación lenta. El combustible era caro, y había demasiados barcos para la carga.
+El compromiso es el tiempo. Un viaje de Asia al norte de Europa puede pasar de aproximadamente cuatro semanas a cinco.
+# Energía: la electricidad en un hogar
+Imagina un hervidor de tres kilovatios nominales. Hierve un litro de agua en aproximadamente dos minutos.
+La energía es potencia por tiempo. Tres kilovatios durante una treintava parte de una hora equivalen a cero coma un kilovatio hora.
+A treinta centavos de dólar por kilovatio hora, esa ebullición cuesta aproximadamente tres centavos de dólar.
+Ahora mira un refrigerador. Consume solo aproximadamente cien vatios, pero funciona muchas horas al día.
+En un año, un refrigerador puede usar aproximadamente trescientos kilovatios hora. Eso es mucho más que el hervidor.
+Un hogar británico típico usa aproximadamente dos mil setecientos kilovatios hora de electricidad al año. Ofgem usa una cifra cercana a esa como valor típico.
+# Energía: calentar una casa
+La calefacción suele tomar mucha más energía que la iluminación y los aparatos.
+Una caldera de gas puede consumir doce mil kilovatios hora al año en una casa promedio, más de cuatro veces la electricidad.
+Una bomba de calor mueve el calor en lugar de producirlo. Por cada kilovatio hora de electricidad, puede entregar tres o más kilovatios hora de calor.
+Esa relación es el coeficiente de rendimiento. Un valor de tres significa una relación de tres a uno.
+Baja a medida que el aire exterior se hace más frío. A menos cinco grados Celsius, la bomba trabaja más por cada unidad de calor.
+Reduce a la mitad la pérdida de calor, y todo método de calefacción cuesta la mitad de operar.
+# Impresión: de la prensa a la página
+Antes de la impresión, cada libro se copiaba a mano. Un escribano podía tardar meses en copiar una sola Biblia.
+Hacia mil cuatrocientos cincuenta, Gutenberg en Maguncia combinó tipos móviles de metal, tinta a base de aceite y una prensa de tornillo.
+La Biblia de Gutenberg lo siguió a mediados de la década de mil cuatrocientos cincuenta. Se cree que se imprimieron menos de doscientas copias.
+Imagina los tipos a la izquierda. Cada letra es un pequeño bloque de metal, colocado en un marco línea por línea, luego entintado y presionado sobre el papel.
+Después de la impresión, las letras se limpian y se reutilizan para la página siguiente. Esa reutilización es lo que hizo barato el método.
+Hacia el año mil quinientos, había prensas trabajando en cientos de ciudades europeas. Las estimaciones de los libros impresos hasta entonces llegan a millones.
+# Telégrafo y teléfono: señales por cables
+El telégrafo eléctrico enviaba mensajes como pulsos de corriente. El código Morse convertía cada letra en señales cortas y largas.
+Un operador experto podía enviar aproximadamente de veinticinco a treinta palabras por minuto.
+En mil ochocientos sesenta y seis se tendió un cable duradero a través del Atlántico. Un mensaje que antes tardaba diez días en barco ahora tardaba minutos.
+El teléfono transportaba la propia voz. Alexander Graham Bell recibió una patente por él en mil ochocientos setenta y seis.
+Observa el cable de la derecha. El sonido mueve una lámina fina, la lámina cambia la corriente, y en el extremo lejano la corriente mueve otra lámina.
+Las primeras líneas necesitaban un operador para conectar cada llamada a mano en un tablero de conexiones.
+# Fotografía: exposición y número f
+Imagina la luz entrando en una cámara por un orificio redondo, la apertura.
+El número f es la distancia focal dividida entre el ancho de ese orificio. Una lente de cincuenta milímetros con efe dos tiene un orificio de veinticinco milímetros de ancho.
+Cada punto completo deja entrar la mitad de luz. La secuencia va efe dos, dos coma ocho, cuatro, cinco coma seis, ocho.
+¿Por qué esos números extraños? Cada paso multiplica el ancho por aproximadamente uno entre la raíz cuadrada de dos, lo que reduce a la mitad el área.
+La velocidad del obturador funciona igual. Pasar de un segundo dividido entre sesenta a un segundo dividido entre ciento veinticinco también reduce la luz a la mitad.
+Así, efe ocho a un segundo dividido entre sesenta da aproximadamente la misma exposición que efe cinco coma seis a un segundo dividido entre ciento veinticinco.
+# Cine: tasas de cuadros
+Una película es una serie de imágenes fijas mostradas rápidamente. El ojo las combina en movimiento.
+Las películas sonoras fijaron veinticuatro cuadros por segundo a finales de la década de mil novecientos veinte.
+A veinticuatro cuadros, cada imagen permanece en pantalla aproximadamente cuarenta y un coma siete milisegundos.
+La televisión en Europa usaba veinticinco cuadros por segundo, ajustados a los cincuenta hercios de la red eléctrica. En América del Norte estaba cerca de treinta, ajustados a sesenta hercios.
+Observa la rueda que gira abajo. Cuando sus radios se mueven casi un espacio por cuadro, la rueda parece girar lentamente hacia atrás.
+Los juegos y los deportes a menudo usan sesenta cuadros por segundo o más. El movimiento rápido entonces se ve más suave y más nítido.
+# Audio digital: tasa de muestreo y profundidad de bits
+Imagina una onda sonora como una curva suave. Para guardarla, una computadora mide su altura muchas veces por segundo.
+Cada medición es una muestra. El audio de CD toma cuarenta y cuatro mil cien muestras por segundo, o cuarenta y cuatro coma un kilohercios.
+El teorema del muestreo dice que la tasa debe ser más del doble de la frecuencia más alta. La audición humana llega hasta cerca de veinte kilohercios, así que cuarenta y cuatro coma uno basta.
+La profundidad de bits define la precisión de cada muestra. Dieciséis bits dan dos elevado a dieciséis niveles, que es sesenta y cinco mil quinientos treinta y seis.
+Cada bit extra agrega aproximadamente seis decibelios de rango. Así, dieciséis bits permiten aproximadamente noventa y seis decibelios.
+Ahora súmalo. Dos canales por dieciséis bits por cuarenta y cuatro mil cien dan aproximadamente un coma cuatro megabits por segundo.
+El trabajo de video a menudo usa cuarenta y ocho kilohercios en su lugar. Un script puede llamar a una función llamada resample, con la flag guion guion rate cuarenta y ocho mil.
+# Video: resolución y compresión
+Un cuadro en full HD tiene mil novecientos veinte píxeles de ancho y mil ochenta de alto. Eso es poco más de dos millones de píxeles.
+Cada píxel necesita aproximadamente tres bytes para el color. Así, un cuadro tiene aproximadamente seis megabytes antes de la compresión.
+A treinta cuadros por segundo, el video sin comprimir necesitaría aproximadamente un coma cinco gigabits por segundo.
+Los servicios de streaming envían en su lugar unos pocos megabits por segundo. El códec descarta lo que el ojo no echará de menos.
+Observa la cuadrícula de bloques. La mayoría de los cuadros se guardan como cambios respecto al cuadro anterior, así que un fondo fijo cuesta casi nada.
+Un corte súbito o una explosión de confeti obliga al codificador a gastar muchos más bits, y la imagen puede verse en bloques por un momento.
+Cuatro ka duplica tanto el ancho como el alto del full HD. Por tanto, contiene cuatro veces más píxeles por cuadro.
+# Música: tempo y compás
+El tempo se mide en pulsaciones por minuto. Un tempo de sesenta significa una pulsación cada segundo.
+A ciento veinte pulsaciones por minuto, cada pulsación dura medio segundo, o quinientos milisegundos.
+Un compás de cuatro por cuatro contiene cuatro pulsaciones. A ese tempo, un compás tarda dos segundos.
+Imagina la cuadrícula en un programa de música. Cada pulsación se divide en cuatro semicorcheas, cada una de las cuales dura ciento veinticinco milisegundos.
+Los efectos de retardo a menudo se ajustan a la pulsación. Un eco cada corchea con puntillo a ciento veinte pulsaciones por minuto se repite cada trescientos setenta y cinco milisegundos.
+Así, la fórmula es sesenta mil entre el tempo, por la duración de la nota en pulsaciones.
+# Deporte: puntuaciones y estadísticas
+Imagina una temporada de fútbol de treinta y ocho partidos. Una victoria vale tres puntos, un empate uno, una derrota ninguno.
+Antes de la década de mil novecientos ochenta, una victoria en el fútbol de la liga inglesa valía solo dos puntos. El cambio premió a los equipos que jugaban para ganar.
+Un equipo con veinte victorias, diez empates y ocho derrotas termina con setenta puntos.
+En críquet, el promedio de bateo es carreras anotadas divididas entre el número de veces que el bateador sale. Dos mil carreras en cuarenta salidas dan un promedio de cincuenta.
+Los promedios ocultan la variación. Observa a los dos jugadores de la derecha: ambos promedian cincuenta, pero uno anota de forma constante y el otro oscila entre cero y ciento cincuenta.
+Los analistas ahora siguen mucho más, como los goles esperados, que estiman la probabilidad de que cada tiro termine en gol.
+# Encuestas y sondeos: tamaño de la muestra y error
+Una encuesta pide a una muestra que represente a toda una población.
+Con una muestra aleatoria de aproximadamente mil personas, el margen de error es de aproximadamente tres puntos porcentuales hacia cada lado.
+El error se reduce con la raíz cuadrada del tamaño de la muestra. Para reducirlo a la mitad necesitas cuatro veces más personas.
+Así, cuatro mil personas dan un margen cercano a un punto y medio. Eso cuesta cuatro veces más por solo el doble de precisión.
+El peligro mayor es el sesgo. Si un grupo tiene menos probabilidades de responder, ningún tamaño de muestra corregirá la diferencia.
+Los encuestadores ponderan sus resultados para que coincidan con cifras conocidas, como la edad, la región y el voto anterior, a menudo tomadas del censo.
+# Bibliotecas y archivos: encontrar un libro
+Imagina una biblioteca de un millón de libros. Sin un sistema, encontrar uno llevaría días.
+La Clasificación Decimal de Dewey, publicada por primera vez en mil ochocientos setenta y seis, divide el conocimiento en diez clases principales.
+Cada clase recibe un número de cero a novecientos noventa y nueve. Las matemáticas están en quinientos diez, por ejemplo.
+Los decimales agregan detalle. Quinientos dieciséis es geometría, y quinientos dieciséis coma tres lo estrecha aún más.
+Observa el estante. Los libros están en orden numérico, así que los temas relacionados terminan uno junto al otro.
+Los archivos funcionan de otra manera. Guardan los registros en el orden en que los creó su creador, porque ese orden en sí cuenta una historia.
+Un catálogo digital agrega otra capa. Una búsqueda puede consultar un campo llamado subject, o leer un registro guardado como catalogue punto equis eme ele.
+# Códigos postales: dirigir una carta
+Imagina un centro de clasificación con millones de cartas al día. Los códigos postales convierten una dirección en algo que una máquina puede leer.
+Un código postal británico tiene dos partes. El código de salida, como ese doble uve uno a, apunta a un distrito. El código de entrada lo estrecha a una calle o a un edificio.
+Un código postal completo cubre aproximadamente quince direcciones en promedio.
+En Estados Unidos, los códigos ZIP se introdujeron en mil novecientos sesenta y tres. El código básico tiene cinco dígitos, leídos desde una región amplia hasta una oficina local.
+Observa cómo el sobre pasa por el escáner. Una cámara lee el código, y un código de barras impreso lo guía por cada etapa posterior.
+Recapitulando: un código convierte una dirección larga y desordenada en una clave corta y ordenada, y toda la red clasifica por esa clave.
+# Radio: frecuencia y longitud de onda
+Las ondas de radio viajan a la velocidad de la luz, aproximadamente trescientos mil kilómetros por segundo.
+La longitud de onda es esa velocidad dividida entre la frecuencia. Imagina una emisora en cien megahercios: sus ondas miden tres metros.
+La onda larga está mucho más abajo. A doscientos kilohercios, una sola onda se extiende un kilómetro y medio.
+Las ondas largas siguen la curvatura de la Tierra, así que un solo transmisor puede cubrir un país entero. Eso las hizo útiles para las primeras transmisiones nacionales en la década de mil novecientos veinte.
+Las frecuencias más altas viajan en líneas bastante rectas. Las señales de efe eme se desvanecen más allá del horizonte, a menudo después de cincuenta a cien kilómetros.
+Ahora mira la antena de la derecha. Un diseño simple mide media longitud de onda, así que una antena de efe eme para cien megahercios mide aproximadamente un metro y medio.
+# Subtítulos: el tiempo de las palabras en pantalla
+Los subtítulos deben aparecer cuando se pronuncian las palabras y permanecer el tiempo suficiente para leerse.
+Una orientación común es una velocidad de lectura de aproximadamente quince a diecisiete caracteres por segundo.
+Así, una línea de treinta y cuatro caracteres necesita al menos dos segundos en pantalla.
+En un archivo de subtítulos, cada bloque guarda una hora de inicio, una hora de fin y el texto. Un inicio de cero cero, cero uno, doce coma quinientos significa un minuto, doce segundos y medio.
+Un archivo como episode punto ese ere te puede desviarse si el video se convierte de veinticinco a veinticuatro cuadros por segundo. Cada marca de tiempo debe entonces estirarse aproximadamente un cuatro por ciento.
