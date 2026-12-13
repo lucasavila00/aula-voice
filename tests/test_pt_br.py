@@ -42,7 +42,7 @@ def test_english_settings_keep_the_english_hash():
 def test_portuguese_settings_name_the_language_and_the_voice():
     made = settings(1.0, 15.0, 256, language=LANGUAGE_PT)
     assert made["language"] == "pt-BR" and made["voice"] == VOICE_PT == "pf_dora"
-    assert made["normalization"] == NORMALIZATION_PT == "fixed-pt-1"
+    assert made["normalization"] == NORMALIZATION_PT == "fixed-pt-2"
     assert list(made["kokoro"]["files"]) == ["model.onnx", "tokenizer.json", "pf_dora.bin"]
     assert made["kokoro"]["files"]["pf_dora.bin"] == KOKORO_PT_FILE[1]
     assert made["kokoro"]["files"]["model.onnx"] == KOKORO_FILES["model.onnx"][1]
@@ -121,15 +121,43 @@ def test_portuguese_list_shares_and_sources():
 def test_the_portuguese_normalizer_keeps_the_fixed_rules():
     from transformers.models.whisper.english_normalizer import BasicTextNormalizer
 
-    from aula_voice.data.screen import Normalizer
+    from aula_voice.data.screen import Normalizer, spell_pt_numbers
 
-    normalizer = Normalizer(BasicTextNormalizer(), version=NORMALIZATION_PT)
-    assert normalizer.version == "fixed-pt-1"
+    normalizer = Normalizer(BasicTextNormalizer(), version=NORMALIZATION_PT, spell=spell_pt_numbers)
+    assert normalizer.version == "fixed-pt-2"
     assert Normalizer.version == "fixed-2"
     # Brackets, spelled letters and a file dot. The basic normalizer is the raw step.
     assert normalizer.compare("O arquivo (o pequeno) carrega.", "O arquivo, o pequeno, carrega.")["errors"] == 0
     assert normalizer.compare("Abra index.ts agora.", "Abra index dot t s agora.")["errors"] == 0
     assert normalizer.compare("Rode aula check.", "Rode Aller check.")["errors"] == 0
+
+
+def test_portuguese_numbers_are_words_on_both_sides():
+    from aula_voice.data.screen import pt_cardinal, spell_pt_numbers
+
+    assert [pt_cardinal(n) for n in (0, 16, 21, 100, 101, 230, 1000, 1050, 2000, 2026, 1000000)] == [
+        "zero", "dezesseis", "vinte e um", "cem", "cento e um", "duzentos e trinta", "mil", "mil e cinquenta",
+        "dois mil", "dois mil e vinte e seis", "um milhão",
+    ]
+    assert spell_pt_numbers("R$ 200 mil") == "duzentos mil reais"
+    assert spell_pt_numbers("60%") == "sessenta por cento"
+    assert spell_pt_numbers("24 kHz e 60Hz") == "vinte e quatro quilohertz e sessenta hertz"
+    assert spell_pt_numbers("1,5") == "um vírgula cinco"
+
+
+def test_portuguese_refusals_from_the_data_build_now_pass():
+    from transformers.models.whisper.english_normalizer import BasicTextNormalizer
+
+    from aula_voice.data.screen import Normalizer, spell_pt_numbers
+
+    normalizer = Normalizer(BasicTextNormalizer(), version=NORMALIZATION_PT, spell=spell_pt_numbers)
+    pairs = [
+        ("Num ano 2026, 60Hz e 144 Hz.", "Num ano dois mil e vinte e seis, sessenta hertz e cento e quarenta e quatro hertz."),
+        ("Uma vila tem mil casas. Reconstruir custa duzentos mil reais.", "Uma vila tem mil casas. Reconstruir custa R$ 200 mil."),
+        ("O mesmo com sessenta por cento dos eleitores.", "O mesmo com 60% dos eleitores."),
+    ]
+    for text, heard in pairs:
+        assert normalizer.compare(text, heard)["errors"] == 0, text
 
 
 def test_the_report_names_the_normalizer_of_the_language():
@@ -150,10 +178,10 @@ def test_the_report_names_the_normalizer_of_the_language():
     portuguese = report({
         **base,
         "language": LANGUAGE_PT,
-        "normalization": "fixed-pt-1",
+        "normalization": "fixed-pt-2",
         "whisper": f"{WHISPER_PT_REPO}@{WHISPER_PT_REVISION}",
     })
-    assert "basic normalizer" in portuguese and "fixed-pt-1" in portuguese
+    assert "basic normalizer" in portuguese and "fixed-pt-2" in portuguese
     assert "Whisper's English normalizer" not in portuguese
 
 

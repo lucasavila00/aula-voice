@@ -45,9 +45,10 @@ from .pins import (
 )
 
 NORMALIZATION = "fixed-2"  # change it with any change to the English rules: the shards are made again
-# Portuguese: the same fixed rules, Whisper's basic normalizer, language pt. A new name, so an
-# English shard keeps the hash of fixed-2.
-NORMALIZATION_PT = "fixed-pt-1"
+# Portuguese: the same fixed rules, Whisper's basic normalizer, language pt, and the numbers, percents,
+# amounts in reais and units as words (spell_pt_numbers). A new name, so an English shard keeps the
+# hash of fixed-2.
+NORMALIZATION_PT = "fixed-pt-2"
 SAMPLE_RATE = 16000
 MAX_WER = 0.15
 SHORT_WORDS = 7  # a reference shorter than this may have one word error
@@ -66,6 +67,72 @@ CAMEL = re.compile(r"(?<=[A-Za-z][a-z])(?=[A-Z][a-z])")
 # A run of numbers with points, apart only by spaces or commas: "9.10.12" or "9.1, 0.1.2".
 NUMBERS = re.compile(r"\d+(?:\.\d+)*(?:[ ,]+\d+(?:\.\d+)*)*")
 ORDINAL_DATE = re.compile(r"\bthe (\d+)(?:st|nd|rd|th) of ", re.IGNORECASE)
+PT_CURRENCY = re.compile(r"R\$\s*(\d+)(\s+(?:mil|milhão|milhões|bilhão|bilhões))?")
+PT_NUMBER = re.compile(r"(\d+)(?:,(\d+))?(\s*%)?")
+PT_UNITS = {"kHz": "quilohertz", "MHz": "megahertz", "GHz": "gigahertz", "Hz": "hertz", "kcal": "quilocalorias"}
+PT_UNIT = re.compile(r"(?<=\d)\s*(" + "|".join(PT_UNITS) + r")\b")
+PT_ONES = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
+PT_TEENS = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+PT_TENS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"]
+PT_HUNDREDS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+               "oitocentos", "novecentos"]
+
+
+def pt_under_thousand(n: int) -> str:
+    """1 to 999 in Portuguese: "cem", "cento e um", "duzentos e trinta e quatro"."""
+    if n == 100:
+        return "cem"
+    hundreds, rest = divmod(n, 100)
+    parts = [PT_HUNDREDS[hundreds]] if hundreds else []
+    if 0 < rest < 10:
+        parts.append(PT_ONES[rest])
+    elif 10 <= rest < 20:
+        parts.append(PT_TEENS[rest - 10])
+    elif rest >= 20:
+        tens, ones = divmod(rest, 10)
+        parts.append(PT_TENS[tens] + (f" e {PT_ONES[ones]}" if ones else ""))
+    return " e ".join(p for p in parts if p)
+
+
+def pt_cardinal(n: int) -> str:
+    """A whole number in Portuguese words: "zero", "vinte e quatro", "mil e cinquenta", "dois milhões"."""
+    if n == 0:
+        return "zero"
+    words = ""
+    for scale, one, many in ((10**9, "bilhão", "bilhões"), (10**6, "milhão", "milhões")):
+        count, n = divmod(n, scale)
+        if count:
+            piece = f"{pt_cardinal(count)} {one if count == 1 else many}"
+            words = piece if not words else f"{words} {piece}"
+    thousands, n = divmod(n, 1000)
+    if thousands:
+        piece = "mil" if thousands == 1 else f"{pt_cardinal(thousands)} mil"
+        words = piece if not words else f"{words} {piece}"
+    if n:
+        piece = pt_under_thousand(n)
+        if not words:
+            words = piece
+        else:
+            words = f"{words} e {piece}" if n < 100 else f"{words} {piece}"
+    return words
+
+
+def spell_pt_numbers(text: str) -> str:
+    """Numbers, percents, amounts in reais and units as Portuguese words, so that Whisper's digits and
+    the words of the text compare equal: "24 kHz" is "vinte e quatro quilohertz", "60%" is "sessenta
+    por cento", "R$ 200 mil" is "duzentos mil reais", "1,5" is "um vírgula cinco"."""
+    text = PT_CURRENCY.sub(lambda m: f"{m.group(1)}{m.group(2) or ''} reais", text)
+
+    def spell(m: re.Match) -> str:
+        words = pt_cardinal(int(m.group(1)))
+        if m.group(2):
+            words += f" vírgula {pt_cardinal(int(m.group(2)))}"
+        if m.group(3):
+            words += " por cento"
+        return words
+
+    text = PT_UNIT.sub(lambda m: f" {PT_UNITS[m.group(1)]}", text)
+    return PT_NUMBER.sub(spell, text)
 
 
 def digit_stream(match: re.Match) -> str:
@@ -136,8 +203,14 @@ class Normalizer:
 
     version = NORMALIZATION
 
-    def __init__(self, english: Callable[[str], str], version: str | None = None):
+    def __init__(
+        self,
+        english: Callable[[str], str],
+        version: str | None = None,
+        spell: Callable[[str], str] | None = None,
+    ):
         self.english = english
+        self.spell = spell
         if version is not None:
             self.version = version
 
@@ -147,6 +220,8 @@ class Normalizer:
     def fixed(self, text: str) -> list[str]:
         text = NUMBERS.sub(digit_stream, text.translate(QUOTES).translate(BRACKETS))
         text = ORDINAL_DATE.sub(r"\1 ", text)
+        if self.spell is not None:
+            text = self.spell(text)
         text = CAMEL.sub(" ", DOT.sub(" dot ", text))
         return join_letters(self.english(text).split())
 
@@ -192,7 +267,9 @@ class Whisper:
         self.dtype = torch.float16 if device == "cuda" else torch.float32
         self.processor = WhisperProcessor.from_pretrained(self.repo, revision=self.revision)
         if self.portuguese:
-            self.normalizer = Normalizer(self.processor.tokenizer.basic_normalize, version=NORMALIZATION_PT)
+            self.normalizer = Normalizer(
+                self.processor.tokenizer.basic_normalize, version=NORMALIZATION_PT, spell=spell_pt_numbers
+            )
         else:
             self.normalizer = Normalizer(self.processor.tokenizer.normalize)
         self.model = (
