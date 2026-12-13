@@ -44,3 +44,4 @@ node_modules/
 # Exception: the inputs of the listening page (aula_voice.listen) are in git.
 !listen/audio/**/*.flac
 listen/audio/pt-br-smoke/
+listen/audio/kokoro-pt/
