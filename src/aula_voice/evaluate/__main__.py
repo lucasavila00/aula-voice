@@ -27,8 +27,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from ..config import LANGUAGE_EN, LANGUAGE_PT
-from ..data.pins import VOICE_PT, WHISPER_REPO, WHISPER_REVISION
+from ..config import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT
+from ..data.pins import WHISPER_REPO, WHISPER_REVISION, default_voice
 from ..data.screen import NORMALIZATION
 from .cues import aula_commit, load_cues, read_cues, spread, write_atomic, write_cues
 from .systems import KokoroLabels, TinyVocaFrontend, parse_system, synthesize
@@ -67,13 +67,13 @@ def percent(x: float | None, digits: int = 1) -> str:
 
 
 def report(r: dict) -> str:
-    portuguese = r.get("language") == LANGUAGE_PT
+    local = r.get("language") in (LANGUAGE_PT, LANGUAGE_ES)
     raw_name = (
         f"Whisper's basic normalizer (version `{r.get('normalization', '-')}`)"
-        if portuguese
+        if local
         else "Whisper's English normalizer"
     )
-    if portuguese:
+    if local:
         testset_line = (
             f"- Test set: {r['testset']['cues']} of {r['testset']['all_cues']} cues "
             "(the validation clips of the set, and the 9 probes)."
@@ -180,9 +180,10 @@ def main():
     parser.add_argument("--tiny-voca", type=Path, default=os.environ.get("TINY_VOCA") and Path(os.environ["TINY_VOCA"]),
                         help="a clone of tiny-voca with its .venv and weights/phonemizer (its front end)")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="for Whisper")
-    parser.add_argument("--language", choices=(LANGUAGE_EN, LANGUAGE_PT), default=LANGUAGE_EN,
+    parser.add_argument("--language", choices=(LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES), default=LANGUAGE_EN,
                         help="en-GB uses whisper-small.en and the English normalizer. "
-                             "pt-BR uses whisper-small, language pt, and the basic normalizer.")
+                             "pt-BR uses whisper-small, language pt, and the basic normalizer. "
+                             "es-419 uses whisper-small, language es, and the basic normalizer.")
     parser.add_argument("--listen-cues", type=int, default=12, help="cues in the blind test (0: no page)")
     parser.add_argument("--listen-systems", nargs="*", help="systems in the blind test (default: all)")
     parser.add_argument("--listen-seed", type=int, help="for a test only: by default the draw is secret")
@@ -214,11 +215,11 @@ def main():
     cues = spread(all_cues, args.cues)
     print(f"test set: {len(cues)} of {len(all_cues)} cues", flush=True)
 
-    portuguese = args.language == LANGUAGE_PT
+    local = args.language != LANGUAGE_EN
     labels = KokoroLabels(
         args.kokoro, out / "cache" / "kokoro-labels.json",
-        language=LANGUAGE_PT if portuguese else None,
-        voice=VOICE_PT if portuguese else None,
+        language=args.language if local else None,
+        voice=default_voice(args.language) if local else None,
     )
     if any(s.kind != "tiny-voca" for s in systems):
         labels.prepare(cues)
@@ -243,11 +244,11 @@ def main():
     # 3. Word error rate.
     from .wer import LongWhisper, score
 
-    whisper = LongWhisper(args.device, language=LANGUAGE_PT if portuguese else None)
+    whisper = LongWhisper(args.device, language=args.language if local else None)
     result["whisper"] = f"{whisper.repo}@{whisper.revision}"
     result["normalization"] = whisper.normalizer.version
-    if portuguese:
-        result["language"] = LANGUAGE_PT
+    if local:
+        result["language"] = args.language
     for system in systems:
         result["systems"][system.name]["wer"] = score(whisper, cues, out / "audio" / system.name)
         print(f"{system.name}: WER {percent(result['systems'][system.name]['wer']['wer'], 2)}", flush=True)

@@ -10,10 +10,11 @@ root `package.json` and in `pnpm-lock.yaml` (issue #56). Install it once, at the
 repository, with `pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names it. A change of
 the pin changes the shard settings, so the shards are made again.
 
-Portuguese tokens are not that package. `@beff/aula-cli` has no `--language`. They come from the
-local aula build named by `AULA_CLI`: the path of `packages/aula-cli-src/src/cli.ts` of a checkout
-that has the flag (aula#1423). It runs fully in aula's engine under `node`. aula runs no Python
-for this. The English command never reads `AULA_CLI`, so an English set keeps its hash.
+Portuguese and Spanish tokens are not that package. `@beff/aula-cli` has no `--language`. They come
+from the local aula build named by `AULA_CLI`: the path of `packages/aula-cli-src/src/cli.ts` of a
+checkout that has the flag (aula#1423, and the Spanish build of aula#1418). It runs fully in aula's
+engine under `node`. aula runs no Python for this. The English command never reads `AULA_CLI`, so
+an English set keeps its hash.
 """
 
 import json
@@ -60,7 +61,7 @@ def _english(language: str | None) -> bool:
 def local_aula_revision() -> str | None:
     """The git revision of the checkout in `AULA_CLI`, or none when the variable is unset.
 
-    A Portuguese set records it. An English set does not call this."""
+    A Portuguese or Spanish set records it. An English set does not call this."""
     raw = os.environ.get("AULA_CLI")
     if not raw:
         return None
@@ -82,14 +83,15 @@ def local_aula_revision() -> str | None:
 def _command(language: str | None) -> list[str]:
     """The `aula tokens` command.
 
-    English is the pinned npm binary, with no `--language`. Portuguese is the local build in
-    `AULA_CLI` (a `cli.ts` runs under `node`). Neither needs Python."""
+    English is the pinned npm binary, with no `--language`. Another language (`pt-BR`, `es-419`)
+    is the local build in `AULA_CLI` (a `cli.ts` runs under `node`), with `--language` and the
+    language. Neither needs Python."""
     if _english(language):
         return [str(cli()), "tokens"]
     raw = os.environ.get("AULA_CLI")
     if not raw:
         raise RuntimeError(
-            "Portuguese tokens need a local aula with --language pt-BR. "
+            f"tokens for {language} need a local aula with --language {language}. "
             "Set AULA_CLI to packages/aula-cli-src/src/cli.ts of that checkout "
             "(https://github.com/lucasavila00/aula/pull/1423). "
             "The npm pin stays the English one."
@@ -111,8 +113,8 @@ def token_batches(texts: list[str], language: str | None = None) -> list[list[di
     the ids without the pad tokens. One Node process for all.
 
     English sends `[cli, "tokens"]` with no language flag: the pinned CLI has no such flag, and
-    the phonemes of the English tests stay the same. Portuguese sends `--language pt-BR` to the
-    checkout in `AULA_CLI`."""
+    the phonemes of the English tests stay the same. Portuguese sends `--language pt-BR` and
+    Spanish `--language es-419` to the checkout in `AULA_CLI`."""
     if not texts:
         return []
     command = _command(language)

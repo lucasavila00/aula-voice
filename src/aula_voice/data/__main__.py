@@ -107,11 +107,13 @@ def main():
     build.add_argument("--exact-words", type=int, default=0,
                        help="a text of this many words or fewer must match its transcript exactly (issue #111; "
                        "0: off, the word error rate rule only)")
-    build.add_argument("--language", choices=("en-GB", "pt-BR"), default="en-GB",
+    build.add_argument("--language", choices=("en-GB", "pt-BR", "es-419"), default="en-GB",
                        help="en-GB is English and is not written in the set. pt-BR writes the language, "
-                            "the voice pf_dora, and the Portuguese Whisper screen.")
+                            "the voice pf_dora, and the Portuguese Whisper screen. es-419 writes the "
+                            "language, the voice ef_dora, and the Spanish Whisper screen.")
     build.add_argument("--voice", default=None,
-                       help="the Kokoro voice. The default is bf_emma, or pf_dora when the language is pt-BR.")
+                       help="the Kokoro voice. The default is bf_emma, pf_dora when the language is "
+                            "pt-BR, or ef_dora when it is es-419.")
     add_tracker(build)
     phones = commands.add_parser("phonevoice", help="copy a Kokoro-F0 set with the voicing from the phonemes (run 5)")
     phones.add_argument("--set", type=Path, required=True, help="a finished set made with --pitch-tracker kokoro")
