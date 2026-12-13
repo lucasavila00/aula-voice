@@ -135,7 +135,7 @@ def make_probe_tokens(listen, probes, everything=False, token_batches=None, pin=
     (Path(listen) / "probe-tokens.json").write_text(text + "\n", encoding="utf-8")
 
 
-def scan(audio, probes, runs=None):
+def scan(audio, probes, runs=None, kokoro_folder="kokoro"):
     """Find the audio files in `audio` (listen/audio). Returns the manifest: for each
     run, its steps in order, and for each step the file of each probe (None when
     there is no file), as a path under the site folder. Kokoro has one file for each probe.
@@ -157,7 +157,7 @@ def scan(audio, probes, runs=None):
         if not steps and run not in ("run0", "run1"):
             continue  # a newer run shows once it has audio
         runs.append({"run": run, "label": label, "steps": steps})
-    kokoro = {p: f"audio/kokoro/{p}.flac" if (audio / "kokoro" / f"{p}.flac").is_file() else None for p in probes}
+    kokoro = {p: f"audio/{kokoro_folder}/{p}.flac" if (audio / kokoro_folder / f"{p}.flac").is_file() else None for p in probes}
     return {"runs": runs, "kokoro": kokoro}
 
 
@@ -784,7 +784,7 @@ def write_site(site, listen=LISTEN, language=None):
         probes = json.loads((listen / "probes-pt-br.json").read_text(encoding="utf-8"))
     else:
         probes = load_probes(listen)
-    manifest = scan(listen / "audio", [p["id"] for p in probes], runs)
+    manifest = scan(listen / "audio", [p["id"] for p in probes], runs, "kokoro-pt" if portuguese else "kokoro")
     manifest["probes"] = probes
     metrics = {}
     for run in (PT_BR_RUNS if portuguese else RUNS):
