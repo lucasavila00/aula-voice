@@ -1,0 +1,3 @@
+# Narración al estilo de los ejemplos de aula, en español neutro de América Latina (issue #173).
+# El español de texts/aula_examples_style.txt, línea por línea.
+# Escrito para este repositorio por un LLM. Licencia: Apache-2.0, como el resto de este repositorio.

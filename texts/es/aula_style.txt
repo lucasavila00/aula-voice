@@ -1,0 +1,3 @@
+# Prosa al estilo de aula, en español neutro de América Latina, para el texto de entrenamiento (issue #173).
+# El español de texts/aula_style.txt, línea por línea. Un párrafo por línea.
+# Escrito para este repositorio por un LLM. Licencia: Apache-2.0, como el resto de este repositorio.

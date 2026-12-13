@@ -1,0 +1,2 @@
+# Encabezados de una palabra del texto de entrenamiento (issue #173).
+# El español de texts/short_headings.txt, línea por línea. Licencia: Apache-2.0.

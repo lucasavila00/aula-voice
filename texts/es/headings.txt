@@ -1,0 +1,2 @@
+# Títulos de capítulo del texto de entrenamiento (issue #173), uno por clip, hablados a velocidad 0.9.
+# El español de texts/headings.txt, línea por línea. Licencia: Apache-2.0.
