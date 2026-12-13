@@ -4,9 +4,10 @@
 
 `--language pt-BR` writes the Portuguese list. The shares are aula-style prose and headings 50%,
 Common Voice Portuguese 30% (CC0, a pinned commit), examples-style narration 19% and templates 1%.
-The length estimate uses eSpeak NG `pt-br` and the English seconds fit. The English list does not
-change. The tokens of the data build come from a local aula (`AULA_CLI`, aula#1423), not from the
-npm pin.
+The length estimate uses eSpeak NG `pt-br` and the English seconds fit. `--language es-419` writes the Spanish
+list (neutral Latin American, eSpeak NG `es-419`), with the same shares and the Common Voice Spanish sentences
+at `CV_ES_COMMIT`. `--language es-419 --extra` writes the disjoint extra list. The English list does not change.
+The tokens of the data build come from a local aula (`AULA_CLI`, aula#1423), not from the npm pin.
 
 The list is the same on each run: it comes only from pinned inputs and fixed seeds.
 
@@ -35,14 +36,22 @@ The list is not committed: it holds the text of LibriTTS-R and Common Voice (dat
 list (aula at the pinned commit) has 14,659 texts, about 27.5 h, and SHA-256
 70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The Portuguese list
 (`--language pt-BR`, Common Voice Portuguese at `CV_PT_COMMIT`) has 14,996 texts, 27.5 h, and
-SHA-256 f6340abb4fcf1b50d3088efd1e604d5a0cafe58c5b1d6d5b89d5376d3a40ad84. The prose file and the
-examples file are shorter than their shares, so the hours that remain are more Common Voice
-sentences. The length estimate uses the old eSpeak NG
+SHA-256 f6340abb4fcf1b50d3088efd1e604d5a0cafe58c5b1d6d5b89d5376d3a40ad84. The Spanish list
+(`--language es-419`) has 15,248 texts, 27.5 h, and SHA-256
+bc84b8654fd1a86beb5544521432308d33b02ab226afc2347132eebeaacc02af. Its extra list has 3,749 texts,
+7.0 h of source, and SHA-256 f69eb704bc5f5116f709be6811cac1c12a0500970817265c0f0a3bdda298e3ce.
+The Spanish collector pool is 8.70 h.
+The Spanish list would be 25.24 h, short of 27.5 h. Common Voice 17 validated Spanish sentences (CC0) fill the
+gap. The extra list also uses them. No validated sentence is in the collector file. The official Hugging Face
+datasets moved to Mozilla Data Collective in October 2025. `CV17_ES_REVISION` pins a mirror. `fetch` checks each
+file SHA-256. The prose file and the examples file are shorter than their shares, so the hours that remain are
+more Common Voice sentences. The length estimate uses the old eSpeak NG
 front end (`frozen_phonemes`) through the locked `espeakng-loader`: it is frozen, so that the list
 stays the same. Another eSpeak NG version can change the clips.
 """
 
 import argparse
+import csv
 import hashlib
 import json
 import random
@@ -58,7 +67,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aula_voice.data.pins import fetch  # noqa: E402
 from aula_voice.data.testset import TestSet, chapter_cues, normalize  # noqa: E402
 from aula_voice.text import VOCAB, tokenize  # noqa: E402
-from text_templates import templates  # noqa: E402
+from text_templates import templates, templates_es  # noqa: E402
 
 SEED = 3
 HOURS = 27.5
@@ -115,6 +124,39 @@ PT_PROSE = ROOT / "texts" / "pt-br" / "aula_style.txt"
 PT_EXAMPLES = ROOT / "texts" / "pt-br" / "aula_examples_style.txt"
 PT_HEADINGS = ROOT / "texts" / "pt-br" / "headings.txt"
 
+# Common Voice Spanish (CC0): the sentence collector. 10,373 plain sentences of 4 or more words.
+CV_ES_COMMIT = "d15442953b85ff96132351786332eaa4b6b75f49"
+CV_ES_URL = (
+    "https://raw.githubusercontent.com/common-voice/common-voice/"
+    f"{CV_ES_COMMIT}/server/data/es/sentence-collector.txt"
+)
+CV_ES_SHA256 = "0a125f0d1cd892c5d727abb8006f5fb964ef9fe1e41bdf4afd3c4b845c47286b"
+
+# Common Voice 17 Spanish validated sentences (CC0): a mirror at a fixed revision. The official
+# Hugging Face datasets moved to Mozilla Data Collective in October 2025. The file is 150,757,791 bytes.
+CV17_ES_REPO = "fsicoli/common_voice_17_0"
+CV17_ES_REVISION = "8262c16bf297c87a9cd88c51997c4758ed7a8ba2"
+CV17_ES_URL = (
+    f"https://huggingface.co/datasets/{CV17_ES_REPO}/resolve/"
+    f"{CV17_ES_REVISION}/transcript/es/validated_sentences.tsv"
+)
+CV17_ES_SHA256 = "ed3e82f04cd271ee061f81cd70108d33ea2cfb793f5ceadc0b4f42fe1fecb4ac"
+# The validated pool is far larger than the hours taken from it (the gap-fill and the extra list).
+# Only the first this many sentences of the seeded order are packed: about 24 h of clips, and the
+# list stays the same on each run. Packing the whole file would phonemize a million sentences.
+CV17_ES_LIMIT = 20_000
+
+# The Spanish list (issue #173, step 3). LibriTTS-R is English, so its share is not here.
+ES_SHARES = {
+    "aula-style": 0.50,
+    "common-voice": 0.30,
+    "aula-examples-style": 0.19,
+    "template": 0.01,
+}
+ES_PROSE = ROOT / "texts" / "es-419" / "aula_style.txt"
+ES_EXAMPLES = ROOT / "texts" / "es-419" / "aula_examples_style.txt"
+ES_HEADINGS = ROOT / "texts" / "es-419" / "headings.txt"
+
 # LibriTTS-R (CC BY 4.0): only the text columns of some shards, from many speakers and books.
 LIBRITTS_REPO = "mythicinfinity/libritts_r"
 LIBRITTS_REVISION = "0d1718db351207d5a493135a62d5ed8cc4733830"
@@ -160,17 +202,19 @@ _backends: dict = {}
 
 
 def espeak_voice(language: str | None) -> str:
-    """The eSpeak NG voice of a language. English is `en-gb`. Portuguese is `pt-br`."""
+    """The eSpeak NG voice of a language. English is `en-gb`. Portuguese is `pt-br`. Spanish is `es-419`."""
     if language in (None, "en", "en-GB", "en-gb"):
         return "en-gb"
     if language in ("pt", "pt-BR", "pt-br"):
         return "pt-br"
+    if language == "es-419":
+        return "es-419"
     raise ValueError(f"unknown language {language}")
 
 
 def _espeak(text: str, language: str = "en-gb") -> str:
     """eSpeak NG phonemes of `text` (a piece with no punctuation), with stress marks.
-    `language` is an eSpeak voice: `en-gb` or `pt-br`."""
+    `language` is an eSpeak voice: `en-gb`, `pt-br` or `es-419`."""
     with _espeak_lock:
         backend = _backends.get(language)
         if backend is None:
@@ -188,7 +232,8 @@ def _espeak(text: str, language: str = "en-gb") -> str:
 def frozen_phonemes(text: str, language: str = "en-gb") -> str:
     """The eSpeak NG phonemes of `text`, for the length estimate. English (`en-gb`) is the old
     front end of the frozen English list. Portuguese (`pt-br` or `pt-BR`) uses eSpeak NG `pt-br`
-    from the locked `espeakng-loader`. The seconds fit stays the English one."""
+    and Spanish (`es-419`) uses eSpeak NG `es-419`, from the locked `espeakng-loader`. The seconds
+    fit stays the English one."""
     voice = espeak_voice(language)
     pieces: list[str] = []
     at = 0
@@ -211,7 +256,7 @@ B_TOKENS_PER_SECOND = 19.3
 
 def estimate_seconds(tokens: int) -> float:
     """Seconds for a token count. The fit is Kokoro `bf_emma` (`A_SECONDS`, `B_TOKENS_PER_SECOND`).
-    Portuguese uses the same fit. A wrong estimate only changes how many texts are left over."""
+    Portuguese and Spanish use the same fit. A wrong estimate only changes how many texts are left over."""
     return A_SECONDS + tokens / B_TOKENS_PER_SECOND
 
 
@@ -437,6 +482,8 @@ CV_GOOD = re.compile(r"^[A-Za-z0-9 ,.'?!;:\"()-]+$")
 # Portuguese sentences keep accents. A curly quote or a rare letter is left out, as a non-plain
 # English sentence is left out.
 CV_PT_GOOD = re.compile(r"^[0-9A-Za-zÀ-ÖØ-öø-ÿ ,.'?!;:\"()-]+$")
+# Spanish sentences keep accents and the inverted question and exclamation marks.
+CV_ES_GOOD = re.compile(r"^[0-9A-Za-zÀ-ÖØ-öø-ÿ¿¡ ,.'?!;:\"()-]+$")
 
 
 def common_voice(cache: Path, rng: random.Random) -> list[str]:
@@ -457,6 +504,58 @@ def common_voice_pt(cache: Path, rng: random.Random) -> list[str]:
     sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
     rng.shuffle(sentences)
     return pack(sentences, rng, target=(2.5, 7.0), language="pt-br")
+
+
+def common_voice_es(cache: Path, rng: random.Random) -> list[str]:
+    """Spanish sentences of 4 or more words, in a seeded order, joined into clips."""
+    path = fetch(CV_ES_URL, cache / "cv-es-sentence-collector.txt", CV_ES_SHA256)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    sentences = sorted({" ".join(s.split()) for s in lines if CV_ES_GOOD.match(s.strip()) and len(s.split()) >= 4})
+    sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
+    rng.shuffle(sentences)
+    return pack(sentences, rng, target=(2.5, 7.0), language="es-419")
+
+
+def clean_cv17(sentence: str) -> str:
+    """A Common Voice 17 sentence with its spaced punctuation joined: "Hola , ¿ cómo estás ? ." is
+    "Hola, ¿cómo estás?.". Spaces collapse. Surrounding quotes go. The result is the same on each run."""
+    text = " ".join(sentence.split())
+    text = re.sub(r"\s+([,.!?;:])", r"\1", text)
+    text = re.sub(r"([¿¡])\s+", r"\1", text)
+    return text.strip().strip("\"'").strip()
+
+
+def common_voice_validated_es(cache: Path, rng: random.Random) -> list[str]:
+    """Validated Common Voice 17 Spanish sentences, in a seeded order, joined into clips. A sentence is
+    kept if its clip count is positive, it passes `CV_ES_GOOD` with 4 or more words, and its
+    `normalize` form is not in the collector file. Callers pass `Random(SEED + 11)`. Only the first
+    `CV17_ES_LIMIT` sentences of the seeded order are packed."""
+    path = fetch(CV17_ES_URL, cache / "cv17-es-validated-sentences.tsv", CV17_ES_SHA256)
+    collector = fetch(CV_ES_URL, cache / "cv-es-sentence-collector.txt", CV_ES_SHA256)
+    seen = {normalize(line) for line in collector.read_text(encoding="utf-8").splitlines() if line.strip()}
+    sentences = set()
+    with path.open(encoding="utf-8", newline="") as stream:
+        reader = csv.reader(stream, delimiter="\t")
+        next(reader, None)
+        for row in reader:
+            if len(row) < 6:
+                continue
+            try:
+                clips = int(row[5])
+            except ValueError:
+                continue
+            if clips <= 0:
+                continue
+            sentence = clean_cv17(row[1])
+            if len(sentence.split()) < 4 or not CV_ES_GOOD.match(sentence):
+                continue
+            if normalize(sentence) in seen:
+                continue
+            sentences.add(sentence)
+    sentences = sorted(sentences)
+    sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
+    rng.shuffle(sentences)
+    return pack(sentences[:CV17_ES_LIMIT], rng, target=(2.5, 7.0), language="es-419")
 
 
 # --- The list ---------------------------------------------------------------------------------------
@@ -578,19 +677,173 @@ def write_portuguese(args) -> None:
     print(f"{len(rows)} texts in {args.out}")
 
 
+def write_spanish(args) -> None:
+    """The Spanish list: the same hours, seeds and clip lengths as Portuguese, with the Spanish
+    sources and the `es-419` length estimate. Validated Common Voice 17 sentences fill the gap
+    after the collector pool."""
+    language = "es-419"
+    cache = args.cache or args.out.parent / "sources"
+    testset = TestSet.from_aula(args.aula)
+    goal = HOURS * 3600
+    seen: set[str] = set()
+    refused: Counter = Counter()
+    rows, totals = [], {}
+
+    prose = llm_prose(random.Random(SEED + 1), ES_PROSE, language)
+    random.Random(SEED + 2).shuffle(prose)
+    budget = ES_SHARES["aula-style"] * goal
+    parts = (
+        ("aula-heading", headings(random.Random(SEED + 8), ES_HEADINGS)[:HEADING_COUNT], HEADING_SPEED, HEADING_MIN_SECONDS),
+        ("aula-style", prose, 1.0, MIN_SECONDS),
+    )
+    for source, clips, speed, low in parts:
+        kept, total = take(clips, budget, seen, testset, refused, source, speed, low, language)
+        budget -= total
+        totals[source] = total
+        rows += [(source, text, speed) for text in kept]
+
+    cv_clips = common_voice_es(cache, random.Random(SEED + 4))
+    examples = llm_prose(random.Random(SEED + 9), ES_EXAMPLES, language)
+    random.Random(SEED + 10).shuffle(examples)
+    named = (
+        ("common-voice", cv_clips),
+        ("aula-examples-style", examples),
+        ("template", templates_es(random.Random(SEED + 5))),
+    )
+    for source, clips in named:
+        kept, total = take(clips, ES_SHARES[source] * goal, seen, testset, refused, source, language=language)
+        totals[source] = total
+        rows += [(source, text, 1.0) for text in kept]
+    # The prose and the examples file are shorter than their shares. The hours that are left
+    # come from more Common Voice sentences, so the list is still longer than the 25 h build.
+    gap = goal - sum(totals.values())
+    if gap > 0:
+        quiet: Counter = Counter()
+        kept, total = take(cv_clips, gap, seen, testset, quiet, "common-voice", language=language)
+        for key, count in quiet.items():
+            if not key.endswith(": repeat"):
+                refused[key] += count
+        totals["common-voice"] += total
+        rows += [("common-voice", text, 1.0) for text in kept]
+    # The collector pool is short for Spanish (8.70 h). The validated pool fills what is left.
+    # The collector fill above comes first. The validated fill uses seed SEED + 11.
+    gap = goal - sum(totals.values())
+    if gap > 0:
+        quiet = Counter()
+        validated = common_voice_validated_es(cache, random.Random(SEED + 11))
+        kept, total = take(validated, gap, seen, testset, quiet, "common-voice", language=language)
+        for key, count in quiet.items():
+            if not key.endswith(": repeat"):
+                refused[key] += count
+        totals["common-voice"] += total
+        rows += [("common-voice", text, 1.0) for text in kept]
+
+    random.Random(SEED + 7).shuffle(rows)
+    numbers = Counter()
+    lines = []
+    for source, text, speed in rows:
+        numbers[source] += 1
+        row = {"id": f"{source}-{numbers[source]:05d}", "source": source, "text": text}
+        if speed != 1.0:
+            row["speed"] = speed
+        lines.append(json.dumps(row, ensure_ascii=False))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    summary = {
+        "clips": len(rows),
+        "estimated_hours": round(sum(totals.values()) / 3600, 2),
+        "per_source": {s: {"clips": numbers[s], "hours": round(totals[s] / 3600, 2)} for s in totals},
+        "left_out": dict(sorted(refused.items())),
+        "sha256": hashlib.sha256(args.out.read_bytes()).hexdigest(),
+    }
+    print(json.dumps(summary, indent=1, ensure_ascii=False))
+    print(f"{len(rows)} texts in {args.out}")
+
+
+def take_extra(clips: list[str], main_texts, budget_seconds: float) -> tuple[list[str], float]:
+    """Clips in order until `budget_seconds`, skipping main-list texts and repeats. A clip that
+    would pass the budget stops the selection. Lengths are the `es-419` estimate."""
+    seen = {normalize(text) for text in main_texts}
+    out, total = [], 0.0
+    for text in clips:
+        key = normalize(text)
+        if key in seen:
+            continue
+        length = seconds(text, "es-419")
+        if total + length > budget_seconds:
+            break
+        seen.add(key)
+        out.append(text)
+        total += length
+    return out, total
+
+
+def write_spanish_extra(args) -> None:
+    """The disjoint Spanish extra list: validated Common Voice 17 clips with no main-list text.
+    The source hours are `--extra-hours` (default 7.0), so the data build refusals leave about 5 h."""
+    cache = args.cache or args.out.parent / "sources"
+    main_texts = [
+        json.loads(line)["text"]
+        for line in args.main.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    clips = common_voice_validated_es(cache, random.Random(SEED + 11))
+    texts, total = take_extra(clips, main_texts, args.extra_hours * 3600)
+    lines = [
+        json.dumps(
+            {"id": f"common-voice-{n:05d}", "source": "common-voice", "text": text},
+            ensure_ascii=False,
+        )
+        for n, text in enumerate(texts, 1)
+    ]
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    summary = {
+        "clips": len(texts),
+        "estimated_hours": round(total / 3600, 2),
+        "sha256": hashlib.sha256(args.out.read_bytes()).hexdigest(),
+    }
+    print(json.dumps(summary, indent=1, ensure_ascii=False))
+    print(f"{len(texts)} texts in {args.out}")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--aula", type=Path, required=True, help=f"a clone of aula that has commit {AULA_COMMIT}")
-    parser.add_argument("--out", type=Path, default=Path("data/texts/train.jsonl"))
+    parser.add_argument("--aula", type=Path, help=f"a clone of aula that has commit {AULA_COMMIT}")
+    parser.add_argument("--out", type=Path, help="the list file (default: data/texts/train.jsonl, "
+                                                   "data/texts/extra-es-419.jsonl with --extra)")
     parser.add_argument("--cache", type=Path, help="where the downloaded sources go (default: next to --out)")
     parser.add_argument("--language", default=None,
-                        help="pt-BR writes the Portuguese list. The default is English.")
+                        help="pt-BR writes the Portuguese list, es-419 writes the Spanish list. "
+                             "The default is English.")
+    parser.add_argument("--extra", action="store_true",
+                        help="with --language es-419: write the disjoint extra list")
+    parser.add_argument("--extra-hours", type=float, default=7.0,
+                        help="source hours for --extra (default: 7.0)")
+    parser.add_argument("--main", type=Path, default=Path("data/texts/train-es-419.jsonl"),
+                        help="the Spanish main list, for --extra (default: data/texts/train-es-419.jsonl)")
     args = parser.parse_args(argv)
+    if args.out is None:
+        args.out = Path("data/texts/extra-es-419.jsonl") if args.extra else Path("data/texts/train.jsonl")
+    if args.extra and args.language != "es-419":
+        raise SystemExit("--extra needs --language es-419")
     if args.language in ("pt-BR", "pt-br", "pt"):
+        if args.aula is None:
+            parser.error("--aula is required for the Portuguese list")
         write_portuguese(args)
+        return
+    if args.language == "es-419":
+        if args.extra:
+            write_spanish_extra(args)
+        else:
+            if args.aula is None:
+                parser.error("--aula is required for the Spanish list")
+            write_spanish(args)
         return
     if args.language not in (None, "en", "en-GB", "en-gb"):
         raise SystemExit(f"unknown language {args.language}")
+    if args.aula is None:
+        parser.error("--aula is required for the English list")
     cache = args.cache or args.out.parent / "sources"
     testset = TestSet.from_aula(args.aula)
     goal = HOURS * 3600

@@ -22,6 +22,8 @@ too close to the test set (aula's `projects/`). The list is the same on each run
 
 `--language pt-BR` reads `texts/pt-br/` and keeps accented words. That list has 3,208 texts
 (127 one-word headings, 731 short headings, 1,000 words, 1,350 phrases).
+`--language es-419` reads `texts/es-419/` and keeps accented words. That list has 3,102 texts
+(127 one-word headings, 625 short headings, 1,000 words, 1,350 phrases).
 """
 
 import argparse
@@ -52,6 +54,10 @@ PT_TECH = ROOT / "texts" / "pt-br" / "short_headings.txt"
 PT_HEADINGS = ROOT / "texts" / "pt-br" / "headings.txt"
 PT_PROSE = ROOT / "texts" / "pt-br" / "aula_style.txt"
 PT_EXAMPLES = ROOT / "texts" / "pt-br" / "aula_examples_style.txt"
+ES_TECH = ROOT / "texts" / "es-419" / "short_headings.txt"
+ES_HEADINGS = ROOT / "texts" / "es-419" / "headings.txt"
+ES_PROSE = ROOT / "texts" / "es-419" / "aula_style.txt"
+ES_EXAMPLES = ROOT / "texts" / "es-419" / "aula_examples_style.txt"
 
 # Small words: a word or a phrase does not start or end with one.
 SMALL = set(
@@ -77,6 +83,20 @@ PT_SMALL = set(
     ao à aos às este esta estes estas esse essa esses essas
     isto isso aquilo aqui ali lá já então depois antes agora
     cada todo toda todos todas outro outra outros outras""".split()
+)
+# A Spanish content word may carry an accent (á é í ó ú ñ ü). The first letter may be a capital.
+ES_WORD = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ][a-zà-öø-ÿ]+(?:-[a-zà-öø-ÿ]+)?$")
+ES_SMALL = set(
+    """a al de del en por para con sin sobre entre hasta desde bajo tras ante contra durante mediante
+     según hacia cada todo toda todos todas otro otra otros otras mismo misma mismos mismas poco mucha
+     mucho muy más menos también solo solamente todavía aún ya no sí bien mal ahora entonces después antes
+     luego hoy mañana ayer aquí allí ahí cerca lejos
+     el la los las un una unos unas lo le les se me te nos os mí conmigo yo tú usted él ella nosotros
+     ustedes vosotros mi mis tu tus su sus nuestro nuestra nuestros nuestras vuestro vuestra
+     este esta estos estas ese esa esos esas aquel aquella aquellos aquellas esto eso aquello
+     y o u e ni pero mas aunque si como cuando donde porque pues que quien quienes cual cuales cuyo cuya
+     qué quién cuál cuándo dónde cómo cuánto cuánta
+     es son era eran fue fueron ser estar está están estoy estás estamos sea sean siendo sido hay""".split()
 )
 CHUNK = re.compile(r"[^.,;:!?()\"“”—]+")
 
@@ -169,14 +189,16 @@ def build(
 ):
     """The rows (source, text, speed) and the counts of what was left out.
 
-    `language` `pt-BR` reads `texts/pt-br/` and keeps accented words. The default is English."""
+    `language` `pt-BR` reads `texts/pt-br/` and `es-419` reads `texts/es-419/`; both keep accented words.
+    The default is English."""
     portuguese = language in ("pt-BR", "pt-br", "pt")
-    tech = PT_TECH if portuguese else TECH
-    pattern = PT_WORD if portuguese else WORD
-    small = PT_SMALL if portuguese else SMALL
-    headings = PT_HEADINGS if portuguese else HEADINGS
-    prose = PT_PROSE if portuguese else PROSE
-    examples = PT_EXAMPLES if portuguese else EXAMPLES_STYLE
+    spanish = language == "es-419"
+    tech = PT_TECH if portuguese else ES_TECH if spanish else TECH
+    pattern = PT_WORD if portuguese else ES_WORD if spanish else WORD
+    small = PT_SMALL if portuguese else ES_SMALL if spanish else SMALL
+    headings = PT_HEADINGS if portuguese else ES_HEADINGS if spanish else HEADINGS
+    prose = PT_PROSE if portuguese else ES_PROSE if spanish else PROSE
+    examples = PT_EXAMPLES if portuguese else ES_EXAMPLES if spanish else EXAMPLES_STYLE
     rng = random.Random(seed)
     seen = set(base)
     left = Counter()
@@ -219,9 +241,10 @@ def main():
     parser.add_argument("--aula", type=Path, required=True, help="a clone of aula: its projects/ are the test set")
     parser.add_argument("--base", type=Path, help="the set that these clips join: its texts are left out")
     parser.add_argument("--out", type=Path, default=Path("data/texts/short.jsonl"))
-    parser.add_argument("--language", default=None, help="pt-BR reads texts/pt-br. The default is English.")
+    parser.add_argument("--language", default=None,
+                        help="pt-BR reads texts/pt-br, es-419 reads texts/es-419. The default is English.")
     args = parser.parse_args()
-    if args.language not in (None, "en", "en-GB", "en-gb", "pt-BR", "pt-br", "pt"):
+    if args.language not in (None, "en", "en-GB", "en-gb", "pt-BR", "pt-br", "pt", "es-419"):
         raise SystemExit(f"unknown language {args.language}")
     rows, left = build(TestSet.from_aula(args.aula), base_texts(args.base), language=args.language)
     numbers = Counter()
