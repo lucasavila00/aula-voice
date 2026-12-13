@@ -5,5 +5,12 @@
     "url": "https://github.com/lucasavila00/aula-voice/releases/download/models-avw-62dc1918/aula-voice.avw",
     "bytes": 34099104,
     "sha256": "62dc1918e2c0124c673400985ff139ae98705583cc57f2b019b0cdd62c4c042f"
+  },
+  {
+    "family": "aula-voice-pt-br",
+    "file": "aula-voice.avw",
+    "url": "https://github.com/lucasavila00/aula-voice/releases/download/models-avw-6d322126/aula-voice.avw",
+    "bytes": 34099104,
+    "sha256": "6d322126e41cbc04151633d312d9e6d16d56a98fc704ff8005f2eff59587d1ea"
   }
 ]
