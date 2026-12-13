@@ -36,7 +36,11 @@ The list is not committed: it holds the text of LibriTTS-R and Common Voice (dat
 list (aula at the pinned commit) has 14,659 texts, about 27.5 h, and SHA-256
 70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The Portuguese list
 (`--language pt-BR`, Common Voice Portuguese at `CV_PT_COMMIT`) has 14,996 texts, 27.5 h, and
-SHA-256 f6340abb4fcf1b50d3088efd1e604d5a0cafe58c5b1d6d5b89d5376d3a40ad84. The Spanish collector pool is 8.70 h.
+SHA-256 f6340abb4fcf1b50d3088efd1e604d5a0cafe58c5b1d6d5b89d5376d3a40ad84. The Spanish list
+(`--language es-419`) has 15,248 texts, 27.5 h, and SHA-256
+bc84b8654fd1a86beb5544521432308d33b02ab226afc2347132eebeaacc02af. Its extra list has 3,749 texts,
+7.0 h of source, and SHA-256 f69eb704bc5f5116f709be6811cac1c12a0500970817265c0f0a3bdda298e3ce.
+The Spanish collector pool is 8.70 h.
 The Spanish list would be 25.24 h, short of 27.5 h. Common Voice 17 validated Spanish sentences (CC0) fill the
 gap. The extra list also uses them. No validated sentence is in the collector file. The official Hugging Face
 datasets moved to Mozilla Data Collective in October 2025. `CV17_ES_REVISION` pins a mirror. `fetch` checks each
@@ -136,7 +140,7 @@ CV17_ES_URL = (
     f"https://huggingface.co/datasets/{CV17_ES_REPO}/resolve/"
     f"{CV17_ES_REVISION}/transcript/es/validated_sentences.tsv"
 )
-CV17_ES_SHA256 = "ed3e82f04cd271ee061f81cd70108d33ea2cfb793f5ceadc0b4f42fe1fedb4ac"
+CV17_ES_SHA256 = "ed3e82f04cd271ee061f81cd70108d33ea2cfb793f5ceadc0b4f42fe1fecb4ac"
 # The validated pool is far larger than the hours taken from it (the gap-fill and the extra list).
 # Only the first this many sentences of the seeded order are packed: about 24 h of clips, and the
 # list stays the same on each run. Packing the whole file would phonemize a million sentences.

@@ -22,7 +22,8 @@ too close to the test set (aula's `projects/`). The list is the same on each run
 
 `--language pt-BR` reads `texts/pt-br/` and keeps accented words. That list has 3,208 texts
 (127 one-word headings, 731 short headings, 1,000 words, 1,350 phrases).
-`--language es-419` reads `texts/es-419/` and keeps accented words.
+`--language es-419` reads `texts/es-419/` and keeps accented words. That list has 3,102 texts
+(127 one-word headings, 625 short headings, 1,000 words, 1,350 phrases).
 """
 
 import argparse
