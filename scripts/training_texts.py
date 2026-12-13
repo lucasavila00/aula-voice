@@ -2,6 +2,12 @@
 
     uv run --frozen python scripts/training_texts.py --aula ../aula --out data/texts/train.jsonl
 
+`--language pt-BR` writes the Portuguese list. The shares are aula-style prose and headings 50%,
+Common Voice Portuguese 30% (CC0, a pinned commit), examples-style narration 19% and templates 1%.
+The length estimate uses eSpeak NG `pt-br` and the English seconds fit. The English list does not
+change. The tokens of the data build come from a local aula (`AULA_CLI`, aula#1423), not from the
+npm pin.
+
 The list is the same on each run: it comes only from pinned inputs and fixed seeds.
 
 | Source | Share of the speech | Input | License |
@@ -25,14 +31,19 @@ The rows are shuffled with a seed, so each prefix of the list (each set of shard
 Texts too close to the cues of aula's `projects/` (the test set) are left out here too, with the
 pipeline's own rule.
 
-The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The list
-(aula at the pinned commit) has 14,659 texts, about 27.5 h, and SHA-256
-70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The length estimate uses the old eSpeak NG
+The list is not committed: it holds the text of LibriTTS-R and Common Voice (data). The English
+list (aula at the pinned commit) has 14,659 texts, about 27.5 h, and SHA-256
+70249bb12f20b1a3b805a88ce419a10f5e9db3a884eb0cd69f9ef9ef0e5d2ab2. The Portuguese list
+(`--language pt-BR`, Common Voice Portuguese at `CV_PT_COMMIT`) has 14,996 texts, 27.5 h, and
+SHA-256 f6340abb4fcf1b50d3088efd1e604d5a0cafe58c5b1d6d5b89d5376d3a40ad84. The prose file and the
+examples file are shorter than their shares, so the hours that remain are more Common Voice
+sentences. The length estimate uses the old eSpeak NG
 front end (`frozen_phonemes`) through the locked `espeakng-loader`: it is frozen, so that the list
 stays the same. Another eSpeak NG version can change the clips.
 """
 
 import argparse
+import hashlib
 import json
 import random
 import re
@@ -85,6 +96,25 @@ CV_URL = (
 )
 CV_SHA256 = "31ac8e200449ebd7aee4a8c6bd16d4dafd076cf11f7c3efe1035f0283712d136"
 
+# Common Voice Portuguese (CC0): the sentence collector. 31,187 plain sentences of 4 or more words.
+CV_PT_COMMIT = "5a4c810093f785121d45fe2f6c6b034042a1b1b4"
+CV_PT_URL = (
+    "https://raw.githubusercontent.com/common-voice/common-voice/"
+    f"{CV_PT_COMMIT}/server/data/pt/sentence-collector.txt"
+)
+CV_PT_SHA256 = "bdabc8258ab0955aada07f75f31fae9fad8b1ca5d40899b92074610bb5aed13d"
+
+# The Portuguese list (issue #165, step 3). LibriTTS-R is English, so its share is not here.
+PT_SHARES = {
+    "aula-style": 0.50,
+    "common-voice": 0.30,
+    "aula-examples-style": 0.19,
+    "template": 0.01,
+}
+PT_PROSE = ROOT / "texts" / "pt-br" / "aula_style.txt"
+PT_EXAMPLES = ROOT / "texts" / "pt-br" / "aula_examples_style.txt"
+PT_HEADINGS = ROOT / "texts" / "pt-br" / "headings.txt"
+
 # LibriTTS-R (CC BY 4.0): only the text columns of some shards, from many speakers and books.
 LIBRITTS_REPO = "mythicinfinity/libritts_r"
 LIBRITTS_REVISION = "0d1718db351207d5a493135a62d5ed8cc4733830"
@@ -126,36 +156,50 @@ def read_numbers(text: str) -> str:
 
 
 _espeak_lock = threading.Lock()
-_backend = None
+_backends: dict = {}
 
 
-def _espeak(text: str) -> str:
-    """eSpeak NG `en-gb` phonemes of `text` (a piece with no punctuation), with stress marks."""
-    global _backend
+def espeak_voice(language: str | None) -> str:
+    """The eSpeak NG voice of a language. English is `en-gb`. Portuguese is `pt-br`."""
+    if language in (None, "en", "en-GB", "en-gb"):
+        return "en-gb"
+    if language in ("pt", "pt-BR", "pt-br"):
+        return "pt-br"
+    raise ValueError(f"unknown language {language}")
+
+
+def _espeak(text: str, language: str = "en-gb") -> str:
+    """eSpeak NG phonemes of `text` (a piece with no punctuation), with stress marks.
+    `language` is an eSpeak voice: `en-gb` or `pt-br`."""
     with _espeak_lock:
-        if _backend is None:
+        backend = _backends.get(language)
+        if backend is None:
             import espeakng_loader
             from phonemizer.backend import EspeakBackend
             from phonemizer.backend.espeak.wrapper import EspeakWrapper
 
             EspeakWrapper.set_data_path(espeakng_loader.get_data_path())
             EspeakWrapper.set_library(espeakng_loader.get_library_path())
-            _backend = EspeakBackend("en-gb", with_stress=True, preserve_punctuation=False)
-        return " ".join(_backend.phonemize([text], strip=True)[0].split())
+            backend = EspeakBackend(language, with_stress=True, preserve_punctuation=False)
+            _backends[language] = backend
+        return " ".join(backend.phonemize([text], strip=True)[0].split())
 
 
-def frozen_phonemes(text: str) -> str:
-    """The old eSpeak NG phonemes of `text`: only for the length estimate of the frozen list."""
+def frozen_phonemes(text: str, language: str = "en-gb") -> str:
+    """The eSpeak NG phonemes of `text`, for the length estimate. English (`en-gb`) is the old
+    front end of the frozen English list. Portuguese (`pt-br` or `pt-BR`) uses eSpeak NG `pt-br`
+    from the locked `espeakng-loader`. The seconds fit stays the English one."""
+    voice = espeak_voice(language)
     pieces: list[str] = []
     at = 0
     trimmed = read_numbers(text.strip())
     for match in _PUNCTUATION.finditer(trimmed):
         if match.start() > at:
-            pieces.append(_espeak(trimmed[at : match.start()]))
+            pieces.append(_espeak(trimmed[at : match.start()], voice))
         pieces.append(match.group(0))
         at = match.end()
     if at < len(trimmed):
-        pieces.append(_espeak(trimmed[at:]))
+        pieces.append(_espeak(trimmed[at:], voice))
     return "".join(p for p in "".join(pieces) if p in VOCAB).strip()
 
 
@@ -166,16 +210,19 @@ B_TOKENS_PER_SECOND = 19.3
 
 
 def estimate_seconds(tokens: int) -> float:
+    """Seconds for a token count. The fit is Kokoro `bf_emma` (`A_SECONDS`, `B_TOKENS_PER_SECOND`).
+    Portuguese uses the same fit. A wrong estimate only changes how many texts are left over."""
     return A_SECONDS + tokens / B_TOKENS_PER_SECOND
 
 
 _seconds_cache: dict[str, float] = {}
 
 
-def seconds(text: str) -> float:
-    if text not in _seconds_cache:
-        _seconds_cache[text] = estimate_seconds(len(tokenize(frozen_phonemes(text))))
-    return _seconds_cache[text]
+def seconds(text: str, language: str = "en-gb") -> float:
+    key = text if language in (None, "en-gb") else f"{language}\0{text}"
+    if key not in _seconds_cache:
+        _seconds_cache[key] = estimate_seconds(len(tokenize(frozen_phonemes(text, language))))
+    return _seconds_cache[key]
 
 
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
@@ -185,13 +232,20 @@ def split_sentences(text: str) -> list[str]:
     return [s.strip() for s in SENTENCE_END.split(text.strip()) if s.strip()]
 
 
-def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SECONDS, target=(3.0, 11.0)):
+def pack(
+    sentences: list[str],
+    rng: random.Random,
+    low=MIN_SECONDS,
+    high=MAX_SECONDS,
+    target=(3.0, 11.0),
+    language: str = "en-gb",
+):
     """Join consecutive sentences into clips of `low`-`high` estimated seconds. Each clip draws a target
-    length; a sentence longer than `high` alone is dropped."""
+    length; a sentence longer than `high` alone is dropped. `language` is the length estimate."""
     clips, current, length = [], [], 0.0
     goal = rng.uniform(*target)
     for sentence in sentences:
-        own = seconds(sentence)
+        own = seconds(sentence, language)
         if own > high:
             if current and length >= low:
                 clips.append(" ".join(current))
@@ -202,7 +256,7 @@ def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SEC
                 clips.append(" ".join(current))
             current, length, goal = [], 0.0, rng.uniform(*target)
         current.append(sentence)
-        length = seconds(" ".join(current))
+        length = seconds(" ".join(current), language)
     if current and low <= length <= high:
         clips.append(" ".join(current))
     return clips
@@ -211,7 +265,7 @@ def pack(sentences: list[str], rng: random.Random, low=MIN_SECONDS, high=MAX_SEC
 # --- aula-style prose -------------------------------------------------------------------------------
 
 
-def llm_prose(rng: random.Random, path: Path = PROSE) -> list[str]:
+def llm_prose(rng: random.Random, path: Path = PROSE, language: str = "en-gb") -> list[str]:
     """`texts/aula_style.txt` or `texts/aula_examples_style.txt`: one paragraph per line; `#` lines
     are batch (or chapter) names. A paragraph is one
     clip if its length fits, else it is cut at sentences. Short paragraphs join the next one.
@@ -229,41 +283,41 @@ def llm_prose(rng: random.Random, path: Path = PROSE) -> list[str]:
             batches[-1].append(line)
     clips = []
     for lines in batches:
-        clips.extend(prose_clips(lines, rng))
+        clips.extend(prose_clips(lines, rng, language))
     return clips
 
 
-def prose_clips(lines: list[str], rng: random.Random) -> list[str]:
+def prose_clips(lines: list[str], rng: random.Random, language: str = "en-gb") -> list[str]:
     clips, short = [], []
     at = 0
     while at < len(lines):
         if rng.random() < LONG_SHARE:
             goal = rng.uniform(*LONG_TARGET)
             end = at + 1
-            while end < len(lines) and seconds(" ".join(lines[at:end])) < goal:
-                if seconds(" ".join(lines[at : end + 1])) > MAX_SECONDS:
+            while end < len(lines) and seconds(" ".join(lines[at:end]), language) < goal:
+                if seconds(" ".join(lines[at : end + 1]), language) > MAX_SECONDS:
                     break
                 end += 1
             joined = " ".join(lines[at:end])
-            if end > at + 1 and LONG_TARGET[0] <= seconds(joined) <= MAX_SECONDS:
+            if end > at + 1 and LONG_TARGET[0] <= seconds(joined, language) <= MAX_SECONDS:
                 clips.append(joined)
                 at = end
                 continue
         line = lines[at]
         at += 1
         sentences = split_sentences(line)
-        length = seconds(line)
+        length = seconds(line, language)
         if length < MIN_SECONDS:
             short.extend(sentences)
-            if seconds(" ".join(short)) >= MIN_SECONDS:
-                clips.extend(pack(short, rng))
+            if seconds(" ".join(short), language) >= MIN_SECONDS:
+                clips.extend(pack(short, rng, language=language))
                 short = []
         elif len(sentences) > 1 and rng.random() < SPLIT_SHARE:
-            clips.extend(pack(sentences, rng, target=(2.5, 5.0)))
+            clips.extend(pack(sentences, rng, target=(2.5, 5.0), language=language))
         elif length <= MAX_SECONDS:
             clips.append(line)
         else:
-            clips.extend(pack(sentences, rng))
+            clips.extend(pack(sentences, rng, language=language))
     return clips
 
 
@@ -380,6 +434,9 @@ def libritts(cache: Path, rng: random.Random) -> list[str]:
 
 
 CV_GOOD = re.compile(r"^[A-Za-z0-9 ,.'?!;:\"()-]+$")
+# Portuguese sentences keep accents. A curly quote or a rare letter is left out, as a non-plain
+# English sentence is left out.
+CV_PT_GOOD = re.compile(r"^[0-9A-Za-zÀ-ÖØ-öø-ÿ ,.'?!;:\"()-]+$")
 
 
 def common_voice(cache: Path, rng: random.Random) -> list[str]:
@@ -390,6 +447,16 @@ def common_voice(cache: Path, rng: random.Random) -> list[str]:
     sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
     rng.shuffle(sentences)
     return pack(sentences, rng, target=(2.5, 7.0))
+
+
+def common_voice_pt(cache: Path, rng: random.Random) -> list[str]:
+    """Portuguese sentences of 4 or more words, in a seeded order, joined into clips."""
+    path = fetch(CV_PT_URL, cache / "cv-pt-sentence-collector.txt", CV_PT_SHA256)
+    lines = path.read_text(encoding="utf-8").splitlines()
+    sentences = sorted({" ".join(s.split()) for s in lines if CV_PT_GOOD.match(s.strip()) and len(s.split()) >= 4})
+    sentences = [s if s[-1] in ".?!" else s + "." for s in sentences]
+    rng.shuffle(sentences)
+    return pack(sentences, rng, target=(2.5, 7.0), language="pt-br")
 
 
 # --- The list ---------------------------------------------------------------------------------------
@@ -404,9 +471,10 @@ def take(
     source: str,
     speed: float = 1.0,
     low: float = MIN_SECONDS,
+    language: str = "en-gb",
 ):
     """Clips in order until `budget` seconds; repeats, test-set matches and clips outside
-    `low`-`MAX_SECONDS` at `speed` are skipped."""
+    `low`-`MAX_SECONDS` at `speed` are skipped. `language` is the length estimate."""
     out, total = [], 0.0
     for text in clips:
         if total >= budget:
@@ -418,7 +486,7 @@ def take(
         if testset.match(text):
             refused[source + ": test set"] += 1
             continue
-        length = seconds(text) / speed
+        length = seconds(text, language) / speed
         if not low <= length <= MAX_SECONDS:
             refused[source + ": length"] += 1
             continue
@@ -428,11 +496,11 @@ def take(
     return out, total
 
 
-def headings(rng: random.Random) -> list[str]:
-    """`texts/headings.txt`, one heading per line. A heading without a final mark gets a period, as
-    aula reads it. In a seeded order: the list takes the first `HEADING_COUNT`."""
+def headings(rng: random.Random, path: Path = HEADINGS) -> list[str]:
+    """One heading per line. A heading without a final mark gets a period, as aula reads it. In a
+    seeded order: the list takes the first `HEADING_COUNT`. English reads `texts/headings.txt`."""
     out = []
-    for line in HEADINGS.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         line = " ".join(line.split())
         if line and not line.startswith("#"):
             out.append(line if line[-1] in ".?!" else line + ".")
@@ -440,12 +508,89 @@ def headings(rng: random.Random) -> list[str]:
     return out
 
 
-def main():
+def write_portuguese(args) -> None:
+    """The Portuguese list: the same hours, seeds and clip lengths as English, with the Portuguese
+    sources and the `pt-br` length estimate."""
+    language = "pt-br"
+    cache = args.cache or args.out.parent / "sources"
+    testset = TestSet.from_aula(args.aula)
+    goal = HOURS * 3600
+    seen: set[str] = set()
+    refused: Counter = Counter()
+    rows, totals = [], {}
+
+    prose = llm_prose(random.Random(SEED + 1), PT_PROSE, language)
+    random.Random(SEED + 2).shuffle(prose)
+    budget = PT_SHARES["aula-style"] * goal
+    parts = (
+        ("aula-heading", headings(random.Random(SEED + 8), PT_HEADINGS)[:HEADING_COUNT], HEADING_SPEED, HEADING_MIN_SECONDS),
+        ("aula-style", prose, 1.0, MIN_SECONDS),
+    )
+    for source, clips, speed, low in parts:
+        kept, total = take(clips, budget, seen, testset, refused, source, speed, low, language)
+        budget -= total
+        totals[source] = total
+        rows += [(source, text, speed) for text in kept]
+
+    cv_clips = common_voice_pt(cache, random.Random(SEED + 4))
+    examples = llm_prose(random.Random(SEED + 9), PT_EXAMPLES, language)
+    random.Random(SEED + 10).shuffle(examples)
+    named = (
+        ("common-voice", cv_clips),
+        ("aula-examples-style", examples),
+        ("template", templates(random.Random(SEED + 5))),
+    )
+    for source, clips in named:
+        kept, total = take(clips, PT_SHARES[source] * goal, seen, testset, refused, source, language=language)
+        totals[source] = total
+        rows += [(source, text, 1.0) for text in kept]
+    # The prose and the examples file are shorter than their shares. The hours that are left
+    # come from more Common Voice sentences, so the list is still longer than the 25 h build.
+    gap = goal - sum(totals.values())
+    if gap > 0:
+        quiet: Counter = Counter()
+        kept, total = take(cv_clips, gap, seen, testset, quiet, "common-voice", language=language)
+        for key, count in quiet.items():
+            if not key.endswith(": repeat"):
+                refused[key] += count
+        totals["common-voice"] += total
+        rows += [("common-voice", text, 1.0) for text in kept]
+
+    random.Random(SEED + 7).shuffle(rows)
+    numbers = Counter()
+    lines = []
+    for source, text, speed in rows:
+        numbers[source] += 1
+        row = {"id": f"{source}-{numbers[source]:05d}", "source": source, "text": text}
+        if speed != 1.0:
+            row["speed"] = speed
+        lines.append(json.dumps(row, ensure_ascii=False))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    summary = {
+        "clips": len(rows),
+        "estimated_hours": round(sum(totals.values()) / 3600, 2),
+        "per_source": {s: {"clips": numbers[s], "hours": round(totals[s] / 3600, 2)} for s in totals},
+        "left_out": dict(sorted(refused.items())),
+        "sha256": hashlib.sha256(args.out.read_bytes()).hexdigest(),
+    }
+    print(json.dumps(summary, indent=1, ensure_ascii=False))
+    print(f"{len(rows)} texts in {args.out}")
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--aula", type=Path, required=True, help=f"a clone of aula that has commit {AULA_COMMIT}")
     parser.add_argument("--out", type=Path, default=Path("data/texts/train.jsonl"))
     parser.add_argument("--cache", type=Path, help="where the downloaded sources go (default: next to --out)")
-    args = parser.parse_args()
+    parser.add_argument("--language", default=None,
+                        help="pt-BR writes the Portuguese list. The default is English.")
+    args = parser.parse_args(argv)
+    if args.language in ("pt-BR", "pt-br", "pt"):
+        write_portuguese(args)
+        return
+    if args.language not in (None, "en", "en-GB", "en-gb"):
+        raise SystemExit(f"unknown language {args.language}")
     cache = args.cache or args.out.parent / "sources"
     testset = TestSet.from_aula(args.aula)
     goal = HOURS * 3600

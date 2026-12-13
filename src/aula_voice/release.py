@@ -11,6 +11,10 @@ It writes three files to OUT_DIR:
 The bytes of model.safetensors and config.json are the same on each export of the same checkpoint: the
 tensors are sorted by name, the metadata is fixed, and the JSON keys are sorted. Engine formats are not
 made here: aula makes them from these files (aula#433). A release has no f16 files.
+
+A checkpoint with `parts` "durations" writes only the tensors of `tokens`, `voices`, `encoder` and
+`duration`. Its model.onnx takes `input_ids` and `voice` and returns integer durations. A full student
+keeps today's synthesis graph, and its config.json has no `parts` key.
 """
 
 import argparse
@@ -22,9 +26,9 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 
-from .config import Config
-from .export import INPUTS, OUTPUTS, export
-from .model import Student
+from .config import LANGUAGE_EN, Config
+from .export import INPUTS, OUTPUTS, export, export_durations
+from .model import TIMING_MODULES, Student
 from .text import PAD, VOCAB_SIZE, VOWEL_IDS
 
 FORMAT = "aula-voice-raw"
@@ -43,14 +47,47 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def _student_config(config):
+    """The student settings of config.json. English omits `language`. The full student omits `parts`."""
+    value = asdict(config) | {"speakers": list(config.speakers)}
+    if value.get("language") == LANGUAGE_EN:
+        del value["language"]
+    if value.get("parts", "full") == "full":
+        del value["parts"]
+    return value
+
+
 def release_config(config, state, checkpoint_sha256, step=None):
     """The contents of config.json."""
+    if config.parts == "durations":
+        inputs = {
+            "input_ids": {"dtype": "int64", "shape": [1, "N"], "note": "Kokoro token ids, with the pad id at both ends"},
+            "voice": {"dtype": "int64", "shape": [1], "note": "index into voices"},
+        }
+        outputs = {
+            "durations": {
+                "dtype": "int64", "shape": [1, "N"],
+                "note": "frames of hop samples for each input token, at speed 1",
+            },
+        }
+    else:
+        inputs = {
+            INPUTS[0]: {"dtype": "int64", "shape": [1, "N"], "note": "Kokoro token ids, with the pad id at both ends"},
+            INPUTS[1]: {"dtype": "int64", "shape": [1], "note": "index into voices"},
+            INPUTS[2]: {"dtype": "float32", "shape": [1], "note": "1.0 = as predicted, larger is faster"},
+        }
+        outputs = {
+            OUTPUTS[0]: {"dtype": "float32", "shape": [1, "samples"], "note": "mono audio at sample_rate"},
+            OUTPUTS[1]: {"dtype": "int64", "shape": [1, "N"], "note": "frames of hop samples for each input token"},
+        }
     return {
         "format": FORMAT,
         "format_version": FORMAT_VERSION,
         "architecture": "aula_voice.model.Student",
         # Every setting, also at its default (issue #140): aula checks each one and refuses a missing key.
-        "student_config": asdict(config) | {"speakers": list(config.speakers)},
+        # English omits the language, so an English config.json keeps its bytes. A Portuguese release writes it.
+        # The full student omits `parts`, so an English config.json keeps its bytes. A timing model writes it.
+        "student_config": _student_config(config),
         "sample_rate": config.sample_rate,
         "hop": config.hop,
         "voices": list(config.speakers),
@@ -63,15 +100,8 @@ def release_config(config, state, checkpoint_sha256, step=None):
             # Empty when the model has no such rule (Config.voiced_vowels off, run 4).
             "vowel_ids": list(VOWEL_IDS) if config.voiced_vowels else [],
         },
-        "inputs": {
-            INPUTS[0]: {"dtype": "int64", "shape": [1, "N"], "note": "Kokoro token ids, with the pad id at both ends"},
-            INPUTS[1]: {"dtype": "int64", "shape": [1], "note": "index into voices"},
-            INPUTS[2]: {"dtype": "float32", "shape": [1], "note": "1.0 = as predicted, larger is faster"},
-        },
-        "outputs": {
-            OUTPUTS[0]: {"dtype": "float32", "shape": [1, "samples"], "note": "mono audio at sample_rate"},
-            OUTPUTS[1]: {"dtype": "int64", "shape": [1, "N"], "note": "frames of hop samples for each input token"},
-        },
+        "inputs": inputs,
+        "outputs": outputs,
         "weights": {
             "file": WEIGHTS,
             "dtype": "float32",
@@ -97,6 +127,8 @@ def read_checkpoint(path):
 def release(checkpoint, out_dir, onnx=True):
     """Write the release files of `checkpoint` to `out_dir`. Returns their paths."""
     config, weights, step = read_checkpoint(checkpoint)
+    if config.parts == "durations":
+        weights = {k: v for k, v in weights.items() if k.split(".", 1)[0] in TIMING_MODULES}
     model = Student(config)
     model.load_state_dict(weights)
     state = {name: tensor.detach().to(torch.float32).contiguous().clone()
@@ -107,7 +139,8 @@ def release(checkpoint, out_dir, onnx=True):
     write_json(release_config(config, state, sha256(checkpoint), step), out / CONFIG)
     paths = [out / WEIGHTS, out / CONFIG]
     if onnx:
-        paths.append(export(model.eval(), out / ONNX))
+        write = export_durations if config.parts == "durations" else export
+        paths.append(write(model.eval(), out / ONNX))
     return paths
 
 

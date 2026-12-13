@@ -1,0 +1,840 @@
+# Títulos de capítulo do texto de treino (issue #165), um por clipe, falados na velocidade 0.9.
+# O português de texts/headings.txt. Licença: Apache-2.0.
+Como uma página é pintada
+O DOM é uma árvore
+Abas em processos separados
+Cookies lembram de você
+Recálculo e repintura
+Analisando HTML à mão
+Um navegador em cinco partes
+Buscando o primeiro byte
+Scripts bloqueiam o analisador
+Layout antes da pintura
+Cada aba tem um sandbox
+A barra de endereço sabe mais
+Onde as extensões rodam
+Cache de arquivos estáticos
+Service workers ficam acordados
+Renderizando texto no Firefox
+Chrome e seu motor
+O que acontece depois do Enter?
+Estilos descem
+Seletores CSS da direita para a esquerda
+Fontes chegam tarde
+O laço de eventos no navegador
+Cliques viram eventos
+Rolagem sem engasgos
+O armazenamento local tem limites
+Por que a aba trava?
+Dois motores, um padrão
+Depuração no DevTools
+Tipos pegam erros cedo
+Variáveis são nomes de caixas
+Funções devolvem valores
+Closures carregam o escopo
+Posse no Rust
+Empréstimo sem cópia
+Go segue enxuto
+Python se lê como prosa
+Listas, tuplas e conjuntos
+Casamento de padrões em OCaml
+Genéricos sem sofrimento
+Exceções sobem a pilha
+Erros como valores simples
+Async e await
+Um laço que não acaba
+A recursão encontra a base
+Strings não são caracteres
+Inteiros podem estourar
+Flutuantes mentem um pouco
+Macros escrevem código por você
+Lisp é quase só parênteses
+Haskell continua preguiçoso
+Interfaces no TypeScript
+O custo dos tipos dinâmicos
+Imutável por padrão
+Uma linguagem, muitos estilos
+Quem libera a memória?
+Coletores de lixo em ação
+Do código aos tokens
+O lexer separa as palavras
+Análise com uma gramática
+Árvores de expressões
+Checagem de tipos em passagens
+Descendo ao bytecode
+Registradores são escassos
+Inline de funções pequenas
+Código morto desaparece
+Dobramento de constantes
+O otimizador adivinha
+Por que a compilação é lenta?
+Ligando arquivos objeto
+Símbolos e suas tabelas
+LLVM no meio
+Compilação na hora
+Um compilador em um arquivo
+Erros que apontam a linha
+Três passagens pelo código
+Atribuição estática única
+Laços desenrolados
+Chamadas em cauda poupam pilha
+Compilando o compilador
+Avisos que valem a leitura
+Código de máquina enfim
+Cada fase passa o bastão
+O que o montador faz
+Compilações incrementais poupam tempo
+O núcleo no comando
+Processos e threads
+O escalonador escolhe a próxima tarefa
+Trocas de contexto custam tempo
+Memória virtual explicada
+Páginas e faltas de página
+A pilha cresce para baixo
+Chamadas de sistema cruzam a linha
+Arquivos são só bytes
+Inodes guardam os detalhes
+Drivers falam com o hardware
+Interrupções entram no meio
+Ligando uma máquina Linux
+O init começa tudo
+Sinais entre processos
+Pipes ligam programas
+Permissões no Unix
+Root pode tudo
+Por que o processo morreu?
+Travas e impasses
+Duas threads, um contador
+A memória mapeia um arquivo
+O shell é um programa
+Espaço de swap no disco
+Contêineres compartilham o núcleo
+Montando um sistema de arquivos
+Usuários e grupos
+Fatias de tempo para todos
+Pacotes acham o caminho
+Endereços IP em resumo
+Portas abrem caminho
+O TCP aperta as mãos
+O UDP não espera
+Pacotes perdidos voltam
+DNS transforma nomes em números
+Roteadores passam adiante
+Latência contra largura de banda
+A velocidade da luz importa
+Sub-redes e máscaras
+O NAT esconde a rede
+Como o Wi-Fi divide o ar
+Quadros Ethernet no fio
+Firewalls descartam tráfego
+HTTP em texto puro
+Cabeçalhos contam a história
+Códigos de estado significam algo
+WebSockets ficam abertos
+Sockets em C
+O ping está alto demais?
+O controle de congestionamento freia
+Tentativas com recuo
+Balanceadores dividem o trabalho
+O IPv6 tem lugar para todos
+Rastreando uma rota
+Redes ponto a ponto
+Somas de verificação pegam o dano
+Uma requisição chega
+Tratadores devolvem respostas
+Threads por conexão
+Laços de eventos no Node
+Nginx na frente
+Proxies reversos explicados
+Checagens de saúde a cada minuto
+Logs dizem o que falhou
+Métricas ao longo do tempo
+Escalar para fora, não para cima
+Servidores sem estado escalam
+Sessões precisam de um lugar
+Desligamentos suaves
+Tempos limite protegem o servidor
+Limites de taxa deixam tudo justo
+Filas absorvem os picos
+Tarefas de fundo rodam depois
+Implantando sem parar
+Entregas azul e verde
+A configuração mora fora do código
+Segredos no ambiente
+Quem reinicia o servidor?
+Dez mil conexões
+Endpoints REST por exemplo
+GraphQL pede os campos
+gRPC e protocol buffers
+Servindo arquivos rápido
+Sites estáticos sem servidor
+Linhas e colunas
+Tabelas se relacionam
+SQL em cinco verbos
+Junções unem as tabelas
+Índices aceleram as leituras
+Uma consulta lenta, explicada
+Lendo um plano de consulta
+Transações são tudo ou nada
+ACID na prática
+Níveis de isolamento comparados
+Log de escrita antecipada
+Árvores B no disco
+Chaves precisam ser únicas
+Formas normais explicadas
+Postgres por dentro
+SQLite em um arquivo
+Documentos no MongoDB
+Bases chave-valor
+Redis guarda na memória
+Réplicas seguem o líder
+Fragmentando por usuário
+Backups prontos para restaurar
+Migrações mudam o esquema
+Nulo não é zero
+Contando linhas rápido
+Travas entre escritores
+Consistência eventual
+Quando desnormalizar
+Big O em palavras simples
+Ordenando um baralho
+O quicksort escolhe um pivô
+O mergesort parte ao meio
+A busca binária corta a lista
+Tabelas hash em tempo constante
+Colisões em um mapa hash
+Grafos de nós e arestas
+Busca em largura
+Busca em profundidade e volta
+Caminhos mínimos com Dijkstra
+Escolhas gulosas às vezes funcionam
+A programação dinâmica lembra
+Memoização das partes lentas
+Árvores que ficam balanceadas
+Heaps guardam o menor
+Pilhas e filas
+Listas encadeadas e ponteiros
+Busca dentro de strings
+Distância de edição entre palavras
+Números aleatórios sob demanda
+Amostrando um fluxo grande
+Dividir e conquistar
+Dois ponteiros, uma passagem
+Janelas deslizantes
+Primos pelo crivo
+É quadrático?
+A aproximação já basta
+Senhas precisam de sal
+Hashes só vão em uma direção
+Chaves públicas e privadas
+Assinando uma mensagem
+Por dentro do handshake TLS
+Certificados provam identidade
+A confiança começa na raiz
+Injeção de SQL em ação
+Escapando a entrada do usuário
+Script entre sites
+Tokens expiram por um motivo
+Dois fatores vencem um
+Privilégio mínimo
+Segredos vazam nos logs
+Estouros de buffer
+O fuzzing acha as falhas
+Modelos de ameaça no papel
+Quem pode ler este arquivo?
+Criptografia em repouso
+Chaves aleatórias, não espertas
+Phishing mira pessoas
+Atualizando software antigo
+Ataques à cadeia de suprimentos
+Sandboxes contêm o dano
+Logs de auditoria guardam o registro
+Ataques pelo tempo
+CORS e a mesma origem
+Redes de confiança zero
+Bytes com um cabeçalho
+Números mágicos no começo
+Texto ou binário?
+UTF-8 em toda parte
+Fins de linha diferem
+CSV é mais difícil do que parece
+JSON para tudo
+YAML e suas armadilhas
+TOML para configuração
+XML com colchetes angulares
+PNG comprime sem perda
+JPEG joga dados fora
+GIF tem 256 cores
+SVG desenha com caminhos
+PDF é um programa pequeno
+ZIP guarda muitos arquivos
+Tar mantém a ordem
+Compressão com gzip
+WAV guarda amostras cruas
+MP3 descarta o que você não nota
+Fontes como arquivos
+A ordem dos bytes importa
+Parquet guarda colunas
+Protocol buffers em resumo
+Campos de versão te salvam
+Lendo um dump hexadecimal
+Somas de verificação no fim
+A extensão do arquivo mente
+Commits são instantâneos
+Branches custam pouco
+Mesclando dois históricos
+O rebase reescreve a história
+Conflitos na mesma linha
+A área de preparação
+Desfazendo um commit ruim
+O Git log conta a história
+O blame acha a mudança
+O bisect acha o bug
+Pull requests para revisão
+Tags marcam versões
+Remotos e a origin
+Hooks rodam antes do commit
+Testes instáveis à noite
+Testes de unidade ficam pequenos
+Testes de integração tocam coisas reais
+Mocks entram no lugar
+Testes que não falham à toa
+Cobertura não é qualidade
+Testes de snapshot comparam a saída
+Testes baseados em propriedades
+Primeiro o teste, depois o código
+Integração contínua
+Uma compilação vermelha barra a mesclagem
+Arquivos golden no disco
+Fixtures montam o cenário
+Um assert por ideia
+Dados antes dos modelos
+Atributos e rótulos
+Uma reta pelos pontos
+A perda diz o quanto errou
+Descida de gradiente ladeira abaixo
+Taxas de aprendizado altas demais
+Sobreajuste no conjunto de treino
+A validação cobra honestidade
+Neurônios somam e espremem
+Camadas se empilham
+Retropropagação passo a passo
+Lotes e épocas
+Pesos começam aleatórios
+Dropout durante o treino
+Convoluções enxergam bordas
+A atenção olha em volta
+Transformers em resumo
+Tokens viram vetores
+Embeddings posicionam palavras
+Treino em uma GPU
+Precisão mista poupa memória
+Checkpoints salvam a rodada
+Quando a perda para de cair
+Viés nos dados
+Avaliando em dados reservados
+Modelos pequenos, respostas rápidas
+Ajuste fino de um modelo base
+Árvores de decisão dividem
+Pixels em uma grade
+Cores como três números
+Desenhando uma linha
+Triângulos fazem tudo
+Vértices e shaders
+A GPU desenha em paralelo
+O que um shader faz
+Texturas envolvem a forma
+Luz e sombra
+Traçado de raios em resumo
+Buffers de profundidade resolvem
+Antialiasing suaviza as bordas
+Sessenta quadros por segundo
+Easing de entrada e saída
+Quadros-chave e interpolação
+Sprites em uma folha
+Curvas de Bézier à mão
+Matrizes movem as coisas
+Rotação com quatérnios
+Câmeras e projeção
+Canvas no navegador
+WebGL do zero
+Mesclando camadas transparentes
+Gama não é linear
+Desfoque de movimento de propósito
+Partículas em uma fonte
+Vetor ou mapa de bits?
+Som é pressão
+Amostras por segundo
+Profundidade de bits e ruído
+Ondas se somam
+Frequências em um espectro
+A transformada de Fourier
+Escalas mel seguem o ouvido
+Espectrogramas mostram o tempo
+Fonemas são sons pequenos
+Do texto aos fonemas
+Acento nas sílabas
+A altura sobe no fim
+Durações para cada som
+Vocoders fazem ondas
+Uma voz a partir de números
+Reconhecimento de fala em resumo
+Taxa de erro de palavras
+O clipping estraga o áudio
+Normalizando a sonoridade
+Silêncio entre palavras
+Latência em tempo real
+Filtros cortam o chiado
+Eco e reverberação
+Estéreo de dois canais
+Reamostrando o áudio
+Microfones e ganho
+Vozes robóticas, explicadas
+A prosódia carrega o sentido
+Quadros por segundo
+Codecs comprimem quadros
+Cada quadro-chave conta
+H.264 em resumo
+Contêineres guardam fluxos
+FFmpeg na linha de comando
+Cortando sem recodificar
+Taxa de bits contra qualidade
+Legendas sincronizadas
+O áudio foge do vídeo
+Linhas do tempo e faixas
+Renderizando o corte final
+Dicas de gravação de tela
+Correção de cor básica
+Proporções de tela
+Redimensionando para 1080p
+Codificadores de hardware
+Taxa de quadros variável
+Transmitindo em pedaços
+Miniaturas a partir de um quadro
+Queimando as legendas
+Fades e cortes
+Sobreposições por cima
+Multiplexando áudio e vídeo
+OBS para transmissões ao vivo
+Arquivos proxy para edição
+Exportando para a web
+O vídeo engasga
+Contando nos dedos
+Por que o zero demorou tanto
+Vai um
+Divisão longa, passo a passo
+Frações são só divisão
+Metades, terços e quartos
+O valor posicional importa
+Dez dedos, dez dígitos
+Emprestando da próxima coluna
+Números ímpares e pares
+O que faz um número primo?
+Crivando em busca de primos
+Restos contam uma história
+Tabuada sem lágrimas
+Decimais se alinham
+Por cento quer dizer por cem
+Arredondando para a dezena mais próxima
+Negativos em uma reta
+Multiplicando por nove
+Todo número tem fatores
+Denominadores comuns
+Razões comparam duas coisas
+Ordem das operações
+Dobrando e dividindo ao meio
+Um truque para contas de cabeça
+Estimativas antes das respostas
+Nada divide por zero
+Potências de dez
+Letras no lugar de números
+Resolva para x
+Equilibre os dois lados
+Uma equação é uma promessa
+A incógnita tem nome
+Termos semelhantes se juntam
+Abrindo os parênteses
+Fatorando uma quadrática
+Uma fórmula para toda quadrática
+Duas raízes ou nenhuma?
+Inclinação é subida sobre avanço
+Retas que nunca se encontram
+Sistemas de duas equações
+Resolvendo por substituição
+A eliminação às vezes ganha
+Desigualdades invertem o sinal
+Funções recebem uma entrada
+Gráficos de funções simples
+Expoentes crescem rápido
+Logaritmos desfazem potências
+Domínio e imagem
+Completando o quadrado
+Valor absoluto como distância
+Polinômios de todo grau
+Sequências e suas regras
+Aritmética ou geométrica?
+Quando x aparece duas vezes
+Padrões viram fórmulas
+Pontos, retas e planos
+Ângulos em um triângulo
+Por que triângulos são rígidos
+Pitágoras em um triângulo retângulo
+Prova sem palavras
+Círculos e suas partes
+Pi não é uma fração
+Área de um círculo
+Formas semelhantes, tamanhos diferentes
+Triângulos congruentes
+Paralelas e transversais
+Polígonos de muitos lados
+Ângulos internos se somam
+Volume de um cubo
+Área da superfície desdobrada
+Compasso e régua
+Traçando a bissetriz
+Coordenadas em uma grade
+Distância entre dois pontos
+Simetria na natureza
+Reflexões e rotações
+Ladrilhando o plano
+Formas que preenchem o espaço
+Os cinco postulados de Euclides
+Espaço curvo, linhas curvas
+Uma razão chamada áurea
+Uma esfera não tem arestas
+Cones, cilindros e esferas
+Seno, cosseno e tangente
+Lembrando seno, cosseno e tangente
+O círculo unitário
+Ângulos em radianos
+Por que radianos são naturais
+Ondas a partir de um círculo
+Medindo uma árvore com sombras
+A lei dos senos
+Cossenos para qualquer triângulo
+Identidades confiáveis
+Seno ao quadrado mais cosseno ao quadrado
+Alturas a partir de ângulos
+Funções periódicas
+Amplitude e frequência
+A fase desloca a onda
+Funções trigonométricas inversas
+Triângulos no céu
+Medindo um terreno
+Retas tangentes em um círculo
+Graus ou radianos?
+Somando dois ângulos
+Fórmulas do ângulo duplo
+Coordenadas polares
+Espirais em forma polar
+Como um relógio de sol funciona
+Trigonometria sem calculadora
+Onde a tangente dispara
+Mapeando a Terra com triângulos
+Mudança em um instante
+O que um limite significa
+Chegando perto sem encostar
+Derivadas como inclinações
+Velocidade é uma derivada
+Regras das derivadas
+A regra da cadeia
+Regras do produto e do quociente
+Achando o máximo
+Otimização na prática
+Curvas que dobram
+Derivadas segundas
+Área sob uma curva
+Integrais somam fatias
+O cálculo tem um grande teorema
+Integração por partes
+Substituição em integrais
+Séries infinitas
+A série converge?
+Séries de Taylor de perto
+Aproximando com polinômios
+O número de Euler
+Crescimento e decaimento exponenciais
+Equações diferenciais
+Newton e Leibniz
+Taxas relacionadas
+Volumes de revolução
+Vetores têm direção
+Somando dois vetores
+Escalando um vetor
+O produto escalar
+Ângulos entre vetores
+Matrizes transformam o espaço
+Uma matriz como função
+Multiplicando matrizes
+A ordem importa aqui
+A identidade não faz nada
+Matrizes inversas
+Quando não há inversa
+Determinantes medem área
+Resolvendo com matrizes
+Eliminação de Gauss
+Linhas, colunas e posto
+O espaço gerado por um conjunto
+Independência linear
+Base e dimensão
+Trocando a base
+Autovetores ficam na própria reta
+O que os autovalores nos dizem
+Projeções sobre uma reta
+Vetores ortogonais
+Produtos vetoriais apontam para o lado
+Rotações em três dimensões
+Ajuste por mínimos quadrados
+Matrizes na computação gráfica
+Lançando uma moeda justa
+Lançando dois dados
+Chance como fração
+Listando cada resultado
+Eventos independentes
+Eventos dependentes
+Probabilidade condicional
+O teorema de Bayes
+Atualizando uma crença
+O problema do aniversário
+Monty Hall e três portas
+Valor esperado
+Por que a casa sempre ganha
+Passeios aleatórios
+Permutações e combinações
+Contando os resultados
+De quantos jeitos?
+A lei dos grandes números
+A sorte se equilibra devagar
+A falácia do jogador
+Ensaios de Bernoulli
+Contagens binomiais
+Esperando um evento raro
+Poisson e eventos raros
+Cartas sem reposição
+Chances contra probabilidade
+Simulando com números aleatórios
+Improvável não é impossível
+Média, mediana e moda
+Qual média usar?
+A dispersão dos dados
+Desvio padrão explicado
+A curva do sino
+Distribuição normal na prática
+Amostras e populações
+Viés em uma pesquisa
+Correlação não é causalidade
+Gráficos de dispersão revelam tendências
+Ajustando uma reta
+Valores atípicos mudam tudo
+Teste de hipóteses
+O que um valor-p significa
+Intervalos de confiança
+Margens de erro
+Lendo um histograma
+Diagramas de caixa em um relance
+O teorema central do limite
+Médias de médias
+Mentiras com gráficos
+Amostras pequenas enganam
+Experimentos controlados
+Ensaios randomizados
+Dados precisam de contexto
+Percentis e quartis
+Regressão à média
+O paradoxo de Simpson
+A primeira lei de Newton
+Forças em equilíbrio
+Massa não é peso
+A gravidade puxa tudo
+Caindo na mesma velocidade
+Velocidade e aceleração
+O momento linear se conserva
+A energia muda de forma
+Trabalho e potência
+O atrito freia as coisas
+Máquinas simples
+Alavancas e polias
+Pêndulos marcam o tempo
+Ondas carregam energia
+O som precisa de um meio
+A luz se curva na água
+Espelhos e lentes
+Nada supera a luz
+Carga elétrica
+Corrente, tensão e resistência
+A lei de Ohm
+Ímãs e campos
+Como um motor gira
+O calor flui ladeira abaixo
+Temperatura e entropia
+A relatividade de Einstein
+Relógios em movimento andam devagar
+Saltos quânticos
+Átomos e suas partes
+Prótons, nêutrons, elétrons
+A tabela periódica
+Por que os elementos formam grupos
+Camadas eletrônicas
+Ligações iônicas
+Ligações covalentes compartilham
+Moléculas têm forma
+A água é um líquido estranho
+Balanceando uma equação
+Contando átomos pelo mol
+Ácidos e bases
+Medindo o pH
+Reações precisam de energia
+Catalisadores aceleram
+Queimar é oxidação
+Ferrugem é fogo lento
+Sais se dissolvem na água
+Sólidos, líquidos e gases
+Leis dos gases em ação
+O carbono faz cadeias
+Química orgânica básica
+Isótopos e meias-vidas
+Gases nobres ficam sozinhos
+Metais conduzem calor
+Cristais crescem em padrões
+Misturas e compostos
+Química na cozinha
+Células são a unidade da vida
+Dentro de uma célula
+Um núcleo guarda o plano
+DNA é um código
+Genes fazem proteínas
+Do gene à proteína
+A mitose divide uma célula
+Meiose e variação
+As ervilhas de Mendel
+Traços dominantes e recessivos
+Evolução por seleção natural
+Os tentilhões de Darwin
+Espécies mudam com o tempo
+A fotossíntese captura a luz
+Células queimam açúcar
+Enzimas fazem o trabalho
+Seu coração é uma bomba
+O sangue carrega oxigênio
+Como os pulmões respiram
+Neurônios enviam sinais
+O sistema imune lembra
+Vírus precisam de um hospedeiro
+Bactérias estão em toda parte
+Cadeias e teias alimentares
+Ecossistemas em equilíbrio
+Plantas crescem em direção à luz
+Classificando os seres vivos
+A árvore da vida
+Camadas da Terra
+Placas se movem devagar
+Terremotos e falhas
+Como vulcões entram em erupção
+Rochas contam o tempo
+O ciclo das rochas
+Fósseis na pedra
+A erosão esculpe vales
+Rios escavam cânions
+Geleiras movem montanhas
+A água dá a volta
+Nuvens e chuva
+Por que o vento sopra
+Tempo contra clima
+Correntes oceânicas
+Marés seguem a Lua
+Ar em camadas
+Estações e a inclinação
+Gases de efeito estufa prendem o calor
+Testemunhos de gelo lembram
+O solo está vivo
+Minerais e cristais
+Desertos e dunas
+Furacões se formam no mar
+Medindo um terremoto
+Continentes se afastam
+Um planeta de água
+Tempo profundo
+Olhando para cima à noite
+Por que as estrelas piscam
+Fases da Lua
+Eclipses do Sol
+Nosso sistema solar
+Planetas e planetas anões
+Órbitas são elipses
+As três leis de Kepler
+Quão longe fica uma estrela?
+Anos-luz explicados
+Estrelas nascem em nuvens
+A vida de uma estrela
+Gigantes vermelhas e anãs brancas
+Supernovas semeiam os elementos
+Buracos negros curvam a luz
+Galáxias aos bilhões
+Nossa galáxia
+O Big Bang
+Um universo em expansão
+Desvio para o vermelho e distância
+Telescópios coletam luz
+Telescópios espaciais acima do ar
+Cometas e asteroides
+Marte, o planeta vermelho
+As muitas luas de Júpiter
+Anéis de Saturno
+Buscando exoplanetas
+Matéria escura e energia escura
+Oferta e demanda
+Preços acham o equilíbrio
+O que é o dinheiro
+Juros de um empréstimo
+Juros compostos crescem
+A regra dos setenta e dois
+Poupar contra gastar
+A inflação come a poupança
+Ações e títulos
+Risco e retorno
+Diversifique as apostas
+Custo de oportunidade
+A escassez força escolhas
+Mercados e incentivos
+O comércio beneficia os dois lados
+Vantagem comparativa
+Bancos criam dinheiro
+Bancos centrais e taxas
+Produto interno bruto
+Impostos e bens públicos
+Orçamentos que fecham
+Valor presente e futuro
+Descontando o dinheiro futuro
+Um balanço simples
+Lucros e perdas
+Dívida tem um preço
+Bolhas e quebras
+Por que fundos de índice funcionam
+Contando com pedrinhas
+Contas em um ábaco
+Tábuas de argila da Babilônia
+Geômetras gregos
+Al-Khwarizmi e a álgebra
+A imprensa espalha ideias
+O telescópio de Galileu
+O Principia de Newton
+Lavoisier pesa o ar
+O vapor move a indústria
+A máquina de Babbage
+As notas de Ada Lovelace
+A máquina de Turing
+Decifradores em Bletchley Park
+Os primeiros computadores eletrônicos
+Das válvulas aos transistores
+Chips de silício
+A lei de Moore
+Cartões perfurados e trabalhos em lote
+Unix e a linguagem C
+Como a internet começou
+Páginas ligadas no mundo todo
+Chegam os computadores pessoais
+O código aberto amadurece
+Marie Curie e o rádio
+A viagem de Darwin
+A dupla hélice
+Computadores do pouso na Lua

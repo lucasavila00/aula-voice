@@ -2,9 +2,10 @@
 
 The comparison (the data screen and the gate's word error rate use the same one):
 
-- **Raw:** both texts go through Whisper's English normalizer (lower case, no punctuation, numbers
-  as digits, British and American spellings made the same), so "$250,000" and "250,000 dollars"
-  match. Curly quotes are made plain first.
+- **Raw:** both texts go through Whisper's normalizer. English uses the English normalizer (lower
+  case, no punctuation, numbers as digits, British and American spellings made the same), so
+  "$250,000" and "250,000 dollars" match. Portuguese uses Whisper's basic normalizer
+  (`tokenizer.basic_normalize`). Curly quotes are made plain first.
 - **Fixed** (the screen and the gate use it): the raw rules, and also
   1. brackets become commas first, because Whisper's normalizer deletes the words between brackets;
   2. a run of two or more single letters becomes one word, on both sides ("s v g" and "svg");
@@ -16,8 +17,9 @@ The comparison (the data screen and the gate's word error rate use the same one)
   7. a few names that Whisper does not know: when the text holds the name, the words that Whisper
      writes for it become the name ("aller" or "all or" for "aula").
 
-`NORMALIZATION` names this version. It is in each shard's settings and in each report, so a change
-to the rules makes the shards again.
+`NORMALIZATION` names the English version. It is in each English shard's settings and in each
+report, so a change to the rules makes the shards again. Portuguese uses `NORMALIZATION_PT`:
+the same fixed rules, and Whisper's basic normalizer. The English name stays `fixed-2`.
 
 A clip is refused above 15% word error rate. A text of fewer than 7 words may have one error
 (one error in 6 words is 17%).
@@ -32,9 +34,21 @@ from collections.abc import Callable
 
 import numpy as np
 
-from .pins import WHISPER_REPO, WHISPER_REVISION
+from .pins import (
+    LANGUAGE_EN,
+    LANGUAGE_PT,
+    WHISPER_LANGUAGE_PT,
+    WHISPER_PT_REPO,
+    WHISPER_PT_REVISION,
+    WHISPER_REPO,
+    WHISPER_REVISION,
+)
 
-NORMALIZATION = "fixed-2"  # change it with any change to the rules: the shards are made again
+NORMALIZATION = "fixed-2"  # change it with any change to the English rules: the shards are made again
+# Portuguese: the same fixed rules, Whisper's basic normalizer, language pt, and the numbers, percents,
+# amounts in reais and units as words (spell_pt_numbers). A new name, so an English shard keeps the
+# hash of fixed-2.
+NORMALIZATION_PT = "fixed-pt-2"
 SAMPLE_RATE = 16000
 MAX_WER = 0.15
 SHORT_WORDS = 7  # a reference shorter than this may have one word error
@@ -53,6 +67,72 @@ CAMEL = re.compile(r"(?<=[A-Za-z][a-z])(?=[A-Z][a-z])")
 # A run of numbers with points, apart only by spaces or commas: "9.10.12" or "9.1, 0.1.2".
 NUMBERS = re.compile(r"\d+(?:\.\d+)*(?:[ ,]+\d+(?:\.\d+)*)*")
 ORDINAL_DATE = re.compile(r"\bthe (\d+)(?:st|nd|rd|th) of ", re.IGNORECASE)
+PT_CURRENCY = re.compile(r"R\$\s*(\d+)(\s+(?:mil|milhão|milhões|bilhão|bilhões))?")
+PT_NUMBER = re.compile(r"(\d+)(?:,(\d+))?(\s*%)?")
+PT_UNITS = {"kHz": "quilohertz", "MHz": "megahertz", "GHz": "gigahertz", "Hz": "hertz", "kcal": "quilocalorias"}
+PT_UNIT = re.compile(r"(?<=\d)\s*(" + "|".join(PT_UNITS) + r")\b")
+PT_ONES = ["", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
+PT_TEENS = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"]
+PT_TENS = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"]
+PT_HUNDREDS = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos",
+               "oitocentos", "novecentos"]
+
+
+def pt_under_thousand(n: int) -> str:
+    """1 to 999 in Portuguese: "cem", "cento e um", "duzentos e trinta e quatro"."""
+    if n == 100:
+        return "cem"
+    hundreds, rest = divmod(n, 100)
+    parts = [PT_HUNDREDS[hundreds]] if hundreds else []
+    if 0 < rest < 10:
+        parts.append(PT_ONES[rest])
+    elif 10 <= rest < 20:
+        parts.append(PT_TEENS[rest - 10])
+    elif rest >= 20:
+        tens, ones = divmod(rest, 10)
+        parts.append(PT_TENS[tens] + (f" e {PT_ONES[ones]}" if ones else ""))
+    return " e ".join(p for p in parts if p)
+
+
+def pt_cardinal(n: int) -> str:
+    """A whole number in Portuguese words: "zero", "vinte e quatro", "mil e cinquenta", "dois milhões"."""
+    if n == 0:
+        return "zero"
+    words = ""
+    for scale, one, many in ((10**9, "bilhão", "bilhões"), (10**6, "milhão", "milhões")):
+        count, n = divmod(n, scale)
+        if count:
+            piece = f"{pt_cardinal(count)} {one if count == 1 else many}"
+            words = piece if not words else f"{words} {piece}"
+    thousands, n = divmod(n, 1000)
+    if thousands:
+        piece = "mil" if thousands == 1 else f"{pt_cardinal(thousands)} mil"
+        words = piece if not words else f"{words} {piece}"
+    if n:
+        piece = pt_under_thousand(n)
+        if not words:
+            words = piece
+        else:
+            words = f"{words} e {piece}" if n < 100 else f"{words} {piece}"
+    return words
+
+
+def spell_pt_numbers(text: str) -> str:
+    """Numbers, percents, amounts in reais and units as Portuguese words, so that Whisper's digits and
+    the words of the text compare equal: "24 kHz" is "vinte e quatro quilohertz", "60%" is "sessenta
+    por cento", "R$ 200 mil" is "duzentos mil reais", "1,5" is "um vírgula cinco"."""
+    text = PT_CURRENCY.sub(lambda m: f"{m.group(1)}{m.group(2) or ''} reais", text)
+
+    def spell(m: re.Match) -> str:
+        words = pt_cardinal(int(m.group(1)))
+        if m.group(2):
+            words += f" vírgula {pt_cardinal(int(m.group(2)))}"
+        if m.group(3):
+            words += " por cento"
+        return words
+
+    text = PT_UNIT.sub(lambda m: f" {PT_UNITS[m.group(1)]}", text)
+    return PT_NUMBER.sub(spell, text)
 
 
 def digit_stream(match: re.Match) -> str:
@@ -118,12 +198,21 @@ def replace_words(words: list[str], variants: list[list[str]], name: str) -> lis
 
 
 class Normalizer:
-    """The comparison of a text and a transcript. `english` is Whisper's English normalizer."""
+    """The comparison of a text and a transcript. `english` is Whisper's normalizer: the English
+    one, or the basic one for Portuguese. `version` is `fixed-2` for English."""
 
     version = NORMALIZATION
 
-    def __init__(self, english: Callable[[str], str]):
+    def __init__(
+        self,
+        english: Callable[[str], str],
+        version: str | None = None,
+        spell: Callable[[str], str] | None = None,
+    ):
         self.english = english
+        self.spell = spell
+        if version is not None:
+            self.version = version
 
     def raw(self, text: str) -> list[str]:
         return self.english(text.translate(QUOTES)).split()
@@ -131,6 +220,8 @@ class Normalizer:
     def fixed(self, text: str) -> list[str]:
         text = NUMBERS.sub(digit_stream, text.translate(QUOTES).translate(BRACKETS))
         text = ORDINAL_DATE.sub(r"\1 ", text)
+        if self.spell is not None:
+            text = self.spell(text)
         text = CAMEL.sub(" ", DOT.sub(" dot ", text))
         return join_letters(self.english(text).split())
 
@@ -157,7 +248,7 @@ class Normalizer:
 
 
 class Whisper:
-    def __init__(self, device: str = "cuda"):
+    def __init__(self, device: str = "cuda", language: str | None = None):
         import torch
         from transformers import WhisperForConditionalGeneration, WhisperProcessor
         from transformers.utils import logging
@@ -167,14 +258,31 @@ class Whisper:
 
         self.torch = torch
         self.device = device
+        self.language = language or LANGUAGE_EN
+        # English: whisper-small.en, the English normalizer, no language on generate.
+        # Portuguese: whisper-small, the basic normalizer, language pt, task transcribe.
+        self.portuguese = self.language == LANGUAGE_PT
+        self.repo = WHISPER_PT_REPO if self.portuguese else WHISPER_REPO
+        self.revision = WHISPER_PT_REVISION if self.portuguese else WHISPER_REVISION
         self.dtype = torch.float16 if device == "cuda" else torch.float32
-        self.processor = WhisperProcessor.from_pretrained(WHISPER_REPO, revision=WHISPER_REVISION)
-        self.normalizer = Normalizer(self.processor.tokenizer.normalize)
+        self.processor = WhisperProcessor.from_pretrained(self.repo, revision=self.revision)
+        if self.portuguese:
+            self.normalizer = Normalizer(
+                self.processor.tokenizer.basic_normalize, version=NORMALIZATION_PT, spell=spell_pt_numbers
+            )
+        else:
+            self.normalizer = Normalizer(self.processor.tokenizer.normalize)
         self.model = (
-            WhisperForConditionalGeneration.from_pretrained(WHISPER_REPO, revision=WHISPER_REVISION, dtype=self.dtype)
+            WhisperForConditionalGeneration.from_pretrained(self.repo, revision=self.revision, dtype=self.dtype)
             .to(device)
             .eval()
         )
+
+    def generate_options(self) -> dict:
+        """The language arguments of `generate`. English passes none."""
+        if not self.portuguese:
+            return {}
+        return {"language": WHISPER_LANGUAGE_PT, "task": "transcribe"}
 
     def normalize(self, text: str) -> list[str]:
         """The raw words (Whisper's normalizer only)."""
@@ -194,6 +302,7 @@ class Whisper:
                 num_beams=1,
                 do_sample=False,
                 max_new_tokens=200,
+                **self.generate_options(),
             )
         decoded = self.processor.batch_decode(tokens, skip_special_tokens=True, clean_up_tokenization_spaces=False)
         return [t.strip() for t in decoded]

@@ -76,11 +76,13 @@ class Clips:
         self.root, self.split, self.config, self.pitch_labels = Path(root), split, config, pitch_labels
         manifest = json.loads((self.root / "manifest.json").read_text())
         tracker = (manifest["settings"].get("pitch") or {}).get("tracker", "pyin")
-        if (tracker == "kokoro") != (pitch_labels == "kokoro"):
-            raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels="
-                             f"{'kokoro' if tracker == 'kokoro' else 'tracker'} (train.py --pitch-labels)")
-        if pitch_labels == "kokoro" and config.voiced_vowels:
-            raise ValueError("Kokoro's voicing needs no vowel rule: use a Config with voiced_vowels=False")
+        # A timing model reads tokens and durations only, so the pitch labels are not checked.
+        if config.parts != "durations":
+            if (tracker == "kokoro") != (pitch_labels == "kokoro"):
+                raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels="
+                                 f"{'kokoro' if tracker == 'kokoro' else 'tracker'} (train.py --pitch-labels)")
+            if pitch_labels == "kokoro" and config.voiced_vowels:
+                raise ValueError("Kokoro's voicing needs no vowel rule: use a Config with voiced_vowels=False")
         labels = "own-sound" if "durations" in manifest["settings"] else "kokoro"
         if labels != config.duration_labels:
             raise ValueError(f"the data has {labels} durations, the model has duration_labels="
@@ -100,8 +102,10 @@ class Clips:
                 self.shards.append(None)
                 continue
             # `condition.npy` (issue #120, data/ownpitch.py): the student's own hard prosody for the audio.
+            # A timing model loads the token ids and the durations only.
+            names = ("ids", "durations") if config.parts == "durations" else (*ARRAYS, "condition")
             self.shards.append({k: np.load(directory / f"{k}.npy", mmap_mode=None if preload else "r")
-                                for k in (*ARRAYS, "condition") if k in ARRAYS or (directory / f"{k}.npy").is_file()})
+                                for k in names if k in ARRAYS or (directory / f"{k}.npy").is_file()})
             for row in rows:
                 tokens = row["tokens"][1] - row["tokens"][0]
                 frames = row["frames"][1] - row["frames"][0]
@@ -124,6 +128,14 @@ class Clips:
         arrays = self.shards[row["shard"]]
         ids = np.asarray(arrays["ids"][slice(*row["tokens"])], dtype=np.int64)
         durations = np.asarray(arrays["durations"][slice(*row["tokens"])], dtype=np.int64)
+        if c.parts == "durations":
+            frames = row["frames"][1] - row["frames"][0]
+            if int(durations.sum()) != frames or durations.min() < 1:
+                raise ValueError(f"{row['id']}: the durations do not cover the frames")
+            if max(ids) >= c.vocab_size or min(ids) < 0:
+                raise ValueError(f"{row['id']}: a token is outside the table")
+            return {"tokens": torch.from_numpy(ids), "durations": torch.from_numpy(durations),
+                    "speaker": 0, "speed": row["speed"]}
         labels = torch.from_numpy(np.array(arrays["prosody"][slice(*row["frames"])], dtype=np.float32))
         wave = torch.from_numpy(to_float(arrays["audio"][slice(*row["audio"])]).copy())
         frames = len(labels)
@@ -157,12 +169,16 @@ class Clips:
 
 
 def collate(items, device="cpu"):
-    batch = {key: pad_sequence([x[key] for x in items], batch_first=True).to(device)
-             for key in ("tokens", "durations", "prosody", "pitch_trusted", "wave")}
-    if all("condition" in x for x in items):
+    timing = "prosody" not in items[0]
+    keys = ("tokens", "durations") if timing else ("tokens", "durations", "prosody", "pitch_trusted", "wave")
+    batch = {key: pad_sequence([x[key] for x in items], batch_first=True).to(device) for key in keys}
+    if not timing and all("condition" in x for x in items):
         batch["condition"] = pad_sequence([x["condition"] for x in items], batch_first=True).to(device)
     batch["token_lengths"] = torch.tensor([x["tokens"].numel() for x in items], device=device)
-    batch["frame_lengths"] = torch.tensor([x["prosody"].shape[0] for x in items], device=device)
+    if timing:
+        batch["frame_lengths"] = torch.tensor([int(x["durations"].sum()) for x in items], device=device)
+    else:
+        batch["frame_lengths"] = torch.tensor([x["prosody"].shape[0] for x in items], device=device)
     batch["speakers"] = torch.tensor([x["speaker"] for x in items], device=device)
     batch["speeds"] = torch.tensor([float(x.get("speed", 1.0)) for x in items], device=device)
     return batch
