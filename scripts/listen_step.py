@@ -181,7 +181,7 @@ def given_durations(config, ids, durations):
 def load_tokens(listen, language="en-GB"):
     """(probes, {probe id: batches}) from listen/probes.json and listen/probe-tokens.json (pt-BR: the
     -pt-br files). Read here, not with aula_voice.listen, so that the code of an older branch can run this script."""
-    suffix = "-pt-br" if language == "pt-BR" else ""
+    suffix = "-pt-br" if language == "pt-BR" else "-es" if language == "es-419" else ""
     probes = json.loads((listen / f"probes{suffix}.json").read_text(encoding="utf-8"))
     saved = {p["id"]: p for p in json.loads((listen / f"probe-tokens{suffix}.json").read_text(encoding="utf-8"))["probes"]}
     for probe in probes:
@@ -243,7 +243,7 @@ def step(args):
     from aula_voice.model import Student
 
     probes, tokens = load_tokens(args.listen, args.language)
-    portuguese = args.language == "pt-BR"
+    portuguese = args.language in ("pt-BR", "es-419")
     reference = None if portuguese else json.loads((args.listen / "pitch" / "kokoro.json").read_text())["batches"]
     rows_path = args.listen / "pitch" / f"{args.run}.jsonl"
     rows = read_rows(rows_path)
@@ -292,7 +292,7 @@ def main(argv=None):
     parser.add_argument("--listen", type=Path, required=True, help="the listen/ folder of aula-voice")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="kokoro: the checkout with data/kokoro")
     parser.add_argument("--force", action="store_true", help="make the pitch rows (not the audio) again")
-    parser.add_argument("--language", choices=("en-GB", "pt-BR"), default="en-GB",
+    parser.add_argument("--language", choices=("en-GB", "pt-BR", "es-419"), default="en-GB",
                         help="pt-BR: the nine Portuguese probes (listen/probes-pt-br.json); no pitch rows")
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_intermixed_args(argv)
