@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import short_texts  # noqa: E402
@@ -23,7 +25,10 @@ def test_spanish_list_shares_and_sources():
     assert round(sum(training_texts.ES_SHARES.values()), 10) == 1
     for path in (training_texts.ES_PROSE, training_texts.ES_HEADINGS, training_texts.ES_EXAMPLES):
         assert path.is_file()
+        assert path.parent.name == "es-419"
     assert short_texts.ES_TECH.is_file()
+    assert short_texts.ES_TECH.parent.name == "es-419"
+    assert short_texts.ES_PROSE.parent.name == "es-419"
 
 
 def test_common_voice_spanish_pin():
@@ -35,6 +40,20 @@ def test_common_voice_spanish_pin():
     assert training_texts.CV_ES_GOOD.match("¡Qué gran día hoy, amigo!")
 
 
+def test_common_voice_17_spanish_pin():
+    assert training_texts.CV17_ES_REPO == "fsicoli/common_voice_17_0"
+    assert re.fullmatch(r"[0-9a-f]{40}", training_texts.CV17_ES_REVISION)
+    assert re.fullmatch(r"[0-9a-f]{64}", training_texts.CV17_ES_SHA256)
+    assert training_texts.CV17_ES_REVISION in training_texts.CV17_ES_URL
+    assert training_texts.CV17_ES_URL.endswith("/transcript/es/validated_sentences.tsv")
+
+
+def test_clean_cv17_joins_spaced_punctuation():
+    assert training_texts.clean_cv17("Hola , ¿ cómo estás ? .") == "Hola, ¿cómo estás?."
+    assert training_texts.clean_cv17('"Hola , amigo ."') == "Hola, amigo."
+    assert training_texts.clean_cv17("  Uno   dos , tres . ") == "Uno dos, tres."
+
+
 def test_english_phonemes_stay_and_spanish_phonemes_differ():
     from aula_voice.text import VOCAB
 
@@ -42,7 +61,6 @@ def test_english_phonemes_stay_and_spanish_phonemes_differ():
     assert frozen_phonemes("cielo", "es-419") == "sjˈelo"
     assert frozen_phonemes("zapato", "es-419") == "sapˈato"
     assert frozen_phonemes("lluvia", "es-419") == "ʝˈuβja"
-    assert frozen_phonemes("cielo", "es") == "sjˈelo"
     for word in ("cielo", "zapato", "lluvia"):
         phonemes = frozen_phonemes(word, "es-419")
         assert phonemes != frozen_phonemes(word)
@@ -50,11 +68,27 @@ def test_english_phonemes_stay_and_spanish_phonemes_differ():
 
 
 def test_spanish_voice_names():
-    assert training_texts.espeak_voice("es") == "es-419"
     assert training_texts.espeak_voice("es-419") == "es-419"
+    with pytest.raises(ValueError, match="unknown language"):
+        training_texts.espeak_voice("es")
     assert training_texts.espeak_voice(None) == "en-gb"
     assert training_texts.espeak_voice("en") == "en-gb"
     assert training_texts.espeak_voice("pt-BR") == "pt-br"
+
+
+def test_extra_selection_excludes_main_texts_and_stops_at_budget():
+    clips = [
+        "El río baja tranquilo entre las piedras del valle verde.",
+        "La casa grande tiene una puerta azul y dos ventanas.",
+        "El tren llega temprano a la estación central de la ciudad.",
+        "Los pájaros cantan sobre los tejados al amanecer claro.",
+    ]
+    # The first clip is in the main list, in lower case and without the final period.
+    main = ["el río baja tranquilo entre las piedras del valle verde"]
+    budget = training_texts.seconds(clips[1], "es-419") + training_texts.seconds(clips[2], "es-419")
+    texts, total = training_texts.take_extra(clips, main, budget)
+    assert texts == clips[1:3]
+    assert abs(total - budget) < 1e-9
 
 
 def test_english_templates_stay_the_same():

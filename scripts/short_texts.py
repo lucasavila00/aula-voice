@@ -22,7 +22,7 @@ too close to the test set (aula's `projects/`). The list is the same on each run
 
 `--language pt-BR` reads `texts/pt-br/` and keeps accented words. That list has 3,208 texts
 (127 one-word headings, 731 short headings, 1,000 words, 1,350 phrases).
-`--language es` reads `texts/es/` and keeps accented words.
+`--language es-419` reads `texts/es-419/` and keeps accented words.
 """
 
 import argparse
@@ -53,10 +53,10 @@ PT_TECH = ROOT / "texts" / "pt-br" / "short_headings.txt"
 PT_HEADINGS = ROOT / "texts" / "pt-br" / "headings.txt"
 PT_PROSE = ROOT / "texts" / "pt-br" / "aula_style.txt"
 PT_EXAMPLES = ROOT / "texts" / "pt-br" / "aula_examples_style.txt"
-ES_TECH = ROOT / "texts" / "es" / "short_headings.txt"
-ES_HEADINGS = ROOT / "texts" / "es" / "headings.txt"
-ES_PROSE = ROOT / "texts" / "es" / "aula_style.txt"
-ES_EXAMPLES = ROOT / "texts" / "es" / "aula_examples_style.txt"
+ES_TECH = ROOT / "texts" / "es-419" / "short_headings.txt"
+ES_HEADINGS = ROOT / "texts" / "es-419" / "headings.txt"
+ES_PROSE = ROOT / "texts" / "es-419" / "aula_style.txt"
+ES_EXAMPLES = ROOT / "texts" / "es-419" / "aula_examples_style.txt"
 
 # Small words: a word or a phrase does not start or end with one.
 SMALL = set(
@@ -188,10 +188,10 @@ def build(
 ):
     """The rows (source, text, speed) and the counts of what was left out.
 
-    `language` `pt-BR` reads `texts/pt-br/` and `es` reads `texts/es/`; both keep accented words.
+    `language` `pt-BR` reads `texts/pt-br/` and `es-419` reads `texts/es-419/`; both keep accented words.
     The default is English."""
     portuguese = language in ("pt-BR", "pt-br", "pt")
-    spanish = language in ("es", "es-419")
+    spanish = language == "es-419"
     tech = PT_TECH if portuguese else ES_TECH if spanish else TECH
     pattern = PT_WORD if portuguese else ES_WORD if spanish else WORD
     small = PT_SMALL if portuguese else ES_SMALL if spanish else SMALL
@@ -241,9 +241,9 @@ def main():
     parser.add_argument("--base", type=Path, help="the set that these clips join: its texts are left out")
     parser.add_argument("--out", type=Path, default=Path("data/texts/short.jsonl"))
     parser.add_argument("--language", default=None,
-                        help="pt-BR reads texts/pt-br, es reads texts/es. The default is English.")
+                        help="pt-BR reads texts/pt-br, es-419 reads texts/es-419. The default is English.")
     args = parser.parse_args()
-    if args.language not in (None, "en", "en-GB", "en-gb", "pt-BR", "pt-br", "pt", "es", "es-419"):
+    if args.language not in (None, "en", "en-GB", "en-gb", "pt-BR", "pt-br", "pt", "es-419"):
         raise SystemExit(f"unknown language {args.language}")
     rows, left = build(TestSet.from_aula(args.aula), base_texts(args.base), language=args.language)
     numbers = Counter()
