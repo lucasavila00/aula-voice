@@ -16,11 +16,7 @@ from pathlib import Path
 from ..data.testset import chapter_cues
 
 
-def portuguese_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
-    """The Portuguese gate: the validation rows of a finished set, then the 9 probes.
-
-    Each cue has `id`, `project`, `chapter`, `cue` and `text`, the fields `load_cues` reads.
-    """
+def _set_cues(data_set: Path, probes: Path | None, probes_name: str, language_name: str) -> list[dict]:
     from ..data.build import read_rows
 
     data_set = Path(data_set)
@@ -38,10 +34,10 @@ def portuguese_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
                 "cue": len(cues),
                 "text": row["text"],
             })
-    path = probes or Path(__file__).resolve().parents[3] / "listen" / "probes-pt-br.json"
+    path = probes or Path(__file__).resolve().parents[3] / "listen" / probes_name
     found = json.loads(Path(path).read_text(encoding="utf-8"))
     if len(found) != 9:
-        raise ValueError(f"the Portuguese probes are 9 texts, and the file has {len(found)}")
+        raise ValueError(f"the {language_name} probes are 9 texts, and the file has {len(found)}")
     for probe in found:
         cues.append({
             "id": f"probe/{probe['id']}",
@@ -51,6 +47,19 @@ def portuguese_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
             "text": probe["text"],
         })
     return cues
+
+
+def portuguese_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
+    """The Portuguese gate: the validation rows of a finished set, then the 9 probes.
+
+    Each cue has `id`, `project`, `chapter`, `cue` and `text`, the fields `load_cues` reads.
+    """
+    return _set_cues(data_set, probes, "probes-pt-br.json", "Portuguese")
+
+
+def spanish_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
+    """The Spanish gate: the validation rows of a finished set, then the 9 Spanish probes."""
+    return _set_cues(data_set, probes, "probes-es.json", "Spanish")
 
 
 def read_cues(aula: Path) -> list[dict]:
@@ -112,11 +121,13 @@ def main():
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--aula", type=Path, help="a clone of aula")
-    source.add_argument("--set", type=Path, help="a finished Portuguese set: its validation clips, plus the 9 probes")
+    source.add_argument("--set", type=Path,
+                        help="a finished Portuguese or Spanish set: its validation clips, plus the 9 probes")
     parser.add_argument("--out", type=Path, required=True, help="the JSONL file to write")
     args = parser.parse_args()
     if args.set:
-        cues = portuguese_cues(args.set)
+        settings = json.loads((args.set / "manifest.json").read_text(encoding="utf-8")).get("settings") or {}
+        cues = spanish_cues(args.set) if settings.get("language") == "es-419" else portuguese_cues(args.set)
         write_cues(cues, args.out)
         print(f"wrote {args.out}: {len(cues)} cues ({len(cues) - 9} validation clips and 9 probes)")
         return

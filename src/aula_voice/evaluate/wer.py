@@ -4,7 +4,8 @@ The model and the comparison are the data pipeline's screen (aula_voice.data.scr
 `openai/whisper-small.en` at a pinned revision, greedy decoding, and on both texts either Whisper's
 English normalizer alone ("raw") or the screen's fixed comparison ("fixed": brackets, spelled
 letters, file dots, names; version `NORMALIZATION`). Portuguese uses `openai/whisper-small`,
-language `pt`, Whisper's basic normalizer, and `NORMALIZATION_PT`. A cue longer than 30 s is
+language `pt`, Whisper's basic normalizer, and `NORMALIZATION_PT`; Spanish uses the same model
+at the same pinned revision, language `es`, the basic normalizer, and `NORMALIZATION_ES`. A cue longer than 30 s is
 transcribed in Whisper's long-form mode (with timestamps).
 
 The rate of a system is over all its words: the sum of the word errors over the sum of the words of
