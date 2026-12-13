@@ -2,7 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
-from .data.pins import LANGUAGE_EN, LANGUAGE_PT
+from .data.pins import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT
 from .text import VOCAB_SIZE
 
 
@@ -18,7 +18,8 @@ class Config:
     pitch_reference_hz: float = 200.0
     speakers: tuple[str, ...] = ("bf_emma",)
     # The language of the text. English is the default and is omitted from to_dict, so an old
-    # checkpoint and an English config.json stay loadable. A Portuguese run writes "pt-BR".
+    # checkpoint and an English config.json stay loadable. A Portuguese run writes "pt-BR" and a
+    # Spanish run writes "es-419".
     # The speaker name is a label: the embedding is by index, and one voice is id 0.
     language: str = LANGUAGE_EN
     # Which parts of the student to build. "full" is everything and is omitted from to_dict, so an
@@ -103,8 +104,8 @@ class Config:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop):
             raise ValueError("head_fft is a whole number of hops, at least two")
-        if self.language not in (LANGUAGE_EN, LANGUAGE_PT):
-            raise ValueError(f"language must be {LANGUAGE_EN} or {LANGUAGE_PT}")
+        if self.language not in (LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES):
+            raise ValueError(f"language must be {LANGUAGE_EN}, {LANGUAGE_PT} or {LANGUAGE_ES}")
         if self.parts not in PARTS:
             raise ValueError(f"parts must be one of {PARTS}")
 

@@ -1,7 +1,8 @@
 """Make the data on demand: Kokoro speech and its labels for each text of a text list.
 
-The default voice is `bf_emma` (English). `--language pt-BR` uses `pf_dora`, and the set writes
-the language and the voice. An English set omits both, so its shard hash stays the same.
+The default voice is `bf_emma` (English). `--language pt-BR` uses `pf_dora` and `--language es-419`
+uses `ef_dora`, and the set writes the language and the voice. An English set omits both, so its
+shard hash stays the same.
 
 `ensure(out, texts, hours, ...)` makes sure that `out` holds the first `hours` of kept clips. The
 training job calls it first. It reads what is already in `out`, makes only the shards that are
@@ -76,11 +77,11 @@ from pathlib import Path
 
 import numpy as np
 
-from ..config import LANGUAGE_EN, LANGUAGE_PT, Config
+from ..config import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, Config
 from .. import aula_text
 from . import pins
 from .pack import pack, tar_path
-from .screen import MAX_WER, NORMALIZATION, NORMALIZATION_PT, SHORT_WORDS, refused
+from .screen import MAX_WER, NORMALIZATION, NORMALIZATION_ES, NORMALIZATION_PT, SHORT_WORDS, refused
 from .testset import TestSet, normalize
 
 SEED = 20261201
@@ -197,10 +198,10 @@ def settings(
     settings only when it is on, so the sets made before it stay valid. The language and the voice
     are written only when they are not the English defaults, so an English shard keeps its hash."""
     language = language or LANGUAGE_EN
-    if language not in (LANGUAGE_EN, LANGUAGE_PT):
-        raise ValueError(f"language must be {LANGUAGE_EN} or {LANGUAGE_PT}")
+    if language not in (LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES):
+        raise ValueError(f"language must be {LANGUAGE_EN}, {LANGUAGE_PT} or {LANGUAGE_ES}")
     if voice is None:
-        voice = pins.VOICE_PT if language == LANGUAGE_PT else pins.KOKORO_VOICE
+        voice = pins.default_voice(language)
     pitch = pitch_settings(pitch_tracker)
     made = {
         "format": FORMAT,
@@ -238,9 +239,13 @@ def settings(
     if language == LANGUAGE_PT:
         made["normalization"] = NORMALIZATION_PT
         made["whisper"] = {"repo": pins.WHISPER_PT_REPO, "revision": pins.WHISPER_PT_REVISION}
-        # The checkout that runs `aula tokens --language pt-BR`. Unset in a unit test, so the
-        # test does not depend on a machine path. A data build sets AULA_CLI, and the shard hash
-        # then includes this revision.
+    elif language == LANGUAGE_ES:
+        made["normalization"] = NORMALIZATION_ES
+        made["whisper"] = {"repo": pins.WHISPER_ES_REPO, "revision": pins.WHISPER_ES_REVISION}
+    if language != LANGUAGE_EN:
+        # The checkout that runs `aula tokens --language pt-BR` or `--language es-419`. Unset in a
+        # unit test, so the test does not depend on a machine path. A data build sets AULA_CLI, and
+        # the shard hash then includes this revision.
         revision = aula_text.local_aula_revision()
         if revision is not None:
             made["text"] = {**made["text"], "aula_tokens": revision}
@@ -265,7 +270,7 @@ class Tools:
         self.kokoro_dir, self.device, self.batch = kokoro_dir, device, batch
         self.pitch_tracker, self.rmvpe_dir = pitch_tracker, rmvpe_dir
         self.language = language or LANGUAGE_EN
-        self.voice = voice or (pins.VOICE_PT if self.language == LANGUAGE_PT else pins.KOKORO_VOICE)
+        self.voice = voice or pins.default_voice(self.language)
         self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
         self._kokoro = self._whisper = self._pool = self._rmvpe = None
         self._f0 = None  # Kokoro's F0 curve of the last `speak` (pitch_tracker="kokoro")
@@ -550,7 +555,7 @@ def ensure(
     testset = testset or TestSet.from_aula(Path(aula))
     language = language or LANGUAGE_EN
     if voice is None:
-        voice = pins.VOICE_PT if language == LANGUAGE_PT else pins.KOKORO_VOICE
+        voice = pins.default_voice(language)
     made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words, language, voice)
     own_tools = tools is None
     tools = tools or Tools(

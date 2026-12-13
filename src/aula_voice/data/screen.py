@@ -4,7 +4,7 @@ The comparison (the data screen and the gate's word error rate use the same one)
 
 - **Raw:** both texts go through Whisper's normalizer. English uses the English normalizer (lower
   case, no punctuation, numbers as digits, British and American spellings made the same), so
-  "$250,000" and "250,000 dollars" match. Portuguese uses Whisper's basic normalizer
+  "$250,000" and "250,000 dollars" match. Portuguese and Spanish use Whisper's basic normalizer
   (`tokenizer.basic_normalize`). Curly quotes are made plain first.
 - **Fixed** (the screen and the gate use it): the raw rules, and also
   1. brackets become commas first, because Whisper's normalizer deletes the words between brackets;
@@ -18,8 +18,9 @@ The comparison (the data screen and the gate's word error rate use the same one)
      writes for it become the name ("aller" or "all or" for "aula").
 
 `NORMALIZATION` names the English version. It is in each English shard's settings and in each
-report, so a change to the rules makes the shards again. Portuguese uses `NORMALIZATION_PT`:
-the same fixed rules, and Whisper's basic normalizer. The English name stays `fixed-2`.
+report, so a change to the rules makes the shards again. Portuguese uses `NORMALIZATION_PT` and
+Spanish `NORMALIZATION_ES`: the same fixed rules, and Whisper's basic normalizer. The English
+name stays `fixed-2` and the Portuguese one `fixed-pt-2`.
 
 A clip is refused above 15% word error rate. A text of fewer than 7 words may have one error
 (one error in 6 words is 17%).
@@ -36,7 +37,11 @@ import numpy as np
 
 from .pins import (
     LANGUAGE_EN,
+    LANGUAGE_ES,
     LANGUAGE_PT,
+    WHISPER_ES_REPO,
+    WHISPER_ES_REVISION,
+    WHISPER_LANGUAGE_ES,
     WHISPER_LANGUAGE_PT,
     WHISPER_PT_REPO,
     WHISPER_PT_REVISION,
@@ -49,6 +54,10 @@ NORMALIZATION = "fixed-2"  # change it with any change to the English rules: the
 # amounts in reais and units as words (spell_pt_numbers). A new name, so an English shard keeps the
 # hash of fixed-2.
 NORMALIZATION_PT = "fixed-pt-2"
+# Spanish: the same fixed rules, Whisper's basic normalizer, language es, and the numbers, percents,
+# amounts in pesos and dollars and units as words (spell_es_numbers). Its own name, so the English
+# and Portuguese hashes stay as they were.
+NORMALIZATION_ES = "fixed-es-1"
 SAMPLE_RATE = 16000
 MAX_WER = 0.15
 SHORT_WORDS = 7  # a reference shorter than this may have one word error
@@ -135,6 +144,126 @@ def spell_pt_numbers(text: str) -> str:
     return PT_NUMBER.sub(spell, text)
 
 
+ES_ONES = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"]
+ES_10_19 = ["diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho",
+            "diecinueve"]
+ES_20_29 = ["veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis",
+            "veintisiete", "veintiocho", "veintinueve"]
+ES_TENS = ["", "", "", "treinta", "cuarenta", "cincuenta", "sesenta", "setenta", "ochenta", "noventa"]
+ES_HUNDREDS = ["", "ciento", "doscientos", "trescientos", "cuatrocientos", "quinientos", "seiscientos",
+               "setecientos", "ochocientos", "novecientos"]
+# A Spanish number: groups of three digits joined by a dot ("24.000") or plain digits, and an
+# optional decimal part after a comma ("1,5", "1.102,50"). A dot pattern that is not groups of
+# three ("9.10.12") is not a number here: the digit stream of the fixed rules keeps it.
+ES_TOKEN = r"\d{1,3}(?:\.\d{3})+|\d+"
+ES_CURRENCY = re.compile(
+    r"(US\$|\$)\s*(" + ES_TOKEN + r")(?:,(\d+))?"
+    r"(\s+(?:mil\s+millones|millón|millones|billón|billones|mil))?",
+    re.IGNORECASE,
+)
+ES_UNITS = {
+    "hz": ("hercio", "hercios"),
+    "khz": ("kilohercio", "kilohercios"),
+    "mhz": ("megahercio", "megahercios"),
+    "ghz": ("gigahercio", "gigahercios"),
+    "kcal": ("kilocaloría", "kilocalorías"),
+}
+ES_NUMBER_UNIT = re.compile(
+    r"(?<![\d.,])(" + ES_TOKEN + r")(?:,(\d+))?\s*(kHz|MHz|GHz|Hz|kcal)\b", re.IGNORECASE
+)
+ES_NUMBER = re.compile(r"(?<![\d.,])(" + ES_TOKEN + r")(?:,(\d+))?(\s*%)?(?![\d]|\.\d|,\d)")
+
+
+def es_under_thousand(n: int) -> str:
+    """1 to 999 in Spanish: "cien", "ciento uno", "doscientos treinta y cuatro"."""
+    if n == 100:
+        return "cien"
+    hundreds, rest = divmod(n, 100)
+    parts = [ES_HUNDREDS[hundreds]] if hundreds else []
+    if rest:
+        if rest < 10:
+            parts.append(ES_ONES[rest])
+        elif rest < 20:
+            parts.append(ES_10_19[rest - 10])
+        elif rest < 30:
+            parts.append(ES_20_29[rest - 20])
+        else:
+            tens, ones = divmod(rest, 10)
+            parts.append(ES_TENS[tens] + (f" y {ES_ONES[ones]}" if ones else ""))
+    return " ".join(parts)
+
+
+def es_cardinal(n: int) -> str:
+    """A whole number in Spanish words: "cero", "veinticuatro", "mil cincuenta", "dos mil
+    veintiséis", "un millón", "mil millones". The groups join with a space."""
+    if n == 0:
+        return "cero"
+    if n < 1000:
+        return es_under_thousand(n)
+    pieces = []
+    for scale, one, many in ((10**12, "billón", "billones"), (10**9, None, None), (10**6, "millón", "millones")):
+        count, n = divmod(n, scale)
+        if not count:
+            continue
+        if one is None:  # 10**9: "mil millones", with no "un" before "mil"
+            pieces.append("mil millones" if count == 1 else f"{es_cardinal(count)} mil millones")
+        else:
+            pieces.append(f"{'un' if count == 1 else es_cardinal(count)} {one if count == 1 else many}")
+    thousands, n = divmod(n, 1000)
+    if thousands:
+        pieces.append("mil" if thousands == 1 else f"{es_cardinal(thousands)} mil")
+    if n:
+        pieces.append(es_under_thousand(n))
+    return " ".join(pieces)
+
+
+def _es_number_words(integer: str, decimal: str | None) -> str:
+    """A Spanish number token as words: "24.000" is "veinticuatro mil", "1,5" is "uno coma cinco"."""
+    words = es_cardinal(int(integer.replace(".", "")))
+    if decimal is not None:
+        words += f" coma {es_cardinal(int(decimal))}"
+    return words
+
+
+def _es_is_one(integer: str, decimal: str | None) -> bool:
+    return decimal is None and integer == "1"
+
+
+def spell_es_numbers(text: str) -> str:
+    """Numbers, percents, amounts and units in Spanish words, so that Whisper's digits and the
+    words of the text compare equal. The words are the ones aula's Spanish rules say: `US$` is
+    dollars ("US$ 20" is "veinte dólares", "US$ 1" is "uno dólar") and `$` is pesos ("$ 3,5
+    millones" is "tres coma cinco millones de pesos"), as in aula's lexicon; a scale word goes
+    before "de". A unit is singular only for one ("1 kHz" is "uno kilohercio", "24 kHz" is
+    "veinticuatro kilohercios"); `kcal` is "kilocalorías". A thousands dot joins groups of three
+    ("12.500" is "doce mil quinientos") and a comma is the decimal mark ("1,5" is "uno coma
+    cinco", "60%" is "sesenta por ciento")."""
+    def currency(m: re.Match) -> str:
+        dollars = m.group(1).upper().startswith("US")
+        one, more = ("dólar", "dólares") if dollars else ("peso", "pesos")
+        words = _es_number_words(m.group(2), m.group(3))
+        scale = m.group(4)
+        if scale:
+            scale = " ".join(scale.split())
+            if words == "uno" and scale in ("millón", "billón"):
+                words = "un"
+            return f"{words} {scale} de {more}"
+        return f"{words} {one if _es_is_one(m.group(2), m.group(3)) else more}"
+
+    def unit(m: re.Match) -> str:
+        one, more = ES_UNITS[m.group(3).lower()]
+        word = one if _es_is_one(m.group(1), m.group(2)) else more
+        return f"{_es_number_words(m.group(1), m.group(2))} {word}"
+
+    def spell(m: re.Match) -> str:
+        words = _es_number_words(m.group(1), m.group(2))
+        return words + " por ciento" if m.group(3) else words
+
+    text = ES_CURRENCY.sub(currency, text)
+    text = ES_NUMBER_UNIT.sub(unit, text)
+    return ES_NUMBER.sub(spell, text)
+
+
 def digit_stream(match: re.Match) -> str:
     """A run of numbers with points as one stream of digits; a run with no point stays."""
     span = match.group(0)
@@ -199,7 +328,7 @@ def replace_words(words: list[str], variants: list[list[str]], name: str) -> lis
 
 class Normalizer:
     """The comparison of a text and a transcript. `english` is Whisper's normalizer: the English
-    one, or the basic one for Portuguese. `version` is `fixed-2` for English."""
+    one, or the basic one for Portuguese and Spanish. `version` is `fixed-2` for English."""
 
     version = NORMALIZATION
 
@@ -218,9 +347,16 @@ class Normalizer:
         return self.english(text.translate(QUOTES)).split()
 
     def fixed(self, text: str) -> list[str]:
-        text = NUMBERS.sub(digit_stream, text.translate(QUOTES).translate(BRACKETS))
+        text = text.translate(QUOTES).translate(BRACKETS)
+        if self.spell is spell_es_numbers:
+            # Spanish spells its numbers first: the digit stream would join "1.102,50" (a thousands
+            # dot and a decimal comma) into 110250 and lose the comma. The Spanish spelling reads
+            # both marks itself. English and Portuguese keep the old order, so their rules do not
+            # change: the Portuguese spelling needs the stream first for its thousands dots.
+            text = self.spell(text)
+        text = NUMBERS.sub(digit_stream, text)
         text = ORDINAL_DATE.sub(r"\1 ", text)
-        if self.spell is not None:
+        if self.spell is not None and self.spell is not spell_es_numbers:
             text = self.spell(text)
         text = CAMEL.sub(" ", DOT.sub(" dot ", text))
         return join_letters(self.english(text).split())
@@ -261,14 +397,25 @@ class Whisper:
         self.language = language or LANGUAGE_EN
         # English: whisper-small.en, the English normalizer, no language on generate.
         # Portuguese: whisper-small, the basic normalizer, language pt, task transcribe.
+        # Spanish: the same multilingual whisper-small at the same pinned revision, the basic
+        # normalizer, language es, task transcribe.
         self.portuguese = self.language == LANGUAGE_PT
-        self.repo = WHISPER_PT_REPO if self.portuguese else WHISPER_REPO
-        self.revision = WHISPER_PT_REVISION if self.portuguese else WHISPER_REVISION
+        self.spanish = self.language == LANGUAGE_ES
+        if self.portuguese:
+            self.repo, self.revision = WHISPER_PT_REPO, WHISPER_PT_REVISION
+        elif self.spanish:
+            self.repo, self.revision = WHISPER_ES_REPO, WHISPER_ES_REVISION
+        else:
+            self.repo, self.revision = WHISPER_REPO, WHISPER_REVISION
         self.dtype = torch.float16 if device == "cuda" else torch.float32
         self.processor = WhisperProcessor.from_pretrained(self.repo, revision=self.revision)
         if self.portuguese:
             self.normalizer = Normalizer(
                 self.processor.tokenizer.basic_normalize, version=NORMALIZATION_PT, spell=spell_pt_numbers
+            )
+        elif self.spanish:
+            self.normalizer = Normalizer(
+                self.processor.tokenizer.basic_normalize, version=NORMALIZATION_ES, spell=spell_es_numbers
             )
         else:
             self.normalizer = Normalizer(self.processor.tokenizer.normalize)
@@ -280,9 +427,11 @@ class Whisper:
 
     def generate_options(self) -> dict:
         """The language arguments of `generate`. English passes none."""
-        if not self.portuguese:
-            return {}
-        return {"language": WHISPER_LANGUAGE_PT, "task": "transcribe"}
+        if self.portuguese:
+            return {"language": WHISPER_LANGUAGE_PT, "task": "transcribe"}
+        if self.spanish:
+            return {"language": WHISPER_LANGUAGE_ES, "task": "transcribe"}
+        return {}
 
     def normalize(self, text: str) -> list[str]:
         """The raw words (Whisper's normalizer only)."""
