@@ -79,13 +79,19 @@ PT_BR_RUNS = {
     "pt-br-main": "pt-br main",
     "pt-br-ownpitch": "pt-br own-pitch",
 }
+# The Spanish (es-419) page (issue #172). A run appears once it has audio.
+ES_RUNS = {
+    "es-419-smoke": "es-419 smoke",
+    "es-419-main": "es-419 main",
+    "es-419-ownpitch": "es-419 own-pitch",
+}
 
 
 def run_label(run: str) -> str:
     """The label of a run. An unknown run keeps its folder name."""
     if run in RUNS:
         return RUNS[run]
-    return PT_BR_RUNS.get(run, run)
+    return PT_BR_RUNS.get(run) or ES_RUNS.get(run, run)
 STEP = re.compile(r"^step-(\d{8})$")
 LISTEN = Path(__file__).resolve().parents[2] / "listen"
 
@@ -234,6 +240,13 @@ The runs are pt-br-smoke, pt-br-main and pt-br-ownpitch. A run appears once it h
         built = """<p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro.
 The page is built by <code>python -m aula_voice.listen site --language pt-BR</code>
 from <code>listen/probes-pt-br.json</code>.</p>"""
+    elif language == "es-419":
+        about = """<p>The Spanish (es-419) model is the same student, distilled from Kokoro <b>ef_dora</b>.
+The runs are es-419-smoke, es-419-main and es-419-ownpitch. A run appears once it has audio.
+<b>Kokoro</b> is the teacher. The rows:</p>"""
+        built = """<p>One block for each probe text. Columns: training steps. Rows: runs, then Kokoro.
+The page is built by <code>python -m aula_voice.listen site --language es-419</code>
+from <code>listen/probes-es.json</code>.</p>"""
     else:
         about = """<p><b>Run 0</b> is tiny-voca's own recipe, trained on our data (the baseline). <b>Run 1</b> is our model:
 Kokoro bf_emma distilled into a model of about 8.4M parameters. The other runs change one part of run 1.
@@ -779,15 +792,19 @@ def write_site(site, listen=LISTEN, language=None):
     `language` `pt-BR` uses the Portuguese probes and runs. The default is the English page."""
     listen, site = Path(listen), Path(site)
     portuguese = language in ("pt-BR", "pt-br")
-    runs = PT_BR_RUNS if portuguese else None
+    spanish = language == "es-419"
+    runs = PT_BR_RUNS if portuguese else ES_RUNS if spanish else None
     if portuguese:
         probes = json.loads((listen / "probes-pt-br.json").read_text(encoding="utf-8"))
+    elif spanish:
+        probes = json.loads((listen / "probes-es.json").read_text(encoding="utf-8"))
     else:
         probes = load_probes(listen)
-    manifest = scan(listen / "audio", [p["id"] for p in probes], runs, "kokoro-pt" if portuguese else "kokoro")
+    kokoro_folder = "kokoro-pt" if portuguese else "kokoro-es" if spanish else "kokoro"
+    manifest = scan(listen / "audio", [p["id"] for p in probes], runs, kokoro_folder)
     manifest["probes"] = probes
     metrics = {}
-    for run in (PT_BR_RUNS if portuguese else RUNS):
+    for run in (PT_BR_RUNS if portuguese else ES_RUNS if spanish else RUNS):
         path = listen / "metrics" / f"{run}.jsonl"
         if path.is_file():
             metrics[run] = read_metrics(path)
@@ -798,6 +815,9 @@ def write_site(site, listen=LISTEN, language=None):
     if portuguese:
         reference, rows = read_pitch(listen, PT_BR_RUNS, "kokoro-pt-br.json")
         shared = read_shared(listen, PT_BR_RUNS)
+    elif spanish:
+        reference, rows = read_pitch(listen, ES_RUNS, "kokoro-es-419.json")
+        shared = read_shared(listen, ES_RUNS)
     else:
         reference, rows = read_pitch(listen)
         shared = read_shared(listen)
@@ -816,12 +836,14 @@ def main(argv=None):
                         help="the aula-voice checkout with runs/")
     parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
     parser.add_argument("--site", type=Path, help="default: ROOT/runs/listen/site (pt-BR: ROOT/runs/listen-pt-br/site)")
-    parser.add_argument("--language", choices=("en-GB", "pt-BR"), default="en-GB",
-                        help="pt-BR builds the Portuguese page from probes-pt-br.json")
+    parser.add_argument("--language", choices=("en-GB", "pt-BR", "es-419"), default="en-GB",
+                        help="pt-BR builds the Portuguese page from probes-pt-br.json; es-419 builds the Spanish page from probes-es.json")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     portuguese = args.language == "pt-BR"
-    default_site = root / "runs/listen-pt-br/site" if portuguese else root / "runs/listen/site"
+    spanish = args.language == "es-419"
+    default_site = (root / "runs/listen-pt-br/site" if portuguese else root / "runs/listen-es-419/site"
+                    if spanish else root / "runs/listen/site")
     site = (args.site or default_site).resolve()
     if args.command == "tokens":
         if portuguese:
@@ -841,7 +863,7 @@ def main(argv=None):
         print(pitch_table(reference, rows))
         return
     if args.command == "site":
-        manifest = write_site(site, args.listen, args.language if portuguese else None)
+        manifest = write_site(site, args.listen, args.language if portuguese or spanish else None)
         for run in manifest["runs"]:
             print(f'{run["run"]}: steps {[s["step"] for s in run["steps"]]}', file=sys.stderr)
         print(f"Wrote {site / 'index.html'}", file=sys.stderr)
