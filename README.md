@@ -80,7 +80,7 @@ Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints a
 
 - [docs/model.md](./docs/model.md): the details of the model and the labels.
 - The [releases](https://github.com/lucasavila00/aula-voice/releases).
-- The model file for aula, on GitHub Pages: `https://lucasavila00.github.io/aula-voice/models/<family>/<sha256>/<file>`. `models/files.json` pins each file, and `.github/workflows/pages.yml` deploys it with no copy in git.
+- The model file for aula: aula serves it from its asset host, `https://aula.lucasavila.com/aula-voice/models/<family>/<sha256>/<file>` (Cloudflare R2). The `models-avw-*` releases keep each file.
 - [docs/tools.md](./docs/tools.md): the tools of this repository.
 
 ## License
