@@ -19,5 +19,12 @@
     "url": "https://github.com/lucasavila00/aula-voice/releases/download/models-avw-dd1f1037/aula-voice.avw",
     "bytes": 34099104,
     "sha256": "dd1f10372983691abb9130da8e862efe86fe6f75ea759b2ceea2698d6315fb75"
+  },
+  {
+    "family": "aula-voice-es-419",
+    "file": "aula-voice.avw",
+    "url": "https://github.com/lucasavila00/aula-voice/releases/download/models-avw-61bb1e4d/aula-voice.avw",
+    "bytes": 34099104,
+    "sha256": "61bb1e4db2a17cd1305a54ffdb28a9072b01a56fd05e1bce720b2461b141b2e4"
   }
 ]
