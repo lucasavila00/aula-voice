@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 
+from .data.pins import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT
 from .text import VOCAB_SIZE
 
 
@@ -16,6 +17,15 @@ class Config:
     f0_max: float = 600.0
     pitch_reference_hz: float = 200.0
     speakers: tuple[str, ...] = ("bf_emma",)
+    # The language of the text. English is the default and is omitted from to_dict, so an old
+    # checkpoint and an English config.json stay loadable. A Portuguese run writes "pt-BR" and a
+    # Spanish run writes "es-419".
+    # The speaker name is a label: the embedding is by index, and one voice is id 0.
+    language: str = LANGUAGE_EN
+    # Which parts of the student to build. "full" is everything and is omitted from to_dict, so an
+    # English checkpoint and an English config.json keep their bytes. "durations" is the text encoder
+    # and the duration predictor only (issue #165).
+    parts: str = "full"
     vocab_size: int = VOCAB_SIZE
     # tiny-voca's body (192 channels).
     channels: int = 192
@@ -49,9 +59,9 @@ class Config:
     # but the same on every run). The key stays in config.json: aula checks it.
     source_phase: str = "seeded"
     # The aperiodic part of the head convnext-src (issue #101): a third output for each bin, the log magnitude
-    # of a part whose phase comes from a fixed table (model.NOISE_PHASES: a hash of the frame and the bin, the
-    # same on every run), added to the harmonic part. The head can then make breath and noise between the
-    # harmonics without a periodic phase. False: no such part (arm 16).
+    # of a part made from noise in time (model.time_noise: the same on every run), added to the harmonic part.
+    # The head can then make breath and noise between the harmonics without a periodic phase. False: no such
+    # part (arm 16).
     source_aperiodic: bool = False
     harmonic_limit: float = 0.47   # the highest harmonic of the source, as a fraction of the sample rate
     # The soft edge of the source of the head convnext-src (issue #138), in octaves: with a lowered
@@ -94,6 +104,10 @@ class Config:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop):
             raise ValueError("head_fft is a whole number of hops, at least two")
+        if self.language not in (LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES):
+            raise ValueError(f"language must be {LANGUAGE_EN}, {LANGUAGE_PT} or {LANGUAGE_ES}")
+        if self.parts not in PARTS:
+            raise ValueError(f"parts must be one of {PARTS}")
 
     @property
     def istft_fft(self):
@@ -104,7 +118,8 @@ class Config:
         """The settings. With the default head, the head choice and the settings of the other heads are not
         written, so the dict (and the checkpoints and config.json) stay as they were before the choice.
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
-        it is off, and `duration_labels` only when it is not "kokoro"."""
+        it is off, `duration_labels` only when it is not "kokoro", `language` only when it is not English,
+        and `parts` only when it is not the full student."""
         value = asdict(self)
         del value["aperiodic_bias"]   # a start value of training only: never written
         if self.head == "convnext":
@@ -120,6 +135,10 @@ class Config:
             del value["source_aperiodic"]
         if not self.source_fade:   # the same: the checkpoints of arm 35 stay as they were
             del value["source_fade"]
+        if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
+            del value["language"]
+        if self.parts == "full":   # the same: old checkpoints and English config.json have no parts
+            del value["parts"]
         return value
 
     @classmethod
@@ -134,16 +153,22 @@ class Config:
         for name, default in REMOVED.items():
             if name in value and value.pop(name) != default:
                 raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
+        value.setdefault("language", LANGUAGE_EN)  # a checkpoint with no language is English
+        value.setdefault("parts", "full")  # a checkpoint with no parts is the whole student
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 
 HEADS = ("convnext", "convnext-src")
 DURATION_LABELS = ("kokoro", "own-sound")
+PARTS = ("full", "durations")
 SOURCE_PHASES = ("seeded",)
 SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnext-src"
 # The settings of removed experiments, at the only value that the code still makes:
 # - tiny-voca's source-filter head (run 3, issue #45): synth_hop, noise_hop, cep_causal, cep_anti, noise_cep.
 # - the harmonic head (issue #78): harmonic_gain_bias, aperiodic_cap.
 # - the stable source features of the head convnext-src (issue #99, arm 18): src_features ("phase" is kept).
+# - the fixed phase table of the aperiodic part (issues #101 and #146): aperiodic_noise ("time" is kept). The
+#   checkpoints and releases with the table (arm 36 and earlier, v0.2.11 and earlier) have no key: they load
+#   with the noise in time, which is not the sound that they learned.
 REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32,
-           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase"}
+           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase", "aperiodic_noise": "time"}

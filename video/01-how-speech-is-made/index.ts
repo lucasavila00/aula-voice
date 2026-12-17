@@ -1,4 +1,4 @@
-import { defineProject } from "@beff/aula";
+import { AulaVideo } from "@beff/aula";
 
 import { lexicon, theme } from "./kit.ts";
 import fromTextToSounds from "./01-from-text-to-sounds.ts";
@@ -8,7 +8,8 @@ import voicing from "./04-voicing.ts";
 import energy from "./05-energy.ts";
 import inShort from "./09-in-short.ts";
 
-export default defineProject({
+export default AulaVideo({
+  id: "how-speech-is-made",
   title: "How Speech Is Made",
   theme,
   lexicon,

@@ -12,7 +12,8 @@ __pycache__/
 /exports/
 *.wav
 !/video/01-how-speech-is-made/samples/*.wav
-!/video/03-learning-and-shipping/samples/*.wav
+!/video/04-learning-and-shipping/samples/*.wav
+!/video/05-inside-the-head/samples/*.wav
 *.flac
 *.mp3
 *.onnx
@@ -42,3 +43,5 @@ node_modules/
 
 # Exception: the inputs of the listening page (aula_voice.listen) are in git.
 !listen/audio/**/*.flac
+listen/audio/pt-br-smoke/
+listen/audio/kokoro-pt/

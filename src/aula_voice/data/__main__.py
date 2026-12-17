@@ -61,8 +61,13 @@ def verify(args):
     if args.device == "cuda":
         import torch  # noqa: F401
     from .kokoro import Kokoro
+    from .pins import KOKORO_VOICE
 
-    kokoro = Kokoro(args.kokoro, args.device)
+    voice = KOKORO_VOICE
+    manifest = args.out / "manifest.json"
+    if manifest.is_file():
+        voice = json.loads(manifest.read_text()).get("settings", {}).get("voice", KOKORO_VOICE)
+    kokoro = Kokoro(args.kokoro, args.device, voice=voice)
     clips = same_labels = same_audio = 0
     worst = 0.0
     for row, arrays in iter_clips(args.out):
@@ -110,6 +115,13 @@ def main():
     build.add_argument("--exact-words", type=int, default=0,
                        help="a text of this many words or fewer must match its transcript exactly (issue #111; "
                        "0: off, the word error rate rule only)")
+    build.add_argument("--language", choices=("en-GB", "pt-BR", "es-419"), default="en-GB",
+                       help="en-GB is English and is not written in the set. pt-BR writes the language, "
+                            "the voice pf_dora, and the Portuguese Whisper screen. es-419 writes the "
+                            "language, the voice ef_dora, and the Spanish Whisper screen.")
+    build.add_argument("--voice", default=None,
+                       help="the Kokoro voice. The default is bf_emma, pf_dora when the language is "
+                            "pt-BR, or ef_dora when it is es-419.")
     add_tracker(build)
     build.add_argument("--teacher", choices=("kokoro", "ming"), default="kokoro",
                        help="kokoro (the default) or ming: read the Ming-3.0-tts render of --render, align it and "
@@ -171,6 +183,8 @@ def main():
             pitch_tracker=args.pitch_tracker,
             rmvpe_dir=args.rmvpe,
             exact_words=args.exact_words,
+            language=args.language,
+            voice=args.voice,
             teacher=args.teacher,
             render=args.render,
         )

@@ -73,7 +73,7 @@ class MingTools(Tools):
             raise FileNotFoundError(f"{clip_id}: no render in {self.render}: render it first (ming.py)")
         return self._where[clip_id]
 
-    def voice(self, row, ids, speed):
+    def take(self, row, ids, speed):
         directory, index = self._find(row["id"])
         audio, meta = ming.read_clip(directory, index)
         extra = {"seed": meta["seed"]}

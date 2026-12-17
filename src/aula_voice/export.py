@@ -18,6 +18,12 @@ file.
 The head "convnext-src" (issue #90) also has its source in the graph (`SourceGraph`): the harmonics with the
 seeded start phases at the F0 of the condition, and their STFT. The graph computes them from its inputs,
 with the start phases as 226 stored numbers; there is no noise.
+
+With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
+model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators).
+
+`export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
+out. A full student still uses `export`.
 """
 
 import argparse
@@ -31,10 +37,12 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .model import NOISE_FRAMES, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
+DURATION_INPUTS = ("input_ids", "voice")
+DURATION_OUTPUTS = ("durations",)
 
 
 class _FrameOwners(torch.autograd.Function):
@@ -79,6 +87,65 @@ def forward_dft_basis(size, zero):
     k = torch.arange(bins)[None, :]
     angle = (2 * math.pi / size) * torch.remainder(n * k, size).to(torch.float32)
     return torch.cat((torch.cos(angle), -torch.sin(angle)), dim=1)
+
+
+def xor_low(a, b, bits):
+    """a ^ b for int64 a >= 0 and 0 <= b < 2^bits, with arithmetic only: the bits above `bits` are a's, and
+    each bit below is the sum of the two bits mod 2."""
+    out = a - torch.remainder(a, 2 ** bits)
+    for i in range(bits):
+        out = out + torch.remainder(a // 2 ** i + b // 2 ** i, 2) * 2 ** i
+    return out
+
+
+def multiply32(a, factor):
+    """a x factor mod 2^32 for 0 <= a < 2^32, in int64 with no overflow: a is cut into 16-bit halves."""
+    high = torch.remainder((a // 65536) * factor, 65536)
+    return torch.remainder(high * 65536 + torch.remainder(a, 65536) * factor, 2 ** 32)
+
+
+def hash32_graph(value):
+    """model.hash32 of each int64 in [0, 2^32), with arithmetic only."""
+    value = xor_low(value, value // 2 ** 16, 16)
+    value = multiply32(value, 0x7FEB352D)
+    value = xor_low(value, value // 2 ** 15, 17)
+    value = multiply32(value, 0x846CA68B)
+    return xor_low(value, value // 2 ** 16, 16)
+
+
+def time_noise_graph(n):
+    """model.time_noise of the int64 sample indices n (n > -2^32): the same float32 values, bit for bit."""
+    value = hash32_graph(torch.remainder(n + (NOISE_SEED + 2 ** 32), 2 ** 32))
+    uniform = (value.double() + 0.5) / 2 ** 32
+    return ((uniform - 0.5) * math.sqrt(12.0)).float()
+
+
+class TimeNoiseGraph(nn.Module):
+    """The aperiodic noise in time (issue #146) in the graph: the rows 0 .. T - 1
+    of model.time_noise_spectrum. The samples come from their index (time_noise_graph), from sample
+    -(size - hop) / 2 on; the STFT is the frames of istft_crop, the Hann window and a DFT as a matrix product,
+    divided by the square root of the sum of the squared window. It is a module, so its nodes are named
+    "/noise/..." in the graph: to_fp16 keeps them in float32."""
+
+    def __init__(self, config):
+        super().__init__()
+        self.config = config
+
+    def forward(self, frame, zero):
+        """frame: int64 [T], the frame indices 0 .. T - 1. Returns the real and imaginary parts [T, bins]."""
+        c = self.config
+        size, hop = c.istft_fft, c.hop
+        parts, pad = size // hop, (size - hop) // 2
+        # The chunks of hop samples: chunk u has the samples u x hop - pad .. (u + 1) x hop - pad - 1.
+        chunk = torch.cat((frame, frame[-1:] + torch.arange(1, parts) + zero[0]))
+        n = chunk[:, None] * hop - pad + torch.arange(hop)[None, :]
+        chunks = time_noise_graph(n)   # [T + parts - 1, hop]
+        last = chunks.shape[0] - (parts - 1)
+        segments = torch.cat([chunks[k:last + k] for k in range(parts)], dim=-1)   # [T, size]
+        window = hann(size) + zero[0].to(torch.float32)
+        spectrum = (segments * window).double() @ forward_dft_basis(size, zero).double()
+        real, imaginary = (spectrum.float() / window.square().sum().sqrt()).split(size // 2 + 1, dim=-1)
+        return real, imaginary
 
 
 class SourceGraph(nn.Module):
@@ -149,9 +216,10 @@ class SourceGraph(nn.Module):
         return features, phasor_real, phasor_imaginary
 
 
-def head_spectrum(head, source, hidden, condition, zero):
+def head_spectrum(head, source, hidden, condition, zero, noise=None):
     """The real and imaginary parts of the head's spectrum, with real arithmetic only (no complex type in
-    the graph). `source` is the SourceGraph of the head "convnext-src", else None."""
+    the graph). `source` is the SourceGraph of the head "convnext-src", else None. `noise` is the
+    TimeNoiseGraph of a head with Config.source_aperiodic, else None."""
     if source is None:
         return head.spectrum(hidden, condition, None)
     assert isinstance(head, ConvNeXtSourceHead)
@@ -161,16 +229,22 @@ def head_spectrum(head, source, hidden, condition, zero):
     magnitude = torch.exp(log_magnitude.clamp(max=6.0))
     real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
     real, imaginary = real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
-    if aperiodic:   # Config.source_aperiodic: the fixed phase table, row t mod NOISE_FRAMES for frame t
-        rows = torch.remainder(torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1, NOISE_FRAMES)
+    if aperiodic:   # Config.source_aperiodic
+        frame = torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1
         level = torch.exp(aperiodic[0].clamp(max=6.0))
-        real = real + level * head.noise.real.index_select(0, rows)
-        imaginary = imaginary + level * head.noise.imag.index_select(0, rows)
+        noise_real, noise_imaginary = noise(frame, zero)   # the STFT of the noise in time, made in the graph
+        real = real + level * noise_real
+        imaginary = imaginary + level * noise_imaginary
     return real, imaginary
 
 
 def source_graph(model):
     return SourceGraph(model.config) if model.config.head == "convnext-src" else None
+
+
+def noise_graph(model):
+    c = model.config
+    return TimeNoiseGraph(c) if c.head == "convnext-src" and c.source_aperiodic else None
 
 
 class Exportable(nn.Module):
@@ -183,6 +257,7 @@ class Exportable(nn.Module):
         self.model = model
         self.given_durations = given_durations
         self.source = source_graph(model)
+        self.noise = noise_graph(model)
 
     def forward(self, input_ids, voice, speed, given=None):
         m = self.model
@@ -209,7 +284,7 @@ class Exportable(nn.Module):
         condition = torch.stack((prosody[..., 0].clamp(-2.0, 1.5), voiced, prosody[..., 2].clamp(-4.5, 3.0)), dim=-1)
         acoustic = m.acoustic_stack(prosody_hidden + m.prosody_projection(condition), None)
         zero = input_ids[0, :1, None] * 0
-        real, imaginary = head_spectrum(m.head, self.source, acoustic, condition, zero)
+        real, imaginary = head_spectrum(m.head, self.source, acoustic, condition, zero, self.noise)
         frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
         window = hann(c.istft_fft) + zero[0].to(torch.float32)
         audio = istft_crop(frames, window, c.hop, total)
@@ -223,11 +298,12 @@ class HeadOnly(nn.Module):
         super().__init__()
         self.model = model
         self.source = source_graph(model)
+        self.noise = noise_graph(model)
 
     def forward(self, hidden, condition):
         c = self.model.config
         zero = torch.zeros_like(condition[0, :1, :1]).long()
-        real, imaginary = head_spectrum(self.model.head, self.source, hidden, condition, zero)
+        real, imaginary = head_spectrum(self.model.head, self.source, hidden, condition, zero, self.noise)
         frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
         window = hann(c.istft_fft) + zero[0].to(torch.float32)
         return istft_crop(frames, window, c.hop, hidden.shape[1])
@@ -250,6 +326,41 @@ def example_inputs(length=40):
     return ids, torch.tensor([0]), torch.tensor([1.0])
 
 
+class DurationExportable(nn.Module):
+    """The timing model: token ids and a voice in, integer frames out (issue #165).
+
+    The rounding is `Student.predict_durations` at speed 1. There is no speed input and no audio.
+    """
+
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+
+    def forward(self, input_ids, voice):
+        # predict_durations uses expm1, which ONNX opset 17 cannot export. exp(x) - 1 is the same
+        # rounding the full synthesis graph uses, and it matches predict_durations at speed 1.
+        m = self.model
+        lengths = torch.full(
+            (input_ids.shape[0],), input_ids.shape[1], dtype=torch.long, device=input_ids.device)
+        hidden, mask = m.encode(input_ids, lengths, voice)
+        output = m.duration(hidden, mask)[..., 0].float()
+        frames = torch.round(torch.exp(output.clamp(0, math.log1p(400))) - 1).long().clamp_min(1)
+        return frames * mask.to(frames.dtype)
+
+
+def export_durations(model, path, opset=17):
+    """Write the timing ONNX graph: input_ids and voice in, durations out."""
+    model.eval()
+    wrapper = DurationExportable(model).eval()
+    ids, voice, _speed = example_inputs()
+    with torch.no_grad():
+        torch.onnx.export(wrapper, (ids, voice), str(path), input_names=list(DURATION_INPUTS),
+                          output_names=list(DURATION_OUTPUTS),
+                          dynamic_axes={"input_ids": {1: "tokens"}, "durations": {1: "tokens"}},
+                          opset_version=opset, do_constant_folding=True, dynamo=False)
+    return path
+
+
 def export(model, path, opset=17, given_durations=False):
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
@@ -270,9 +381,10 @@ def to_fp16(source, target):
     from onnxruntime.transformers.float16 import convert_float_to_float16
 
     model = onnx.load(str(source))
-    # The source of the head convnext-src stays in float32 (a phase k x theta needs more than fp16).
-    keep = [n.name for n in model.graph.node
-            if n.op_type in ("Cos", "Sin", "Exp", "Div", "Pad", "Mod") or n.name.startswith("/source/")]
+    # The source of the head convnext-src and the noise in time stay in float32 (a phase k x theta needs
+    # more than fp16).
+    keep = [n.name for n in model.graph.node if n.op_type in ("Cos", "Sin", "Exp", "Div", "Pad", "Mod")
+            or n.name.startswith(("/source/", "/noise/"))]
     half = convert_float_to_float16(model, keep_io_types=True, node_block_list=keep)
     onnx.save(half, str(target))
     return target
@@ -293,9 +405,14 @@ def main():
             model = Student(Config.from_dict(state["config"]))
         model.load_state_dict(state.get("model", state))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    export(model, args.output)
+    if model.config.parts == "durations":
+        export_durations(model, args.output)
+        inputs, outputs = DURATION_INPUTS, DURATION_OUTPUTS
+    else:
+        export(model, args.output)
+        inputs, outputs = INPUTS, OUTPUTS
     meta = {"sample_rate": model.config.sample_rate, "hop": model.config.hop, "voices": list(model.config.speakers),
-            "inputs": list(INPUTS), "outputs": list(OUTPUTS)}
+            "inputs": list(inputs), "outputs": list(outputs)}
     args.output.with_suffix(".json").write_text(json.dumps(meta, indent=1) + "\n")
     print(f"wrote {args.output} ({args.output.stat().st_size / 1e6:.1f} MB)")
     if args.fp16:

@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { arrow, chip, DIM, ENERGY, INK, label, paragraph, PITCH, TOKEN, VOICE } from "./kit.ts";
 
@@ -6,7 +6,8 @@ const NOTES = "02-the-body/notes.md";
 const CODE = "../src/aula_voice/model.py";
 const MODEL = "../docs/model.md";
 
-export default defineChapter({
+export default AulaChapter({
+  id: "frame-transformer-a",
   heading: "Frame transformer A",
   metaphor: "a stack that reads the frame strip and writes three curves: pitch, voicing and energy.",
   camera: "off",
@@ -45,7 +46,7 @@ export default defineChapter({
       }),
       say`So neighbouring sounds share context, and the curves do not jump without reason.`,
 
-      paragraph`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy — one value of each for every frame. Pitch is how high the voice is, as log F0 against two hundred hertz. Voicing is yes or no. Energy is how loud the frame is.`({
+      paragraph`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy — one value of each for every frame.`({
         sources: [NOTES, CODE, MODEL],
       }),
       say`Frame transformer A reads the Expand timeline and predicts three curves: pitch, voicing and energy.`,
@@ -57,13 +58,17 @@ export default defineChapter({
         curves = m.VGroup(box, a1, a2, a3);
         s.play(m.FadeIn(box), m.GrowArrow(a1), m.GrowArrow(a2), m.GrowArrow(a3));
       }),
-      say`Pitch: how high the voice is, as log F0 against two hundred hertz. F0 is the fundamental frequency.`,
+
+      paragraph`Pitch is how high the voice is, as log F0 against two hundred hertz. Voicing is yes or no. Energy is how loud the frame is.`({
+        sources: [NOTES, CODE, MODEL],
+      }),
+      say`Pitch is how high the voice is. The model writes it as log F0, the fundamental frequency, against two hundred hertz.`,
       show`An amber chip: pitch.``25%`((s) => {
         const c = chip("pitch", "log F0 / 200 Hz", -3.2, -2.6, PITCH);
         s.play(m.FadeIn(c));
         curves = m.VGroup(curves, c);
       }),
-      say`Voicing: yes or no for each frame. Energy: how loud the frame is.`,
+      say`Voicing is a yes or no for each frame, and energy is how loud the frame is.`,
       show`A teal chip and a blue chip fade in.``40%`((s) => {
         const v = chip("voicing", "0 or 1", 0, -2.6, VOICE);
         const e = chip("energy", "loudness", 3.2, -2.6, ENERGY);

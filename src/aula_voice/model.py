@@ -248,24 +248,38 @@ def hash32(value):
 # The fixed start phase of harmonic k (k = 1, 2, ...): 2 pi x hash32(SEED + k) / 2^32. Index 0 is unused.
 SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MAX_HARMONICS + 1))
 
-# The fixed phase table of the aperiodic part of the head convnext-src (Config.source_aperiodic, issue #101):
-# frame t, bin b gets the phase 2 pi x hash32(NOISE_SEED + (t mod NOISE_FRAMES) x 65536 + b) / 2^32. The table
-# repeats every NOISE_FRAMES frames (3.2 s). It is a fixed table, not noise: the same tokens give the same audio.
+# The seed of the aperiodic noise in time of the head convnext-src (Config.source_aperiodic, time_noise).
 NOISE_SEED = SEED + 1000003
-NOISE_FRAMES = 256
 
 
-def noise_phases(bins, frames=NOISE_FRAMES):
-    """The phases [frames, bins] (float64, in [0, 2 pi)) of the aperiodic part: hash32 of each entry."""
+def time_noise(start, count):
+    """The aperiodic noise in time (issue #146): samples start .. start + count - 1
+    (float32 [count]). Sample n is hash32(NOISE_SEED + n), scaled to zero mean and unit variance: a function of
+    the sample index only. hash32 is a bijection of the 32-bit integers, so the noise does not repeat for
+    2^32 samples (49 hours)."""
     import numpy as np
 
-    value = (NOISE_SEED + np.arange(frames, dtype=np.uint64)[:, None] * 65536
-             + np.arange(bins, dtype=np.uint64)[None, :]) & 0xFFFFFFFF
+    value = (NOISE_SEED + np.arange(start, start + count, dtype=np.int64)) & 0xFFFFFFFF
+    value = value.astype(np.uint64)
     for shift, factor in ((16, 0x7FEB352D), (15, 0x846CA68B)):   # hash32, with uint64 products
         value ^= value >> np.uint64(shift)
         value = (value * np.uint64(factor)) & 0xFFFFFFFF
     value ^= value >> np.uint64(16)
-    return torch.from_numpy(2 * math.pi * value.astype(np.float64) / 2 ** 32)
+    uniform = (value.astype(np.float64) + 0.5) / 2 ** 32   # in (0, 1), mean 1/2, variance 1/12
+    return torch.from_numpy((uniform - 0.5) * math.sqrt(12.0)).float()
+
+
+def time_noise_spectrum(c, frames):
+    """The STFT [frames, bins] (complex64) of the noise in time, with the frames of SourcedHead.source_spectrum
+    (frame t: the window over samples [t*hop - (size - hop)/2, t*hop + (size + hop)/2)), divided by the square
+    root of the sum of the squared window, so each bin has a mean power of 1. The noise goes on before sample 0
+    and after the end (no zero padding), so row t is the same for every length."""
+    size, hop = c.istft_fft, c.hop
+    pad = (size - hop) // 2
+    samples = time_noise(-pad, (frames - 1) * hop + size)
+    window = hann(size)
+    segments = samples.unfold(0, size, hop)[:frames]
+    return torch.fft.rfft(segments * window, dim=-1) / window.square().sum().sqrt()
 
 
 def fade_level(k, harmonics, fade):
@@ -386,7 +400,8 @@ class ConvNeXtSourceHead(SourcedHead):
     audio.
 
     With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
-    aperiodic part whose phase comes from a fixed table (noise_phases), added to the harmonic part.
+    aperiodic part, added to the harmonic part. It multiplies the STFT of a noise in time
+    (time_noise_spectrum, issue #146), as the noise branch of NSF and DDSP.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -402,8 +417,15 @@ class ConvNeXtSourceHead(SourcedHead):
             self.out = nn.Linear(c.head_channels, 3 * self.bins)
             with torch.no_grad():
                 self.out.bias[2 * self.bins:] = c.aperiodic_bias
-            self.register_buffer("noise", torch.polar(torch.ones(()), noise_phases(self.bins).float()),
-                                 persistent=False)
+            # The STFT of the noise in time, for every frame up to max_frames. Not in the state: each model
+            # makes its own.
+            self.register_buffer("noise", time_noise_spectrum(c, c.max_frames), persistent=False)
+
+    def noise_rows(self, frames):
+        """The noise spectrum of frames 0 .. frames - 1 [frames, bins]: row t of the STFT of the noise in time."""
+        if frames <= self.noise.shape[0]:
+            return self.noise[:frames]
+        return time_noise_spectrum(self.config, frames).to(self.noise.device)
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
@@ -431,15 +453,18 @@ class ConvNeXtSourceHead(SourcedHead):
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
         total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase) * phasor
-        if aperiodic:   # Config.source_aperiodic: the fixed phase of frame t is row t mod NOISE_FRAMES
-            rows = torch.arange(total.shape[1], device=total.device) % NOISE_FRAMES
-            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise[rows]
+        if aperiodic:   # Config.source_aperiodic
+            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise_rows(total.shape[1])
         if mask is not None:
             total = total * mask[..., None]   # no sound from the padded frames: their overlap would reach the row
         return total.real, total.imag
 
 
 # --- The whole model -------------------------------------------------------------------------------
+
+# The modules of a timing model (Config.parts "durations"). A full Student has these under the same
+# names and shapes, so a timing state dict loads into it.
+TIMING_MODULES = ("tokens", "voices", "encoder", "duration")
 
 
 class Student(nn.Module):
@@ -451,6 +476,13 @@ class Student(nn.Module):
         self.encoder = Stack(c, c.encoder_layers)
         # One output per token: log(1 + frames). Kokoro gives every token at least one frame.
         self.duration = Predictor(c, 1)
+        if c.parts == "durations":
+            # The text encoder and the duration predictor only. No frame position, prosody, acoustic
+            # stack or head (issue #165).
+            names = {name for name, _ in self.named_children()}
+            if names != set(TIMING_MODULES):
+                raise RuntimeError(f"a durations model has {sorted(names)}")
+            return
         self.frame_voices = nn.Embedding(len(c.speakers), c.channels)
         self.frame_position = nn.Linear(3, c.channels)
         self.prosody_stack = Stack(c, c.prosody_layers)
@@ -512,6 +544,8 @@ class Student(nn.Module):
     @torch.inference_mode()
     def synthesize(self, tokens, lengths, speakers, speed=1.0):
         """Free-running synthesis: predicted durations, pitch, voicing and energy."""
+        if self.config.parts == "durations":
+            raise RuntimeError("a durations model predicts frames, not audio")
         hidden, mask = self.encode(tokens, lengths, speakers)
         durations = self.predict_durations(hidden, mask, speed)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
@@ -525,13 +559,16 @@ class Student(nn.Module):
 
 
 def parameter_counts(model):
+    def present(*names):
+        return [getattr(model, name) for name in names if hasattr(model, name)]
+
     groups = {
-        "embeddings": [model.tokens, model.voices, model.frame_voices, model.frame_position],
-        "text encoder": [model.encoder],
-        "duration predictor": [model.duration],
-        "frame transformer A + prosody": [model.prosody_stack, model.prosody_head, model.prosody_projection],
-        "frame transformer B": [model.acoustic_stack],
-        "head": [model.head],
+        "embeddings": present("tokens", "voices", "frame_voices", "frame_position"),
+        "text encoder": present("encoder"),
+        "duration predictor": present("duration"),
+        "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_projection"),
+        "frame transformer B": present("acoustic_stack"),
+        "head": present("head"),
     }
     counts = {name: sum(p.numel() for m in mods for p in m.parameters()) for name, mods in groups.items()}
     counts["total"] = sum(p.numel() for p in model.parameters())

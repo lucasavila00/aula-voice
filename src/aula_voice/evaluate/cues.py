@@ -16,6 +16,52 @@ from pathlib import Path
 from ..data.testset import chapter_cues
 
 
+def _set_cues(data_set: Path, probes: Path | None, probes_name: str, language_name: str) -> list[dict]:
+    from ..data.build import read_rows
+
+    data_set = Path(data_set)
+    manifest = json.loads((data_set / "manifest.json").read_text(encoding="utf-8"))
+    excluded = set(manifest.get("excluded_ids") or [])
+    cues = []
+    for name in manifest["shard_dirs"]:
+        for row in read_rows(data_set / name):
+            if not row.get("kept") or row["id"] in excluded or row.get("split") != "validation":
+                continue
+            cues.append({
+                "id": f"validation/{row['id']}",
+                "project": "validation",
+                "chapter": str(row.get("source") or "set"),
+                "cue": len(cues),
+                "text": row["text"],
+            })
+    path = probes or Path(__file__).resolve().parents[3] / "listen" / probes_name
+    found = json.loads(Path(path).read_text(encoding="utf-8"))
+    if len(found) != 9:
+        raise ValueError(f"the {language_name} probes are 9 texts, and the file has {len(found)}")
+    for probe in found:
+        cues.append({
+            "id": f"probe/{probe['id']}",
+            "project": "probe",
+            "chapter": probe["id"],
+            "cue": 0,
+            "text": probe["text"],
+        })
+    return cues
+
+
+def portuguese_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
+    """The Portuguese gate: the validation rows of a finished set, then the 9 probes.
+
+    Each cue has `id`, `project`, `chapter`, `cue` and `text`, the fields `load_cues` reads.
+    """
+    return _set_cues(data_set, probes, "probes-pt-br.json", "Portuguese")
+
+
+def spanish_cues(data_set: Path, probes: Path | None = None) -> list[dict]:
+    """The Spanish gate: the validation rows of a finished set, then the 9 Spanish probes."""
+    return _set_cues(data_set, probes, "probes-es.json", "Spanish")
+
+
 def read_cues(aula: Path) -> list[dict]:
     files = sorted((aula / "projects").glob("*/*.ts"))
     if not files:
@@ -73,9 +119,18 @@ def file_name(cue_id: str) -> str:
 def main():
     parser = argparse.ArgumentParser(prog="python -m aula_voice.evaluate.cues", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--aula", type=Path, required=True, help="a clone of aula")
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--aula", type=Path, help="a clone of aula")
+    source.add_argument("--set", type=Path,
+                        help="a finished Portuguese or Spanish set: its validation clips, plus the 9 probes")
     parser.add_argument("--out", type=Path, required=True, help="the JSONL file to write")
     args = parser.parse_args()
+    if args.set:
+        settings = json.loads((args.set / "manifest.json").read_text(encoding="utf-8")).get("settings") or {}
+        cues = spanish_cues(args.set) if settings.get("language") == "es-419" else portuguese_cues(args.set)
+        write_cues(cues, args.out)
+        print(f"wrote {args.out}: {len(cues)} cues ({len(cues) - 9} validation clips and 9 probes)")
+        return
     cues = read_cues(args.aula)
     write_cues(cues, args.out)
     chapters = len({(c["project"], c["chapter"]) for c in cues})

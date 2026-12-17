@@ -1,13 +1,24 @@
 /** Kit for "The Body": schematic palette and helpers. No sample curves. */
-import { m, type Lexicon } from "@beff/aula";
+import { m, type Lexicon, type Reading } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 export const paragraph = methodParagraph;
 
-export const lexicon: Lexicon = {
+/** The readings for the voices of aula. */
+const aulaReadings: Record<string, Reading> = {
   aula: { phonemes: "ˈWlə" },
   F0: { say: "F zero" },
   prosody: { say: "prosody" },
+};
+
+/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
+ * reading of "aula". */
+export const lexicon: Lexicon = {
+  aula: aulaReadings,
+  phonon: {
+    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
+    aula: { say: "ow la" },
+  },
 };
 
 export const BG = "#11151B";

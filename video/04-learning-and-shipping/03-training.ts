@@ -1,4 +1,4 @@
-import { defineChapter, m, say, show } from "@beff/aula";
+import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { DIM, FAINT, INK, paragraph, WAVE } from "./kit.ts";
 
@@ -12,7 +12,8 @@ function row(label: string, value: string, y: number): { label: m.Mobject; value
   };
 }
 
-export default defineChapter({
+export default AulaChapter({
+  id: "training",
   heading: "Training",
   metaphor: "predict, compare to the teacher, then a GAN that scores how real the wave looks.",
   camera: "off",
@@ -30,7 +31,7 @@ export default defineChapter({
       .moveTo([0, -2.35]);
 
     return [
-      paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech. Losses on the wave and on the labels pull the student toward the teacher. Later, a GAN — a second network that scores how real short crops of the wave look — starts and ramps up, so the student also learns to fool that judge.`({
+      paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech.`({
         sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
       }),
       say`The student predicts durations, pitch, voicing, energy and the wave.`,
@@ -41,11 +42,15 @@ export default defineChapter({
       show`A second row: compares to, then Kokoro audio and labels, about twenty-five hours.``40%`((s) => {
         s.play(m.FadeIn(rows[1]!.label, rows[1]!.value, rows[1]!.rule));
       }),
+
+      paragraph`Losses on the wave and on the labels pull the student toward the teacher. Later, a GAN — a second network that scores how real short crops of the wave look — starts and ramps up, so the student also learns to fool that judge.`({
+        sources: ["04-learning-and-shipping/notes.md", "../docs/arch/run-6-arm-23.md", "../docs/model.md"],
+      }),
       say`Losses on the wave and on the labels pull the student toward the teacher.`,
       show`A third row: losses, then wave and labels.``40%`((s) => {
         s.play(m.FadeIn(rows[2]!.label, rows[2]!.value, rows[2]!.rule));
       }),
-      say`Later, a GAN starts: a second network that scores how real short crops of the wave look, so the student also learns to fool that judge.`,
+      say`Later, a GAN starts: a second network that scores how real short crops of the wave look. So the student also learns to fool that judge.`,
       show`A fourth row: GAN, then later, scores realism. A green note under the card: second network, scores how real short crops look.``50%`((s) => {
         s.play(m.FadeIn(rows[3]!.label, rows[3]!.value, rows[3]!.rule));
         s.play(m.FadeIn(ganNote));

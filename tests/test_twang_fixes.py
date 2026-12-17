@@ -1,4 +1,4 @@
-"""The fixes of issue #101 for the head convnext-src: the aperiodic part with a fixed phase table
+"""The fixes of issue #101 for the head convnext-src: the aperiodic part
 (--source-aperiodic) and the band limit of the source (--harmonic-limit)."""
 
 import warnings
@@ -11,7 +11,7 @@ from test_train import arguments, fake_data
 
 from aula_voice.config import Config
 from aula_voice.export import export
-from aula_voice.model import NOISE_FRAMES, NOISE_SEED, Student, hash32, noise_phases
+from aula_voice.model import Student
 from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 BASE = Config(head="convnext-src", source_phase="seeded")
@@ -37,15 +37,6 @@ def test_the_configuration():
         Config(source_aperiodic=True)
     with pytest.raises(ValueError, match="harmonic_limit"):
         Config(head="convnext-src", harmonic_limit=0.6)
-
-
-def test_the_phase_table_is_the_hash_of_frame_and_bin():
-    table = noise_phases(601)
-    assert table.shape == (NOISE_FRAMES, 601)
-    for t, b in ((0, 0), (3, 17), (255, 600), (128, 1)):
-        assert table[t, b].item() == pytest.approx(2 * np.pi * hash32(NOISE_SEED + t * 65536 + b) / 2 ** 32, abs=1e-12)
-    # The phases spread over the circle: the mean phasor of the table is near 0.
-    assert abs(torch.polar(torch.ones((), dtype=table.dtype), table).mean()) < 0.01
 
 
 def aperiodic_level(head, value):

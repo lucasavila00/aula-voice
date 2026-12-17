@@ -1,4 +1,8 @@
-"""Make the data on demand: Kokoro `bf_emma` speech and its labels for each text of a text list.
+"""Make the data on demand: Kokoro speech and its labels for each text of a text list.
+
+The default voice is `bf_emma` (English). `--language pt-BR` uses `pf_dora` and `--language es-419`
+uses `ef_dora`, and the set writes the language and the voice. An English set omits both, so its
+shard hash stays the same.
 
 `ensure(out, texts, hours, ...)` makes sure that `out` holds the first `hours` of kept clips. The
 training job calls it first. It reads what is already in `out`, makes only the shards that are
@@ -73,11 +77,11 @@ from pathlib import Path
 
 import numpy as np
 
-from ..config import Config
+from ..config import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, Config
 from .. import aula_text
 from . import pins
 from .pack import pack, tar_path
-from .screen import MAX_WER, NORMALIZATION, SHORT_WORDS, refused
+from .screen import MAX_WER, NORMALIZATION, NORMALIZATION_ES, NORMALIZATION_PT, SHORT_WORDS, refused
 from .testset import TestSet, normalize
 
 SEED = 20261201
@@ -182,18 +186,30 @@ def pitch_settings(pitch_tracker: str) -> dict | None:
 
 
 def settings(
-    min_seconds: float, max_seconds: float, shard_size: int, pitch_tracker: str = "pyin", exact_words: int = 0,
+    min_seconds: float,
+    max_seconds: float,
+    shard_size: int,
+    pitch_tracker: str = "pyin",
+    exact_words: int = 0,
+    language: str | None = None,
+    voice: str | None = None,
     teacher: dict | None = None,
 ) -> dict:
     """What makes a shard: a shard made with other settings is made again. `exact_words` is in the
-    settings only when it is on, so the sets made before it stay valid. `teacher`: the settings of
-    another teacher than Kokoro (teacher.py), with its pitch and durations."""
-    pitch = pitch_settings(pitch_tracker)
+    settings only when it is on, so the sets made before it stay valid. The language and the voice
+    are written only when they are not the English defaults, so an English shard keeps its hash.
+    `teacher`: the settings of another teacher than Kokoro (teacher.py), with its pitch and durations."""
     if teacher is not None:
         made = settings(min_seconds, max_seconds, shard_size, "pyin", exact_words)
         del made["kokoro"]
         return {**made, **teacher}
-    return {
+    language = language or LANGUAGE_EN
+    if language not in (LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES):
+        raise ValueError(f"language must be {LANGUAGE_EN}, {LANGUAGE_PT} or {LANGUAGE_ES}")
+    if voice is None:
+        voice = pins.default_voice(language)
+    pitch = pitch_settings(pitch_tracker)
+    made = {
         "format": FORMAT,
         "seed": SEED,
         "slow_speed": SLOW_SPEED,
@@ -216,6 +232,30 @@ def settings(
         "text": {"aula": aula_text.PIN},
         **({"pitch": pitch} if pitch else {}),
     }
+    if language == LANGUAGE_EN and voice == pins.KOKORO_VOICE:
+        return made
+    if language != LANGUAGE_EN:
+        made["language"] = language
+    if voice != pins.KOKORO_VOICE:
+        made["voice"] = voice
+    made["kokoro"] = {
+        **made["kokoro"],
+        "files": {k: v[1] for k, v in pins.kokoro_file_table(voice).items()},
+    }
+    if language == LANGUAGE_PT:
+        made["normalization"] = NORMALIZATION_PT
+        made["whisper"] = {"repo": pins.WHISPER_PT_REPO, "revision": pins.WHISPER_PT_REVISION}
+    elif language == LANGUAGE_ES:
+        made["normalization"] = NORMALIZATION_ES
+        made["whisper"] = {"repo": pins.WHISPER_ES_REPO, "revision": pins.WHISPER_ES_REVISION}
+    if language != LANGUAGE_EN:
+        # The checkout that runs `aula tokens --language pt-BR` or `--language es-419`. Unset in a
+        # unit test, so the test does not depend on a machine path. A data build sets AULA_CLI, and
+        # the shard hash then includes this revision.
+        revision = aula_text.local_aula_revision()
+        if revision is not None:
+            made["text"] = {**made["text"], "aula_tokens": revision}
+    return made
 
 
 class Tools:
@@ -230,9 +270,13 @@ class Tools:
         batch: int = 32,
         pitch_tracker: str = "pyin",
         rmvpe_dir: Path = Path("data/rmvpe"),
+        language: str | None = None,
+        voice: str | None = None,
     ):
         self.kokoro_dir, self.device, self.batch = kokoro_dir, device, batch
         self.pitch_tracker, self.rmvpe_dir = pitch_tracker, rmvpe_dir
+        self.language = language or LANGUAGE_EN
+        self.voice = voice or pins.default_voice(self.language)
         self.workers = workers or max(1, (os.cpu_count() or 2) - 2)
         self._kokoro = self._whisper = self._pool = self._rmvpe = None
         self._f0 = None  # Kokoro's F0 curve of the last `speak` (pitch_tracker="kokoro")
@@ -241,15 +285,17 @@ class Tools:
     def speed(self, row: dict) -> float:
         return speed_of(row)
 
-    def voice(self, row: dict, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray | None, dict]:
+    def take(self, row: dict, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray | None, dict]:
         """The teacher's audio of one text, each token's duration in student frames (the pads
         included), and more fields for the row (a "reason" refuses the clip). Kokoro: `speak`."""
         audio, frames = self.speak(ids, speed)
         return audio, 2 * frames, {}
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
-        """aula's Kokoro batches of each text (aula_text.py)."""
-        return aula_text.token_batches(texts)
+        """aula's Kokoro batches of each text (aula_text.py). English sends no language flag."""
+        if self.language == LANGUAGE_EN:
+            return aula_text.token_batches(texts)
+        return aula_text.token_batches(texts, language=self.language)
 
     def speak(self, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray]:
         if self._kokoro is None:
@@ -259,7 +305,9 @@ class Tools:
                 self.gpu = torch.cuda.get_device_name(0)
             from .kokoro import Kokoro
 
-            self._kokoro = Kokoro(self.kokoro_dir, self.device, f0=self.pitch_tracker == "kokoro")
+            self._kokoro = Kokoro(
+                self.kokoro_dir, self.device, f0=self.pitch_tracker == "kokoro", voice=self.voice
+            )
         audio, frames = self._kokoro(ids, speed)
         self._f0 = self._kokoro.last_f0
         return audio, frames
@@ -268,7 +316,7 @@ class Tools:
         if self._whisper is None:
             from .screen import Whisper
 
-            self._whisper = Whisper(self.device)
+            self._whisper = Whisper(self.device, language=None if self.language == LANGUAGE_EN else self.language)
         return self._whisper.screen(waves, texts, SAMPLE_RATE)
 
     def prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
@@ -398,7 +446,7 @@ def make_shard(
             continue
         speed = tools.speed(row)
         t = time.time()
-        audio, durations, extra = tools.voice(row, ids, speed)
+        audio, durations, extra = tools.take(row, ids, speed)
         stats["kokoro_s"] += time.time() - t
         seconds = len(audio) / SAMPLE_RATE
         stats["kokoro_audio_s"] += seconds
@@ -514,6 +562,8 @@ def ensure(
     pitch_tracker: str = "pyin",
     rmvpe_dir: Path = Path("data/rmvpe"),
     exact_words: int = 0,
+    language: str | None = None,
+    voice: str | None = None,
     teacher: str = "kokoro",
     render: Path | None = None,
 ) -> dict:
@@ -529,8 +579,13 @@ def ensure(
         tools = tools or MingTools(Path(render), device, batch, Path(rmvpe_dir))
         made = settings(min_seconds, max_seconds, shard_size, exact_words=exact_words, teacher=tools.settings())
     else:
-        made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words)
-        tools = tools or Tools(Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir))
+        language = language or LANGUAGE_EN
+        if voice is None:
+            voice = pins.default_voice(language)
+        made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words, language, voice)
+        tools = tools or Tools(
+            Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir), language, voice
+        )
     goal = float("inf") if hours is None else hours * 3600
     shards, total, made_now = [], 0.0, 0
     try:
