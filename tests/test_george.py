@@ -1,6 +1,7 @@
 """The Ming-3.0-tts data job (issue #143): the render, the forced alignment and the labels."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 
@@ -135,6 +136,29 @@ def test_render_resumes_from_the_first_missing_clip(tmp_path, monkeypatch):
     assert FakeMing.calls[4:] == [TEXTS[3]]
     again, _ = ming.read_clip(tmp_path / "render" / "00000", 1)
     assert np.array_equal(first, again)
+
+
+def test_render_makes_only_the_blocks_asked_for(tmp_path, monkeypatch):
+    texts = tmp_path / "texts.jsonl"
+    texts.write_text("".join(json.dumps({"id": f"t{i}", "text": t}) + "\n" for i, t in enumerate(TEXTS)))
+    monkeypatch.setattr(ming, "Ming", FakeMing)
+    FakeMing.calls = []
+    ming.render(texts, tmp_path / "render", tmp_path, tmp_path, "fp32", shard_size=2, log=lambda _: None,
+                blocks={1})
+    assert FakeMing.calls == TEXTS[2:]
+    assert not (tmp_path / "render" / "00000").exists()
+
+
+def test_the_george_shards_hold_each_text_once():
+    manifest = json.loads((Path(__file__).parents[1] / "scripts" / "george_shards.json").read_text())
+    size = manifest["block_size"]
+    for part, of_list in manifest["lists"].items():
+        blocks = [b for s in manifest["shards"] for b in s["blocks"].get(part, [])]
+        assert blocks == list(range(-(-of_list["texts"] // size)))
+    for shard in manifest["shards"]:
+        assert shard["texts"] == sum(min(size, manifest["lists"][p]["texts"] - b * size)
+                                     for p, bs in shard["blocks"].items() for b in bs)
+    assert [s["shard"] for s in manifest["shards"]] == list(range(10))
 
 
 def test_build_from_the_render_trains_with_exact_labels(tmp_path, monkeypatch):

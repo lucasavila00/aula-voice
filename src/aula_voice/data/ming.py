@@ -26,7 +26,8 @@ For each text, in the shards of `build` (shard k: texts [k * shard_size, (k + 1)
 
 `done.json` of a shard is written when all its clips are there. It is safe to stop at any moment
 and to start again: the render goes on from the first missing clip. `--workers N --worker w` renders
-only the shards k with k % N == w, so N processes can share one GPU.
+only the shards k with k % N == w, so N processes can share one GPU. `--blocks 3,4,5` renders only
+those shards (the George shards of `scripts/george_shard.sh` are groups of them).
 """
 
 import argparse
@@ -167,19 +168,22 @@ class Ming:
 
 
 def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_size: int = SHARD_SIZE,
-           worker: int = 0, workers: int = 1, limit: int | None = None, log=print):
+           worker: int = 0, workers: int = 1, limit: int | None = None, log=print, blocks: set[int] | None = None):
     rows = read_rows(texts)
     if limit:
         rows = rows[:limit]
     made = settings(dtype)
     out = Path(out).resolve()
     ming = None
-    mine = [n for n in range(-(-len(rows) // shard_size)) if n % workers == worker]
+    def is_mine(n: int) -> bool:
+        return n % workers == worker and (blocks is None or n in blocks)
+
+    mine = [n for n in range(-(-len(rows) // shard_size)) if is_mine(n)]
     total = sum(len(rows[n * shard_size:(n + 1) * shard_size]) for n in mine)
     # Progress over this call: clips made, audio seconds per second of work, and the time left.
     progress = {"clips": 0, "audio_s": 0.0, "work_s": 0.0, "left": total}
     for number, start in enumerate(range(0, len(rows), shard_size)):
-        if number % workers != worker:
+        if not is_mine(number):
             continue
         part = rows[start:start + shard_size]
         sha = texts_sha(part)
@@ -227,11 +231,13 @@ def main():
     p.add_argument("--worker", type=int, default=0)
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--limit", type=int, help="only the first N texts (a smoke test)")
+    p.add_argument("--blocks", help="only these shards, comma-separated (e.g. 0,1,2)")
     a = p.parse_args()
     dtype = os.environ.get("MING_DTYPE", "bf16")
     a.out.mkdir(parents=True, exist_ok=True)
     render(a.texts.resolve(), a.out, a.ming_code.resolve(), a.ming_weights.resolve(), dtype, a.shard_size,
-           a.worker, a.workers, a.limit, log=lambda s: print(s, flush=True))
+           a.worker, a.workers, a.limit, log=lambda s: print(s, flush=True),
+           blocks={int(b) for b in a.blocks.split(",")} if a.blocks else None)
 
 
 if __name__ == "__main__":
