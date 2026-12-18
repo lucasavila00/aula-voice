@@ -2,7 +2,7 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { DIM, FAINT, INK, paragraph, WAVE } from "./kit.ts";
 
-const NAME_SIZE = 26;
+const NAME_SIZE = 28;
 
 function row(label: string, value: string, y: number): { label: m.Mobject; value: m.Mobject; rule: m.Mobject } {
   return {
@@ -27,8 +27,8 @@ export default AulaChapter({
       row("GAN", "later · scores realism", y0 - 3 * gap),
     ];
     const ganNote = m
-      .Text("second network · scores how real short crops look", { fontSize: 22, color: WAVE })
-      .moveTo([0, -2.35]);
+      .Text("second network · scores how real short crops look", { fontSize: 28, color: WAVE })
+      .moveTo([0, -1.65]);
 
     return [
       paragraph`The student predicts durations, pitch, voicing, energy and the wave. Training compares those predictions to Kokoro's audio and labels on about twenty-five hours of speech.`({

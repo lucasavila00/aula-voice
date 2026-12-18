@@ -25,13 +25,13 @@ const run6 = sample("teacher-run1");
 const KOKORO = frames(T);
 const AXIS = frames(run6);
 
-const LEFT = -5.1;
+const LEFT = -4.85;
 const RIGHT = 5.8;
-const NAME_X = -6.9;
+const NAME_X = -6.75;
 
 const plot = (bottom: number, top: number): Box => ({ left: LEFT, right: RIGHT, bottom, top });
 
-const name = (text: string, y: number, color: m.Color = INK, fontSize = 26): m.Mobject =>
+const name = (text: string, y: number, color: m.Color = INK, fontSize = 28): m.Mobject =>
   m.Text(text, { fontSize, color }).moveTo([NAME_X, y], { alignedEdge: m.LEFT });
 
 const structureBox = (cx: number, cy: number, width: number, height: number): m.Mobject =>
@@ -48,11 +48,11 @@ export default AulaChapter({
     "a student who learns from a teacher: the teacher's audio, token lengths, and the pitch of that audio.",
   camera: "off",
   timeline: () => {
-    const kokoroBox = structureBox(-5.4, 2.55, 2.9, 1.1);
-    const kokoroTitle = m.Text("Kokoro", { fontSize: 30, color: INK }).moveTo([-5.4, 2.55]);
-    const studentBox = structureBox(5.9, 2.55, 2.0, 1.1);
-    const studentTitle = m.Text("student", { fontSize: 28, color: INK }).moveTo([5.9, 2.55]);
-    const kokoroOut: m.Point = [-5.4, 2.0];
+    const kokoroBox = structureBox(-5.2, 2.55, 2.9, 1.1);
+    const kokoroTitle = m.Text("Kokoro", { fontSize: 30, color: INK }).moveTo([-5.2, 2.55]);
+    const studentBox = structureBox(5.7, 2.55, 2.0, 1.1);
+    const studentTitle = m.Text("student", { fontSize: 28, color: INK }).moveTo([5.7, 2.55]);
+    const kokoroOut: m.Point = [-5.2, 2.0];
 
     const waveBox1 = plot(0.2, 1.7);
     const durBox = plot(-1.5, -0.3);
