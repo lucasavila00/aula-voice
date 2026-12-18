@@ -29,9 +29,10 @@ export default AulaChapter({
       }),
       say`Expand copies each token across its frames, A predicts the three curves, and B writes the body input.`,
       say`The head reads that body input and the three curves to write the wave.`,
-      show`A note under the strip: body input + curves → head.``25%`((s) => {
-        const tip = label("body input + curves → head", DIM, 20).moveTo([0, -1.5]);
-        s.play(m.FadeIn(tip));
+      show`An arrow from the body input chip down into a dim head chip.``25%`((s) => {
+        const into = arrow([5.0, -0.15], [5.0, -0.55], DIM, 2);
+        const head = chip("head", "", 5.0, -1.0, DIM);
+        s.play(m.GrowArrow(into), m.FadeIn(head));
       }),
     ];
   },
