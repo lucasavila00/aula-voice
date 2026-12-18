@@ -95,7 +95,7 @@ export default AulaChapter({
       }),
       say`No weight is rounded, so word timing matches the trained model.`,
       show`Under the file chip, a note: full precision · no weight rounded.``40%`((s) => {
-        const tip = m.Text("full precision · no weight rounded", { fontSize: 20, color: "#808C98" }).moveTo([
+        const tip = m.Text("full precision · no weight rounded", { fontSize: 20, color: DIM }).moveTo([
           0,
           fileY - 1.0,
         ]);
@@ -104,7 +104,7 @@ export default AulaChapter({
       }),
       say`The model runs in a web browser, and aula uses it as its narrator.`,
       show`A second note: browser · aula narrates with it.``30%`((s) => {
-        const tip = m.Text("browser · aula narrates with it", { fontSize: 20, color: "#808C98" }).moveTo([0, fileY - 1.55]);
+        const tip = m.Text("browser · aula narrates with it", { fontSize: 20, color: DIM }).moveTo([0, fileY - 1.55]);
         fileTips = m.VGroup(fileTips, tip);
         s.play(m.FadeIn(tip));
       }),

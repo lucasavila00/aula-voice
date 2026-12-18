@@ -34,9 +34,9 @@ export default AulaChapter({
     const all = sample("main-voicing-all");
     const total = frames(plain);
 
-    const pitchBox: Box = { left: -6.4, right: 6.4, bottom: -0.1, top: 2.7 };
-    const voiceBox: Box = { left: -6.4, right: 6.4, bottom: -1.5, top: -0.8 };
-    const vowelBox: Box = { left: -6.4, right: 6.4, bottom: -2.9, top: -2.3 };
+    const pitchBox: Box = { left: -6.4, right: 6.4, bottom: 0.9, top: 2.9 };
+    const voiceBox: Box = { left: -6.4, right: 6.4, bottom: -0.3, top: 0.25 };
+    const vowelBox: Box = { left: -6.4, right: 6.4, bottom: -1.45, top: -1.0 };
 
     const pitchBase = baseline(pitchBox);
     const voiceBase = baseline(voiceBox);
@@ -151,7 +151,7 @@ export default AulaChapter({
       embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`(mainVoicingAllWav),
       say`Its mel distance from the plain sample — a measured spectrogram distance — is about one tenth.`,
       show`A short note under the rows: mel distance ≈ 0.10.``25%`((s) => {
-        const tip = m.Text("mel distance ≈ 0.10", { fontSize: 22, color: "#808C98" }).moveTo([0, -2.8]);
+        const tip = m.Text("mel distance ≈ 0.10", { fontSize: 28, color: DIM }).moveTo([3.5, -1.75]);
         s.play(m.FadeIn(tip));
       }),
       say`Now set every frame to unvoiced.`,

@@ -20,12 +20,12 @@ import {
   type Token,
 } from "./kit.ts";
 
-const NAME_SIZE = 26;
+const NAME_SIZE = 28;
 /** The row of the chain: the centre height of the strip, the head's inputs and the wave. */
 const Y0 = 0.4;
 const STRIP = { left: -6.1, right: -2.9 };
 const CURVES = { left: -2.35, right: 0.85 };
-const HEAD = { x: 1.9, width: 1.0, bottom: Y0 - 1.85, top: Y0 + 1.6 };
+const HEAD = { x: 1.9, width: 1.2, bottom: Y0 - 1.85, top: Y0 + 1.6 };
 const WAVE = { left: 2.95, right: 6.15 };
 const MODEL = { x: 0.025, width: 1.4, height: 3.8, y: Y0 - 1.0 };
 const ROW2 = Y0 - 2.0;
@@ -109,7 +109,7 @@ export default AulaChapter({
 
     // The head, its three inputs, the dashed line of the tokens, and the wave.
     const headBox = greyBox(HEAD.x, headMid, HEAD.width, HEAD.top - HEAD.bottom, 0.25);
-    const headLabel = m.Text("head", { fontSize: 22, color: INK }).moveTo([HEAD.x, headMid]);
+    const headLabel = m.Text("head", { fontSize: 28, color: INK }).moveTo([HEAD.x, headMid]);
     const feeds = m.VGroup(
       arrow([CURVES.right + 0.03, mid(pitchBox)], [headLeft, mid(pitchBox)], PITCH, 3),
       arrow([CURVES.right + 0.03, mid(voiceBox)], [headLeft, mid(voiceBox)], VOICE, 3),
@@ -150,9 +150,10 @@ export default AulaChapter({
       }),
       say`The chain starts with the text.`,
       show`Layout of the chapter. The metaphor is a row of the objects, in the order that the video made them, each one drawn as in its own chapter: token strip, three curves, head, wave. The chain is one row, from left to right: token strip, three curves, head, wave. The strip, the curve column and the wave are each 3.2 units wide, with 218 frames across that width, so a frame has the same width in each (about 190 px at 480p for each object, against the 2.2 units of chapter 8, which already reads); the head box is 1 unit wide and 3.45 tall, tall enough to span the three curve rows and their baselines; the gaps are 0.55. The row is centred under the heading. First move: in the left column, the sentence of main-plain fades in, one line after another (not written on), as three stacked lines in font size 30, "She keeps the", "fresh bread on" and "the top shelf.". Nothing else is on screen. Texts on screen: 3.``25%`((s) => {
-        s.play(m.LaggedStart(...lines.map((line) => m.FadeIn(line)), { lagRatio: 0.5, runTime: 2 }));
+        s.play(m.LaggedStart(...lines.map((line) => m.FadeIn(line)), { lagRatio: 0.2, runTime: 1 }));
       }),
-      say`It becomes tokens, one for each sound, mark or space, with a blank pad token at each end.`,
+      say`It becomes tokens, one for each sound, mark or space,`,
+      say`with a blank pad token at each end.`,
       show`The three lines fade into the token strip of main-plain, in the same place of the left column: violet boxes of equal width with no symbols (schematic), and a faint box at each end for the pads. The name tokens appears above the strip. The three lines leave. Texts on screen: 1.``50%`((s) => {
         s.play(m.FadeOut(...lines), m.FadeIn(stripEqual, { lagRatio: 0.05, runTime: 2 }));
         s.play(m.FadeIn(tokensName));
