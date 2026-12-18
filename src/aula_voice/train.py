@@ -31,6 +31,7 @@ the duration loss alone, at weight 1. There is no adversarial phase, no critics 
 import argparse
 import contextlib
 import copy
+import dataclasses
 import json
 import math
 import os
@@ -336,14 +337,24 @@ def load_matching(model, weights):
     return fresh
 
 
+def set_voice(of_set: dict) -> str:
+    """The name of the set's voice: `voice` of a Kokoro set (absent: bf_emma), or the voice of another
+    teacher (`teacher.voice`: Ming's UK_George, issue #143)."""
+    return of_set.get("voice") or (of_set.get("teacher") or {}).get("voice") or KOKORO_VOICE
+
+
 def same_config(value, config):
     """True if the model configuration `value` of a checkpoint is `config`. It is read with Config.from_dict, so a
     setting of a removed experiment at its kept value (the "aperiodic_noise": "time" of arms 37 and 38) is
-    not a change."""
+    not a change. The names of the voices are labels only: other names for the same number of voices are
+    not a change (arm 37 began with the name bf_emma for George)."""
     try:
-        return Config.from_dict(value) == config
+        old = Config.from_dict(value)
     except (TypeError, ValueError):
         return False
+    if len(old.speakers) == len(config.speakers):
+        old = dataclasses.replace(old, speakers=config.speakers)
+    return old == config
 
 
 class Trainer:
@@ -355,7 +366,7 @@ class Trainer:
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         of_set = manifest_settings(args.data)
         language = of_set.get("language", LANGUAGE_EN)
-        voice = of_set.get("voice", KOKORO_VOICE)
+        voice = set_voice(of_set)
         self.config = c = Config(head=args.head, source_phase=args.source_phase,
                                  head_fft=args.head_fft,
                                  source_aperiodic=args.source_aperiodic,

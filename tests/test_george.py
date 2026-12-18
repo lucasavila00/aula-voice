@@ -208,3 +208,18 @@ def test_a_hiss_starts_where_it_is_heard():
     hiss[:] = 30.0, -1.0
     early = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])
     assert early[s] > early[token.index("t")]
+
+
+def test_a_ming_set_names_its_voice_and_a_renamed_voice_is_the_same_model():
+    from dataclasses import asdict, replace
+
+    from aula_voice import train
+
+    assert train.set_voice({"teacher": {"teacher": "ming", "voice": "UK_George"}}) == "UK_George"
+    assert train.set_voice({"voice": "pf_dora"}) == "pf_dora"
+    assert train.set_voice({}) == "bf_emma"
+    emma = asdict(Config())
+    george = replace(Config(), speakers=("UK_George",))
+    assert train.same_config(emma, george)
+    assert not train.same_config(emma, replace(george, harmonic_limit=0.2))
+    assert not train.same_config(emma, replace(george, speakers=("UK_George", "bf_emma")))
