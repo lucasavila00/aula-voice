@@ -2,7 +2,7 @@ import { AulaChapter, m, say, show } from "@beff/aula";
 
 import { DIM, INK, PITCH, WAVE, frames, paragraph, sample, tokenStrip, waveShape } from "./kit.ts";
 
-const NAME_SIZE = 26;
+const NAME_SIZE = 28;
 const BAR_HEIGHT = 0.5;
 const BAR_LEFT = -4.4;
 /** Right edge of the longest bar (inside the frame). Both bars share one scale from BAR_LEFT. */
@@ -28,13 +28,13 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
 
 export default AulaChapter({
   id: "small-and-shipping",
-  heading: "Small and shipping",
+  heading: say`Small and shipping`,
   metaphor: "a size comparison, one shipped file, then the same tokens through one box to one wave.",
   camera: "off",
-  rows: () => {
-    const kokoroY = 1.4;
-    const modelY = 0.3;
-    const fileY = -0.6;
+  timeline: () => {
+    const kokoroY = 2.3;
+    const modelY = 1.4;
+    const fileY = 0.2;
 
     // One scale: Kokoro fills BAR_LEFT→BAR_RIGHT; the student is TOTAL/KOKORO of that (~1/9).
     const kokoroLength = BAR_RIGHT - BAR_LEFT;
@@ -45,11 +45,11 @@ export default AulaChapter({
     const modelName = name("model ~9M", modelY);
 
     const fileBox = m
-      .Rectangle({ width: 5.2, height: 0.9 })
+      .Rectangle({ width: 5.9, height: 0.9 })
       .setStroke(PITCH, { width: 3, opacity: 1 })
       .setFill(PITCH, { opacity: 0.2 })
       .moveTo([0, fileY]);
-    const fileLabel = m.Text("34.1 MB · aula uses this file", { fontSize: 24, color: INK }).moveTo([0, fileY]);
+    const fileLabel = m.Text("34.1 MB · aula uses this file", { fontSize: 28, color: INK }).moveTo([0, fileY]);
     let fileTips: m.Mobject = m.VGroup();
 
     const plain = sample("main-plain");
@@ -85,8 +85,7 @@ export default AulaChapter({
         s.play(m.GrowFromEdge(modelBar, m.LEFT), m.FadeIn(modelName), { runTime: 1.5 });
       }),
       say`aula loads a thirty-four point one megabyte file with every weight in full precision.`,
-      show`The size bars leave. A single amber file chip fades in: 34.1 MB, aula uses this file.``50%`((s) => {
-        s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName));
+      show`Under the size bars, a single amber file chip fades in: 34.1 MB, aula uses this file.``40%`((s) => {
         s.play(m.FadeIn(fileBox, fileLabel));
       }),
 
@@ -95,16 +94,16 @@ export default AulaChapter({
       }),
       say`No weight is rounded, so word timing matches the trained model.`,
       show`Under the file chip, a note: full precision · no weight rounded.``40%`((s) => {
-        const tip = m.Text("full precision · no weight rounded", { fontSize: 20, color: "#808C98" }).moveTo([
+        const tip = m.Text("full precision · no weight rounded", { fontSize: 28, color: DIM }).moveTo([
           0,
-          fileY - 1.0,
+          fileY - 0.95,
         ]);
         fileTips = m.VGroup(tip);
         s.play(m.FadeIn(tip));
       }),
       say`The model runs in a web browser, and aula uses it as its narrator.`,
       show`A second note: browser · aula narrates with it.``30%`((s) => {
-        const tip = m.Text("browser · aula narrates with it", { fontSize: 20, color: "#808C98" }).moveTo([0, fileY - 1.55]);
+        const tip = m.Text("browser · aula narrates with it", { fontSize: 28, color: DIM }).moveTo([0, fileY - 1.5]);
         fileTips = m.VGroup(fileTips, tip);
         s.play(m.FadeIn(tip));
       }),
@@ -117,8 +116,8 @@ export default AulaChapter({
         ],
       }),
       say`The model adds no random part.`,
-      show`The file chip leaves. A grey box named model grows in the middle.``50%`((s) => {
-        s.play(m.FadeOut(fileBox, fileLabel, fileTips));
+      show`The size bars and the file chip leave. A grey box named model grows in the middle.``50%`((s) => {
+        s.play(m.FadeOut(kokoroBar, kokoroName, modelBar, modelName, fileBox, fileLabel, fileTips));
         s.play(m.FadeIn(modelBox, boxName));
       }),
       say`Give it the tokens of a sentence, and it makes a wave.`,

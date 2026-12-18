@@ -19,6 +19,9 @@ import {
   voicingBar,
   WAVE,
 } from "./kit.ts";
+import mainPitchFlatWav from "./samples/main-pitch-flat.wav";
+import mainPitchOctaveUpWav from "./samples/main-pitch-octave-up.wav";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const NOTES = "01-how-speech-is-made/notes.md";
 const MODEL = "../src/aula_voice/model.py";
@@ -31,21 +34,21 @@ const OCTAVE_HEIGHT = Math.log2(500 / 60) * 1.2;
 const PLOT: Box = { left: -5.2, right: 6, bottom: -1.6, top: -1.6 + OCTAVE_HEIGHT };
 const STRIP: Box = { left: PLOT.left, right: PLOT.right, bottom: -3.1, top: -2.7 };
 
-const text = (value: string, color: m.Color, fontSize = 24) => m.Text(value, { fontSize, color });
+const text = (value: string, color: m.Color, fontSize = 28) => m.Text(value, { fontSize, color });
 const at = (mob: m.Mobject, point: m.Point, edge: m.Point) => mob.moveTo(point, { alignedEdge: edge });
 
 export default AulaChapter({
   id: "pitch",
-  heading: "Pitch",
+  heading: say`Pitch`,
   metaphor:
     "a ladder of octaves: the pitch curve is a line on a ladder, and each rung is twice as high as the one below it.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const main = sample("main-plain");
     const curve = (hz: (number | null)[], color: m.Color, box = PLOT) => pitchCurve(hz, box, TOTAL, color);
 
     const rung = (hz: number) => m.Line([PLOT.left, hzY(PLOT, hz)], [PLOT.right, hzY(PLOT, hz)]).setStroke(FAINT, { width: 2, opacity: 1 });
-    const rungLabel = (hz: number) => at(text(`${hz} Hz`, DIM, 20), [PLOT.left - 0.15, hzY(PLOT, hz)], m.RIGHT);
+    const rungLabel = (hz: number) => at(text(`${hz} Hz`, DIM), [PLOT.left - 0.15, hzY(PLOT, hz)], m.RIGHT);
     const rung100 = m.VGroup(rung(100), rungLabel(100));
     const rung200 = m.VGroup(rung(200), rungLabel(200));
     const rung400 = m.VGroup(rung(400), rungLabel(400));
@@ -67,9 +70,9 @@ export default AulaChapter({
       strokeWidth: 5,
     });
 
-    const smallPitch: Box = { left: PLOT.left, right: PLOT.right, bottom: 0.57, top: PLOT.top };
-    const voicingBox: Box = { left: PLOT.left, right: PLOT.right, bottom: -0.1, top: 0.3 };
-    const energyBox: Box = { left: PLOT.left, right: PLOT.right, bottom: -1.4, top: -0.5 };
+    const smallPitch: Box = { left: PLOT.left, right: PLOT.right, bottom: 1.05, top: PLOT.top };
+    const voicingBox: Box = { left: PLOT.left, right: PLOT.right, bottom: 0.4, top: 0.7 };
+    const energyBox: Box = { left: PLOT.left, right: PLOT.right, bottom: -0.55, top: 0.15 };
     const smallPitchCurve = curve(main.hz, PITCH, smallPitch);
     const voicing = voicingBar(main.voiced, voicingBox, TOTAL);
     const energy = energyCurve(main.energy, energyBox, TOTAL);
@@ -77,7 +80,7 @@ export default AulaChapter({
     const energyFloor = baseline(energyBox);
     const smallRung200 = m.VGroup(
       m.Line([PLOT.left, hzY(smallPitch, 200)], [PLOT.right, hzY(smallPitch, 200)]).setStroke(FAINT, { width: 2, opacity: 1 }),
-      at(text("200 Hz", DIM, 20), [PLOT.left - 0.15, hzY(smallPitch, 200)], m.RIGHT),
+      at(text("200 Hz", DIM), [PLOT.left - 0.15, hzY(smallPitch, 200)], m.RIGHT),
     );
     const label = (value: string, box: Box, color: m.Color) =>
       at(text(value, color), [PLOT.left - 0.15, (box.top + box.bottom) / 2], m.RIGHT);
@@ -86,27 +89,24 @@ export default AulaChapter({
     const energyName = label("energy", energyBox, DIM);
 
     // Head + wave sit under the three curves (frame is only ~±7 units wide).
-    const headCenter: m.Point = [-1.2, -2.55];
+    const headCenter: m.Point = [-1.2, -1.4];
     const headBox = m
       .Rectangle({ width: 1.6, height: 1.0 })
       .setStroke(DIM, { width: 3, opacity: 1 })
       .setFill(FAINT, { opacity: 0.3 })
       .moveTo(headCenter);
-    const headLabel = text("head", INK, 22).moveTo(headCenter);
-    const waveMini: Box = { left: 1.0, right: 5.5, bottom: -2.95, top: -2.15 };
-    const waveOut = m
-      .Polyline(
-        ...Array.from({ length: 40 }, (_, i) => {
+    const headLabel = text("head", INK).moveTo(headCenter);
+    const waveMini: Box = { left: 1.0, right: 5.0, bottom: -1.8, top: -1.0 };
+    const waveOut = m.VMobject().setPointsAsCorners(Array.from({ length: 40 }, (_, i) => {
           const t = i / 39;
           const point: m.Point = [
             waveMini.left + t * (waveMini.right - waveMini.left),
             (waveMini.top + waveMini.bottom) / 2 + 0.22 * Math.sin(t * Math.PI * 6),
           ];
           return point;
-        }),
-      )
+        }))
       .setStroke(WAVE, { width: 3, opacity: 1 });
-    const waveMiniName = at(text("wave", DIM, 18), [waveMini.left, waveMini.top + 0.28], m.LEFT);
+    const waveMiniName = at(text("wave", DIM), [waveMini.right + 0.2, (waveMini.top + waveMini.bottom) / 2], m.LEFT);
     const intoHead = m.VGroup(
       m.Arrow([PLOT.left + 1.2, (smallPitch.top + smallPitch.bottom) / 2], [headCenter[0]! - 0.2, headCenter[1]! + 0.55], {
         buff: 0,
@@ -156,7 +156,7 @@ export default AulaChapter({
       }),
       say`The gaps are unvoiced frames.`,
       say`Here is the plain sample: the model's own predicted pitch.`,
-      embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen.`("samples/main-plain.wav"),
+      embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen.`(mainPlainWav),
 
       paragraph`To see what the head does with pitch, we keep everything else and replace only the predicted pitch before the head. These overrides are probes, not the model doing the edit on its own.`({
         sources: [NOTES, SAMPLES, MODEL],
@@ -174,7 +174,7 @@ export default AulaChapter({
       }),
       say`Every voiced frame gets the same pitch, the mean of the prediction. The head still gets a pitch number with no contour.`,
       say`Here is the sample with flat pitch.`,
-      embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
+      embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`(mainPitchFlatWav),
 
       paragraph`A shift of one octave moves the pitch value of every voiced frame and keeps the shape and the voiced frames.`({
         sources: [NOTES, SAMPLES, MODEL],
@@ -193,7 +193,7 @@ export default AulaChapter({
       }),
       say`The head follows that pitch value as an input. The model does not make this shift on its own.`,
       say`Here is the sample one octave up.`,
-      embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
+      embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`(mainPitchOctaveUpWav),
 
       paragraph`Pitch, voicing and energy go into the head to make the wave. Each pitch edit overrode only the predicted pitch before that path.`({
         sources: [NOTES, MODEL, SAMPLES],

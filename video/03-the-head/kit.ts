@@ -1,13 +1,13 @@
 /** The kit of the video "The Head": its palette, its theme and the paragraph of the method.
  * Schematic machine drawings with real rates/shapes from the code. No sample curves from curves.json. */
-import { m, type Lexicon, type Reading } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 export const paragraph = methodParagraph;
 
-/** The readings for the voices of aula. */
-const aulaReadings: Record<string, Reading> = {
-  aula: { phonemes: "ˈWlə" },
+/** The readings of the words of the video. Phonon reads text, so it says each `say`. */
+const lexicon: Lexicon = {
+  aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
   ConvNeXt: { say: "conv next" },
   CPP: { say: "C P P" },
   CumSum: { say: "cum sum" },
@@ -31,23 +31,13 @@ const aulaReadings: Record<string, Reading> = {
   RTX: { say: "R T X" },
 };
 
-/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
- * reading of "aula". */
-export const lexicon: Lexicon = {
-  aula: aulaReadings,
-  phonon: {
-    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
-    aula: { say: "ow la" },
-  },
-};
-
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
 
 export const BG = "#11151B";
 /** Neutral text and lines. */
 export const INK = "#EEEAE2";
 /** Secondary text, axes and structure. */
-export const DIM = "#808C98";
+export const DIM = "#949FAB";
 /** Faint frames. */
 export const FAINT = "#3C4651";
 /** Amber: pitch / F0 / the harmonic source only. */
@@ -65,13 +55,16 @@ export const PHASE = "#AA8DE2";
 /** Red: a fault or a broken harmonic. */
 export const FAULT = "#E4635D";
 
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: PITCH, docked: DIM },
+  narration: { lexicon },
+};
 
 // --- schematic drawing helpers -------------------------------------------------------------------
 
 export type Box = { left: number; right: number; bottom: number; top: number };
 
-export const label = (text: string, color: m.Color = INK, fontSize = 22): m.Mobject =>
+export const label = (text: string, color: m.Color = INK, fontSize = 28): m.Mobject =>
   m.Text(text, { fontSize, color });
 
 export const greyBox = (x: number, y: number, width: number, height: number, fill = 0.35): m.Mobject =>
@@ -107,8 +100,7 @@ export function harmonicLines(
     const y = box.bottom + ((i + 0.5) / count) * (box.top - box.bottom);
     const mid = box.left + (box.right - box.left) * breakAt;
     const low = m.Line([box.left, y], [mid, y]).setStroke(color, { width: 2.5, opacity: 0.9 });
-    const high = m
-      .DashedLine([mid, y], [box.right, y], { numDashes: 10 })
+    const high = m.DashedVMobject(m.Line([mid, y], [box.right, y]), { numDashes: 10 })
       .setStroke(faultColor, { width: 2.5, opacity: 0.85 });
     lines.push(low, high);
   }

@@ -18,6 +18,8 @@ import {
   waveShape,
 } from "./kit.ts";
 import type { Box } from "./kit.ts";
+import mainEnergyFlatWav from "./samples/main-energy-flat.wav";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const plain = sample("main-plain");
 const flat = sample("main-energy-flat");
@@ -25,18 +27,20 @@ const total = frames(plain);
 
 const LEFT = -4.6;
 const RIGHT = 6.4;
-const energyBox: Box = { left: LEFT, right: RIGHT, bottom: 0.65, top: 3.05 };
-const voiceBox: Box = { left: LEFT, right: RIGHT, bottom: 0.05, top: 0.35 };
-const waveBox: Box = { left: LEFT, right: RIGHT, bottom: -1.95, top: -0.45 };
-const flatWaveBox: Box = { left: LEFT, right: RIGHT, bottom: -3.85, top: -2.35 };
+const energyBox: Box = { left: LEFT, right: RIGHT, bottom: 1.95, top: 3.0 };
+const voiceBox: Box = { left: LEFT, right: RIGHT, bottom: 1.4, top: 1.65 };
+const waveBox: Box = { left: LEFT, right: RIGHT, bottom: 0.0, top: 0.9 };
+const flatWaveBox: Box = { left: LEFT, right: RIGHT, bottom: -1.35, top: -0.4 };
 
 const middle = (box: Box): number => (box.top + box.bottom) / 2;
 const middleLine = (box: Box): m.Mobject =>
   m.Line([box.left, middle(box)], [box.right, middle(box)]).setStroke(FAINT, { width: 2, opacity: 1 });
 
 /** A label at the quiet right end of a plot (the sentence ends in silence there). */
-const label = (text: string, box: Box, y: number): m.Mobject =>
-  m.Text(text, { fontSize: 24, color: INK }).moveTo([box.right - 0.9, y]);
+const label = (text: string, box: Box, y: number): m.Mobject => {
+  const t = m.Text(text, { fontSize: 28, color: INK });
+  return t.moveTo([box.right - t.width / 2, y]);
+};
 
 /** A cue that runs from `from` left to the gutter at `x`, down to `y`, then right into the new row at `LEFT`. */
 const feed = (from: m.Point, x: number, y: number, color: m.Color): m.Mobject[] => {
@@ -51,14 +55,14 @@ const zeros = plain.peak.map(() => 0);
 
 export default AulaChapter({
   id: "energy",
-  heading: "Energy",
+  heading: say`Energy`,
   metaphor: "a loudness line that is pressed flat.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const energyLabel = label("energy", energyBox, energyBox.top - 0.2);
     const plainEnergy = energyCurve(plain.energy, energyBox, total);
     const waveLine = middleLine(waveBox);
-    const waveLabel = label("wave", waveBox, waveBox.top - 0.2);
+    const waveLabel = label("wave", waveBox, waveBox.top + 0.18);
     const plainWave = waveShape(zeros, waveBox, total);
     const voiced = voicingBar(plain.voiced, voiceBox, total);
     const voicedLabel = label("voicing", voiceBox, middle(voiceBox));
@@ -68,7 +72,7 @@ export default AulaChapter({
     const flatWaveLine = middleLine(flatWaveBox);
     const flatWave = waveShape(zeros, flatWaveBox, total);
     // Sit above the wave fill so text does not cross the painted wave shape.
-    const flatLabel = label("wave · flat energy", flatWaveBox, flatWaveBox.top + 0.32);
+    const flatLabel = label("wave · flat energy", flatWaveBox, flatWaveBox.top + 0.2);
     const firstEnergy: m.Point = [frameX(energyBox, total, 0.5), energyY(energyBox, plain.energy[0]!)];
     const firstVoiced = plain.voiced.indexOf(1);
     const energyFeed = feed(firstEnergy, -5.5, middle(flatWaveBox) - 0.3, ENERGY);
@@ -91,12 +95,12 @@ export default AulaChapter({
         .setStroke(color, { width: 2.5, opacity: 1 })
         .setFill(color, { opacity: 0.12 })
         .moveTo([(x0 + x1) / 2, (y0 + y1) / 2]);
-      const name = m.Text(tag, { fontSize: 18, color }).moveTo([(x0 + x1) / 2, tagY]);
+      const name = m.Text(tag, { fontSize: 28, color }).moveTo([(x0 + x1) / 2, tagY]);
       return m.VGroup(frame, name);
     };
     // Tags sit inside the frame, above the wave row (not below the dock).
-    const aboveMark = bracket(aboveRun, ENERGY, "was louder", flatWaveBox.top + 0.35);
-    const belowMark = bracket(belowRun, WAVE, "was quieter", flatWaveBox.top + 0.35);
+    const aboveMark = bracket(aboveRun, ENERGY, "was louder", flatWaveBox.bottom - 0.33);
+    const belowMark = bracket(belowRun, WAVE, "was quieter", flatWaveBox.bottom - 0.33);
 
     return [
       paragraph`The same model that predicts pitch and voicing also gives each frame one number for energy: how loud the frame is.`({
@@ -127,7 +131,7 @@ export default AulaChapter({
         s.play(m.FadeOut(cue), { runTime: 0.5 });
       }),
       say`Here is the plain sample.`,
-      embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`("samples/main-plain.wav"),
+      embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`(mainPlainWav),
 
       paragraph`One edit overrides only the predicted energy before the head: every voiced frame uses one energy.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
@@ -156,7 +160,7 @@ export default AulaChapter({
         s.play(m.Transform(flatWave, waveShape(flat.peak, flatWaveBox, total)), { runTime: 2 });
       }),
       say`Here is the sample with flat energy.`,
-      embed`the file main-energy-flat.wav, the plain sample with the energy of the voiced frames set to the median, 2.7 seconds, over the held new wave in the new row`("samples/main-energy-flat.wav"),
+      embed`the file main-energy-flat.wav, the plain sample with the energy of the voiced frames set to the median, 2.7 seconds, over the held new wave in the new row`(mainEnergyFlatWav),
 
       paragraph`Where the energy was above the middle value the new wave is mostly lower, and where it was below the new wave is mostly taller.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],

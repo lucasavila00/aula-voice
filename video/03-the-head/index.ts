@@ -1,16 +1,11 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
-import { lexicon, theme } from "./kit.ts";
-import intoTheHead from "./01-into-the-head.ts";
-import theSource from "./02-the-source.ts";
-import trunkAndWave from "./03-trunk-and-wave.ts";
-import whyThisMachine from "./04-in-short.ts";
+import { theme } from "./kit.ts";
 
 export default AulaVideo({
   id: "the-head",
-  title: "The Head",
+  title: say`The Head`,
   theme,
-  lexicon,
   storyboard: `How the narrator's head works as one concrete machine (\`convnext-src\` in \`src/aula_voice/model.py\`). No research history. \`03-the-head/notes.md\` lists the numbers.
 
 Chapter ideas:
@@ -23,5 +18,11 @@ Colours (same across the four videos): amber = pitch / F0 / harmonic source; tea
 
 Sizes: schematic drawings; spoken numbers from notes.md and the code.`,
   music: false,
-  chapters: [intoTheHead, theSource, trunkAndWave, whyThisMachine],
+  thumbnail: () => import("./thumbnail.ts"),
+  chapters: [
+    () => import("./01-into-the-head.ts"),
+    () => import("./02-the-source.ts"),
+    () => import("./03-trunk-and-wave.ts"),
+    () => import("./04-in-short.ts"),
+  ],
 });

@@ -17,7 +17,7 @@ import {
 const T = teacher();
 const NAME_X = -6.8;
 
-const name = (text: string, y: number, color: m.Color = INK, fontSize = 26): m.Mobject =>
+const name = (text: string, y: number, color: m.Color = INK, fontSize = 28): m.Mobject =>
   m.Text(text, { fontSize, color }).moveTo([NAME_X, y], { alignedEdge: m.LEFT });
 
 const chip = (text: string, center: m.Point, width: number, color: m.Color = DIM): m.Mobject => {
@@ -26,7 +26,7 @@ const chip = (text: string, center: m.Point, width: number, color: m.Color = DIM
     .setStroke(color, { width: 3, opacity: 1 })
     .setFill(FAINT, { opacity: 0.35 })
     .moveTo(center);
-  const label = m.Text(text, { fontSize: 24, color: INK }).moveTo(center);
+  const label = m.Text(text, { fontSize: 28, color: INK }).moveTo(center);
   return m.VGroup(rect, label);
 };
 
@@ -48,21 +48,21 @@ function lateGot(tokens: readonly Token[]): Token[] {
 
 export default AulaChapter({
   id: "labels-and-data",
-  heading: "Labels and data",
+  heading: say`Labels and data`,
   metaphor: "voicing from each token's sound class, and duration windows shifted onto each token's own sound.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const voiceChip = chip("voicing from sound class", [0, 2.2], 5.4, VOICE);
     const voiceRules = m
       .Text("token class → frames · pause takes nearest sound · quiet stays off", {
-        fontSize: 22,
+        fontSize: 28,
         color: DIM,
       })
       .moveTo([0, 1.35]);
 
     const ownSound = chip("own-sound durations", [0, 2.15], 4.4, PITCH);
-    const lateBox = { left: -5.0, right: 5.6, bottom: 0.2, top: 1.1 };
-    const ownBox = { left: -5.0, right: 5.6, bottom: -1.7, top: -0.8 };
+    const lateBox = { left: -4.7, right: 5.6, bottom: 0.35, top: 1.15 };
+    const ownBox = { left: -4.7, right: 5.6, bottom: -1.45, top: -0.65 };
     const stripLate = tokenStrip(lateGot(GOT), lateBox, GOT_FRAMES, { symbols: true, fontSize: 36 });
     const stripOwn = tokenStrip(GOT, ownBox, GOT_FRAMES, { symbols: true, fontSize: 36 });
     for (const strip of [stripLate, stripOwn]) {
@@ -70,12 +70,11 @@ export default AulaChapter({
       if (syms[0]) syms[0].scale(1.8);
       if (syms[4]) syms[4].scale(1.8);
     }
-    const stripLateName = name("Kokoro raw", 0.65, LABEL, 22);
-    const stripOwnName = name("own-sound", -1.25, PITCH, 22);
-    const shiftArrow = m.Arrow([0, 0.05], [0, -0.55], { color: DIM, strokeWidth: 5, buff: 0.05 });
-    const lateHint = m.Text("window holds the next token's sound", { fontSize: 20, color: TOKEN }).moveTo([0, -0.25]);
-    const ownHint = m.Text("window holds this token's sound", { fontSize: 20, color: PITCH }).moveTo([0, -2.25]);
-    const gotWord = m.Text("got", { fontSize: 26, color: DIM }).moveTo([0, 1.55]);
+    const stripLateName = name("Kokoro raw", 0.75, LABEL);
+    const stripOwnName = name("own-sound", -1.05, PITCH);
+    const shiftArrow = m.Arrow([0, 0.3], [0, -0.6], { color: DIM, strokeWidth: 5, buff: 0.05 });
+    const lateHint = m.Text("window holds the next token's sound", { fontSize: 28, color: TOKEN }).moveTo([0, -0.15]);
+    const gotWord = m.Text("got", { fontSize: 28, color: DIM }).moveTo([0, 1.55]);
 
     return [
       paragraph`Voicing labels come from each token's sound class: vowel, voiced consonant, unvoiced consonant, or pause sets whether its frames are voiced. A pause takes the nearest sound; quiet frames stay unvoiced. Pitch values stay Kokoro's F0 on the frames that remain voiced.`({
@@ -104,12 +103,13 @@ export default AulaChapter({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../src/aula_voice/data/durfix.py"],
       }),
       say`A student that learns those windows gets word times about forty-five milliseconds late. It also gets about seven tenths of a second of silence after the last sound.`,
-      say`Training uses own-sound labels, which shift each window onto the token's own sound.`,
+      say`Training uses own-sound labels,`,
       show`A grey arrow grows down. A second strip named own-sound grows under it with the true symbols — g, ɒ, t in their own boxes.``100%`((s) => {
         s.play(m.FadeOut(lateHint));
         s.play(m.GrowArrow(shiftArrow));
-        s.play(m.FadeIn(stripOwn, stripOwnName, ownHint));
+        s.play(m.FadeIn(stripOwn, stripOwnName));
       }),
+      say`which shift each window onto the token's own sound.`,
     ];
   },
 });

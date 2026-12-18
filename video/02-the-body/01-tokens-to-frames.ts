@@ -8,10 +8,10 @@ const MODEL = "../docs/model.md";
 
 export default AulaChapter({
   id: "tokens-to-frames",
-  heading: "Tokens to frames",
+  heading: say`Tokens to frames`,
   metaphor: "a strip of token boxes stretches into a longer strip of frames — Expand copies each token across its length.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let strip: m.Mobject;
     let frames: m.Mobject;
 
@@ -20,35 +20,32 @@ export default AulaChapter({
         sources: [NOTES, CODE],
       }),
       say`The body is everything before the head.`,
-      show`Four chips in a row fade in: tokens, lengths, Expand, curves. A fifth chip labelled head stays dim on the right.``50%`((s) => {
+      show`Four chips in a row fade in: tokens, lengths, Expand, A · B. A fifth chip labelled head stays dim on the right.``25%`((s) => {
         const names = ["tokens", "lengths", "Expand", "A · B", "head"];
-        const chips = names.map((n, i) => {
-          const x = -5.2 + i * 2.55;
-          const c = i === 4 ? DIM : INK;
-          return chip(n, i < 4 ? "body" : "after the body", x, 1.5, c);
-        });
+        const chips = names.map((n, i) => chip(n, "", -5.2 + i * 2.6, 1.5, i === 4 ? DIM : INK));
         strip = m.VGroup(...chips);
         s.play(m.FadeIn(...chips));
       }),
       paragraph`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens. The duration predictor gives each token a length in frames. A frame is twelve and a half milliseconds — eighty make a second.`({
         sources: [NOTES, CODE, MODEL],
       }),
-      say`The model embeds each token with a voice into one hundred ninety-two numbers, then a text encoder mixes those tokens.`,
+      say`The model embeds each token with a voice into one hundred ninety-two numbers,`,
+      say`then a text encoder mixes those tokens.`,
       show`The five chips leave. A violet chip labelled text encoder fades in: 192 per token.``40%`((s) => {
         s.play(m.FadeOut(strip));
-        strip = chip("text encoder", "192 per token · voice", -3.5, 0.8, TOKEN);
+        strip = chip("text encoder", "192 per token", -3.3, 0.8, TOKEN);
         s.play(m.FadeIn(strip));
       }),
       say`The duration predictor gives each token a length in frames.`,
       show`An arrow into a chip: durations · whole frames.``40%`((s) => {
-        const a = arrow([-1.85, 0.8], [-0.3, 0.8], DIM, 2);
-        const d = chip("durations", "frames per token", 1.5, 0.8, DIM);
+        const a = arrow([-1.2, 0.8], [0.6, 0.8], DIM, 2);
+        const d = chip("durations", "frames per token", 3.0, 0.8, DIM);
         s.play(m.GrowArrow(a), m.FadeIn(d));
         strip = m.VGroup(strip, a, d);
       }),
       say`A frame is twelve and a half milliseconds. Eighty frames make a second.`,
       show`A note under the chips: frame = 12.5 ms · 80 = 1 s.``30%`((s) => {
-        const tip = label("frame = 12.5 ms · 80 = 1 s", INK, 20).moveTo([0, -0.4]);
+        const tip = label("frame = 12.5 ms · 80 = 1 s", INK).moveTo([0, -0.6]);
         s.play(m.FadeIn(tip));
         strip = m.VGroup(strip, tip);
       }),
@@ -64,7 +61,7 @@ export default AulaChapter({
               .Rectangle({ width: 1.1, height: 0.55 })
               .setStroke(TOKEN, { width: 2, opacity: 1 })
               .setFill(TOKEN, { opacity: 0.25 })
-              .moveTo([-3.5 + i * 1.3, -1.4]),
+              .moveTo([-3.5 + i * 1.3, -1.5]),
           ),
         );
         const after = m.VGroup(
@@ -73,10 +70,10 @@ export default AulaChapter({
               .Rectangle({ width: 0.55, height: 0.55 })
               .setStroke(TOKEN, { width: 1.5, opacity: 1 })
               .setFill(TOKEN, { opacity: 0.35 })
-              .moveTo([-4.0 + i * 0.7, -1.4]),
+              .moveTo([-4.0 + i * 0.7, -1.5]),
           ),
         );
-        const name = label("Expand: copy each token across its frames", INK, 18).moveTo([0, -2.2]);
+        const name = label("Expand", INK).moveTo([-5.5, -1.5]);
         frames = m.VGroup(before, name);
         s.play(m.FadeIn(before, name));
         s.play(m.Transform(before, after));

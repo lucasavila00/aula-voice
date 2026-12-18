@@ -1,18 +1,11 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
-import { lexicon, theme } from "./kit.ts";
-import fromTextToSounds from "./01-from-text-to-sounds.ts";
-import durations from "./02-durations.ts";
-import pitch from "./03-pitch.ts";
-import voicing from "./04-voicing.ts";
-import energy from "./05-energy.ts";
-import inShort from "./09-in-short.ts";
+import { theme } from "./kit.ts";
 
 export default AulaVideo({
   id: "how-speech-is-made",
-  title: "How Speech Is Made",
+  title: say`How Speech Is Made`,
   theme,
-  lexicon,
   storyboard: `How the narrator of aula-voice (a small model, the "student") makes speech from text: it decides how long each sound lasts, then three curves for each frame (pitch, voicing and energy), then a head makes the wave. The video draws the real data of the current model (head convnext-src): the curves of short samples, each with one part changed. A chapter plays a sample with \`embed\` (aula#556) where its picture shows that sample's curves: the narration says which sample plays and never how it sounds. The files are in \`01-how-speech-is-made/samples/\`. Every claim comes from the current code and docs; each paragraph names its files in \`sources\`. Research history stays in the docs. \`01-how-speech-is-made/notes.md\` lists the claims and the numbers.
 
 Recurring objects (the kit draws each one, from \`curves.json\`):
@@ -29,12 +22,13 @@ Colours: amber is pitch, teal is voicing, blue is energy, green is the wave (wha
 
 Sizes: the curves are real data. The token widths and the time axis are real (80 frames in a second). The pitch axis is real, in octaves. The heights of the energy curve (a fixed axis, -4.2 to 1.6) and of the wave (the peak of each frame) are real values. Boxes of the head and arrows are schematic. Phoneme symbols are real IPA text (m.Text).`,
   music: false,
+  thumbnail: () => import("./thumbnail.ts"),
   chapters: [
-    fromTextToSounds,
-    durations,
-    pitch,
-    voicing,
-    energy,
-    inShort,
+    () => import("./01-from-text-to-sounds.ts"),
+    () => import("./02-durations.ts"),
+    () => import("./03-pitch.ts"),
+    () => import("./04-voicing.ts"),
+    () => import("./05-energy.ts"),
+    () => import("./09-in-short.ts"),
   ],
 });

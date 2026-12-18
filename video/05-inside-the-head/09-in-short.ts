@@ -27,10 +27,10 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "in-short",
-  heading: "In short",
+  heading: say`In short`,
   metaphor: "three objects side by side, each playing its key motion once more: the frame strip with the channel column under it at the left, the phasor dial in the middle, and the windowed sample lines at the right",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     // Left: the frame strip, and the channel column under frame 66.
     const strip: Box = { left: -6.5, right: -2.1, bottom: 1.3, top: 2.6 };
     const colX = (stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2;

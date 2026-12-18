@@ -1,15 +1,15 @@
 /** The kit of the video "Inside the Head": its palette, its theme, the real values of `head.json` and the
  * drawings of the recurring objects. A chapter draws each recurring object with these functions. */
-import { m, type Lexicon, type Reading } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import raw from "./head.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
 
-/** The readings for the voices of aula. */
-const aulaReadings: Record<string, Reading> = {
-  aula: { phonemes: "ˈWlə" },
+/** The readings of the words of the video. Phonon reads text, so it says each `say`. */
+const lexicon: Lexicon = {
+  aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
   ConvNeXt: { say: "conv next" },
   STFT: { say: "S T F T" },
   FFT: { say: "F F T" },
@@ -25,23 +25,13 @@ const aulaReadings: Record<string, Reading> = {
   gamma: { say: "gamma" },
 };
 
-/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
- * reading of "aula". */
-export const lexicon: Lexicon = {
-  aula: aulaReadings,
-  phonon: {
-    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
-    aula: { say: "ow la" },
-  },
-};
-
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
 
 export const BG = "#11151B";
 /** Neutral text, and the channels of the trunk (the 256 values of a frame). */
 export const INK = "#EEEAE2";
 /** Secondary text, axes and structure. */
-export const DIM = "#808C98";
+export const DIM = "#949FAB";
 /** Faint frames and grid. */
 export const FAINT = "#3C4651";
 /** Amber: pitch, F0 and the harmonic source only. */
@@ -59,7 +49,10 @@ export const WAVE = "#A8DB7D";
 /** Violet: tokens and the body input. */
 export const TOKEN = "#AA8DE2";
 
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: PITCH, docked: DIM },
+  narration: { lexicon },
+};
 
 // --- the data (head.json, written by src/aula_voice/head_inside.py from release v0.2.12) ------------
 
@@ -200,13 +193,13 @@ export interface Box {
   top: number;
 }
 
-export const label = (text: string, color: m.Color = INK, fontSize = 20): m.Mobject => m.Text(text, { fontSize, color });
+export const label = (text: string, color: m.Color = INK, fontSize = 28): m.Mobject => m.Text(text, { fontSize, color });
 
 export const arrow = (from: m.Point, to: m.Point, color: m.Color = DIM, width = 3): m.Mobject =>
   m.Arrow(from, to, { buff: 0, color, strokeWidth: width, tipLength: 0.18 });
 
 /** A grey box with a label: a stage of the machine (structure). */
-export function stage(x: number, y: number, width: number, height: number, text: string, fontSize = 20): m.Mobject {
+export function stage(x: number, y: number, width: number, height: number, text: string, fontSize = 28): m.Mobject {
   const box = m
     .Rectangle({ width, height })
     .setStroke(DIM, { width: 2, opacity: 1 })
@@ -233,19 +226,19 @@ export interface TrunkRow {
  * the blocks, an arrow out). A chapter plays its parts.
  */
 export function trunkRow(y: number): TrunkRow {
-  const FIRST_X = -5.65;
-  const LAST_X = 5.6;
-  const span: [number, number] = [FIRST_X + 0.75, LAST_X - 0.85];
+  const FIRST_X = -5.6;
+  const LAST_X = 5.55;
+  const span: [number, number] = [FIRST_X + 1.1, LAST_X - 1.2];
   const xs = Array.from({ length: H.settings.head_blocks }, (_, i) => -3.85 + i * 1.1);
-  const blocks = xs.map((x, i) => stage(x, y, 0.75, 0.5, `${i + 1}`, 18));
+  const blocks = xs.map((x, i) => stage(x, y, 0.75, 0.5, `${i + 1}`));
   const links: m.Mobject[] = [arrow([span[0], y], [xs[0]! - 0.375, y])];
   for (let i = 0; i + 1 < xs.length; i++) {
     links.push(m.Line([xs[i]! + 0.375, y], [xs[i + 1]! - 0.375, y]).setStroke(DIM, { width: 2, opacity: 1 }));
   }
   links.push(arrow([xs[xs.length - 1]! + 0.375, y], [span[1], y]));
   return {
-    first: stage(FIRST_X, y, 1.5, 0.5, "first layer", 18),
-    last: stage(LAST_X, y, 1.7, 0.5, "output layer", 18),
+    first: stage(FIRST_X, y, 2.2, 0.5, "first layer"),
+    last: stage(LAST_X, y, 2.4, 0.5, "output layer"),
     blocks,
     links,
     xs,
@@ -369,12 +362,12 @@ export function binAxis(box: Box, edges = true): m.Mobject {
   ] as const) {
     const x = hzX(box, hz);
     parts.push(m.Line([x, box.bottom], [x, box.bottom - 0.08]).setStroke(DIM, { width: 2, opacity: 1 }));
-    parts.push(label(text, DIM, 16).moveTo([x, box.bottom - 0.25]));
+    parts.push(label(text, DIM).moveTo([x, box.bottom - 0.25]));
   }
   if (edges) {
     const limit = hzX(box, H.settings.harmonic_limit_hz);
     const end = hzX(box, H.settings.fade_end_hz);
-    parts.push(m.DashedLine([limit, box.bottom], [limit, box.top], { numDashes: 12 }).setStroke(PITCH, { width: 2, opacity: 0.9 }));
+    parts.push(m.DashedVMobject(m.Line([limit, box.bottom], [limit, box.top]), { numDashes: 12 }).setStroke(PITCH, { width: 2, opacity: 0.9 }));
     parts.push(m.Line([end, box.bottom], [end, box.top]).setStroke(PITCH, { width: 1.5, opacity: 0.4 }));
   }
   return m.VGroup(...parts);
@@ -386,7 +379,7 @@ export function binCurve(values: readonly number[], box: Box, lo: number, hi: nu
     const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
     return [binX(box, b), box.bottom + (box.top - box.bottom) * t];
   });
-  return m.Polyline(...points).setStroke(color, { width, opacity: 1 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity: 1 });
 }
 
 /** The one vertical scale of every log-magnitude curve (natural log units, as the head writes them). */
@@ -411,8 +404,8 @@ export function logGrid(box: Box): m.Mobject {
     [-10, "−10"],
   ] as const) {
     const y = logY(box, v);
-    parts.push(m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
-    parts.push(label(text, DIM, 16).moveTo([box.right + 0.25, y]));
+    parts.push(m.DashedVMobject(m.Line([box.left, y], [box.right, y]), { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
+    parts.push(label(text, DIM).moveTo([box.right + 0.25, y]));
   }
   return m.VGroup(...parts);
 }
@@ -443,7 +436,7 @@ export function sampleTrace(samples: readonly number[], box: Box, scale: number,
     box.left + ((box.right - box.left) * i) / Math.max(n - 1, 1),
     mid + half * Math.max(-1, Math.min(1, v / scale)),
   ]);
-  return m.Polyline(...points).setStroke(color, { width, opacity: 1 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity: 1 });
 }
 
 /** The periodic Hann window of `size` samples (model.hann): 0.5 - 0.5 cos(2 pi n / size). */
@@ -455,5 +448,5 @@ export function hann(size: number = H.settings.window): number[] {
 export function hannHump(box: Box, color: m.Color = DIM): m.Mobject {
   const w = hann(120);
   const points = w.map((v, i): m.Point => [box.left + ((box.right - box.left) * i) / (w.length - 1), box.bottom + (box.top - box.bottom) * v]);
-  return m.Polyline(...points).setStroke(color, { width: 2.5, opacity: 1 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width: 2.5, opacity: 1 });
 }

@@ -24,12 +24,12 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "one-frame",
-  heading: "One frame goes in",
+  heading: say`One frame goes in`,
   metaphor: "one column of numbers cut out of the sentence strip and fed into the machine from the left",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     // The frame strip across the upper half.
-    const strip: Box = { left: -6.2, right: 6.2, bottom: 1.1, top: 2.85 };
+    const strip: Box = { left: -6.2, right: 6.2, bottom: 1.25, top: 2.3 };
     const x0 = stripX(strip, FRAME);
     const x1 = stripX(strip, FRAME + 1);
 
@@ -38,9 +38,9 @@ export default AulaChapter({
     const HALF = 0.38;
     const GAP = 0.82;
     const CX = -3.6;
-    const TOP = -0.2;
-    const BODY_BOTTOM = -2.85;
-    const SLOT = 0.28;
+    const TOP = -0.15;
+    const BODY_BOTTOM = -1.05;
+    const SLOT = 0.2;
     const first = H.input.frame - 3;
     const colX = (k: number): number => CX + (k - 3) * GAP;
     const condColors = [PITCH, VOICE, LEVEL];
@@ -72,9 +72,8 @@ export default AulaChapter({
     let marker: m.Mobject;
     let bodyTag: m.Mobject;
     let condTags: m.Mobject;
-    // The tags of the input sit next to the single column, then right of all seven.
-    const NEAR_X = colX(3) + HALF + 0.85;
-    const FAR_X = 0.1;
+    // The tags of the input sit next to the single column, until the other six come.
+    const NEAR_X = colX(3) + HALF + 0.3;
     const columns: m.Mobject[] = [];
 
     return [
@@ -84,7 +83,7 @@ export default AulaChapter({
       say`This is the sentence "At about eight steps a second," spoken by the released narrator model.`,
       show`The frame strip draws from left to right across the upper half: violet token boxes at the bottom and the green outline of the real wave above them.``100%`((s) => {
         const sentence = frameStrip(strip);
-        const tag = label(H.sentence, INK, 20).moveTo([0, strip.top + 0.3]);
+        const tag = label(H.sentence, INK).moveTo([0, strip.top + 0.3]);
         s.play(m.FadeIn(tag));
         s.play(m.Create(sentence), { runTime: 3 });
       }),
@@ -96,7 +95,7 @@ export default AulaChapter({
       say`This video follows one frame in the vowel of "eight."`,
       show`A white outline marks frame 66 on the strip, in the vowel of "eight".``25%`((s) => {
         marker = frameMarker(strip);
-        const tag = label(`frame ${FRAME}`, INK, 18).moveTo([x0 - 0.7, strip.bottom - 0.3]);
+        const tag = label(`frame ${FRAME}`, INK).moveTo([x0 - 0.7, strip.bottom - 0.3]);
         s.play(m.Create(marker), m.FadeIn(tag));
       }),
       say`The frame is twelve and a half milliseconds long, and it ends as three hundred samples of sound.`,
@@ -107,7 +106,7 @@ export default AulaChapter({
           m.Line([x0, y], [x0, y + 0.14]).setStroke(DIM, { width: 3, opacity: 1 }),
           m.Line([x1, y], [x1, y + 0.14]).setStroke(DIM, { width: 3, opacity: 1 }),
         );
-        const tag = label(`${H.settings.hop} samples · 12.5 ms`, DIM, 16);
+        const tag = label(`${H.settings.hop} samples · 12.5 ms`, DIM);
         tag.moveTo([x1 + 0.12 + tag.width / 2, y]);
         s.play(m.Create(brace), m.FadeIn(tag));
       }),
@@ -118,7 +117,7 @@ export default AulaChapter({
       say`The frame enters the head as a column of numbers.`,
       show`Out of the marked frame, a violet column of 192 ticks (the real body values of frame 66) drops to the lower left.``50%`((s) => {
         const col = body(3);
-        bodyTag = label(`${H.input.hidden[3]!.length} body values`, TOKEN, 16).moveTo([NEAR_X, -2.5]);
+        bodyTag = label(`${H.input.hidden[3]!.length} body values`, TOKEN).moveTo([NEAR_X, -0.4], { alignedEdge: m.LEFT });
         s.play(m.TransformFromCopy(marker, col), { runTime: 1.5 });
         s.play(m.FadeIn(bodyTag));
         columns[3] = col;
@@ -128,7 +127,7 @@ export default AulaChapter({
       show`Three short ticks, each from a small dot on its zero line, join under the violet column: amber for pitch, teal for voicing, blue for energy (the real values of frame 66).``35%`((s) => {
         const ticks = cond(3);
         condTags = m.VGroup(
-          ...["pitch", "voicing", "energy"].map((text, j) => label(text, condColors[j]!, 16).moveTo([NEAR_X, condY(j)])),
+          ...["pitch", "voicing", "energy"].map((text, j) => label(text, condColors[j]!).moveTo([NEAR_X, -0.85 - j * 0.45], { alignedEdge: m.LEFT })),
         );
         s.play(m.FadeIn(ticks, { shift: [0, 0.15] }), m.FadeIn(condTags));
         columns[3] = m.VGroup(columns[3]!, ticks);
@@ -138,21 +137,21 @@ export default AulaChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`The first layer is a convolution over time, with a kernel of seven frames.`,
-      show`Six more columns (the real inputs of frames 63 to 69) appear beside the first, three on each side, under a grey bracket.``40%`((s) => {
+      show`Six more columns (the real inputs of frames 63 to 69) appear beside the first, three on each side, under a grey bracket. The tags of the first column fade out.``40%`((s) => {
         const more: m.Mobject[] = [];
         for (const k of [2, 4, 1, 5, 0, 6]) {
           columns[k] = m.VGroup(body(k), cond(k));
           more.push(columns[k]!);
         }
         const numbers = m.VGroup(
-          ...[0, 1, 2, 3, 4, 5, 6].map((k) => label(`${first + k}`, k === 3 ? INK : DIM, 16).moveTo([colX(k), TOP + 0.17])),
+          ...[0, 1, 2, 3, 4, 5, 6].map((k) => label(`${first + k}`, k === 3 ? INK : DIM).moveTo([colX(k), TOP + 0.17])),
         );
         const y = TOP + 0.4;
         const top = m.VGroup(
           bracket(colX(0) - HALF, colX(6) + HALF, y, -0.08),
-          label(`kernel · ${H.settings.head_kernel} frames`, DIM, 16).moveTo([CX, y + 0.22]),
+          label(`kernel · ${H.settings.head_kernel} frames`, DIM).moveTo([CX, y + 0.22]),
         );
-        s.play(bodyTag.animate.shift([FAR_X - NEAR_X, 0]), condTags.animate.shift([FAR_X - NEAR_X, 0]));
+        s.play(m.FadeOut(bodyTag, condTags));
         s.play(m.LaggedStart(...more.map((c) => m.FadeIn(c)), { lagRatio: 0.3 }), { runTime: 1.5 });
         s.play(m.FadeIn(numbers), m.Create(top));
       }),
@@ -166,13 +165,12 @@ export default AulaChapter({
         s.play(m.FadeIn(dot));
       }),
       say`Out come two hundred fifty-six channels for the frame.`,
-      show`A white column of 256 ticks (the real output of the input layer for frame 66) grows from that point.``40%`((s) => {
+      show`A white column of 256 ticks (the real output of the input layer for frame 66) grows from that point.``25%`((s) => {
         const out = channelColumn(H.input.embedded, OUT_X, BODY_BOTTOM, TOP, 12, INK, 0.45);
         const link = m.Line(point, [OUT_X - 0.5, point[1]]).setStroke(DIM, { width: 1.5, opacity: 0.7 });
-        const tag = label(`${H.input.embedded.length} channels · frame ${FRAME}`, INK, 16).moveTo([OUT_X, BODY_BOTTOM - 0.3]);
+        const tag = label(`${H.input.embedded.length} channels · frame ${FRAME}`, INK).moveTo([OUT_X + 0.6, BODY_BOTTOM - 0.35]);
         s.play(m.Create(link), { runTime: 0.4 });
-        s.play(m.GrowFromPoint(out, point), { runTime: 1.5 });
-        s.play(m.FadeIn(tag));
+        s.play(m.GrowFromPoint(out, point), m.FadeIn(tag), { runTime: 1.5 });
       }),
     ];
   },

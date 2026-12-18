@@ -19,6 +19,8 @@ import {
   waveShape,
   type Box,
 } from "./kit.ts";
+import mainDurationsEqualWav from "./samples/main-durations-equal.wav";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const TOTAL = 218;
 const LEFT = -5.4;
@@ -36,33 +38,33 @@ const FINAL_ROW2 = -1.0;
 const rowBox = (bottom: number): Box => ({ left: LEFT, right: RIGHT, bottom, top: bottom + ROW_HEIGHT });
 
 const RULER_Y = 2.88;
-const PITCH_BOX: Box = { left: LEFT, right: RIGHT, bottom: -0.5, top: 0.7 };
-const VOICING_BOX: Box = { left: LEFT, right: RIGHT, bottom: -1.3, top: -0.9 };
-const ENERGY_BOX: Box = { left: LEFT, right: RIGHT, bottom: -3.1, top: -1.7 };
+const PITCH_BOX: Box = { left: LEFT, right: RIGHT, bottom: 0.0, top: 0.75 };
+const VOICING_BOX: Box = { left: LEFT, right: RIGHT, bottom: -0.45, top: -0.15 };
+const ENERGY_BOX: Box = { left: LEFT, right: RIGHT, bottom: -1.85, top: -0.75 };
 const WAVE_BOX_1: Box = { left: LEFT, right: RIGHT, bottom: 0.0, top: 1.35 };
-const WAVE_BOX_2: Box = { left: LEFT, right: RIGHT, bottom: -2.6, top: -1.05 };
+const WAVE_BOX_2: Box = { left: LEFT, right: RIGHT, bottom: -1.95, top: -1.0 };
 
-const text = (value: string, at: m.Point, color: m.Color = DIM, fontSize = 22) =>
+const text = (value: string, at: m.Point, color: m.Color = DIM, fontSize = 28) =>
   m.Text(value, { fontSize, color }).moveTo(at);
 const line = (a: m.Point, b: m.Point, color: m.Color, width = 2, opacity = 1) =>
   m.Line(a, b).setStroke(color, { width, opacity });
 const bracket = (frame0: number, frame1: number, y: number, color: m.Color = DIM) =>
-  m.Polyline([x(frame0), y + 0.1], [x(frame0), y], [x(frame1), y], [x(frame1), y + 0.1]).setStroke(color, { width: 2, opacity: 1 });
+  m.VMobject().setPointsAsCorners([[x(frame0), y + 0.1], [x(frame0), y], [x(frame1), y], [x(frame1), y + 0.1]]).setStroke(color, { width: 2, opacity: 1 });
 const boxesOf = (strip: m.Mobject) => strip.submobjects[0]!.submobjects;
 
 export default AulaChapter({
   id: "durations",
-  heading: "Durations",
+  heading: say`Durations`,
   metaphor: "a row of planks on a ruler: each plank is as long as its token.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const plain = sample("main-plain");
     const equal = sample("main-durations-equal");
 
     const drop = <T extends m.Mobject>(mobject: T): T => mobject.shift([0, EARLY]);
     // IPA only on boxes wide enough to read at 480p (engine min font 14).
-    const strip1 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: true, fontSize: 18, minFrames: 6 }));
-    const label1 = drop(text("plain", [-6.25, ROW1 + 0.25]));
+    const strip1 = drop(tokenStrip(plain.tokens, rowBox(ROW1), TOTAL, { symbols: true, fontSize: 28, minFrames: 6 }));
+    const label1 = drop(text("plain", [-6.15, ROW1 + 0.25]));
     const rulerLine = drop(line([x(0), RULER_Y], [x(TOTAL), RULER_Y], DIM));
     const tick = (frame: number) => line([x(frame), RULER_Y - 0.09], [x(frame), RULER_Y + 0.09], DIM);
     const firstTick = drop(tick(0));
@@ -90,19 +92,19 @@ export default AulaChapter({
         line([x(token.start), stripBottom], [item.center - width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
         line([x(token.start + token.frames), stripBottom], [item.center + width / 2, LIFT_Y + 0.5], TOKEN, 1.5, 0.6),
       );
-      const symbol = text(item.word, [item.center, LIFT_Y - 1.25], INK, 30);
+      const symbol = text(item.word, [item.center, LIFT_Y], INK, 30);
       return { ...item, big, guides, symbol, small: boxesOf(strip1)[item.index]! };
     });
 
     // Second row on ROW2. Equal strip is boxes only (narrow slots); plain keeps IPA on wide boxes.
-    const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW2), TOTAL, { symbols: true, fontSize: 18, minFrames: 6 }));
+    const strip2 = drop(tokenStrip(plain.tokens, rowBox(ROW2), TOTAL, { symbols: false }));
     const strip2Equal = drop(tokenStrip(equal.tokens, rowBox(ROW2), TOTAL, { symbols: false }));
-    const label2 = drop(text("plain", [-6.25, ROW2 + 0.25]));
-    const label2Equal = drop(text("equal", [-6.25, ROW2 + 0.25]));
+    const label2 = drop(text("plain", [-6.15, ROW2 + 0.25]));
+    const label2Equal = drop(text("equal", [-6.15, ROW2 + 0.25]));
 
-    const pitchLabel = text("pitch", [-6.25, (PITCH_BOX.top + PITCH_BOX.bottom) / 2]);
-    const voicingLabel = text("voicing", [-6.25, (VOICING_BOX.top + VOICING_BOX.bottom) / 2]);
-    const energyLabel = text("energy", [-6.25, (ENERGY_BOX.top + ENERGY_BOX.bottom) / 2]);
+    const pitchLabel = text("pitch", [-6.15, (PITCH_BOX.top + PITCH_BOX.bottom) / 2]);
+    const voicingLabel = text("voicing", [-6.15, (VOICING_BOX.top + VOICING_BOX.bottom) / 2]);
+    const energyLabel = text("energy", [-6.15, (ENERGY_BOX.top + ENERGY_BOX.bottom) / 2]);
     const plotLabels = m.VGroup(pitchLabel, voicingLabel, energyLabel);
     const axes = m.VGroup(
       baseline(PITCH_BOX),
@@ -168,7 +170,7 @@ export default AulaChapter({
         ],
       }),
       say`Here is the plain sample.`,
-      embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`("samples/main-plain.wav"),
+      embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`(mainPlainWav),
       say`A length is a whole number of frames.`,
       show`two ticks of the ruler, at one second and two seconds``25%`((s) => {
         s.play(m.FadeIn(secondTicks), m.FadeIn(secondLabels));
@@ -207,7 +209,7 @@ export default AulaChapter({
         s.play(m.FadeIn(strip2Equal));
       }),
       say`Here is the sample with equal lengths.`,
-      embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`("samples/main-durations-equal.wav"),
+      embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`(mainDurationsEqualWav),
 
       paragraph`Equal lengths rebuild the timeline, so pitch, voicing and energy are predicted again.`({
         sources: [

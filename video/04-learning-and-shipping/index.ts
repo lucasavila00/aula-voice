@@ -1,18 +1,11 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
-import { lexicon, theme } from "./kit.ts";
-import theTeacher from "./01-the-teacher.ts";
-import labelsAndData from "./02-labels-and-data.ts";
-import training from "./03-training.ts";
-import metrics from "./04-metrics.ts";
-import smallAndShipping from "./05-small-and-shipping.ts";
-import inShort from "./06-in-short.ts";
+import { theme } from "./kit.ts";
 
 export default AulaVideo({
   id: "learning-and-shipping",
-  title: "Learning and Shipping",
+  title: say`Learning and Shipping`,
   theme,
-  lexicon,
   storyboard: `How the current narrator of aula-voice learns from Kokoro and ships: the teacher, the pitch and duration labels, the training recipe, the metrics, the size and the weight files. Real curves come from \`curves.json\` through the kit. Teacher clips live in \`04-learning-and-shipping/samples/\`. A chapter that plays a sample uses \`embed\` and says which sample plays, never how it sounds. Every claim comes from the current code and docs; research history stays in the docs. \`04-learning-and-shipping/notes.md\` lists the claims and the numbers.
 
 Recurring objects (the kit draws each one, from \`curves.json\`):
@@ -27,5 +20,13 @@ Colours: amber is pitch (and Kokoro's own F0), red is a tracker's label curve, t
 
 Sizes: curves and token widths are real data. Parameter bars and weight-file bars are to the stated counts and byte sizes. Boxes and arrows of structure are schematic.`,
   music: false,
-  chapters: [theTeacher, labelsAndData, training, metrics, smallAndShipping, inShort],
+  thumbnail: () => import("./thumbnail.ts"),
+  chapters: [
+    () => import("./01-the-teacher.ts"),
+    () => import("./02-labels-and-data.ts"),
+    () => import("./03-training.ts"),
+    () => import("./04-metrics.ts"),
+    () => import("./05-small-and-shipping.ts"),
+    () => import("./06-in-short.ts"),
+  ],
 });

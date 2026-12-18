@@ -8,34 +8,38 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "three-readouts",
-  heading: "Three numbers for each bin",
+  heading: say`Three numbers for each bin`,
   metaphor: "the channel column fans out into three curves over the frequency axis",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const out = H.output.vowel;
     // One scale for the two log magnitudes (top and bottom axes), in log units: the kit's LOG_LO to LOG_HI.
-    const left = -3.55;
+    const left = -3.2;
     const right = 6.0;
-    const top: Box = { left, right, bottom: 1.3, top: 2.7 };
-    const middle: Box = { left, right, bottom: -0.95, top: 0.45 };
-    const bottom: Box = { left, right, bottom: -3.2, top: -1.8 };
-    const colX = -6.2;
-    const colBottom = -3.2;
-    const colTop = 2.7;
+    const top: Box = { left, right, bottom: 2.1, top: 3.1 };
+    const middle: Box = { left, right, bottom: 0.45, top: 1.45 };
+    const bottom: Box = { left, right, bottom: -1.2, top: -0.2 };
+    const colX = -6.4;
+    const colBottom = -1.2;
+    const colTop = 3.1;
+    const NAME_RIGHT = -3.4; // the names of the axes end here
 
     /** Faint lines at phase 0 and 10 radians in the phase box. */
     const zeroLine = (box: Box, lo: number, hi: number): m.Mobject => {
       const parts: m.Mobject[] = [];
       for (const v of [0, 10]) {
         const y = box.bottom + ((box.top - box.bottom) * (v - lo)) / (hi - lo);
-        parts.push(m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
-        parts.push(label(String(v), DIM, 16).moveTo([box.right + 0.25, y]));
+        parts.push(m.DashedVMobject(m.Line([box.left, y], [box.right, y]), { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
+        parts.push(label(String(v), DIM).moveTo([box.right + 0.25, y]));
       }
       return m.VGroup(...parts);
     };
     const name = (box: Box, first: string, second: string, color: m.Color): m.Mobject => {
       const y = (box.top + box.bottom) / 2;
-      return m.VGroup(label(first, color, 17).moveTo([-4.45, y + 0.15]), label(second, DIM, 15).moveTo([-4.45, y - 0.17]));
+      return m.VGroup(
+        label(first, color).moveTo([NAME_RIGHT, y + 0.23], { alignedEdge: m.RIGHT }),
+        label(second, DIM).moveTo([NAME_RIGHT, y - 0.23], { alignedEdge: m.RIGHT }),
+      );
     };
     /** The source feature back in log units: feature = (log magnitude + 4) / 5. */
     const sourceLog = out.source_feature.map((f) => 5 * f - 4);
@@ -49,12 +53,12 @@ export default AulaChapter({
       }),
       say`After the last block comes a layer norm and a linear layer. They turn the two hundred fifty-six channels into nine hundred and three numbers.`,
       show`The white channel column (the real output of block 8 for frame 66) at the left fans out to the right into three stacked bin axes.``60%`((s) => {
-        const column = channelColumn(H.blocks.last_output, colX, colBottom, colTop, 4, INK, 0.4);
-        const count = label("256", DIM, 16).moveTo([colX, colBottom - 0.25]);
+        const column = channelColumn(H.blocks.last_output, colX, colBottom, colTop, 4, INK, 0.3);
+        const count = label("256", DIM).moveTo([colX, colBottom - 0.25]);
         s.play(m.FadeIn(column), m.FadeIn(count));
         const colMid = (colBottom + colTop) / 2;
         const fans = [top, middle, bottom].map((box) =>
-          m.Line([colX + 0.45, colMid], [-5.25, (box.top + box.bottom) / 2]).setStroke(DIM, { width: 2, opacity: 1 }),
+          m.Line([colX + 0.35, colMid], [-5.75, (box.top + box.bottom) / 2]).setStroke(DIM, { width: 2, opacity: 1 }),
         );
         s.play(m.LaggedStart(...fans.map((f) => m.Create(f)), { lagRatio: 0.25 }));
         s.play(

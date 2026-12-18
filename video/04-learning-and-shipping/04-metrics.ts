@@ -4,10 +4,10 @@ import { DIM, FAINT, INK, LABEL, paragraph } from "./kit.ts";
 
 export default AulaChapter({
   id: "metrics",
-  heading: "Metrics",
+  heading: say`Metrics`,
   metaphor: "CPP as a twang meter, with Kokoro's number beside the student's.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const cppBox = m
       .Rectangle({ width: 9.2, height: 2.6 })
       .setStroke(LABEL, { width: 3, opacity: 1 })
@@ -15,9 +15,9 @@ export default AulaChapter({
       .moveTo([0, 1.2]);
     const cppTitle = m.Text("CPP · cepstral peak prominence", { fontSize: 28, color: INK }).moveTo([0, 1.9]);
     const cppBody = m
-      .Text("higher → more twang (metallic / nasal ring)", { fontSize: 24, color: LABEL })
+      .Text("higher → more twang (metallic / nasal ring)", { fontSize: 28, color: LABEL })
       .moveTo([0, 1.15]);
-    const cppNums = m.Text("Kokoro 1.049 · student 1.089", { fontSize: 26, color: INK }).moveTo([0, 0.5]);
+    const cppNums = m.Text("Kokoro 1.049 · student 1.089", { fontSize: 28, color: INK }).moveTo([0, 0.5]);
 
     const qualityBox = m
       .Rectangle({ width: 9.5, height: 2.2 })
@@ -26,9 +26,9 @@ export default AulaChapter({
       .moveTo([0, -0.9]);
     const qualityTitle = m.Text("target", { fontSize: 28, color: INK }).moveTo([0, -0.35]);
     const quality1 = m
-      .Text("clearly better than tiny-voca (much smaller)", { fontSize: 24, color: DIM })
+      .Text("clearly better than tiny-voca (much smaller)", { fontSize: 28, color: DIM })
       .moveTo([0, -0.95]);
-    const quality2 = m.Text("a bit below Kokoro", { fontSize: 26, color: DIM }).moveTo([0, -1.5]);
+    const quality2 = m.Text("a bit below Kokoro", { fontSize: 28, color: DIM }).moveTo([0, -1.5]);
 
     return [
       paragraph`Twang is a metallic or nasal ring in the voice.`({
@@ -51,9 +51,8 @@ export default AulaChapter({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../README.md"],
       }),
       say`The quality target is clearly better than tiny-voca — a much smaller open model — and a bit below Kokoro.`,
-      show`The CPP box leaves. A grey target box fades in: clearly better than tiny-voca, a bit below Kokoro.``50%`((s) => {
-        s.play(m.FadeOut(cppBox, cppTitle, cppBody, cppNums));
-        s.play(m.FadeIn(qualityBox, qualityTitle, quality1, quality2));
+      show`The CPP box leaves. A grey target box fades in: clearly better than tiny-voca, a bit below Kokoro.``25%`((s) => {
+        s.play(m.FadeOut(cppBox, cppTitle, cppBody, cppNums), m.FadeIn(qualityBox, qualityTitle, quality1, quality2));
       }),
     ];
   },

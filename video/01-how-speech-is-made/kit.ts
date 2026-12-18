@@ -1,15 +1,15 @@
 /** The kit of the video "How Speech Is Made": its palette, its theme, the data of the samples and the
  * drawings of the recurring objects. A chapter draws each of them with these functions. */
-import { m, type Lexicon, type Reading } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import curves from "./curves.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
 
-/** The readings for the voices of aula. */
-const aulaReadings: Record<string, Reading> = {
-  aula: { phonemes: "ˈWlə" },
+/** The readings of the words of the video. Phonon reads text, so it says each `say`. */
+const lexicon: Lexicon = {
+  aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
   bf_emma: { say: "B F emma" },
   eSpeak: { say: "e speak" },
   F0: { say: "F zero" },
@@ -24,23 +24,13 @@ const aulaReadings: Record<string, Reading> = {
   PyTorch: { say: "pie torch" },
 };
 
-/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
- * reading of "aula". */
-export const lexicon: Lexicon = {
-  aula: aulaReadings,
-  phonon: {
-    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
-    aula: { say: "ow la" },
-  },
-};
-
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
 
 export const BG = "#11151B";
 /** Neutral text and lines. */
 export const INK = "#EEEAE2";
 /** Secondary text, axes and the plain sample when an edit is drawn on it. */
-export const DIM = "#808C98";
+export const DIM = "#949FAB";
 /** Faint frames. */
 export const FAINT = "#3C4651";
 /** Amber: pitch. */
@@ -56,7 +46,10 @@ export const TOKEN = "#AA8DE2";
 /** Red: a pitch tracker's label curve, drawn over Kokoro's own amber curve. They differ in places (a difference, not a proven error). */
 export const LABEL = "#E4635D";
 
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: PITCH, docked: DIM },
+  narration: { lexicon },
+};
 
 // --- the data ------------------------------------------------------------------------------------
 
@@ -191,7 +184,7 @@ export function pitchCurve(
   let run: m.Point[] = [];
   const flush = () => {
     if (run.length === 1) run.push([run[0]![0] + 0.02, run[0]![1]]);
-    if (run.length >= 2) runs.push(m.Polyline(...run).setStroke(color, { width, opacity: 1 }));
+    if (run.length >= 2) runs.push(m.VMobject().setPointsAsCorners(run).setStroke(color, { width, opacity: 1 }));
     run = [];
   };
   hz.forEach((value, frame) => {
@@ -211,7 +204,7 @@ export function energyCurve(
   width = 5,
 ): m.Mobject {
   const points = energy.map((value, frame): m.Point => [frameX(box, total, frame + 0.5), energyY(box, value)]);
-  return m.VGroup(m.Polyline(...points).setStroke(color, { width, opacity: 1 }));
+  return m.VGroup(m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity: 1 }));
 }
 
 /**
