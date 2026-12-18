@@ -13,16 +13,16 @@ export default AulaChapter({
   metaphor: "a white band on the time axis of the sentence that widens with each layer",
   camera: "drift",
   timeline: () => {
-    // The row of the eight blocks and the bars of their changes (ratio 0.4 is 1 unit high).
+    // The row of the eight blocks and the bars of their changes (ratio 0.4 is 0.6 units high).
     const BLOCK_Y = 2.85; // the height of the trunk row in the picture of one block
-    const BASE = 1.15;
-    const BAR_SCALE = 2.5;
+    const BASE = 1.35;
+    const BAR_SCALE = 1.5;
     // The trunk row of the head (the same drawing as in the picture of one block).
     const row = trunkRow(BLOCK_Y);
     const blockX = (i: number): number => row.xs[i]!;
     // The frame strip, the area of the pull curve above it, and the box of the band (both of them).
-    const strip: Box = { left: -6.4, right: 6.4, bottom: -3.62, top: -1.65 };
-    const pull: Box = { left: strip.left, right: strip.right, bottom: -1.45, top: 0.1 };
+    const strip: Box = { left: -6.4, right: 6.4, bottom: -1.95, top: -0.75 };
+    const pull: Box = { left: strip.left, right: strip.right, bottom: -0.6, top: 0.35 };
     const bandBox: Box = { ...strip, top: pull.top };
     const STEP = (H.settings.head_kernel - 1) / 2; // 3 frames on each side for each convolution
     const band = (k: number): m.Mobject =>
@@ -56,7 +56,7 @@ export default AulaChapter({
           m.LaggedStart(...row.blocks.map((b) => m.FadeIn(b)), { lagRatio: 0.15 }),
         );
         const baseLine = m.Line([blockX(0) - 0.7, BASE], [blockX(7) + 0.7, BASE]).setStroke(DIM, { width: 2, opacity: 1 });
-        const caption = label(`change ÷ input · frame ${H.blocks.frame}`, DIM, 16).moveTo([0, 0.85]);
+        const caption = label(`change ÷ input · frame ${H.blocks.frame}`, DIM).moveTo([0, BASE - 0.3]);
         s.play(m.Create(baseLine), m.FadeIn(caption));
         const bars = H.blocks.relative_change.map((r, i) =>
           m
@@ -66,7 +66,7 @@ export default AulaChapter({
             .moveTo([blockX(i), BASE + (r * BAR_SCALE) / 2]),
         );
         const values = H.blocks.relative_change.map((r, i) =>
-          label(r.toFixed(2), INK, 16).moveTo([blockX(i), BASE + r * BAR_SCALE + 0.17]),
+          label(r.toFixed(2), INK).moveTo([blockX(i), BASE + r * BAR_SCALE + 0.17]),
         );
         s.play(m.LaggedStart(...bars.map((b) => m.GrowFromEdge(b, m.DOWN)), { lagRatio: 0.2, runTime: 2 }));
         s.play(m.FadeIn(...values));
@@ -77,19 +77,18 @@ export default AulaChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`Each convolution of seven frames reaches three frames further on each side.`,
-      show`The frame strip appears below the blocks, with the white outline of frame 66; a faint white band around it widens to three frames on each side, and the "first layer" box outlines in white.``40%`((s) => {
+      show`The frame strip appears below the blocks, with the white outline of frame 66; a faint white band around it widens to three frames on each side, and the "first layer" box outlines in white.``20%`((s) => {
         const sentence = frameStrip(strip);
         const marker = frameMarker(strip);
-        s.play(m.FadeIn(sentence), m.FadeIn(marker));
         bandRect = band(0);
-        s.play(m.FadeIn(bandRect));
-        count = m.Integer(1, { fontSize: 16, color: INK });
-        lo = m.Integer(FRAME - STEP, { fontSize: 16, color: INK, groupWithCommas: false });
-        hi = m.Integer(FRAME + STEP, { fontSize: 16, color: INK, groupWithCommas: false });
+        s.play(m.FadeIn(sentence), m.FadeIn(marker), m.FadeIn(bandRect));
+        count = m.Integer(1, { fontSize: 28, color: INK });
+        lo = m.Integer(FRAME - STEP, { fontSize: 28, color: INK, groupWithCommas: false });
+        hi = m.Integer(FRAME + STEP, { fontSize: 28, color: INK, groupWithCommas: false });
         bandTag = m
-          .VGroup(label("convolutions:", INK, 16), count, label("· frames", INK, 16), lo, label("to", INK, 16), hi)
-          .arrange(m.RIGHT, { buff: 0.1 })
-          .moveTo([(stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2, 0.48]);
+          .VGroup(label("convolutions:", INK), count, label("· frames", INK), lo, label("to", INK), hi)
+          .arrange(m.RIGHT, { buff: 0.16 })
+          .moveTo([(stripX(strip, FRAME) + stripX(strip, FRAME + 1)) / 2, 0.65]);
         s.play(row.first.submobjects[0]!.animate.setStroke(INK, { width: 2.5, opacity: 1 }), m.Transform(bandRect, band(1)), m.FadeIn(bandTag));
       }),
       say`The input layer and the eight blocks make nine of them, so one output frame sees twenty-seven frames on each side.`,
@@ -116,7 +115,7 @@ export default AulaChapter({
         const points: m.Point[] = [];
         for (let f = first; f <= last; f++) points.push(pullPoint(f));
         curve = m.VMobject().setPointsAsCorners(points).setStroke(INK, { width: 3, opacity: 1 });
-        const tag = label(`pull on frame ${FRAME}`, DIM, 16).moveTo([-5.4, (pull.bottom + pull.top) / 2]);
+        const tag = label(`pull on frame ${FRAME}`, DIM).moveTo([stripX(strip, last + 1) + 0.25, (pull.bottom + pull.top) / 2], { alignedEdge: m.LEFT });
         s.play(m.FadeIn(tag));
         s.play(m.Create(curve), { runTime: 2.5 });
       }),

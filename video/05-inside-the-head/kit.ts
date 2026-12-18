@@ -199,7 +199,7 @@ export const arrow = (from: m.Point, to: m.Point, color: m.Color = DIM, width = 
   m.Arrow(from, to, { buff: 0, color, strokeWidth: width, tipLength: 0.18 });
 
 /** A grey box with a label: a stage of the machine (structure). */
-export function stage(x: number, y: number, width: number, height: number, text: string, fontSize = 20): m.Mobject {
+export function stage(x: number, y: number, width: number, height: number, text: string, fontSize = 28): m.Mobject {
   const box = m
     .Rectangle({ width, height })
     .setStroke(DIM, { width: 2, opacity: 1 })
@@ -226,19 +226,19 @@ export interface TrunkRow {
  * the blocks, an arrow out). A chapter plays its parts.
  */
 export function trunkRow(y: number): TrunkRow {
-  const FIRST_X = -5.65;
-  const LAST_X = 5.6;
-  const span: [number, number] = [FIRST_X + 0.75, LAST_X - 0.85];
+  const FIRST_X = -5.6;
+  const LAST_X = 5.55;
+  const span: [number, number] = [FIRST_X + 1.1, LAST_X - 1.2];
   const xs = Array.from({ length: H.settings.head_blocks }, (_, i) => -3.85 + i * 1.1);
-  const blocks = xs.map((x, i) => stage(x, y, 0.75, 0.5, `${i + 1}`, 18));
+  const blocks = xs.map((x, i) => stage(x, y, 0.75, 0.5, `${i + 1}`));
   const links: m.Mobject[] = [arrow([span[0], y], [xs[0]! - 0.375, y])];
   for (let i = 0; i + 1 < xs.length; i++) {
     links.push(m.Line([xs[i]! + 0.375, y], [xs[i + 1]! - 0.375, y]).setStroke(DIM, { width: 2, opacity: 1 }));
   }
   links.push(arrow([xs[xs.length - 1]! + 0.375, y], [span[1], y]));
   return {
-    first: stage(FIRST_X, y, 1.5, 0.5, "first layer", 18),
-    last: stage(LAST_X, y, 1.7, 0.5, "output layer", 18),
+    first: stage(FIRST_X, y, 2.2, 0.5, "first layer"),
+    last: stage(LAST_X, y, 2.4, 0.5, "output layer"),
     blocks,
     links,
     xs,
@@ -362,7 +362,7 @@ export function binAxis(box: Box, edges = true): m.Mobject {
   ] as const) {
     const x = hzX(box, hz);
     parts.push(m.Line([x, box.bottom], [x, box.bottom - 0.08]).setStroke(DIM, { width: 2, opacity: 1 }));
-    parts.push(label(text, DIM, 16).moveTo([x, box.bottom - 0.25]));
+    parts.push(label(text, DIM).moveTo([x, box.bottom - 0.25]));
   }
   if (edges) {
     const limit = hzX(box, H.settings.harmonic_limit_hz);
@@ -405,7 +405,7 @@ export function logGrid(box: Box): m.Mobject {
   ] as const) {
     const y = logY(box, v);
     parts.push(m.DashedVMobject(m.Line([box.left, y], [box.right, y]), { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
-    parts.push(label(text, DIM, 16).moveTo([box.right + 0.25, y]));
+    parts.push(label(text, DIM).moveTo([box.right + 0.25, y]));
   }
   return m.VGroup(...parts);
 }

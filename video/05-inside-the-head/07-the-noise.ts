@@ -34,8 +34,8 @@ export default AulaChapter({
   camera: "drift",
   timeline: () => {
     // The bin axis (one log scale for every curve of this chapter) and the frame strip.
-    const bins: Box = { left: -5.3, right: 5.5, bottom: -0.55, top: 2.45 };
-    const strip: Box = { left: -5.3, right: 5.5, bottom: -3.6, top: -1.75 };
+    const bins: Box = { left: -4.85, right: 5.5, bottom: 0.2, top: 2.45 };
+    const strip: Box = { left: -5.3, right: 5.5, bottom: -1.95, top: -0.8 };
     const trace: Box = { left: -5.3, right: 5.5, bottom: 1.35, top: 2.75 };
     // The magnitudes in natural log units, on the kit's one log-magnitude scale. head.json keeps magnitudes to
     // 0.0001, so a smaller (rounded) value draws at the log of 0.0001 (about -9.2).
@@ -68,7 +68,7 @@ export default AulaChapter({
       say`The aperiodic part starts from a noise in time.`,
       show`A coral line of the real 600 noise samples in the window of frame 66 draws across the upper middle.``100%`((s) => {
         noiseLine = sampleTrace(H.noise.samples, trace, 1.8, NOISE, 1.5);
-        noiseTag = label(`noise · ${H.noise.samples.length} samples · frame ${H.noise.frame}`, NOISE, 18).moveTo([0, 3.0]);
+        noiseTag = label(`noise · ${H.noise.samples.length} samples · frame ${H.noise.frame}`, NOISE).moveTo([0, trace.bottom - 0.3]);
         s.play(m.FadeIn(noiseTag));
         s.play(m.Create(noiseLine), { runTime: 3 });
       }),
@@ -78,25 +78,24 @@ export default AulaChapter({
         sources: [NOTES, DATA, MODEL],
       }),
       say`An STFT with the frame's window turns the noise into bins, each with a mean power of one.`,
-      show`The coral noise line folds down into a coral curve of the real noise magnitude of each bin over the bin axis.``60%`((s) => {
+      show`The coral noise line folds down into a coral curve of the real noise magnitude of each bin over the bin axis.``35%`((s) => {
         axis = m.VGroup(binAxis(bins), logGrid(bins));
-        axis.add(label("log magnitude", DIM, 16).moveTo([bins.left + 0.75, bins.top + 0.2]));
         coral = curve(H.noise.row_magnitude, NOISE);
-        coralTag = label("noise, per bin", NOISE, 18).moveTo([3.6, yOf(12)]);
-        s.play(m.FadeIn(axis));
-        s.play(m.ReplacementTransform(noiseLine, coral), m.FadeOut(noiseTag), m.FadeIn(coralTag), { runTime: 1.5 });
+        coralTag = label("noise bins", NOISE).moveTo([3.6, yOf(12)]);
+        s.play(m.FadeIn(axis), m.FadeOut(noiseTag));
+        s.play(m.ReplacementTransform(noiseLine, coral), m.FadeIn(coralTag), { runTime: 1.5 });
       }),
       say`The head scales each bin by the exponential of its aperiodic number, and adds it to the harmonic part.`,
-      show`The coral curve sinks to the real aperiodic magnitudes of frame 66, close to the axis, and a blue curve of the real harmonic magnitudes appears above it.``50%`((s) => {
+      show`A blue curve of the real harmonic magnitudes of frame 66 appears, and the coral curve sinks under it to the real aperiodic magnitudes, close to the axis.``50%`((s) => {
         const sunk = curve(H.output.vowel.aperiodic_magnitude, NOISE);
-        const sunkTag = label("aperiodic", NOISE, 16).moveTo([-6.2, yOf(0.001) + 0.4]);
+        const sunkTag = label("aperiodic", NOISE).moveTo([bins.left - 0.1, yOf(0.001)], { alignedEdge: m.RIGHT });
+        blue = curve(H.output.vowel.harmonic_magnitude, LEVEL);
+        blueTag = label("harmonic", LEVEL).moveTo([4.4, bins.top + 0.2]);
+        frameTag = label(`frame ${H.frames.vowel}`, DIM).moveTo([0, bins.top + 0.2]);
+        s.play(m.Create(blue), m.FadeIn(blueTag, frameTag), { runTime: 1.5 });
         s.play(m.ReplacementTransform(coral, sunk), m.FadeOut(coralTag), m.FadeIn(sunkTag), { runTime: 1.5 });
         coral = sunk;
         coralTag = sunkTag;
-        blue = curve(H.output.vowel.harmonic_magnitude, LEVEL);
-        blueTag = label("harmonic", LEVEL, 18).moveTo([4.4, bins.top + 0.2]);
-        frameTag = label(`frame ${H.frames.vowel}`, DIM, 18).moveTo([0, bins.top + 0.2]);
-        s.play(m.Create(blue), m.FadeIn(blueTag, frameTag), { runTime: 1.5 });
       }),
 
       paragraph`In this release the aperiodic part stays small over the whole sentence, and the high bins of the s get their level from the harmonic part.`({
@@ -109,8 +108,8 @@ export default AulaChapter({
         aper = waveOutline(outlineBox, H.curves.peak_aperiodic, NOISE);
         const peak = Math.max(...H.curves.peak);
         const peakA = Math.max(...H.curves.peak_aperiodic);
-        greenTag = label(`whole wave · peak ${round(peak, 2)}`, WAVE, 16).moveTo([-2.6, strip.top + 0.28]);
-        aperTag = label(`aperiodic · peak ${round(peakA, 3)}`, NOISE, 16).moveTo([2.6, strip.top + 0.28]);
+        greenTag = label(`whole wave · peak ${round(peak, 2)}`, WAVE).moveTo([-2.6, strip.top + 0.3]);
+        aperTag = label(`aperiodic · peak ${round(peakA, 3)}`, NOISE).moveTo([2.6, strip.top + 0.3]);
         const tags = m.VGroup(greenTag, aperTag);
         s.play(m.FadeIn(whole), m.FadeIn(tags));
         s.play(m.FadeIn(aper));
@@ -122,7 +121,7 @@ export default AulaChapter({
         const a = H.output.s;
         const newBlue = curve(a.harmonic_magnitude, LEVEL);
         const newCoral = curve(a.aperiodic_magnitude, NOISE);
-        const newTag = label(`frame ${H.frames.s}`, DIM, 18).moveTo([0, bins.top + 0.2]);
+        const newTag = label(`frame ${H.frames.s}`, DIM).moveTo([0, bins.top + 0.2]);
         s.play(
           m.ReplacementTransform(blue, newBlue),
           m.ReplacementTransform(coral, newCoral),
@@ -147,7 +146,7 @@ export default AulaChapter({
       embed`The clip head-whole.wav, 1.8 seconds: the whole wave of the sentence, while the strip with both outlines stays on screen.`(headWholeWav),
       say`Here is the harmonic part alone.`,
       show`The coral outline of the aperiodic part dims on the strip; the green outline of the whole wave stays.``25%`((s) => {
-        s.play(aper.animate.setStroke(NOISE, { width: 1.5, opacity: 0.15 }).setFill(NOISE, { opacity: 0.05 }), aperTag.animate.setOpacity(0.25));
+        s.play(aper.animate.setStroke(NOISE, { width: 1.5, opacity: 0.15 }).setFill(NOISE, { opacity: 0.05 }), aperTag.animate.setColor(DIM));
       }),
       embed`The clip head-harmonic.wav, 1.8 seconds: the harmonic part alone, while the strip stays on screen.`(headHarmonicWav),
       say`And here is the aperiodic part alone.`,
@@ -155,8 +154,8 @@ export default AulaChapter({
         s.play(
           aper.animate.setStroke(NOISE, { width: 1.5, opacity: 1 }).setFill(NOISE, { opacity: 0.5 }),
           green.animate.setStroke(WAVE, { width: 1.5, opacity: 0.15 }).setFill(WAVE, { opacity: 0.05 }),
-          aperTag.animate.setOpacity(1),
-          greenTag.animate.setOpacity(0.25),
+          aperTag.animate.setColor(NOISE),
+          greenTag.animate.setColor(DIM),
         );
       }),
       embed`The clip head-aperiodic.wav, 1.8 seconds: the aperiodic part alone, while the strip stays on screen.`(headAperiodicWav),

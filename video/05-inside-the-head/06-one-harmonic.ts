@@ -30,12 +30,12 @@ export default AulaChapter({
   camera: "off",
   timeline: () => {
     const TAU = 2 * Math.PI;
-    const box: Box = { left: -5.5, right: 5.5, bottom: 1.45, top: 2.75 };
+    const box: Box = { left: -5.5, right: 5.5, bottom: 1.6, top: 2.5 };
     /** One length scale for every arrow: the dial circle is length 1. */
-    const U = 0.95;
-    const c1: m.Point = [-3.3, -2.2];
-    const c2: m.Point = [3.3, -2.2];
-    const ARC_R = 0.42;
+    const U = 0.72;
+    const c1: m.Point = [-3.3, -0.55];
+    const c2: m.Point = [3.3, -0.55];
+    const ARC_R = 0.34;
     const { this: h66, next: h67, high: hi66, high_next: hi67 } = H.harmonic;
     const tipAt = (c: m.Point, angle: number, r: number): m.Point => [c[0] + r * Math.cos(angle), c[1] + r * Math.sin(angle)];
     const pinkArc = (c: m.Point, start: number, angle: number, r = ARC_R, opacity = 1): m.Mobject =>
@@ -45,17 +45,14 @@ export default AulaChapter({
       tipAt(c, angle, (U + gap) / Math.max(Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))));
     /** The place of the label of a pink arc: outside the dial, on the middle of the arc. */
     const arcTag = (c: m.Point, start: number, angle: number): m.Point => outside(c, start + angle / 2, 0.5);
-    /** The place of the label of a pink arc inside the dial, next to the middle of the arc. */
-    const arcTagIn = (c: m.Point, start: number, angle: number): m.Point => tipAt(c, start + angle / 2, 0.74);
-    /** The place of the length label of an arrow: past its tip, or just past a tip inside the dial. */
-    const lengthTag = (c: m.Point, angle: number, length: number): m.Point =>
-      length * U > U + 0.1 ? tipAt(c, angle, length * U + 0.35) : tipAt(c, angle, length * U + 0.2);
+    /** The place of the length label of an arrow: past its tip, and outside the dial. */
+    const lengthTag = (c: m.Point, angle: number, length: number): m.Point => tipAt(c, angle, Math.max(length, 1) * U + 0.35);
     const num = (v: number): string => (v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(2);
     /** The white mark on bin `b`, with its label and the line that drops to the dial of frame 66. */
     const binMark = (b: number, text: string): m.Mobject => {
       const x = binX(box, b);
       const tick = m.Line([x, box.bottom], [x, box.top + 0.1]).setStroke(INK, { width: 3, opacity: 1 });
-      const name = label(text, INK, 18).moveTo([x + 0.95, box.top + 0.3]);
+      const name = label(text, INK).moveTo([x + 0.15, box.top + 0.28], { alignedEdge: m.LEFT });
       const drop = m.DashedVMobject(m.Line([x, box.bottom - 0.4], [c1[0], c1[1] + U + 0.08]), { numDashes: 14 }).setStroke(INK, { width: 1.5, opacity: 0.6 });
       return m.VGroup(tick, name, drop);
     };
@@ -77,18 +74,18 @@ export default AulaChapter({
       show`The bin axis with the blue curve of frame 66 runs along the top; a white mark on bin 15 drops a line to a dial at the lower left.``40%`((s) => {
         const axis = binAxis(box);
         const curve = logCurve(H.output.vowel.log_magnitude, box, LEVEL, 3);
-        const curveName = label("frame 66", LEVEL, 18).moveTo([box.right - 0.5, box.top + 0.3]);
+        const curveName = label("frame 66", LEVEL).moveTo([box.right - 0.5, box.top + 0.28]);
         s.play(m.FadeIn(axis, logGrid(box)), m.Create(curve), m.FadeIn(curveName));
         mark = binMark(H.harmonic.this.bin, "bin 15 \u00b7 600 Hz");
         const dial = phasorDial(c1, U);
-        const dialName = label("frame 66", DIM, 18).moveTo([c1[0] - 1.6, -3.55]);
+        const dialName = label("frame 66", DIM).moveTo([c1[0], c1[1] - U - 0.4]);
         s.play(m.FadeIn(mark), m.Create(dial), m.FadeIn(dialName));
       }),
       say`The source gives this bin a phasor, an arrow of length one at the phase of the source.`,
       show`An amber arrow of length one appears on the dial at the real angle 0.87 radians.``30%`((s) => {
         amber66 = m.VGroup(
           phasorArrow(c1, h66.source_angle, U, PITCH),
-          label("1", PITCH, 18).moveTo(outside(c1, h66.source_angle, 0.2)),
+          label("1", PITCH).moveTo(outside(c1, h66.source_angle, 0.2)),
         );
         s.play(m.GrowArrow(amber66.submobjects[0]!), m.FadeIn(amber66.submobjects[1]!));
       }),
@@ -100,7 +97,7 @@ export default AulaChapter({
       show`A pink arc sweeps clockwise from the amber arrow by the real 1.58 radians.``50%`((s) => {
         arc66 = m.VGroup(
           pinkArc(c1, h66.source_angle, h66.trunk_angle),
-          label(num(h66.trunk_angle), PHASE, 18).moveTo(arcTag(c1, h66.source_angle, h66.trunk_angle)),
+          label(num(h66.trunk_angle), PHASE).moveTo(arcTag(c1, h66.source_angle, h66.trunk_angle)),
         );
         s.play(m.Create(arc66.submobjects[0]!), m.FadeIn(arc66.submobjects[1]!));
       }),
@@ -108,7 +105,7 @@ export default AulaChapter({
       show`A blue arrow grows along the end of the pink arc to the real length 1.92, at the angle minus 0.71 radians.``40%`((s) => {
         blue66 = m.VGroup(
           phasorArrow(c1, h66.output_angle, h66.magnitude * U, LEVEL),
-          label(h66.magnitude.toFixed(2), LEVEL, 18).moveTo(lengthTag(c1, h66.output_angle, h66.magnitude)),
+          label(h66.magnitude.toFixed(2), LEVEL).moveTo(lengthTag(c1, h66.output_angle, h66.magnitude)),
         );
         s.play(m.GrowArrow(blue66.submobjects[0]!), m.FadeIn(blue66.submobjects[1]!));
       }),
@@ -119,7 +116,7 @@ export default AulaChapter({
       say`In the next frame, the source arrow of this harmonic turns about seven and a half times.`,
       show`A second dial for frame 67 appears at the lower right; its amber arrow starts at 0.87 radians, spins seven full turns, and goes on to the real angle minus 2.59 (about seven and a half turns).``100%`((s) => {
         const dial = phasorDial(c2, U);
-        const dialName = label("frame 67", DIM, 18).moveTo([c2[0] - 1.6, -3.55]);
+        const dialName = label("frame 67", DIM).moveTo([c2[0], c2[1] - U - 0.4]);
         const start = h66.source_angle;
         const rest = (((h67.source_angle - start) % TAU) + TAU) % TAU;
         const total = 7 + rest / TAU;
@@ -130,7 +127,7 @@ export default AulaChapter({
         s.remove(spin);
         amber67 = m.VGroup(
           phasorArrow(c2, h67.source_angle, U, PITCH),
-          label("1", PITCH, 18).moveTo(outside(c2, h67.source_angle, 0.2)),
+          label("1", PITCH).moveTo(outside(c2, h67.source_angle, 0.2)),
         );
         s.add(amber67);
       }),
@@ -140,12 +137,12 @@ export default AulaChapter({
         s.play(m.TransformFromCopy(arc66.submobjects[0]!, ghost));
         arc67 = m.VGroup(
           pinkArc(c2, h67.source_angle, h67.trunk_angle),
-          label(num(h67.trunk_angle), PHASE, 16).moveTo(tipAt(c2, h67.source_angle + h67.trunk_angle / 2, U + 0.45)),
+          label(num(h67.trunk_angle), PHASE).moveTo(arcTag(c2, h67.source_angle, h67.trunk_angle)),
         );
         s.play(m.Create(arc67.submobjects[0]!), m.FadeIn(arc67.submobjects[1]!));
         blue67 = m.VGroup(
           phasorArrow(c2, h67.output_angle, h67.magnitude * U, LEVEL),
-          label(h67.magnitude.toFixed(2), LEVEL, 18).moveTo(lengthTag(c2, h67.output_angle, h67.magnitude)),
+          label(h67.magnitude.toFixed(2), LEVEL).moveTo(lengthTag(c2, h67.output_angle, h67.magnitude)),
         );
         s.play(m.GrowArrow(blue67.submobjects[0]!), m.FadeIn(blue67.submobjects[1]!));
       }),
@@ -158,8 +155,8 @@ export default AulaChapter({
       show`The white mark moves to bin 80, at 3,200 Hz, to the right of the amber dashed line; on both dials the amber arrows go to angle zero.``40%`((s) => {
         s.play(m.FadeOut(arc66, blue66, ghost, arc67, blue67));
         const next = binMark(hi66.bin, "bin 80 \u00b7 3,200 Hz");
-        const a66 = m.VGroup(phasorArrow(c1, hi66.source_angle, U, PITCH), label("1", PITCH, 18).moveTo(tipAt(c1, hi66.source_angle, U + 0.3)));
-        const a67 = m.VGroup(phasorArrow(c2, hi67.source_angle, U, PITCH), label("1", PITCH, 18).moveTo(tipAt(c2, hi67.source_angle, U + 0.3)));
+        const a66 = m.VGroup(phasorArrow(c1, hi66.source_angle, U, PITCH), label("1", PITCH).moveTo(tipAt(c1, hi66.source_angle, U + 0.3)));
+        const a67 = m.VGroup(phasorArrow(c2, hi67.source_angle, U, PITCH), label("1", PITCH).moveTo(tipAt(c2, hi67.source_angle, U + 0.3)));
         s.play(
           m.Transform(mark, next),
           m.Rotate(amber66.submobjects[0]!, hi66.source_angle - h66.source_angle, { aboutPoint: c1 }),
@@ -178,7 +175,7 @@ export default AulaChapter({
         ] as const) {
           parts.push(
             pinkArc(c, h.source_angle, h.trunk_angle),
-            label(num(h.trunk_angle), PHASE, 16).moveTo(arcTagIn(c, h.source_angle, h.trunk_angle)),
+            label(num(h.trunk_angle), PHASE).moveTo(arcTag(c, h.source_angle, h.trunk_angle)),
           );
         }
         s.play(...parts.map((p, i) => (i % 2 === 0 ? m.Create(p) : m.FadeIn(p))));
@@ -189,7 +186,7 @@ export default AulaChapter({
           [c2, hi67],
         ] as const) {
           blues.push(phasorArrow(c, h.output_angle, h.magnitude * U, LEVEL));
-          tags.push(label(h.magnitude.toFixed(2), LEVEL, 18).moveTo(lengthTag(c, h.output_angle, h.magnitude)));
+          tags.push(label(h.magnitude.toFixed(2), LEVEL).moveTo(lengthTag(c, h.output_angle, h.magnitude)));
         }
         s.play(...blues.map((b) => m.GrowArrow(b)), ...tags.map((t) => m.FadeIn(t)));
       }),
