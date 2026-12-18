@@ -28,10 +28,10 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
 
 export default AulaChapter({
   id: "small-and-shipping",
-  heading: "Small and shipping",
+  heading: say`Small and shipping`,
   metaphor: "a size comparison, one shipped file, then the same tokens through one box to one wave.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const kokoroY = 1.4;
     const modelY = 0.3;
     const fileY = -0.6;

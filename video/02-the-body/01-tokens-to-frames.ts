@@ -8,10 +8,10 @@ const MODEL = "../docs/model.md";
 
 export default AulaChapter({
   id: "tokens-to-frames",
-  heading: "Tokens to frames",
+  heading: say`Tokens to frames`,
   metaphor: "a strip of token boxes stretches into a longer strip of frames — Expand copies each token across its length.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let strip: m.Mobject;
     let frames: m.Mobject;
 

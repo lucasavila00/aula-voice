@@ -24,10 +24,10 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "one-frame",
-  heading: "One frame goes in",
+  heading: say`One frame goes in`,
   metaphor: "one column of numbers cut out of the sentence strip and fed into the machine from the left",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     // The frame strip across the upper half.
     const strip: Box = { left: -6.2, right: 6.2, bottom: 1.1, top: 2.85 };
     const x0 = stripX(strip, FRAME);

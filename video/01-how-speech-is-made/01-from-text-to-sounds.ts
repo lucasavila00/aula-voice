@@ -20,6 +20,7 @@ import {
   type Box,
   type Token,
 } from "./kit.ts";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const SENTENCE = ["She keeps the", "fresh bread on", "the top shelf."];
 const LABEL_X = 5.4;
@@ -35,17 +36,17 @@ function feed(y: number, lane: number, boxTop: number, color: m.Color, dashed: b
   const tip = m.Polygon([lane - 0.08, boxTop + 0.17], [lane + 0.08, boxTop + 0.17], [lane, boxTop]).setStroke(color, { width: 0 }).setFill(color, { opacity: 1 });
   const stem: m.Point[][] = [[[x0, y], [lane, y]], [[lane, y], [lane, boxTop + 0.17]]];
   const lines = stem.map(([a, b]) =>
-    dashed ? m.DashedLine(a!, b!, { numDashes: 14 }).setStroke(color, { width: 3, opacity: 1 }) : m.Line(a!, b!).setStroke(color, { width: 3, opacity: 1 }),
+    dashed ? m.DashedVMobject(m.Line(a!, b!), { numDashes: 14 }).setStroke(color, { width: 3, opacity: 1 }) : m.Line(a!, b!).setStroke(color, { width: 3, opacity: 1 }),
   );
   return m.VGroup(...lines, tip);
 }
 
 export default AulaChapter({
   id: "from-text-to-sounds",
-  heading: "From text to sounds",
+  heading: say`From text to sounds`,
   metaphor: "a stack of rows on one time axis, built one row at a time.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const plain = sample("main-plain");
     const total = frames(plain);
     const left = ROW_LEFT;
@@ -222,7 +223,7 @@ export default AulaChapter({
       ],
     }),
     say`Here is the plain sample of this sentence, with no edit.`,
-    embed`The file samples/main-plain.wav, the plain sample of the sentence "She keeps the fresh bread on the top shelf." It has no edit. It is 2.7 seconds long, and the stack of its five rows stays on screen.`("samples/main-plain.wav"),
+    embed`The file samples/main-plain.wav, the plain sample of the sentence "She keeps the fresh bread on the top shelf." It has no edit. It is 2.7 seconds long, and the stack of its five rows stays on screen.`(mainPlainWav),
     say`A probe keeps that path and overrides one input to the head.`,
     ];
   },

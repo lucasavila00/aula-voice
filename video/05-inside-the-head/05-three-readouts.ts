@@ -8,10 +8,10 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "three-readouts",
-  heading: "Three numbers for each bin",
+  heading: say`Three numbers for each bin`,
   metaphor: "the channel column fans out into three curves over the frequency axis",
   camera: "push-in",
-  rows: () => {
+  timeline: () => {
     const out = H.output.vowel;
     // One scale for the two log magnitudes (top and bottom axes), in log units: the kit's LOG_LO to LOG_HI.
     const left = -3.55;
@@ -28,7 +28,7 @@ export default AulaChapter({
       const parts: m.Mobject[] = [];
       for (const v of [0, 10]) {
         const y = box.bottom + ((box.top - box.bottom) * (v - lo)) / (hi - lo);
-        parts.push(m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
+        parts.push(m.DashedVMobject(m.Line([box.left, y], [box.right, y]), { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
         parts.push(label(String(v), DIM, 16).moveTo([box.right + 0.25, y]));
       }
       return m.VGroup(...parts);

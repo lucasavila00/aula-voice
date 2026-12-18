@@ -20,11 +20,11 @@ const CODE = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "in-short",
-  heading: "Why this machine",
+  heading: say`Why this machine`,
   metaphor:
     "one causal chain: voiced speech is nearly periodic, so lock phase to pitch, let the trunk edit a spectrum, and let an inverse STFT lay the samples — the same tokens give the same wave.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let chain: m.Mobject;
 
     return [
@@ -67,15 +67,14 @@ export default AulaChapter({
       say`An inverse STFT already knows how to turn that spectrum into samples.`,
       show`An arrow grows into a green wave on the right: iSTFT → 300 samples.``50%`((s) => {
         const a = arrow([3.25, 1.2], [4.2, 1.2], WAVE, 3);
-        const w = m.Polyline(...sinePoints(4.3, 6.5, 1.2, 0.4, 3)).setStroke(WAVE, { width: 3, opacity: 1 });
+        const w = m.VMobject().setPointsAsCorners(sinePoints(4.3, 6.5, 1.2, 0.4, 3)).setStroke(WAVE, { width: 3, opacity: 1 });
         const name = label("iSTFT → 300", WAVE, 18).moveTo([5.4, 0.5]);
         s.play(m.GrowArrow(a), m.Create(w), m.FadeIn(name));
         chain = m.VGroup(chain, a, w, name);
       }),
       say`The aperiodic noise is a fixed hash of the sample index, so the same tokens give the same wave.`,
       show`A second identical green wave draws under the first. A note under the chain: same tokens → same wave.``40%`((s) => {
-        const w2 = m
-          .Polyline(...sinePoints(4.3, 6.5, 1.2, 0.4, 3))
+        const w2 = m.VMobject().setPointsAsCorners(sinePoints(4.3, 6.5, 1.2, 0.4, 3))
           .setStroke(WAVE, { width: 2.5, opacity: 0.45 })
           .shift([0, -0.7]);
         const note = label("same tokens → same wave", DIM, 20).moveTo([0.5, -1.0]);

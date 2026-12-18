@@ -32,10 +32,10 @@ function arrow(from: m.Point, to: m.Point): m.Mobject {
 
 export default AulaChapter({
   id: "in-short",
-  heading: "In short",
+  heading: say`In short`,
   metaphor: "one closing picture: a small deterministic student distilled from Kokoro.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const plain = sample("main-plain");
     const total = frames(plain);
     const kokoro = greyBox(-4.8, 1.6, 2.4, 1.0);

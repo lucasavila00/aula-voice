@@ -48,10 +48,10 @@ function lateGot(tokens: readonly Token[]): Token[] {
 
 export default AulaChapter({
   id: "labels-and-data",
-  heading: "Labels and data",
+  heading: say`Labels and data`,
   metaphor: "voicing from each token's sound class, and duration windows shifted onto each token's own sound.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const voiceChip = chip("voicing from sound class", [0, 2.2], 5.4, VOICE);
     const voiceRules = m
       .Text("token class → frames · pause takes nearest sound · quiet stays off", {

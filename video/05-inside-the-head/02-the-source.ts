@@ -25,10 +25,10 @@ const CONFIG = "../src/aula_voice/config.py";
 
 export default AulaChapter({
   id: "the-source",
-  heading: "The source joins",
+  heading: say`The source joins`,
   metaphor: "the pitch of the frame grows a comb of harmonics on the frequency axis, and the comb is poured into the channel column",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     // The small strip, the source line, the bin axis with its three rows, and the columns.
     const strip: Box = { left: -6.6, right: -4.4, bottom: 1.75, top: 2.45 };
     const trace: Box = { left: -3.6, right: 3.0, bottom: 1.8, top: 2.75 };
@@ -191,7 +191,7 @@ export default AulaChapter({
           const x = binX(bins, b);
           comb.push([x, bins.bottom], [x, Math.max(yOf(v), bins.bottom + 0.02)], [x, bins.bottom]);
         });
-        bars = m.Polyline(...comb).setStroke(PITCH, { width: 1.2, opacity: 0.9 });
+        bars = m.VMobject().setPointsAsCorners(comb).setStroke(PITCH, { width: 1.2, opacity: 0.9 });
         binsTag = label(`${lm.length} bins · ${H.settings.bin_hz} Hz apart`, DIM, 16).moveTo([0, bins.top + 0.2]);
         s.play(m.ReplacementTransform(curve, bars), m.FadeIn(binsTag), { runTime: 1.5 });
       }),

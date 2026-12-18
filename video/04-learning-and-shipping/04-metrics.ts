@@ -4,10 +4,10 @@ import { DIM, FAINT, INK, LABEL, paragraph } from "./kit.ts";
 
 export default AulaChapter({
   id: "metrics",
-  heading: "Metrics",
+  heading: say`Metrics`,
   metaphor: "CPP as a twang meter, with Kokoro's number beside the student's.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const cppBox = m
       .Rectangle({ width: 9.2, height: 2.6 })
       .setStroke(LABEL, { width: 3, opacity: 1 })

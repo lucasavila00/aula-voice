@@ -18,6 +18,8 @@ import {
   waveShape,
 } from "./kit.ts";
 import type { Box } from "./kit.ts";
+import mainEnergyFlatWav from "./samples/main-energy-flat.wav";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const plain = sample("main-plain");
 const flat = sample("main-energy-flat");
@@ -51,10 +53,10 @@ const zeros = plain.peak.map(() => 0);
 
 export default AulaChapter({
   id: "energy",
-  heading: "Energy",
+  heading: say`Energy`,
   metaphor: "a loudness line that is pressed flat.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const energyLabel = label("energy", energyBox, energyBox.top - 0.2);
     const plainEnergy = energyCurve(plain.energy, energyBox, total);
     const waveLine = middleLine(waveBox);
@@ -127,7 +129,7 @@ export default AulaChapter({
         s.play(m.FadeOut(cue), { runTime: 0.5 });
       }),
       say`Here is the plain sample.`,
-      embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`("samples/main-plain.wav"),
+      embed`the file main-plain.wav, the plain sample, 2.7 seconds, over the held energy curve and wave of the plain sample`(mainPlainWav),
 
       paragraph`One edit overrides only the predicted energy before the head: every voiced frame uses one energy.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],
@@ -156,7 +158,7 @@ export default AulaChapter({
         s.play(m.Transform(flatWave, waveShape(flat.peak, flatWaveBox, total)), { runTime: 2 });
       }),
       say`Here is the sample with flat energy.`,
-      embed`the file main-energy-flat.wav, the plain sample with the energy of the voiced frames set to the median, 2.7 seconds, over the held new wave in the new row`("samples/main-energy-flat.wav"),
+      embed`the file main-energy-flat.wav, the plain sample with the energy of the voiced frames set to the median, 2.7 seconds, over the held new wave in the new row`(mainEnergyFlatWav),
 
       paragraph`Where the energy was above the middle value the new wave is mostly lower, and where it was below the new wave is mostly taller.`({
         sources: ["01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py", "01-how-speech-is-made/curves.json"],

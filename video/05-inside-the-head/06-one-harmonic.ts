@@ -25,10 +25,10 @@ const CONFIG = "../src/aula_voice/config.py";
 
 export default AulaChapter({
   id: "one-harmonic",
-  heading: "One harmonic, two frames",
+  heading: say`One harmonic, two frames`,
   metaphor: "two dials, one for each frame, where the arrows of one bin turn",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const TAU = 2 * Math.PI;
     const box: Box = { left: -5.5, right: 5.5, bottom: 1.45, top: 2.75 };
     /** One length scale for every arrow: the dial circle is length 1. */
@@ -56,7 +56,7 @@ export default AulaChapter({
       const x = binX(box, b);
       const tick = m.Line([x, box.bottom], [x, box.top + 0.1]).setStroke(INK, { width: 3, opacity: 1 });
       const name = label(text, INK, 18).moveTo([x + 0.95, box.top + 0.3]);
-      const drop = m.DashedLine([x, box.bottom - 0.4], [c1[0], c1[1] + U + 0.08], { numDashes: 14 }).setStroke(INK, { width: 1.5, opacity: 0.6 });
+      const drop = m.DashedVMobject(m.Line([x, box.bottom - 0.4], [c1[0], c1[1] + U + 0.08]), { numDashes: 14 }).setStroke(INK, { width: 1.5, opacity: 0.6 });
       return m.VGroup(tick, name, drop);
     };
 

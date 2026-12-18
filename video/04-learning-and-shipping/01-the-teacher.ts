@@ -17,6 +17,8 @@ import {
   waveShape,
   type Box,
 } from "./kit.ts";
+import teacherKokoroWav from "./samples/teacher-kokoro.wav";
+import teacherRun1Wav from "./samples/teacher-run1.wav";
 
 const T = teacher();
 const run6 = sample("teacher-run1");
@@ -41,11 +43,11 @@ const structureBox = (cx: number, cy: number, width: number, height: number): m.
 
 export default AulaChapter({
   id: "the-teacher",
-  heading: "The teacher",
+  heading: say`The teacher`,
   metaphor:
     "a student who learns from a teacher: the teacher's audio, token lengths, and the pitch of that audio.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const kokoroBox = structureBox(-5.4, 2.55, 2.9, 1.1);
     const kokoroTitle = m.Text("Kokoro", { fontSize: 30, color: INK }).moveTo([-5.4, 2.55]);
     const studentBox = structureBox(5.9, 2.55, 2.0, 1.1);
@@ -103,7 +105,7 @@ export default AulaChapter({
         sources: ["04-learning-and-shipping/notes.md", "../docs/model.md", "../README.md"],
       }),
       say`This is Kokoro's reading of that sentence — the wave the student will try to match.`,
-      embed`the file teacher-kokoro.wav plays, 2.8 seconds: the sample of Kokoro for the sentence. The picture holds, with Kokoro's wave at the top, named audio, and Kokoro's token strip under it`("samples/teacher-kokoro.wav"),
+      embed`the file teacher-kokoro.wav plays, 2.8 seconds: the sample of Kokoro for the sentence. The picture holds, with Kokoro's wave at the top, named audio, and Kokoro's token strip under it`(teacherKokoroWav),
       say`The student learns to match that audio, those durations, and the pitch, voicing and energy of the wave.`,
       show`A brace closes the two rows at their right end. An arrow goes from the brace up into the student box. Texts on screen: 6.``40%`((s) => {
         s.play(m.FadeIn(brace));
@@ -146,7 +148,7 @@ export default AulaChapter({
         s.play(m.Create(studentCurve));
       }),
       say`Compare the student's lower amber curve with Kokoro's rises and falls above it.`,
-      embed`the file teacher-run1.wav plays, 2.9 seconds: the current student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`("samples/teacher-run1.wav"),
+      embed`the file teacher-run1.wav plays, 2.9 seconds: the current student sample for the same sentence. The picture holds. It has no wave. The newest row is the second row, under Kokoro's pitch curve`(teacherRun1Wav),
     ];
   },
 });

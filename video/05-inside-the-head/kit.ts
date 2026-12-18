@@ -1,15 +1,15 @@
 /** The kit of the video "Inside the Head": its palette, its theme, the real values of `head.json` and the
  * drawings of the recurring objects. A chapter draws each recurring object with these functions. */
-import { m, type Lexicon, type Reading } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import raw from "./head.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
 
-/** The readings for the voices of aula. */
-const aulaReadings: Record<string, Reading> = {
-  aula: { phonemes: "ˈWlə" },
+/** The readings of the words of the video. Phonon reads text, so it says each `say`. */
+const lexicon: Lexicon = {
+  aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
   ConvNeXt: { say: "conv next" },
   STFT: { say: "S T F T" },
   FFT: { say: "F F T" },
@@ -23,16 +23,6 @@ const aulaReadings: Record<string, Reading> = {
   phasor: { say: "fay zor" },
   phasors: { say: "fay zors" },
   gamma: { say: "gamma" },
-};
-
-/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
- * reading of "aula". */
-export const lexicon: Lexicon = {
-  aula: aulaReadings,
-  phonon: {
-    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
-    aula: { say: "ow la" },
-  },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
@@ -59,7 +49,10 @@ export const WAVE = "#A8DB7D";
 /** Violet: tokens and the body input. */
 export const TOKEN = "#AA8DE2";
 
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: PITCH, docked: DIM },
+  narration: { lexicon },
+};
 
 // --- the data (head.json, written by src/aula_voice/head_inside.py from release v0.2.12) ------------
 
@@ -374,7 +367,7 @@ export function binAxis(box: Box, edges = true): m.Mobject {
   if (edges) {
     const limit = hzX(box, H.settings.harmonic_limit_hz);
     const end = hzX(box, H.settings.fade_end_hz);
-    parts.push(m.DashedLine([limit, box.bottom], [limit, box.top], { numDashes: 12 }).setStroke(PITCH, { width: 2, opacity: 0.9 }));
+    parts.push(m.DashedVMobject(m.Line([limit, box.bottom], [limit, box.top]), { numDashes: 12 }).setStroke(PITCH, { width: 2, opacity: 0.9 }));
     parts.push(m.Line([end, box.bottom], [end, box.top]).setStroke(PITCH, { width: 1.5, opacity: 0.4 }));
   }
   return m.VGroup(...parts);
@@ -386,7 +379,7 @@ export function binCurve(values: readonly number[], box: Box, lo: number, hi: nu
     const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
     return [binX(box, b), box.bottom + (box.top - box.bottom) * t];
   });
-  return m.Polyline(...points).setStroke(color, { width, opacity: 1 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity: 1 });
 }
 
 /** The one vertical scale of every log-magnitude curve (natural log units, as the head writes them). */
@@ -411,7 +404,7 @@ export function logGrid(box: Box): m.Mobject {
     [-10, "−10"],
   ] as const) {
     const y = logY(box, v);
-    parts.push(m.DashedLine([box.left, y], [box.right, y], { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
+    parts.push(m.DashedVMobject(m.Line([box.left, y], [box.right, y]), { numDashes: 40 }).setStroke(FAINT, { width: 1.5, opacity: 1 }));
     parts.push(label(text, DIM, 16).moveTo([box.right + 0.25, y]));
   }
   return m.VGroup(...parts);
@@ -443,7 +436,7 @@ export function sampleTrace(samples: readonly number[], box: Box, scale: number,
     box.left + ((box.right - box.left) * i) / Math.max(n - 1, 1),
     mid + half * Math.max(-1, Math.min(1, v / scale)),
   ]);
-  return m.Polyline(...points).setStroke(color, { width, opacity: 1 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity: 1 });
 }
 
 /** The periodic Hann window of `size` samples (model.hann): 0.5 - 0.5 cos(2 pi n / size). */
@@ -455,5 +448,5 @@ export function hann(size: number = H.settings.window): number[] {
 export function hannHump(box: Box, color: m.Color = DIM): m.Mobject {
   const w = hann(120);
   const points = w.map((v, i): m.Point => [box.left + ((box.right - box.left) * i) / (w.length - 1), box.bottom + (box.top - box.bottom) * v]);
-  return m.Polyline(...points).setStroke(color, { width: 2.5, opacity: 1 });
+  return m.VMobject().setPointsAsCorners(points).setStroke(color, { width: 2.5, opacity: 1 });
 }

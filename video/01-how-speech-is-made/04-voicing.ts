@@ -12,6 +12,9 @@ import {
   voicingBar,
   type Box,
 } from "./kit.ts";
+import mainPlainWav from "./samples/main-plain.wav";
+import mainVoicingAllWav from "./samples/main-voicing-all.wav";
+import mainVoicingNoneWav from "./samples/main-voicing-none.wav";
 
 /** The symbols of the vowel tokens of the sentence (the length mark is not a vowel token). */
 const VOWELS = new Set(["i", "ə", "ɛ", "ɒ"]);
@@ -23,10 +26,10 @@ function label(text: string, x: number, y: number, color: m.Color = DIM, fontSiz
 
 export default AulaChapter({
   id: "voicing",
-  heading: "Voicing",
+  heading: say`Voicing`,
   metaphor: "a switch under each frame: the pitch line is drawn only where the switch is on.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const plain = sample("main-plain");
     const all = sample("main-voicing-all");
     const total = frames(plain);
@@ -99,7 +102,7 @@ export default AulaChapter({
         s.play(blinkPairs(plainCurve, plainBar));
       }),
       say`Here is the plain sample.`,
-      embed`The plain sample, main-plain.wav, 2.7 seconds long, plays while the picture holds its pitch curve and its voicing bar.`("samples/main-plain.wav"),
+      embed`The plain sample, main-plain.wav, 2.7 seconds long, plays while the picture holds its pitch curve and its voicing bar.`(mainPlainWav),
 
       paragraph`The same model that predicts pitch also predicts a voiced yes or no for each frame. There is no rule that forces vowel frames to be voiced.`({
         sources: ["../src/aula_voice/model.py", "../src/aula_voice/config.py", "../docs/model.md", "01-how-speech-is-made/notes.md", "../src/aula_voice/samples.py"],
@@ -145,7 +148,7 @@ export default AulaChapter({
         ],
       }),
       say`Here is the sample with every frame voiced.`,
-      embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`("samples/main-voicing-all.wav"),
+      embed`The sample with every frame voiced, main-voicing-all.wav, 2.7 seconds long, plays while the picture holds its full teal bar and its amber pitch curve.`(mainVoicingAllWav),
       say`Its mel distance from the plain sample — a measured spectrogram distance — is about one tenth.`,
       show`A short note under the rows: mel distance ≈ 0.10.``25%`((s) => {
         const tip = m.Text("mel distance ≈ 0.10", { fontSize: 22, color: "#808C98" }).moveTo([0, -2.8]);
@@ -170,7 +173,7 @@ export default AulaChapter({
         ],
       }),
       say`Here is the sample with every frame unvoiced.`,
-      embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`("samples/main-voicing-none.wav"),
+      embed`The sample with every frame unvoiced, main-voicing-none.wav, 2.7 seconds long, plays while the picture holds the pitch row and the voicing row empty: no bar and no curve for this sample.`(mainVoicingNoneWav),
       say`Its mel distance from the plain sample is also about one tenth. So a voicing override barely moves the wave, unlike a pitch override.`,
     ];
   },

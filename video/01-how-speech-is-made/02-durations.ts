@@ -19,6 +19,8 @@ import {
   waveShape,
   type Box,
 } from "./kit.ts";
+import mainDurationsEqualWav from "./samples/main-durations-equal.wav";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const TOTAL = 218;
 const LEFT = -5.4;
@@ -47,15 +49,15 @@ const text = (value: string, at: m.Point, color: m.Color = DIM, fontSize = 22) =
 const line = (a: m.Point, b: m.Point, color: m.Color, width = 2, opacity = 1) =>
   m.Line(a, b).setStroke(color, { width, opacity });
 const bracket = (frame0: number, frame1: number, y: number, color: m.Color = DIM) =>
-  m.Polyline([x(frame0), y + 0.1], [x(frame0), y], [x(frame1), y], [x(frame1), y + 0.1]).setStroke(color, { width: 2, opacity: 1 });
+  m.VMobject().setPointsAsCorners([[x(frame0), y + 0.1], [x(frame0), y], [x(frame1), y], [x(frame1), y + 0.1]]).setStroke(color, { width: 2, opacity: 1 });
 const boxesOf = (strip: m.Mobject) => strip.submobjects[0]!.submobjects;
 
 export default AulaChapter({
   id: "durations",
-  heading: "Durations",
+  heading: say`Durations`,
   metaphor: "a row of planks on a ruler: each plank is as long as its token.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const plain = sample("main-plain");
     const equal = sample("main-durations-equal");
 
@@ -168,7 +170,7 @@ export default AulaChapter({
         ],
       }),
       say`Here is the plain sample.`,
-      embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`("samples/main-plain.wav"),
+      embed`the file main-plain.wav, the plain sample, 2.7 seconds long, over the token strip of the plain sample`(mainPlainWav),
       say`A length is a whole number of frames.`,
       show`two ticks of the ruler, at one second and two seconds``25%`((s) => {
         s.play(m.FadeIn(secondTicks), m.FadeIn(secondLabels));
@@ -207,7 +209,7 @@ export default AulaChapter({
         s.play(m.FadeIn(strip2Equal));
       }),
       say`Here is the sample with equal lengths.`,
-      embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`("samples/main-durations-equal.wav"),
+      embed`the file main-durations-equal.wav, the sample with equal lengths, 2.7 seconds long, over the two rows, plain above and equal below`(mainDurationsEqualWav),
 
       paragraph`Equal lengths rebuild the timeline, so pitch, voicing and energy are predicted again.`({
         sources: [

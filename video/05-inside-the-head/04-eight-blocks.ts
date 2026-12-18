@@ -9,10 +9,10 @@ const TRACE = "../src/aula_voice/head_inside.py";
 
 export default AulaChapter({
   id: "eight-blocks",
-  heading: "Eight blocks see wider",
+  heading: say`Eight blocks see wider`,
   metaphor: "a white band on the time axis of the sentence that widens with each layer",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     // The row of the eight blocks and the bars of their changes (ratio 0.4 is 1 unit high).
     const BLOCK_Y = 2.85; // the height of the trunk row in the picture of one block
     const BASE = 1.15;
@@ -115,7 +115,7 @@ export default AulaChapter({
       show`A white curve of the real pull of each input frame draws over the band, from frame 39 to frame 93.``100%`((s) => {
         const points: m.Point[] = [];
         for (let f = first; f <= last; f++) points.push(pullPoint(f));
-        curve = m.Polyline(...points).setStroke(INK, { width: 3, opacity: 1 });
+        curve = m.VMobject().setPointsAsCorners(points).setStroke(INK, { width: 3, opacity: 1 });
         const tag = label(`pull on frame ${FRAME}`, DIM, 16).moveTo([-5.4, (pull.bottom + pull.top) / 2]);
         s.play(m.FadeIn(tag));
         s.play(m.Create(curve), { runTime: 2.5 });

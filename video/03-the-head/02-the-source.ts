@@ -27,11 +27,11 @@ const freqX = (kHz: number): number => 0.6 + 1.8 * Math.log2(kHz / 2.5);
 
 export default AulaChapter({
   id: "the-source",
-  heading: "One frame: the source",
+  heading: say`One frame: the source`,
   metaphor:
     "one pitch number becomes a short stack of harmonics, then three hundred and one spectrum bins the trunk can read.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let pitchChip: m.Mobject;
     let source: m.Mobject;
     let stft: m.Mobject;
@@ -63,7 +63,7 @@ export default AulaChapter({
         const cycles = [1, 2, 3, 4, 5];
         const amps = [0.55, 0.4, 0.3, 0.22, 0.16];
         const waves = cycles.map((c, i) =>
-          m.Polyline(...sinePoints(-1.2, 3.2, 0.2, amps[i]!, c)).setStroke(PITCH, {
+          m.VMobject().setPointsAsCorners(sinePoints(-1.2, 3.2, 0.2, amps[i]!, c)).setStroke(PITCH, {
             width: 2.5,
             opacity: 0.95 - i * 0.12,
           }),
@@ -79,8 +79,7 @@ export default AulaChapter({
       show`Above the stack, an amber level line runs flat at full height to a dashed mark at 2.5 kHz.``40%`((s) => {
         const top = 1.65;
         const flat = m.Line([LEVEL_LEFT, top], [freqX(2.5), top]).setStroke(PITCH, { width: 3, opacity: 1 });
-        const mark = m
-          .DashedLine([freqX(2.5), LEVEL_BASE - 0.1], [freqX(2.5), top + 0.1], { numDashes: 6 })
+        const mark = m.DashedVMobject(m.Line([freqX(2.5), LEVEL_BASE - 0.1], [freqX(2.5), top + 0.1]), { numDashes: 6 })
           .setStroke(DIM, { width: 2, opacity: 1 });
         const markLabel = label("2.5 kHz full", PITCH, 16).moveTo([freqX(2.5) - 0.2, 2.0]);
         s.play(m.Create(flat), m.Create(mark), m.FadeIn(markLabel));
@@ -94,7 +93,7 @@ export default AulaChapter({
           const x = i / 40;   // octaves above 2.5 kHz
           fall.push([freqX(2.5 * 2 ** x), LEVEL_BASE + (top - LEVEL_BASE) * (0.5 + 0.5 * Math.cos(Math.PI * x))]);
         }
-        const curve = m.Polyline(...fall).setStroke(PITCH, { width: 3, opacity: 1 });
+        const curve = m.VMobject().setPointsAsCorners(fall).setStroke(PITCH, { width: 3, opacity: 1 });
         const zero = m.Line([freqX(5), LEVEL_BASE], [LEVEL_RIGHT, LEVEL_BASE]).setStroke(PITCH, { width: 3, opacity: 1 });
         const end = m.Line([freqX(5), LEVEL_BASE - 0.1], [freqX(5), top + 0.1]).setStroke(PITCH, { width: 3, opacity: 1 });
         const endLabel = label("5 kHz gone", PITCH, 16).moveTo([freqX(5) + 0.2, 2.0]);

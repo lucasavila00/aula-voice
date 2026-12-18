@@ -8,10 +8,10 @@ const MODEL = "../docs/model.md";
 
 export default AulaChapter({
   id: "frame-transformer-a",
-  heading: "Frame transformer A",
+  heading: say`Frame transformer A`,
   metaphor: "a stack that reads the frame strip and writes three curves: pitch, voicing and energy.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let stack: m.Mobject;
     let curves: m.Mobject;
 

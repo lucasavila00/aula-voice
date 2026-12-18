@@ -66,11 +66,11 @@ function phaseTick(i: number, angle: number): m.Mobject {
 
 export default AulaChapter({
   id: "into-the-head",
-  heading: "One frame through the head",
+  heading: say`One frame through the head`,
   metaphor:
     "one strip of body numbers becomes a row of frequency bins, then a short slice of wave that overlaps its neighbours.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let body: m.Mobject;
     let head: m.Mobject;
     let bins: m.Mobject;
@@ -210,7 +210,7 @@ export default AulaChapter({
       }),
       say`Each new window overlaps the last by half. A soft window weights the edges; overlap-add blends them.`,
       show`The stacked windows dissolve into a green wave that grows from left to right in four grey hops of three hundred samples.``100%`((s) => {
-        const w = m.Polyline(...sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
+        const w = m.VMobject().setPointsAsCorners(sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const marks = m.VGroup(
           ...[0, 1, 2, 3].map((k) => {
             const x = -5.0 + (k + 1) * 2.5;

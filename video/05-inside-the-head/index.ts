@@ -1,21 +1,11 @@
-import { AulaVideo } from "@beff/aula";
+import { AulaVideo, say } from "@beff/aula";
 
-import { lexicon, theme } from "./kit.ts";
-import oneFrame from "./01-one-frame.ts";
-import theSource from "./02-the-source.ts";
-import oneBlock from "./03-one-block.ts";
-import eightBlocks from "./04-eight-blocks.ts";
-import threeReadouts from "./05-three-readouts.ts";
-import oneHarmonic from "./06-one-harmonic.ts";
-import theNoise from "./07-the-noise.ts";
-import backToSamples from "./08-back-to-samples.ts";
-import inShort from "./09-in-short.ts";
+import { theme } from "./kit.ts";
 
 export default AulaVideo({
   id: "inside-the-head",
-  title: "Inside the Head",
+  title: say`Inside the Head`,
   theme,
-  lexicon,
   storyboard: `How the head of the narrator turns one frame into three hundred samples of sound, step by step, with the real values of the released model (v0.2.12). The video follows frame 66 of the sentence "At about eight steps a second.": the middle of the vowel of "eight", F0 203 Hz. Every value that a picture shows comes from \`05-inside-the-head/head.json\` (\`src/aula_voice/head_inside.py\` runs the real model). \`05-inside-the-head/notes.md\` lists the claims and the numbers. Clips in \`05-inside-the-head/samples/\` play with \`embed\`; the narration says which clip plays and never how it sounds.
 
 Recurring objects (the kit draws each one):
@@ -30,5 +20,16 @@ Colours: amber = pitch, F0 and the harmonic source; teal = voicing; blue = level
 
 Sizes: the curves, the columns, the arrow angles and lengths and the waves are real values from head.json. The boxes of the stages and the arrows between them are schematic.`,
   music: false,
-  chapters: [oneFrame, theSource, oneBlock, eightBlocks, threeReadouts, oneHarmonic, theNoise, backToSamples, inShort],
+  thumbnail: () => import("./thumbnail.ts"),
+  chapters: [
+    () => import("./01-one-frame.ts"),
+    () => import("./02-the-source.ts"),
+    () => import("./03-one-block.ts"),
+    () => import("./04-eight-blocks.ts"),
+    () => import("./05-three-readouts.ts"),
+    () => import("./06-one-harmonic.ts"),
+    () => import("./07-the-noise.ts"),
+    () => import("./08-back-to-samples.ts"),
+    () => import("./09-in-short.ts"),
+  ],
 });

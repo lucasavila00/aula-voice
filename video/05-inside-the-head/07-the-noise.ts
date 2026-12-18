@@ -18,6 +18,9 @@ import {
   WAVE,
   waveOutline,
 } from "./kit.ts";
+import headAperiodicWav from "./samples/head-aperiodic.wav";
+import headHarmonicWav from "./samples/head-harmonic.wav";
+import headWholeWav from "./samples/head-whole.wav";
 
 const NOTES = "05-inside-the-head/notes.md";
 const DATA = "05-inside-the-head/head.json";
@@ -26,10 +29,10 @@ const TRACE = "../src/aula_voice/head_inside.py";
 
 export default AulaChapter({
   id: "the-noise",
-  heading: "The aperiodic part",
+  heading: say`The aperiodic part`,
   metaphor: "a ribbon of noise samples, cut by the frame's window and laid over the frequency axis",
   camera: "drift",
-  rows: () => {
+  timeline: () => {
     // The bin axis (one log scale for every curve of this chapter) and the frame strip.
     const bins: Box = { left: -5.3, right: 5.5, bottom: -0.55, top: 2.45 };
     const strip: Box = { left: -5.3, right: 5.5, bottom: -3.6, top: -1.75 };
@@ -141,12 +144,12 @@ export default AulaChapter({
         s.play(m.ReplacementTransform(marker, wide));
         marker = wide;
       }),
-      embed`The clip head-whole.wav, 1.8 seconds: the whole wave of the sentence, while the strip with both outlines stays on screen.`("samples/head-whole.wav"),
+      embed`The clip head-whole.wav, 1.8 seconds: the whole wave of the sentence, while the strip with both outlines stays on screen.`(headWholeWav),
       say`Here is the harmonic part alone.`,
       show`The coral outline of the aperiodic part dims on the strip; the green outline of the whole wave stays.``25%`((s) => {
         s.play(aper.animate.setStroke(NOISE, { width: 1.5, opacity: 0.15 }).setFill(NOISE, { opacity: 0.05 }), aperTag.animate.setOpacity(0.25));
       }),
-      embed`The clip head-harmonic.wav, 1.8 seconds: the harmonic part alone, while the strip stays on screen.`("samples/head-harmonic.wav"),
+      embed`The clip head-harmonic.wav, 1.8 seconds: the harmonic part alone, while the strip stays on screen.`(headHarmonicWav),
       say`And here is the aperiodic part alone.`,
       show`The coral outline of the aperiodic part comes back, and the green outline of the whole wave dims.``25%`((s) => {
         s.play(
@@ -156,7 +159,7 @@ export default AulaChapter({
           greenTag.animate.setOpacity(0.25),
         );
       }),
-      embed`The clip head-aperiodic.wav, 1.8 seconds: the aperiodic part alone, while the strip stays on screen.`("samples/head-aperiodic.wav"),
+      embed`The clip head-aperiodic.wav, 1.8 seconds: the aperiodic part alone, while the strip stays on screen.`(headAperiodicWav),
     ];
   },
 });

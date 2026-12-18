@@ -47,11 +47,11 @@ function stage(title: string, detail: string, x: number, y: number, color: m.Col
 
 export default AulaChapter({
   id: "trunk-and-wave",
-  heading: "One frame: trunk to wave",
+  heading: say`One frame: trunk to wave`,
   metaphor:
     "a grid of three hundred and one frequency bins fills with magnitude and phase, then an inverse STFT writes three hundred samples.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     let why: m.Mobject;
     let grid: m.Mobject;
     let harmonics: m.Mobject;
@@ -85,8 +85,7 @@ export default AulaChapter({
         const fadeLabel = label("2.5 kHz", DIM, 18).moveTo([edgeX(FADE), BIN_Y + BIN_H / 2 + 0.4]);
         const mid = label("5 kHz", PITCH, 18).moveTo([edgeX(CUT), BIN_Y + BIN_H / 2 + 0.4]);
         const right = label("12 kHz", DIM, 18).moveTo([BIN_RIGHT, BIN_Y - BIN_H / 2 - 0.45]);
-        const fade = m
-          .DashedLine([edgeX(FADE), BIN_Y - BIN_H / 2], [edgeX(FADE), BIN_Y + BIN_H / 2], { numDashes: 6 })
+        const fade = m.DashedVMobject(m.Line([edgeX(FADE), BIN_Y - BIN_H / 2], [edgeX(FADE), BIN_Y + BIN_H / 2]), { numDashes: 6 })
           .setStroke(DIM, { width: 2.5, opacity: 0.9 });
         const cut = m
           .Line([edgeX(CUT), BIN_Y - BIN_H / 2], [edgeX(CUT), BIN_Y + BIN_H / 2])
@@ -176,7 +175,7 @@ export default AulaChapter({
           const r = Math.sin((i + 1) * 12.9898) * 43758.5453;
           points.push([BIN_LEFT + (i / 120) * 7.2, 2.0 + 0.32 * (r - Math.floor(r) - 0.5)]);
         }
-        const trace = m.Polyline(...points).setStroke(PHASE, { width: 2, opacity: 0.9 });
+        const trace = m.VMobject().setPointsAsCorners(points).setStroke(PHASE, { width: 2, opacity: 0.9 });
         const name = label("noise · sample n = hash(n)", PHASE, 16).moveTo([BIN_LEFT + 7.2 + 1.6, 2.0]);
         s.play(m.Create(trace, { runTime: 1.4 }), m.FadeIn(name));
         why = m.VGroup(why, trace, name);
@@ -206,7 +205,7 @@ export default AulaChapter({
       }),
       say`The inverse STFT turns one frame's bins into a window. Overlap-add with a hop of three hundred keeps three hundred new samples.`,
       show`The grid leaves. A green wave grows: 300 samples. Under it: soft window · hop 300 · overlap-add.``50%`((s) => {
-        const w = m.Polyline(...sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
+        const w = m.VMobject().setPointsAsCorners(sinePoints(-4.5, 4.5, 0.4, 0.85, 6)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const wName = label("300 samples / frame", WAVE, 22).moveTo([0, -1.0]);
         const tip = label("soft window · hop 300 · overlap-add", DIM, 18).moveTo([0, -1.55]);
         s.play(m.FadeOut(assembled), m.Create(w, { runTime: 1.6 }), m.FadeIn(wName, tip));

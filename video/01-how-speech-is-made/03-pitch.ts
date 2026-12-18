@@ -19,6 +19,9 @@ import {
   voicingBar,
   WAVE,
 } from "./kit.ts";
+import mainPitchFlatWav from "./samples/main-pitch-flat.wav";
+import mainPitchOctaveUpWav from "./samples/main-pitch-octave-up.wav";
+import mainPlainWav from "./samples/main-plain.wav";
 
 const NOTES = "01-how-speech-is-made/notes.md";
 const MODEL = "../src/aula_voice/model.py";
@@ -36,11 +39,11 @@ const at = (mob: m.Mobject, point: m.Point, edge: m.Point) => mob.moveTo(point, 
 
 export default AulaChapter({
   id: "pitch",
-  heading: "Pitch",
+  heading: say`Pitch`,
   metaphor:
     "a ladder of octaves: the pitch curve is a line on a ladder, and each rung is twice as high as the one below it.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const main = sample("main-plain");
     const curve = (hz: (number | null)[], color: m.Color, box = PLOT) => pitchCurve(hz, box, TOTAL, color);
 
@@ -94,17 +97,14 @@ export default AulaChapter({
       .moveTo(headCenter);
     const headLabel = text("head", INK, 22).moveTo(headCenter);
     const waveMini: Box = { left: 1.0, right: 5.5, bottom: -2.95, top: -2.15 };
-    const waveOut = m
-      .Polyline(
-        ...Array.from({ length: 40 }, (_, i) => {
+    const waveOut = m.VMobject().setPointsAsCorners(Array.from({ length: 40 }, (_, i) => {
           const t = i / 39;
           const point: m.Point = [
             waveMini.left + t * (waveMini.right - waveMini.left),
             (waveMini.top + waveMini.bottom) / 2 + 0.22 * Math.sin(t * Math.PI * 6),
           ];
           return point;
-        }),
-      )
+        }))
       .setStroke(WAVE, { width: 3, opacity: 1 });
     const waveMiniName = at(text("wave", DIM, 18), [waveMini.left, waveMini.top + 0.28], m.LEFT);
     const intoHead = m.VGroup(
@@ -156,7 +156,7 @@ export default AulaChapter({
       }),
       say`The gaps are unvoiced frames.`,
       say`Here is the plain sample: the model's own predicted pitch.`,
-      embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen.`("samples/main-plain.wav"),
+      embed`The plain sample of the sentence, file main-plain.wav, 2.7 seconds, while the plain pitch curve and the token strip stay on screen.`(mainPlainWav),
 
       paragraph`To see what the head does with pitch, we keep everything else and replace only the predicted pitch before the head. These overrides are probes, not the model doing the edit on its own.`({
         sources: [NOTES, SAMPLES, MODEL],
@@ -174,7 +174,7 @@ export default AulaChapter({
       }),
       say`Every voiced frame gets the same pitch, the mean of the prediction. The head still gets a pitch number with no contour.`,
       say`Here is the sample with flat pitch.`,
-      embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`("samples/main-pitch-flat.wav"),
+      embed`The sample with a flat pitch, file main-pitch-flat.wav, 2.7 seconds, while the flat curve stays on screen.`(mainPitchFlatWav),
 
       paragraph`A shift of one octave moves the pitch value of every voiced frame and keeps the shape and the voiced frames.`({
         sources: [NOTES, SAMPLES, MODEL],
@@ -193,7 +193,7 @@ export default AulaChapter({
       }),
       say`The head follows that pitch value as an input. The model does not make this shift on its own.`,
       say`Here is the sample one octave up.`,
-      embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`("samples/main-pitch-octave-up.wav"),
+      embed`The sample with the pitch one octave up, file main-pitch-octave-up.wav, 2.7 seconds, while the raised curve stays on screen.`(mainPitchOctaveUpWav),
 
       paragraph`Pitch, voicing and energy go into the head to make the wave. Each pitch edit overrode only the predicted pitch before that path.`({
         sources: [NOTES, MODEL, SAMPLES],

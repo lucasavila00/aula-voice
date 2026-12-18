@@ -9,10 +9,10 @@ const CONFIG = "../src/aula_voice/config.py";
 
 export default AulaChapter({
   id: "back-to-samples",
-  heading: "Bins back to samples",
+  heading: say`Bins back to samples`,
   metaphor: "window-shaped tiles of samples that overlap by half and add into one strip of wave",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     // One picture for paragraphs 1 to 3: the samples of frames 65 to 67 on one time axis, 0.01 unit a sample.
     const [f65, f66, f67] = H.istft.frames as [(typeof H.istft.frames)[0], (typeof H.istft.frames)[0], (typeof H.istft.frames)[0]];
     const first = f65.start;
@@ -94,7 +94,7 @@ export default AulaChapter({
         const half = 300 * 0.01;
         s.play(m.FadeIn(line65, text65, { shift: [half, 0] }), m.FadeIn(line67, text67, { shift: [-half, 0] }));
         const joins = [sx(f66.start), sx(f67.start), sx(f66.start + 600)].map((x) =>
-          m.DashedLine([x, ROW65 + HALF], [x, ROW67 - HALF], { numDashes: 18 }).setStroke(DIM, { width: 1.5, opacity: 0.8 }),
+          m.DashedVMobject(m.Line([x, ROW65 + HALF], [x, ROW67 - HALF]), { numDashes: 18 }).setStroke(DIM, { width: 1.5, opacity: 0.8 }),
         );
         s.play(m.LaggedStart(...joins.map((j) => m.Create(j)), { lagRatio: 0.3 }));
         s.wait(0.5);
@@ -108,12 +108,12 @@ export default AulaChapter({
         const env = H.istft.envelope;
         const y = (v: number): number => -2.05 + 0.8 * v;
         const x = (i: number): number => sx(H.istft.output_start + i);
-        const curve = m.Polyline(...env.map((v, i): m.Point => [x(i), y(v)])).setStroke(DIM, { width: 3, opacity: 1 });
+        const curve = m.VMobject().setPointsAsCorners(env.map((v, i): m.Point => [x(i), y(v)])).setStroke(DIM, { width: 3, opacity: 1 });
         envCurve = curve;
         const left = x(0) - 0.2;
         const ticks = m.VGroup(
-          m.DashedLine([x(0), y(1)], [x(env.length - 1), y(1)], { numDashes: 20 }).setStroke(FAINT, { width: 1.5, opacity: 1 }),
-          m.DashedLine([x(0), y(0.5)], [x(env.length - 1), y(0.5)], { numDashes: 20 }).setStroke(FAINT, { width: 1.5, opacity: 1 }),
+          m.DashedVMobject(m.Line([x(0), y(1)], [x(env.length - 1), y(1)]), { numDashes: 20 }).setStroke(FAINT, { width: 1.5, opacity: 1 }),
+          m.DashedVMobject(m.Line([x(0), y(0.5)], [x(env.length - 1), y(0.5)]), { numDashes: 20 }).setStroke(FAINT, { width: 1.5, opacity: 1 }),
           label("1", DIM, 16).moveTo([left, y(1)]),
           label("0.5", DIM, 16).moveTo([left - 0.05, y(0.5)]),
           label("sum of squared windows", DIM, 16).moveTo([-4.3, y(0.75)]),

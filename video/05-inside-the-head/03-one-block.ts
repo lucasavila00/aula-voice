@@ -8,10 +8,10 @@ const MODEL = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "one-block",
-  heading: "Inside one block",
+  heading: say`Inside one block`,
   metaphor: "the white channel column passes through the stations of one block, left to right, and comes out a little changed",
   camera: "breathe",
-  rows: () => {
+  timeline: () => {
     const B = H.block;
     // One scale for each set of columns that the pictures compare (Pictures 5).
     const TRUNK = 3.0; // input, projection, change, output (channel 191 of the input and output is longer: cut)

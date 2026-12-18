@@ -7,10 +7,10 @@ const CODE = "../src/aula_voice/model.py";
 
 export default AulaChapter({
   id: "in-short",
-  heading: "In short",
+  heading: say`In short`,
   metaphor: "one strip from tokens to the one-hundred-ninety-two-number body input that feeds the head.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     return [
       paragraph`The body is everything before the head. Tokens go through the text encoder; durations set lengths; Expand builds the frame timeline. Frame transformer A predicts pitch, voicing and energy. Frame transformer B writes the body input: one hundred ninety-two numbers per frame for the head.`({
         sources: [NOTES, CODE],

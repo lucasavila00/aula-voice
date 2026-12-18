@@ -1,15 +1,15 @@
 /** The kit of the video "Learning and Shipping": its palette, its theme, the data of the samples and the
  * drawings of the recurring objects. A chapter draws each of them with these functions. */
-import { m, type Lexicon, type Reading } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 import curves from "./curves.json" with { type: "json" };
 
 export const paragraph = methodParagraph;
 
-/** The readings for the voices of aula. */
-const aulaReadings: Record<string, Reading> = {
-  aula: { phonemes: "ˈWlə" },
+/** The readings of the words of the video. Phonon reads text, so it says each `say`. */
+const lexicon: Lexicon = {
+  aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
   AdamW: { say: "Adam W" },
   bf16: { say: "B F sixteen" },
   CPP: { say: "C P P" },
@@ -19,7 +19,7 @@ const aulaReadings: Record<string, Reading> = {
   fp32: { say: "F P thirty-two" },
   GAN: { say: "gan" },
   mel: { say: "mell" },
-  optimizer: { phonemes: "ˈɒptɪmaɪzə" },
+  optimizer: { phonemes: { aula: "ˈɒptɪmaɪzə" } },
   phonevoice: { say: "phone voice" },
   PyTorch: { say: "pie torch" },
   pYIN: { say: "P yin" },
@@ -29,16 +29,6 @@ const aulaReadings: Record<string, Reading> = {
   SNR: { say: "S N R" },
   STFT: { say: "S T F T" },
   "tiny-voca": { say: "tiny voca" },
-};
-
-/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
- * reading of "aula". */
-export const lexicon: Lexicon = {
-  aula: aulaReadings,
-  phonon: {
-    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
-    aula: { say: "ow la" },
-  },
 };
 
 // --- colours: each one keeps one meaning in the whole video --------------------------------------
@@ -63,7 +53,10 @@ export const TOKEN = "#AA8DE2";
 /** Red: a pitch tracker's label curve, drawn over Kokoro's own amber curve. They differ in places (a difference, not a proven error). */
 export const LABEL = "#E4635D";
 
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: PITCH, docked: DIM },
+  narration: { lexicon },
+};
 
 // --- the data ------------------------------------------------------------------------------------
 
@@ -199,7 +192,7 @@ export function pitchCurve(
   let run: m.Point[] = [];
   const flush = () => {
     if (run.length === 1) run.push([run[0]![0] + 0.02, run[0]![1]]);
-    if (run.length >= 2) runs.push(m.Polyline(...run).setStroke(color, { width, opacity: 1 }));
+    if (run.length >= 2) runs.push(m.VMobject().setPointsAsCorners(run).setStroke(color, { width, opacity: 1 }));
     run = [];
   };
   hz.forEach((value, frame) => {
@@ -219,7 +212,7 @@ export function energyCurve(
   width = 5,
 ): m.Mobject {
   const points = energy.map((value, frame): m.Point => [frameX(box, total, frame + 0.5), energyY(box, value)]);
-  return m.VGroup(m.Polyline(...points).setStroke(color, { width, opacity: 1 }));
+  return m.VGroup(m.VMobject().setPointsAsCorners(points).setStroke(color, { width, opacity: 1 }));
 }
 
 /**

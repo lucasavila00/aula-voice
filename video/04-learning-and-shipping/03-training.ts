@@ -14,10 +14,10 @@ function row(label: string, value: string, y: number): { label: m.Mobject; value
 
 export default AulaChapter({
   id: "training",
-  heading: "Training",
+  heading: say`Training`,
   metaphor: "predict, compare to the teacher, then a GAN that scores how real the wave looks.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const y0 = 2.0;
     const gap = 0.95;
     const rows = [

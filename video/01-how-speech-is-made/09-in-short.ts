@@ -55,7 +55,7 @@ function dashedFeed(points: m.Point[]): m.Mobject {
   const lines = path.slice(0, -1).map((a, i) => {
     const b = path[i + 1]!;
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    return m.DashedLine(a, b, { numDashes: Math.max(4, Math.round(length / 0.2)) }).setStroke(DIM, { width: 3, opacity: 1 });
+    return m.DashedVMobject(m.Line(a, b), { numDashes: Math.max(4, Math.round(length / 0.2)) }).setStroke(DIM, { width: 3, opacity: 1 });
   });
   const tip = m.Polygon([last[0] - 0.08, last[1] - tipLength], [last[0] + 0.08, last[1] - tipLength], last).setStroke(DIM, { width: 0 }).setFill(DIM, { opacity: 1 });
   return m.VGroup(...lines, tip);
@@ -63,10 +63,10 @@ function dashedFeed(points: m.Point[]): m.Mobject {
 
 export default AulaChapter({
   id: "in-short",
-  heading: "In short",
+  heading: say`In short`,
   metaphor: "a row of the objects of the video, from the tokens to the wave, each in its place in the chain.",
   camera: "off",
-  rows: () => {
+  timeline: () => {
     const plain = sample("main-plain");
     const total = frames(plain);
     const stripBox = (y: number): Box => ({ left: STRIP.left, right: STRIP.right, bottom: y - 0.275, top: y + 0.275 });

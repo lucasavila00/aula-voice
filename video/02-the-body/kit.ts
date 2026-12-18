@@ -1,24 +1,14 @@
 /** Kit for "The Body": schematic palette and helpers. No sample curves. */
-import { m, type Lexicon, type Reading } from "@beff/aula";
+import { m, type Lexicon } from "@beff/aula";
 import { paragraph as methodParagraph } from "@beff/aula-method";
 
 export const paragraph = methodParagraph;
 
-/** The readings for the voices of aula. */
-const aulaReadings: Record<string, Reading> = {
-  aula: { phonemes: "ˈWlə" },
+/** The readings of the words of the video. Phonon reads text, so it says each `say`. */
+const lexicon: Lexicon = {
+  aula: { say: "ow la", phonemes: { aula: "ˈWlə" } },
   F0: { say: "F zero" },
   prosody: { say: "prosody" },
-};
-
-/** The lexicon of the video. Phonon reads text, so it takes only the `say` readings, and its own
- * reading of "aula". */
-export const lexicon: Lexicon = {
-  aula: aulaReadings,
-  phonon: {
-    ...Object.fromEntries(Object.entries(aulaReadings).filter((e): e is [string, { say: string }] => "say" in e[1])),
-    aula: { say: "ow la" },
-  },
 };
 
 export const BG = "#11151B";
@@ -31,7 +21,10 @@ export const ENERGY = "#5C8DDA";
 export const TOKEN = "#AA8DE2";
 export const WAVE = "#A8DB7D";
 
-export const theme: m.Theme = { ...m.theme, background: BG, heading: INK, accent: PITCH, docked: DIM };
+export const theme: m.ThemePart = {
+  picture: { background: BG, heading: INK, accent: PITCH, docked: DIM },
+  narration: { lexicon },
+};
 
 export type Box = { left: number; right: number; bottom: number; top: number };
 
