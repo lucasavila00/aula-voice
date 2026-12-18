@@ -37,7 +37,7 @@ export const BG = "#11151B";
 /** Neutral text and lines. */
 export const INK = "#EEEAE2";
 /** Secondary text, axes and structure. */
-export const DIM = "#808C98";
+export const DIM = "#949FAB";
 /** Faint frames. */
 export const FAINT = "#3C4651";
 /** Amber: pitch / F0 / the harmonic source only. */
@@ -64,7 +64,7 @@ export const theme: m.ThemePart = {
 
 export type Box = { left: number; right: number; bottom: number; top: number };
 
-export const label = (text: string, color: m.Color = INK, fontSize = 22): m.Mobject =>
+export const label = (text: string, color: m.Color = INK, fontSize = 28): m.Mobject =>
   m.Text(text, { fontSize, color });
 
 export const greyBox = (x: number, y: number, width: number, height: number, fill = 0.35): m.Mobject =>

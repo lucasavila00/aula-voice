@@ -102,15 +102,12 @@ export default AulaChapter({
               .moveTo([-5.2 + i * 0.35, 1.6]),
           ),
         );
-        const tag = label("192", TOKEN, 20).moveTo([-4.0, 2.35]);
-        const ticks = m.VGroup(
-          m.Line([-5.4, 0.95], [-2.6, 0.95]).setStroke(PITCH, { width: 3, opacity: 1 }),
-          m.Line([-5.4, 0.55], [-2.6, 0.55]).setStroke(VOICE, { width: 3, opacity: 1 }),
-          m.Line([-5.4, 0.15], [-2.6, 0.15]).setStroke(ENERGY, { width: 3, opacity: 1 }),
-          label("pitch", PITCH, 16).moveTo([-6.35, 0.95]),
-          label("voicing", VOICE, 16).moveTo([-6.35, 0.55]),
-          label("energy", ENERGY, 16).moveTo([-6.35, 0.15]),
-        );
+        const tag = label("192", TOKEN).moveTo([-4.0, 2.35]);
+        const tick = (name: string, color: m.Color, y: number) => {
+          const line = m.Line([-4.6, y], [-2.6, y]).setStroke(color, { width: 3, opacity: 1 });
+          return m.VGroup(line, label(name, color).nextTo(line, m.LEFT, { buff: 0.15 }));
+        };
+        const ticks = m.VGroup(tick("pitch", PITCH, 0.95), tick("voicing", VOICE, 0.45), tick("energy", ENERGY, -0.05));
         const into = m.Arrow([-2.3, 1.6], [-1.35, 1.6], {
           buff: 0,
           color: DIM,
@@ -130,15 +127,15 @@ export default AulaChapter({
       show`The body strip and the head leave. An empty row of bins grows across the middle — a schematic stand-in for three hundred and one.``50%`((s) => {
         s.play(m.FadeOut(body, head));
         const cells = m.VGroup(...Array.from({ length: N }, (_, i) => emptyBin(i)));
-        const title = label("301 bins · one frame", INK, 22).moveTo([0, GRID_Y + H / 2 + 0.7]);
+        const title = label("301 bins · one frame", INK).moveTo([0, GRID_Y + H / 2 + 0.7]);
         bins = m.VGroup(cells, title);
         s.play(m.FadeIn(cells, title));
       }),
       say`There are three hundred and one bins, forty hertz apart, from zero to twelve kilohertz.`,
       show`Labels grow under the ends of the row: 0 Hz and 12 kHz. A note: 40 Hz apart.``40%`((s) => {
-        const a0 = label("0 Hz", DIM, 18).moveTo([LEFT, GRID_Y - H / 2 - 0.4]);
-        const a1 = label("12 kHz", DIM, 18).moveTo([RIGHT, GRID_Y - H / 2 - 0.4]);
-        const step = label("40 Hz apart", DIM, 18).moveTo([0, GRID_Y - H / 2 - 0.4]);
+        const a0 = label("0 Hz", DIM).moveTo([LEFT, GRID_Y - H / 2 - 0.4]);
+        const a1 = label("12 kHz", DIM).moveTo([RIGHT, GRID_Y - H / 2 - 0.4]);
+        const step = label("40 Hz apart", DIM).moveTo([0, GRID_Y - H / 2 - 0.4]);
         s.play(m.FadeIn(a0, a1, step));
         bins = m.VGroup(bins, a0, a1, step);
       }),
@@ -161,8 +158,8 @@ export default AulaChapter({
           .Rectangle({ width: RIGHT - LEFT, height: 0.45 })
           .setStroke(WAVE, { width: 2, opacity: 1 })
           .setFill(WAVE, { opacity: 0.2 })
-          .moveTo([0, -1.6]);
-        const wName = label("600 samples · 25 ms", WAVE, 18).moveTo([0, -2.15]);
+          .moveTo([0, -1.25]);
+        const wName = label("600 samples · 25 ms", WAVE).moveTo([0, -1.75]);
         windowBar = m.VGroup(strip, wName);
         s.play(m.FadeIn(strip, wName));
         s.play(strip.animate.moveTo([0, GRID_Y]).stretchToFitHeight(H).setOpacity(0.15), { runTime: 1.5 });
@@ -176,7 +173,7 @@ export default AulaChapter({
           .setFill(WAVE, { opacity: 0.25 })
           .moveTo([0, GRID_Y]);
         s.play(m.FadeIn(out));
-        s.play(out.animate.moveTo([0, -1.6]).stretchToFitHeight(0.45), { runTime: 1.2 });
+        s.play(out.animate.moveTo([0, -1.25]).stretchToFitHeight(0.45), { runTime: 1.2 });
         windowBar = m.VGroup(windowBar, out);
       }),
 
@@ -184,7 +181,7 @@ export default AulaChapter({
         sources: [NOTES, CODE, MODEL, ARCH],
       }),
       say`Frames advance by a hop of three hundred samples — twelve and a half milliseconds.`,
-      show`The bin row and its labels leave. Four overlapping window outlines stack, each shifted by one hop. A hop mark is half a window.``75%`((s) => {
+      show`The bin row and its labels leave. Four overlapping window outlines stack, each shifted by one hop. A hop mark is half a window.``50%`((s) => {
         s.play(m.FadeOut(bins, bars, phases, windowBar));
         const baseY = 0.4;
         const winW = 3.6;
@@ -203,12 +200,13 @@ export default AulaChapter({
           .setStroke(INK, { width: 3, opacity: 1 })
           .setFill(DIM, { opacity: 0.35 })
           .moveTo([-2.7 + 0.5 * hopW, baseY - 0.2]);
-        const hopName = label("hop 300 · 12.5 ms", INK, 20).moveTo([0, -1.3]);
-        const ov = label("window 600 · two hops", DIM, 18).moveTo([0, -1.8]);
+        const hopName = label("hop 300 · 12.5 ms", INK).moveTo([0, -1.3]);
+        const ov = label("window 600", DIM).moveTo([0, -1.75]);
         s.play(m.LaggedStart(...wins.submobjects.map((w) => m.FadeIn(w)), { lagRatio: 0.2 }), m.FadeIn(hop, hopName, ov));
         windowBar = m.VGroup(wins, hop, hopName, ov);
       }),
-      say`Each new window overlaps the last by half. A soft window weights the edges; overlap-add blends them.`,
+      say`Each new window overlaps the last by half.`,
+      say`A soft window weights the edges; overlap-add blends them.`,
       show`The stacked windows dissolve into a green wave that grows from left to right in four grey hops of three hundred samples.``100%`((s) => {
         const w = m.VMobject().setPointsAsCorners(sinePoints(-5.0, 5.0, 0.2, 0.7, 7)).setStroke(WAVE, { width: 3.5, opacity: 1 });
         const marks = m.VGroup(
@@ -217,7 +215,7 @@ export default AulaChapter({
             return m.Line([x, -0.55], [x, 0.95]).setStroke(DIM, { width: 2, opacity: 0.85 });
           }),
         );
-        const tip = label("300 new samples each hop", WAVE, 20).moveTo([0, -1.3]);
+        const tip = label("300 new samples each hop", WAVE).moveTo([0, -1.3]);
         s.play(m.FadeOut(windowBar));
         s.play(m.Create(w, { runTime: 2.2 }), m.FadeIn(marks, tip));
         wave = m.VGroup(w, marks, tip);
@@ -229,7 +227,7 @@ export default AulaChapter({
       say`Only three hundred new samples stay for that frame, and each step grows the wave by that slice.`,
       say`That makes eighty frames each second, at twenty-four kilohertz.`,
       show`A final note under the wave: 80 frames / s · 24 kHz.``25%`((s) => {
-        const tip = label("80 frames / s · 24 kHz", DIM, 18).moveTo([0, -1.9]);
+        const tip = label("80 frames / s · 24 kHz", DIM).moveTo([0, -1.75]);
         s.play(m.FadeIn(tip));
         wave = m.VGroup(wave, tip);
       }),

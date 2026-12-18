@@ -31,7 +31,7 @@ export const BG = "#11151B";
 /** Neutral text, and the channels of the trunk (the 256 values of a frame). */
 export const INK = "#EEEAE2";
 /** Secondary text, axes and structure. */
-export const DIM = "#808C98";
+export const DIM = "#949FAB";
 /** Faint frames and grid. */
 export const FAINT = "#3C4651";
 /** Amber: pitch, F0 and the harmonic source only. */
@@ -193,7 +193,7 @@ export interface Box {
   top: number;
 }
 
-export const label = (text: string, color: m.Color = INK, fontSize = 20): m.Mobject => m.Text(text, { fontSize, color });
+export const label = (text: string, color: m.Color = INK, fontSize = 28): m.Mobject => m.Text(text, { fontSize, color });
 
 export const arrow = (from: m.Point, to: m.Point, color: m.Color = DIM, width = 3): m.Mobject =>
   m.Arrow(from, to, { buff: 0, color, strokeWidth: width, tipLength: 0.18 });

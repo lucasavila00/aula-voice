@@ -37,7 +37,7 @@ export const BG = "#11151B";
 /** Neutral text and lines. */
 export const INK = "#EEEAE2";
 /** Secondary text, axes and the plain sample when an edit is drawn on it. */
-export const DIM = "#808C98";
+export const DIM = "#949FAB";
 /** Faint frames. */
 export const FAINT = "#3C4651";
 /** Amber: pitch. */
