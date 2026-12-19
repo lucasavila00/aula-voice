@@ -52,8 +52,8 @@ from torch.utils.checkpoint import checkpoint
 from .config import HEADS, LANGUAGE_EN, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import (Discriminators, FrameMel, PhaseLoss, SpectralLoss, discriminator_loss, generator_gan_loss,
-                     masked_mean)
+from .losses import (Discriminators, FrameMel, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
+                     generator_gan_loss, masked_mean)
 from .model import Student
 
 CHECKPOINT_FORMAT = 1
@@ -109,6 +109,17 @@ def snr_db(reference, other):
     if error == 0:
         return math.inf
     return 10 * math.log10(float(np.sum(reference.astype(np.float64) ** 2)) / error)
+
+
+def contour(log_pitch, voiced):
+    """The input of the prosody critic [B, T, 2]: the log pitch on voiced frames, scaled to about -2 to 2
+    around George's 101 Hz, and the voicing."""
+    return torch.stack(((log_pitch + 0.7) * 3 * voiced, voiced), dim=-1)
+
+
+def step_spread(value, pairs):
+    """The spread of the frame-to-frame steps of `value` over `pairs` (both frames sung), [B]."""
+    return masked_std(value[:, 1:] - value[:, :-1], pairs)
 
 
 def masked_std(value, mask):
@@ -255,7 +266,19 @@ class TrainingSystem(nn.Module):
                 voicing_accuracy=masked_mean(((prediction[..., 1] > 0) == target[..., 1].bool()).float(), frame_mask),
                 duration_length_ratio=(predicted_frames / lengths).mean(),
                 duration_length_error=((predicted_frames - lengths).abs() / lengths).mean())
-        return loss, terms, {"wave": wave, "reconstruction": weights["stft"] * stft + weights["mel"] * mel}
+        # The prosody critic's inputs: the recorded and the predicted contour on the recorded voicing, and the
+        # frame states of the text (no gradient through the condition).
+        voiced = target[..., 1] * frame_mask
+        auxiliary = {"wave": wave, "reconstruction": weights["stft"] * stft + weights["mel"] * mel,
+                     "contour_real": contour(target[..., 0], voiced), "contour_fake": contour(prediction[..., 0], voiced),
+                     "contour_frames": frames.detach(), "frame_mask": frame_mask}
+        with torch.no_grad():
+            # How steep the predicted pitch moves are against the recorded ones (1: as steep; the per-frame L1
+            # loss alone gives about 0.6 at phrase ends).
+            pairs = sung[:, 1:] * sung[:, :-1]
+            terms["pitch_step_ratio"] = masked_mean(step_spread(prediction[..., 0], pairs)
+                                                    / step_spread(target[..., 0], pairs).clamp_min(1e-3), enough)
+        return loss, terms, auxiliary
 
     def _duration_objective(self, batch):
         """The duration loss alone, at weight 1. The batch needs tokens, durations, lengths, speakers, speeds."""
@@ -427,6 +450,9 @@ class Trainer:
         else:
             resolutions = ((512, 128), (1024, 256), (2048, 512)) + ((SHORT_CRITIC,) if args.short_windows else ())
             self.critics = Discriminators(resolutions=resolutions).to(self.device)
+        # The critic of pitch contours (`--prosody-critic`): none when off, so other runs draw the same numbers.
+        self.prosody_critic = (ProsodyCritic(c.channels).to(self.device)
+                               if args.parts != "durations" and args.prosody_critic else None)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
                                            weight_decay=0.01)
@@ -444,12 +470,16 @@ class Trainer:
             self.critic_scheduler = torch.optim.lr_scheduler.LambdaLR(
                 self.critic_optimizer, lambda s: learning_rate(s, 1, args.lr_half_life))
             self.critic_scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
+        if self.prosody_critic is not None:
+            self.prosody_optimizer = torch.optim.AdamW(self.prosody_critic.parameters(), lr=args.learning_rate,
+                                                       betas=betas, weight_decay=0.0)
+            self.prosody_scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
         self.sampler = BucketSampler(self.train_set.lengths, args.batch_frames, args.max_batch, args.seed)
         self.recipe = {k: v for k, v in vars(args).items() if k not in FREE}
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -492,6 +522,10 @@ class Trainer:
                 critic_scheduler=self.critic_scheduler.state_dict(),
                 critic_scaler=self.critic_scaler.state_dict(),
             )
+        if self.prosody_critic is not None:
+            value.update(prosody_critic=self.prosody_critic.state_dict(),
+                         prosody_optimizer=self.prosody_optimizer.state_dict(),
+                         prosody_scaler=self.prosody_scaler.state_dict())
         return value
 
     def load(self, state):
@@ -516,6 +550,11 @@ class Trainer:
             self.critic_scheduler.load_state_dict(state["critic_scheduler"])
             if self.critic_scaler.is_enabled() and state["critic_scaler"]:
                 self.critic_scaler.load_state_dict(state["critic_scaler"])
+        if self.prosody_critic is not None:
+            self.prosody_critic.load_state_dict(state["prosody_critic"])
+            self.prosody_optimizer.load_state_dict(state["prosody_optimizer"])
+            if self.prosody_scaler.is_enabled() and state["prosody_scaler"]:
+                self.prosody_scaler.load_state_dict(state["prosody_scaler"])
         if switched:
             # The sampler's batches are clip numbers of the old data: the new data starts a new sampler.
             self.log(json.dumps({"switch_data": {"step": state["step"], "from": state["datasets"],
@@ -614,6 +653,8 @@ class Trainer:
         probability = teacher_probability(step, args.teacher_hold, args.teacher_ramp, args.teacher_final)
         with self.autocast():
             loss, metrics, auxiliary = system.objective(batch, probability, weights)
+        if self.prosody_critic is not None and step >= args.gan_start:
+            loss = loss + self.prosody_adversarial(auxiliary, metrics)
         if step >= args.gan_start:
             wave = auxiliary["wave"]
             hop = self.config.hop
@@ -672,6 +713,31 @@ class Trainer:
         return {**values, "loss": float(loss.detach()), "grad_norm": float(grad),
                 "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
 
+    def prosody_adversarial(self, auxiliary, metrics):
+        """One step of the prosody critic, then the student's adversarial and feature-matching terms on the
+        predicted pitch, at weight `--prosody-critic`."""
+        critic, frames, mask = self.prosody_critic, auxiliary["contour_frames"], auxiliary["frame_mask"]
+        real, fake = auxiliary["contour_real"], auxiliary["contour_fake"]
+        self.prosody_optimizer.zero_grad(set_to_none=True)
+        with self.autocast():
+            d_loss = discriminator_loss(critic(real, frames, mask), critic(fake.detach(), frames, mask)).float()
+        self.prosody_scaler.scale(d_loss).backward()
+        self.prosody_scaler.unscale_(self.prosody_optimizer)
+        d_grad = nn.utils.clip_grad_norm_(critic.parameters(), 10)
+        if self.finite(d_grad, self.prosody_scaler):
+            self.prosody_scaler.step(self.prosody_optimizer)
+        self.prosody_scaler.update()
+        critic.requires_grad_(False)
+        try:
+            with self.autocast():
+                with torch.no_grad():
+                    real_features = critic(real, frames, mask)
+                adversarial, matching = generator_gan_loss(real_features, critic(fake, frames, mask))
+        finally:
+            critic.requires_grad_(True)
+        metrics.update(prosody_discriminator=d_loss, prosody_adversarial=adversarial, prosody_matching=matching)
+        return self.args.prosody_critic * (adversarial.float() + matching.float())
+
     # --- validation, samples, export check -----------------------------------------------------
 
     def rng_fork(self):
@@ -717,7 +783,7 @@ class Trainer:
                     for key in ("mel", "stft", "phase"):
                         if key in metrics:
                             totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
-                for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "voicing_accuracy",
+                for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "pitch_step_ratio", "voicing_accuracy",
                             "duration_length_ratio", "duration_length_error"):
                     if key in metrics:
                         totals["validation_" + key] += float(metrics[key]) * size
@@ -935,6 +1001,9 @@ def parser():
     p.add_argument("--phase-loss", type=float, default=0.0,
                    help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
                         "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
+    p.add_argument("--prosody-critic", type=float, default=0.0,
+                   help="The weight of a critic of pitch contours (issue #143): adversarial and feature-matching "
+                        "terms on the predicted pitch, from --gan-start. 0: off")
     p.add_argument("--short-windows", action="store_true",
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")

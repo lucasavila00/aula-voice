@@ -201,6 +201,30 @@ class Discriminators(nn.Module):
         return [network(wave) for network in self.networks]
 
 
+class ProsodyCritic(nn.Module):
+    """Training-only critic of pitch contours (issue #143, `--prosody-critic`): it reads the log pitch on the
+    voiced frames and the voicing, with the frame states of the text as its condition, and says per frame whether
+    the contour is a recorded one. A per-frame L1 loss averages a fast rise or fall over the times it may happen,
+    into an early, slow glide; a critic punishes that glide. Its receptive field is about 0.8 s."""
+
+    def __init__(self, channels, width=64, condition=32):
+        super().__init__()
+        self.condition = nn.Linear(channels, condition)
+        sizes = [(2 + condition, width, 1)] + [(width, width, d) for d in (1, 2, 4, 8)]
+        self.layers = nn.ModuleList(weight_norm(nn.Conv1d(a, b, 5, padding=2 * d, dilation=d)) for a, b, d in sizes)
+        self.output = weight_norm(nn.Conv1d(width, 1, 3, padding=1))
+
+    def forward(self, contour, frames, mask):
+        """contour [B, T, 2] (scaled log pitch times voicing, voicing), frames [B, T, C], mask [B, T]."""
+        keep = mask[:, None].to(contour.dtype)
+        x = torch.cat((contour, self.condition(frames)), dim=-1).transpose(1, 2) * keep
+        features = []
+        for layer in self.layers:
+            x = F.leaky_relu(layer(x), 0.1) * keep
+            features.append(x)
+        return [(self.output(x)[:, 0] * keep[:, 0], features)]
+
+
 def discriminator_loss(real, fake):
     return sum((r-1).square().mean() + f.square().mean()
                for (r, _), (f, _) in zip(real, fake)) / len(real)
