@@ -77,8 +77,27 @@ The smoke run (run 5's recipe on the new set, 10,000 steps on the RTX 2070, issu
 ## Expected quality
 
 - Clearly better than tiny-voca: the right accent and timbre, sound up to 12 kHz, no buzz.
-- A bit below Kokoro: a little less detail in consonants, and flatter prosody in questions and long sentences.
+- A bit below Kokoro: softer fast moves in pitch and in the high band (see "Fast moves are averaged").
 - The largest risk is a metallic sound from adversarial training of a small head. The plan ([issue #1](https://github.com/lucasavila00/aula-voice/issues/1)) has a fallback.
+
+## Fast moves are averaged
+
+A loss on each frame (L1 on log F0, or an STFT loss with long windows) gives the lowest error to the average of the moves that can happen at that time. When the model is not sure where a fast move lands, it makes a slow, early ramp. This is the main defect of the student. It is small on a Kokoro teacher, and clear on George (a low male voice with fast, sharp moves). The numbers are from arm 37 (George, 70k steps), on 490 validation clips, with the teacher's durations.
+
+| Where | Teacher | Student | Cause |
+| --- | --- | --- | --- |
+| Pitch at a phrase end: the steepest step | 4.5 st a frame (`.`), 3.6 (`?`) | 1.7, 1.6 | The fall or rise starts 30 to 56 ms early and is a glide. A question ends as a statement. |
+| Pitch inside a phrase | 2.3 st a frame | 1.75 | On time |
+| High band (3 to 8 kHz) at the end of a voiced sound: 90% to 10% fall | 15 ms | 23.5 ms | No loss or critic sees less than 21 ms (STFT 512) |
+| Frames with the high band 6 dB or more over the teacher | | 10% (Emma: 0 to 1%) | The same |
+
+What is not the cause:
+- **The size of the prosody stack** (0.8M). The pitch spread matches the teacher at each time scale (0.99), and the error is the same in the training clips at the 25 to 100 ms scale.
+- **The pitch labels.** RMVPE is 0.12 st from crepe on periodic frames, and the error is the same on clean and weak frames.
+- **Creak.** The teacher's pitch detail under 25 ms does not fix the sound. Its detail under 100 ms does.
+- **Durations.** The predicted durations are 0.91 to 0.99 of the labels, and the fricative bursts have the teacher's length.
+
+Loss terms that see short times fix part of it: `--short-windows` (STFT 128 and 256, a phase term and a critic at 256) takes the high-band fall from 23.5 to 21 ms. For the pitch, `--prosody-critic W` adds a critic of the pitch contour ([issue #143](https://github.com/lucasavila00/aula-voice/issues/143)). It reads the log pitch on the voiced frames and the voicing, with the frame states of the text as its condition, and adds adversarial and feature-matching terms on the predicted pitch at weight W. Arm 39 (`scripts/arm39.sh`) tests it at W = 1. `scripts/pitch_kinds.py` gives the table above for a checkpoint. The training texts must also hold questions, exclamations and short replies ([issue #183](https://github.com/lucasavila00/aula-voice/issues/183)).
 
 ## The pitch stress test
 

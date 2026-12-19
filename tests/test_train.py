@@ -339,3 +339,26 @@ def test_freeze_predictors_trains_only_the_sound(data, tmp_path):
               "prosody_head.")
     assert not {n for n in changed if n.startswith(frozen)}
     assert any(n.startswith("acoustic_stack.") for n in changed) and any(n.startswith("head.") for n in changed)
+
+
+def test_short_windows_add_their_terms_and_a_critic(data, tmp_path):
+    """With --short-windows (arm 38), the loss has the short STFT and phase terms, with the weight of one
+    resolution of their kind each, and a fourth spectrogram critic. Without it the recipe is as before."""
+    plain = Trainer(arguments(data, tmp_path / "plain", "--phase-loss", "2.0"), log=lambda _: None)
+    short = Trainer(arguments(data, tmp_path / "short", "--phase-loss", "2.0", "--short-windows"), log=lambda _: None)
+    assert "short_windows" not in plain.recipe and short.recipe["short_windows"] is True
+    assert len(short.critics.networks) == len(plain.critics.networks) + 1
+    short.system.load_state_dict(plain.system.state_dict(), strict=False)
+    batch = collate([plain.train_set[0], plain.train_set[1]])
+    losses = {}
+    for name, trainer in (("plain", plain), ("short", short)):
+        trainer.system.eval()
+        torch.manual_seed(0)
+        with torch.no_grad():
+            losses[name], terms, _ = trainer.system.objective(batch, 1.0)
+    assert "stft_short" not in plain.system.objective(batch, 1.0)[1]
+    added = 2.0 * terms["stft_short"] * 2 / 3 + 2.0 * terms["phase_short"] / 2
+    assert losses["short"].item() == pytest.approx(losses["plain"].item() + added.item(), rel=1e-5)
+    metrics = short.train_step()
+    metrics = short.train_step()   # the adversarial phase, with the short critic
+    assert "discriminator" in metrics and np.isfinite(metrics["loss"])

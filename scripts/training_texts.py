@@ -68,6 +68,7 @@ from aula_voice.data.pins import fetch  # noqa: E402
 from aula_voice.data.testset import TestSet, chapter_cues, normalize  # noqa: E402
 from aula_voice.text import VOCAB, tokenize  # noqa: E402
 from text_templates import templates, templates_es  # noqa: E402
+from text_kinds import kind  # noqa: E402
 
 SEED = 3
 HOURS = 27.5
@@ -900,6 +901,8 @@ def main(argv=None):
         "estimated_hours": round(sum(totals.values()) / 3600, 2),
         "per_source": {s: {"clips": numbers[s], "hours": round(totals[s] / 3600, 2)} for s in totals},
         "left_out": dict(sorted(refused.items())),
+        # The kinds of issue #183 (scripts/text_kinds.py); scripts/intonation_texts.py adds the missing ones.
+        "kinds": dict(Counter(kind(text) for _, text, _ in rows).most_common()),
     }
     print(json.dumps(summary, indent=1))
     print(f"{len(rows)} texts in {args.out}")

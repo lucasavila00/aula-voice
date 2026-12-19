@@ -4,7 +4,7 @@
 
 Inputs
     input_ids  int64 [1, N]    Kokoro token ids, with the pad token 0 at both ends (as Kokoro)
-    voice      int64 [1]       index into the model's voices (0 is bf_emma)
+    voice      int64 [1]       index into the model's voices (0 is the voice of the set: bf_emma, pf_dora, ef_dora or UK_George)
     speed      float32 [1]     1.0 = as predicted, larger is faster
 Outputs
     audio      float32 [1, samples]

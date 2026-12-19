@@ -1,0 +1,18 @@
+{
+ "about": "The 10 shards of the George render (issue #143). A shard is a fixed group of the 256-text render shards of ming.py ('blocks'), by text index in each list. scripts/george_shard.sh renders one.",
+ "lists": {"train": {"texts": 14080, "sha256": "48cca918a1572aa61bae139d9336543374c62c3292756babd22b475708a9f0b5"}, "short": {"texts": 2762, "sha256": "3e7ebb78f5b5f5f8eb043ffc191d3c17ab1ce12e78590f03cbb95ed065e3df5b"}},
+ "block_size": 256,
+ "r2": "r2:aula-voice/sets/george-render",
+ "shards": [
+  {"shard": 0, "texts": 1792, "blocks": {"train": [0, 1, 2, 3, 4, 5, 6]}},
+  {"shard": 1, "texts": 1792, "blocks": {"train": [7, 8, 9, 10, 11, 12, 13]}},
+  {"shard": 2, "texts": 1792, "blocks": {"train": [14, 15, 16, 17, 18, 19, 20]}},
+  {"shard": 3, "texts": 1792, "blocks": {"train": [21, 22, 23, 24, 25, 26, 27]}},
+  {"shard": 4, "texts": 1792, "blocks": {"train": [28, 29, 30, 31, 32, 33, 34]}},
+  {"shard": 5, "texts": 1792, "blocks": {"train": [35, 36, 37, 38, 39, 40, 41]}},
+  {"shard": 6, "texts": 1536, "blocks": {"train": [42, 43, 44, 45, 46, 47]}},
+  {"shard": 7, "texts": 1536, "blocks": {"train": [48, 49, 50, 51, 52, 53]}},
+  {"shard": 8, "texts": 1536, "blocks": {"train": [54], "short": [0, 1, 2, 3, 4]}},
+  {"shard": 9, "texts": 1482, "blocks": {"short": [5, 6, 7, 8, 9, 10]}}
+ ]
+}
