@@ -97,7 +97,29 @@ What is not the cause:
 - **Creak.** The teacher's pitch detail under 25 ms does not fix the sound. Its detail under 100 ms does.
 - **Durations.** The predicted durations are 0.91 to 0.99 of the labels, and the fricative bursts have the teacher's length.
 
-Loss terms that see short times fix part of it: `--short-windows` (STFT 128 and 256, a phase term and a critic at 256) takes the high-band fall from 23.5 to 21 ms. For the pitch, `--prosody-critic W` adds a critic of the pitch contour ([issue #143](https://github.com/lucasavila00/aula-voice/issues/143)). It reads the log pitch on the voiced frames and the voicing, with the frame states of the text as its condition, and adds adversarial and feature-matching terms on the predicted pitch at weight W. Arm 39 (`scripts/arm39.sh`) tests it at W = 1. `scripts/pitch_kinds.py` gives the table above for a checkpoint. The training texts must also hold questions, exclamations and short replies ([issue #183](https://github.com/lucasavila00/aula-voice/issues/183)).
+Loss terms that see short times fix part of it: `--short-windows` (STFT 128 and 256, a phase term and a critic at 256) takes the high-band fall from 23.5 to 21 ms. For the pitch, `--prosody-critic W` adds a critic of the pitch contour ([issue #143](https://github.com/lucasavila00/aula-voice/issues/143)). It reads the log pitch on the voiced frames and the voicing, with the frame states of the text as its condition, and adds adversarial and feature-matching terms on the predicted pitch at weight W. The training texts must also hold questions, exclamations and short replies ([issue #183](https://github.com/lucasavila00/aula-voice/issues/183)).
+
+Arm 39 (`scripts/arm39.sh`) is a fine-tune of arm 37 at 70k on full-015-george, with `--short-windows` and `--prosody-critic 1`. At 15k steps it makes the falls steeper, and the owner hears it as a lot better. **Arm 39 at 15k is the George base:** `r2:aula-voice/runs/39-george-prosody-critic/milestone-00015000.pt` (SHA-256 `6c6d60a4dcd1111ff2f26760a933a2f89d1459b255e4a619a824b9246394fd72`). Its recipe is arm 37's (#167) plus `--short-windows --prosody-critic 1`.
+
+`scripts/pitch_kinds.py` gives, for each kind of phrase end, the step, the peak, the pitch at the teacher's last voiced frame ("at cut", semitones), the place of the voicing cut (where the voicing probability falls through 0.5, against the teacher's edge) and the width of its fade (0.9 to 0.1). On the 579 validation clips of full-015-george, with the teacher's durations:
+
+| End | Step T / arm 37 / arm 39 | Peak ms, arm 37 / 39 | At cut st, arm 37 / 39 | Cut ms, arm 37 / 39 | Fade ms, arm 37 / 39 |
+| --- | --- | --- | --- | --- | --- |
+| Statement | 4.47 / 1.71 / 3.72 | -33 / 10 | -2.8 / -1.0 | -12 / -11 | 92 / 103 |
+| Question | 3.16 / 1.86 / 3.29 | -51 / -22 | -3.4 / -2.0 | -22 / -23 | 76 / 92 |
+| Short reply | 2.77 / 1.89 / 3.02 | -54 / -41 | -3.7 / -2.7 | -18 / -48 | 81 / 95 |
+
+The critic makes the steps as steep as the teacher's. It does not move the build-up on single words: on "What?" the peak stays at 0.350 s (the teacher: 0.412 s), and the pitch at the teacher's voicing end goes from 114 to 80 Hz (the teacher: 183 Hz). On "arm!" the peak stays near 1.40 s (the teacher: 1.48 s). The teacher's voicing stops in one frame; the student's probability fades over about 100 ms.
+
+**Text context (arm 40, `scripts/arm40.sh`).** The student sees only the tokens of a few words around each token. `--context` adds Kokoro's PL-BERT (`aula_voice/context.py`: an ALBERT of 5.7M parameters on the same token table, MIT, with Kokoro v1.0's Apache-2.0 weights from the pinned ONNX file) as a frozen encoder. A projection (768 to 192, zero at the start) adds its output to the text encoder's output, before the duration predictor and the prosody stack. Arm 40 fine-tunes the George base with its recipe, `--context` and `--freeze-acoustic` (only the text side and the prosody train), on full-015-george:
+
+| End | Peak ms, base / 5k / 10k | At cut st, base / 5k / 10k | Cut ms, base / 5k / 10k | Fade ms, base / 5k / 10k |
+| --- | --- | --- | --- | --- |
+| Statement | 10 / -13 / -2 | -1.0 / -1.5 / -0.4 | -11 / -9 / -6 | 103 / 86 / 80 |
+| Question | -22 / -7 / -25 | -2.0 / -0.6 / -1.7 | -23 / -25 / -19 | 92 / 67 / 70 |
+| Short reply | -41 / -32 / -42 | -2.7 / -1.2 / -1.7 | -48 / -33 / -25 | 95 / 77 / 67 |
+
+The owner hears 5k as better than the base. But the context does not move the build-up on single words: the peak of "What?" goes from 0.350 to 0.362 s (the teacher: 0.412 s), its pitch at the teacher's voicing end from 80 to 100 Hz (183 Hz), and the peak of "arm!" stays at 1.39 s (1.48 s). The fade of the voicing stays 70 to 90 ms wide, where the teacher's is one frame.
 
 ## The pitch stress test
 

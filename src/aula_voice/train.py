@@ -54,6 +54,8 @@ from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
                      generator_gan_loss, masked_mean)
+from .context import kokoro_weights
+from .data.pins import kokoro_files
 from .model import Student
 
 CHECKPOINT_FORMAT = 1
@@ -67,7 +69,7 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
-        "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
+        "source_aperiodic", "harmonic_limit", "source_fade", "switch_data", "context", "kokoro")
 # `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are
 # in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
@@ -92,6 +94,8 @@ LATEST = "latest.pt"
 # What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
 FROZEN = tuple(f"model.{m}." for m in ("tokens", "voices", "encoder", "duration", "frame_voices", "frame_position",
                                        "prosody_stack", "prosody_head"))
+# What --freeze-acoustic keeps (issue #143, arm 40): the acoustic stack and the head.
+ACOUSTIC = ("model.acoustic_stack.", "model.head.")
 # The export check: equal durations, and the ONNX audio at least this far above its difference from PyTorch.
 # A relative rule: the float32 rounding difference grows with trained weights (an absolute 1e-4 held only
 # on random weights; run 1 at step 100,000 has 8e-4, at 71 dB or more).
@@ -157,8 +161,10 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False):
+                 freeze_predictors=False, short_windows=False, freeze_acoustic=False):
         super().__init__()
+        # `--freeze-acoustic`: the acoustic stack and the head do not change; the text side and the prosody train.
+        self.freeze_acoustic = freeze_acoustic
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
         self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -186,7 +192,9 @@ class TrainingSystem(nn.Module):
     def trainable(self):
         if self.freeze_predictors:
             return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
-        return [p for name, p in self.named_parameters()]
+        if self.freeze_acoustic:
+            return [p for name, p in self.named_parameters() if p.requires_grad and not name.startswith(ACOUSTIC)]
+        return [p for name, p in self.named_parameters() if p.requires_grad]
 
     def objective(self, batch, teacher_probability, weights=WEIGHTS):
         """Loss on whole utterances. Returns ``(loss, terms, auxiliary)``."""
@@ -374,13 +382,16 @@ def refuse_other_language(data, state) -> None:
 
 def load_matching(model, weights):
     """Load the weights of a checkpoint into `model`, except the head's weights whose shape changed (a new
-    Config.head_fft changes the number of bins, issue #122): those keep their new initial values. Any other
-    difference is an error. Returns the names of the weights that start fresh."""
+    Config.head_fft changes the number of bins, issue #122), and the context encoder of a model with
+    Config.context when the checkpoint has none: those keep their new initial values. Any other difference is an
+    error. Returns the names of the weights that start fresh."""
     own = model.state_dict()
     fresh = sorted(k for k, v in own.items() if k in weights and weights[k].shape != v.shape)
     wrong = [k for k in fresh if not k.startswith("head.")]
-    if wrong or set(own) != set(weights):
-        raise ValueError(f"the checkpoint does not fit the model: {wrong or sorted(set(own) ^ set(weights))}")
+    new = sorted(k for k in own if k not in weights and k.startswith(("context.", "context_projection.")))
+    if wrong or set(own) - set(new) != set(weights):
+        raise ValueError(f"the checkpoint does not fit the model: {wrong or sorted((set(own) - set(new)) ^ set(weights))}")
+    fresh += new
     model.load_state_dict({k: v for k, v in weights.items() if k not in fresh}, strict=False)
     return fresh
 
@@ -424,7 +435,8 @@ class Trainer:
                                  duration_labels=duration_labels(args.data),
                                  speakers=(voice,),
                                  language=language,
-                                 parts=args.parts)
+                                 parts=args.parts,
+                                 context=args.context)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -443,7 +455,8 @@ class Trainer:
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
-                                     short_windows=args.short_windows).to(self.device)
+                                     short_windows=args.short_windows,
+                                     freeze_acoustic=args.freeze_acoustic).to(self.device)
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
@@ -479,7 +492,7 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic", "freeze_acoustic"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -498,6 +511,9 @@ class Trainer:
             state = torch.load(args.init_from, map_location="cpu", weights_only=True)
             refuse_other_language(args.data, state)
             fresh = load_matching(self.system.model, state["model"])
+            if c.context and "context.words.weight" in fresh:
+                # A model without context: PL-BERT from Kokoro's pinned ONNX file, its projection at zero.
+                self.system.model.context.load_state_dict(kokoro_weights(kokoro_files(args.kokoro)["model.onnx"]))
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
 
     # --- checkpoints ---------------------------------------------------------------------------
@@ -1007,6 +1023,13 @@ def parser():
     p.add_argument("--short-windows", action="store_true",
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
+    p.add_argument("--context", action="store_true",
+                   help="Add Kokoro's frozen PL-BERT as a text context encoder (Config.context, issue #143). With "
+                        "--init-from a model without it, PL-BERT comes from Kokoro's ONNX file in --kokoro")
+    p.add_argument("--kokoro", type=Path, default=Path(__file__).resolve().parents[2] / "data" / "kokoro",
+                   help="The folder of Kokoro's pinned files (downloaded when missing)")
+    p.add_argument("--freeze-acoustic", action="store_true",
+                   help="Do not train the acoustic stack and the head: only the text side and the prosody (issue #143)")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
     p.add_argument("--switch-data", action="store_true",
                    help="A resume may read a checkpoint trained on other data (issue #111: a set with more clips). "

@@ -78,6 +78,10 @@ class Config:
     # each window holds its own token's sound, issue #81; aula_voice.data.durfix). The model learns
     # the durations of its set, so this says how to read the durations that it gives.
     duration_labels: str = "kokoro"
+    # A frozen text context encoder (issue #143): Kokoro's PL-BERT (aula_voice.context), whose per-token output,
+    # projected to `channels`, is added to the text encoder's output before the duration predictor and the
+    # prosody stack. False: none (every run before arm 40).
+    context: bool = False
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -137,6 +141,8 @@ class Config:
             del value["source_fade"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
+        if not self.context:   # the same: the checkpoints before arm 40 stay as they were
+            del value["context"]
         if self.parts == "full":   # the same: old checkpoints and English config.json have no parts
             del value["parts"]
         return value
@@ -154,6 +160,7 @@ class Config:
             if name in value and value.pop(name) != default:
                 raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
         value.setdefault("language", LANGUAGE_EN)  # a checkpoint with no language is English
+        value.setdefault("context", False)
         value.setdefault("parts", "full")  # a checkpoint with no parts is the whole student
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
