@@ -47,10 +47,12 @@ class SpectralLoss(nn.Module):
 
     def __init__(self, sample_rate, resolutions=((512, 128), (1024, 256), (2048, 512)), mel=(1024, 256, 80)):
         super().__init__()
-        self.resolutions, self.mel = tuple(resolutions), tuple(mel)
-        for fft in {fft for fft, _ in self.resolutions} | {self.mel[0]}:
+        # mel None: the STFT terms only (the short windows of train.py --short-windows); the mel distance is None.
+        self.resolutions, self.mel = tuple(resolutions), None if mel is None else tuple(mel)
+        for fft in {fft for fft, _ in self.resolutions} | ({self.mel[0]} if self.mel else set()):
             self.register_buffer(f"window_{fft}", torch.hann_window(fft), persistent=False)
-        self.register_buffer("filters", mel_filterbank(sample_rate, self.mel[0], self.mel[2]), persistent=False)
+        if self.mel:
+            self.register_buffer("filters", mel_filterbank(sample_rate, self.mel[0], self.mel[2]), persistent=False)
 
     def log_mel(self, wave):
         fft, hop, _ = self.mel
@@ -66,6 +68,8 @@ class SpectralLoss(nn.Module):
             # Spectral convergence per utterance; the floor keeps silent input finite.
             convergence = (((p - t).square() * mask).sum((1, 2)) + 1e-9).sqrt() / (t.square() * mask).sum((1, 2)).sqrt().clamp_min(1.0)
             total = total + logarithmic + convergence.mean()
+        if self.mel is None:
+            return total / len(self.resolutions), None
         hop = self.mel[1]
         p, t = self.log_mel(predicted), self.log_mel(target)
         mask = (torch.arange(p.shape[-1], device=p.device)[None] * hop < lengths[:, None]).float()[:, None]

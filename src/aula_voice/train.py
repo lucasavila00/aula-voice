@@ -47,6 +47,7 @@ import numpy as np
 import torch
 from torch import nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
 from .config import HEADS, LANGUAGE_EN, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
@@ -78,8 +79,14 @@ REMOVED_RECIPE = {"head_only_mel": False}
 DURATION_FLAG_ERRORS = (
     "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "head_fft",
     "gan_start", "gan_ratio", "gan_ramp", "feature_matching", "gan_scale_max",
-    "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors",
+    "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows",
 )
+# --short-windows (issue #143, arm 38): STFT terms, a phase term and a critic on short windows, which see edges
+# of a few ms (the shortest of the default terms is 512 samples, 21 ms). Each new resolution has the weight of
+# one resolution of its kind: the STFT terms are a mean over 3 resolutions, the phase term over 2.
+SHORT_STFT = ((128, 32), (256, 64))
+SHORT_PHASE = ((256, 64),)
+SHORT_CRITIC = (256, 64)
 # Written over every --latest-every steps, next to the rotating checkpoints (a rented machine can stop).
 LATEST = "latest.pt"
 # What --freeze-predictors keeps: the text encoder, the duration predictor and the prosody predictor.
@@ -139,8 +146,10 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False):
+                 freeze_predictors=False, short_windows=False):
         super().__init__()
+        # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
+        self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
         self.phase_loss = phase_loss
         # Full pitch weight within this many frames of a change of the voicing label (issue #117): the predicted
@@ -158,6 +167,9 @@ class TrainingSystem(nn.Module):
         self.phase = PhaseLoss()
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
+        if short_windows:
+            self.short_spectral = SpectralLoss(config.sample_rate, resolutions=SHORT_STFT, mel=None)
+            self.short_phase = PhaseLoss(resolutions=SHORT_PHASE)
         self.frame_mel = FrameMel(config.sample_rate, config.hop, config.n_fft, config.n_mels)
 
     def trainable(self):
@@ -221,6 +233,19 @@ class TrainingSystem(nn.Module):
             phase_if, phase_gd = self.phase(wave, batch["wave"], lengths * c.hop)
             terms.update(phase=(phase_if + phase_gd) / 2, phase_if=phase_if, phase_gd=phase_gd)
             loss = loss + self.phase_loss * terms["phase"]
+        if self.short_windows:
+            # A mean over the short resolutions, weighted as that many resolutions of the default terms. Not in
+            # `reconstruction`: the adversarial scale stays as without them.
+            # Recomputed in the backward pass (checkpoint): on whole utterances at a hop of 32 samples, the
+            # intermediate tensors would not fit beside the critics on an 8 GB card.
+            short_stft, _ = checkpoint(self.short_spectral, wave, batch["wave"], lengths * c.hop, use_reentrant=False)
+            terms.update(stft_short=short_stft)
+            loss = loss + weights["stft"] * short_stft * len(SHORT_STFT) / len(self.spectral.resolutions)
+            if self.phase_loss:
+                short_if, short_gd = checkpoint(self.short_phase, wave, batch["wave"], lengths * c.hop,
+                                                use_reentrant=False)
+                terms.update(phase_short=(short_if + short_gd) / 2)
+                loss = loss + self.phase_loss * terms["phase_short"] * len(SHORT_PHASE) / len(self.phase.resolutions)
         with torch.no_grad():
             predicted_frames = m.predict_durations(hidden, token_mask, speeds).sum(1)
             terms.update(
@@ -394,12 +419,14 @@ class Trainer:
         self.system = TrainingSystem(c, phase_loss=args.phase_loss,
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
-                                     freeze_predictors=args.freeze_predictors).to(self.device)
+                                     freeze_predictors=args.freeze_predictors,
+                                     short_windows=args.short_windows).to(self.device)
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
         else:
-            self.critics = Discriminators().to(self.device)
+            resolutions = ((512, 128), (1024, 256), (2048, 512)) + ((SHORT_CRITIC,) if args.short_windows else ())
+            self.critics = Discriminators(resolutions=resolutions).to(self.device)
         betas = (0.8, 0.99)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
                                            weight_decay=0.01)
@@ -422,7 +449,7 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -908,6 +935,9 @@ def parser():
     p.add_argument("--phase-loss", type=float, default=0.0,
                    help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
                         "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
+    p.add_argument("--short-windows", action="store_true",
+                   help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
+                        "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
     p.add_argument("--switch-data", action="store_true",
                    help="A resume may read a checkpoint trained on other data (issue #111: a set with more clips). "
