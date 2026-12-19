@@ -97,7 +97,7 @@ What is not the cause:
 - **Creak.** The teacher's pitch detail under 25 ms does not fix the sound. Its detail under 100 ms does.
 - **Durations.** The predicted durations are 0.91 to 0.99 of the labels, and the fricative bursts have the teacher's length.
 
-Loss terms that see short times fix part of it: `--short-windows` (STFT 128 and 256, a phase term and a critic at 256) takes the high-band fall from 23.5 to 21 ms. A critic on the pitch, voicing and energy curves is the fix for the pitch ([issue #143](https://github.com/lucasavila00/aula-voice/issues/143)). The training texts must also hold questions, exclamations and short replies ([issue #183](https://github.com/lucasavila00/aula-voice/issues/183)).
+Loss terms that see short times fix part of it: `--short-windows` (STFT 128 and 256, a phase term and a critic at 256) takes the high-band fall from 23.5 to 21 ms. For the pitch, `--prosody-critic W` adds a critic of the pitch contour ([issue #143](https://github.com/lucasavila00/aula-voice/issues/143)). It reads the log pitch on the voiced frames and the voicing, with the frame states of the text as its condition, and adds adversarial and feature-matching terms on the predicted pitch at weight W. Arm 39 (`scripts/arm39.sh`) tests it at W = 1. `scripts/pitch_kinds.py` gives the table above for a checkpoint. The training texts must also hold questions, exclamations and short replies ([issue #183](https://github.com/lucasavila00/aula-voice/issues/183)).
 
 ## The pitch stress test
 
