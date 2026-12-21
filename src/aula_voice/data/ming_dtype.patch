@@ -1,0 +1,82 @@
+diff --git a/ming_tts.py b/ming_tts.py
+index ff09f40..6451666 100644
+--- a/ming_tts.py
++++ b/ming_tts.py
+@@ -11,6 +11,8 @@ from __future__ import annotations
+ import os
+ 
+ import torch
++import os as _os
++MING_DTYPE = {"fp16": torch.float16, "fp32": torch.float32, "bf16": torch.bfloat16}[_os.environ.get("MING_DTYPE", "bf16")]
+ import torchaudio
+ 
+ import tts_tasks
+@@ -37,8 +39,8 @@ class MingTTS:
+         self.device = device
+         self.local_path = local_path
+         self.model = BailingMMNativeForConditionalGeneration.from_pretrained(
+-            local_path, torch_dtype=torch.bfloat16, low_cpu_mem_usage=True,
+-        ).eval().to(torch.bfloat16).to(device)
++            local_path, torch_dtype=MING_DTYPE, low_cpu_mem_usage=True,
++        ).eval().to(MING_DTYPE).to(device)
+         # The setter validates the special tokens against the trained layout.
+         self.model.tokenizer = AutoTokenizer.from_pretrained(
+             local_path, trust_remote_code=True,
+diff --git a/modeling_bailingmm.py b/modeling_bailingmm.py
+index 3c7607c..35de439 100644
+--- a/modeling_bailingmm.py
++++ b/modeling_bailingmm.py
+@@ -3,6 +3,8 @@
+ # Copyright (c) Ant Group. All rights reserved.
+ 
+ import torch
++import os as _os
++MING_DTYPE = {"fp16": torch.float16, "fp32": torch.float32, "bf16": torch.bfloat16}[_os.environ.get("MING_DTYPE", "bf16")]
+ import torch.nn as nn
+ from tqdm import tqdm
+ from transformers import PreTrainedModel, Qwen2ForCausalLM, Qwen2Config
+@@ -36,7 +38,7 @@ class BailingMMNativeForConditionalGeneration(PreTrainedModel):
+         super().__init__(config)
+         self.config: BailingMMConfig = config
+ 
+-        self.llm_dytpe = torch.bfloat16
++        self.llm_dytpe = MING_DTYPE
+         self.model_type = config.model_type
+ 
+         # Ming-3.0-tts-0.5b builds on Qwen2.5-0.5B. The MoE sibling,
+@@ -403,7 +405,7 @@ class BailingMMNativeForConditionalGeneration(PreTrainedModel):
+         # Each inference step combines Autoregressive (AR) decoding with Flow Matching
+         decode_budget = (MAX_CACHE_LEN - inputs_embeds.shape[1]) // self.patch_size
+         for step in tqdm(range(min(max_decode_steps, decode_budget))):
+-            with torch.autocast(device_type='cuda', dtype=torch.bfloat16):
++            with torch.autocast(device_type='cuda', dtype=MING_DTYPE):
+                 outputs = self.model(
+                     attention_mask=attention_mask,
+                     position_ids=position_ids,
+@@ -471,7 +473,7 @@ class BailingMMNativeForConditionalGeneration(PreTrainedModel):
+ 
+         The encoder samples its posterior, so this consumes the global RNG.
+         """
+-        waveform = prompt_waveform.to(device=self.device, dtype=torch.bfloat16)
++        waveform = prompt_waveform.to(device=self.device, dtype=MING_DTYPE)
+         length = torch.tensor([waveform.size(1)], dtype=torch.long, device=self.device)
+         prompt_latent, _ = self.audio.encode_latent(waveform, length)
+         return prompt_latent
+@@ -493,7 +495,7 @@ class BailingMMNativeForConditionalGeneration(PreTrainedModel):
+         prompt_latent=None,
+     ):
+         sampled_tokens_list = []
+-        with torch.autocast(device_type='cuda', dtype=torch.bfloat16):
++        with torch.autocast(device_type='cuda', dtype=MING_DTYPE):
+             for sampled_tokens, _ in self.sample(
+                     prompt=prompt,
+                     text=text,
+@@ -527,7 +529,7 @@ class BailingMMNativeForConditionalGeneration(PreTrainedModel):
+         max_decode_steps=200,
+     ):
+         sampled_texts_list = []
+-        with torch.autocast(device_type='cuda', dtype=torch.bfloat16):
++        with torch.autocast(device_type='cuda', dtype=MING_DTYPE):
+             for sampled_tokens, last_chunk in self.sample_text(
+                     prompt=prompt,
+                     text=text,

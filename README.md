@@ -80,9 +80,9 @@ Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints a
 
 - [docs/model.md](./docs/model.md): the details of the model and the labels.
 - The [releases](https://github.com/lucasavila00/aula-voice/releases).
-- The model file for aula: aula serves it from its asset host, `https://aula.lucasavila.com/aula-voice/models/<family>/<sha256>/<file>` (Cloudflare R2). The `models-avw-*` releases keep each float32 file. `python -m aula_voice.avw2` writes the quantized file that aula downloads now (int8 and f16 for some tensors, 17.2 MB).
+- The model file for aula: aula serves it from its asset host, `https://aula.lucasavila.com/aula-voice/models/<family>/<sha256>/<file>` (Cloudflare R2). The `models-avw-*` releases keep each float32 file. `python -m aula_voice.avw2` writes the quantized file that aula downloads now (int8 for the acoustic stack, f16 for the head, 20.3 MB).
 - [docs/tools.md](./docs/tools.md): the tools of this repository.
 
 ## License
 
-The code is Apache-2.0 ([LICENSE](./LICENSE)). The training code starts from [tiny-voca](https://github.com/n4ze3m/tiny-voca) (Apache-2.0); its notice is in `NOTICE`. The model learns from speech made by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0).
+The code is Apache-2.0 ([LICENSE](./LICENSE)). The training code starts from [tiny-voca](https://github.com/n4ze3m/tiny-voca) (Apache-2.0); its notice is in `NOTICE`. The model learns from speech made by [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0). A new data set (issue #143, not yet in a release) is spoken by [Ming-3.0-tts-0.5B](https://huggingface.co/inclusionAI/Ming-3.0-tts-0.5B) (MIT) with its built-in voice `UK_George`, and aligned with [wav2vec2-xlsr-53-espeak-cv-ft](https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft) (Apache-2.0). A model trained on it must name both sources in its model card.

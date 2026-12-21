@@ -18,6 +18,20 @@ The listening page (`python -m aula_voice.listen site`) uses the same player pan
 
 `uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR` writes the files of a release. A release has only the fp32 files: `model.safetensors` (the fp32 weights), `config.json` (the settings to run them) and `model.onnx` (the ONNX graph, for parity checks). It has no f16 files. aula uses the fp32 `model.safetensors`.
 
+## A voice for aula: one release
+
+aula downloads a quantized weight file, not `model.safetensors`. Put it in the same release as the model:
+
+| Asset | Made by |
+| --- | --- |
+| `model.safetensors`, `config.json`, `model.onnx`, `MODEL_CARD.md` | `aula_voice.release` |
+| `aula-voice.avw`, with its `LICENSE` and `NOTICE` | aula's engine `weight-file` (from `model.safetensors` and `config.json`), then `aula_voice.avw2` |
+| `SHA256SUMS` | all the files above |
+
+- The release is the source of aula's copy. aula's asset host only mirrors it, and aula's drift check compares the two. Without `aula-voice.avw` in the release, aula's copy has no source.
+- The release body gives the SHA-256 and the size of `aula-voice.avw`, and the commands that made it.
+- Upload the quantized file to aula's asset host and pin it in aula only after the release has it.
+
 ## Dependencies
 
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.

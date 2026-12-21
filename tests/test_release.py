@@ -72,6 +72,8 @@ def test_config_json_has_every_setting():
         names.remove("language")
         names.remove("parts")
         assert config.language == LANGUAGE_EN and "language" not in written and "parts" not in written
+        # `context` of the removed context encoder: always false, because aula's engine checks it.
+        assert written.pop("context") is False
         assert set(written) == names
         assert Config.from_dict(written) == config
 

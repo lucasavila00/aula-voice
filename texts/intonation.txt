@@ -1,0 +1,413 @@
+# Texts for intonation (issue #183), written for this repository by an LLM (Claude).
+# One text per line, under a "## <kind>" heading. scripts/intonation_texts.py adds seeded template texts to
+# reach the counts of each kind. The "question and answer" and "question inside" texts have a question
+# that is not the last sentence, or a question after a clause.
+## yes/no question
+Is the cache warm?
+Does the gradient vanish here?
+Can we trust this number?
+Is that the whole story?
+Did the build finish?
+Are you sure about that?
+Have you seen this error before?
+Does it work on a phone?
+Is this the same graph as before?
+Would you like to try it yourself?
+Can the engine draw this in one frame?
+Is the queue empty yet?
+Do we need a second server?
+Should the narrator read every label aloud?
+Is the bridge strong enough for the train?
+Has the price changed since Monday?
+Will it rain before the match starts?
+Is there any coffee left?
+Could you say that again, more slowly?
+Does the bank hold enough cash?
+Is the loan safe if rates go up?
+Do the two curves ever meet?
+Is it faster than the old version?
+Was the answer obvious from the start?
+Are these two triangles the same?
+Does the light reach the bottom of the sea?
+Can a computer really understand a joke?
+Is zero an even number?
+Did the river flood last spring?
+Is the patient breathing on her own?
+Do you remember where we left the keys?
+Have we met somewhere before?
+Is it too late to change the plan?
+Should I bring an umbrella?
+Can I ask you something personal?
+Is this seat taken?
+Did anyone check the logs?
+Do plants grow faster in the dark?
+Is that a fair comparison?
+Does the formula hold for negative numbers?
+Can the wall carry that much weight?
+Is your sister coming with us?
+Are we there yet?
+Is the oven hot enough now?
+Does the order of the steps matter?
+Will the tests pass on the first try?
+Is the signal stronger at night?
+Can you hear the difference?
+Was the experiment repeated?
+Does every function need a name?
+Is the moon really moving away from us?
+Do bees sleep?
+Is there a simpler way to say it?
+Would the result change with more data?
+Is it worth the extra cost?
+Did the market recover by the end of the year?
+Are the doors locked?
+Does this make sense so far?
+Can we skip this step?
+Is that what you meant?
+## wh- question
+Where does the energy go?
+Why does the curve bend here?
+What happens when the queue is full?
+How does the cache know what to keep?
+Which of these two lines is longer?
+When did the first train leave?
+Who signed the contract?
+What does the arrow mean?
+How long does a full render take?
+Why would anyone build it this way?
+What is the difference between a loan and a deposit?
+Where did all the water come from?
+How many frames are in one second?
+Which way is north?
+Why is the sky blue?
+What makes a bridge stand up?
+How do we know the answer is right?
+When should we stop training?
+What does the bank do with your money?
+Why is the second number so small?
+How much does the ticket cost?
+Where are we going next?
+What did the doctor say?
+How did you find out?
+Which color should the line be?
+Why did the price fall so fast?
+What would happen if we doubled the rate?
+How far is the nearest station?
+Who wrote this chapter?
+Why does the model forget?
+What is a derivative, really?
+How does a vaccine teach the body?
+Where does the rain go after it falls?
+Why do cats purr?
+What time does the shop close?
+How can a small change cause such a big effect?
+Which step takes the longest?
+What exactly went wrong?
+Why not use a bigger model?
+How does the river carve the valley?
+What is left after the reaction?
+When will the results be ready?
+Whose idea was this?
+Why do we round the number down?
+How do the two forces cancel?
+What do you see in this picture?
+Where should the label go?
+How old is the universe?
+Why does ice float?
+What comes after this?
+## short question
+What?
+Really?
+Why?
+Why not?
+Are you sure?
+How so?
+Since when?
+Is it?
+Which one?
+What now?
+Who knows?
+Where?
+When?
+How?
+Who?
+Seriously?
+Right?
+Ready?
+Again?
+Anyone?
+Any questions?
+Got it?
+Is that all?
+So what?
+What else?
+Like what?
+And then?
+Then what?
+Says who?
+How come?
+How much?
+How many?
+How long?
+How far?
+What for?
+Can you?
+Can we?
+Could it?
+Does it?
+Did it?
+Will it?
+Would it?
+Should we?
+Do you?
+Did you?
+Was it?
+Were they?
+Have you?
+Has it?
+Is he?
+Are they?
+Am I?
+Me?
+You?
+Us?
+This one?
+That one?
+Which way?
+What next?
+Same again?
+Just that?
+Only once?
+All of them?
+None at all?
+Already?
+Still?
+Tonight?
+Tomorrow?
+Today?
+Now?
+Here?
+There?
+Honestly?
+Truly?
+Exactly?
+Done already?
+Finished?
+Lost?
+Hungry?
+Tired?
+Coffee?
+Tea or coffee?
+Left or right?
+Yes or no?
+More or less?
+Why this one?
+Why now?
+Why here?
+Why me?
+What then?
+What if?
+And if not?
+Or not?
+Is it true?
+Is it broken?
+Is it safe?
+Is it done?
+Is it finished?
+Is it working?
+Is it ready?
+Is it fixed?
+Is it late?
+Is it far?
+Is it cold?
+Is it real?
+Are you ready?
+Are you okay?
+Are you lost?
+Are you coming?
+Are you serious?
+Can I help?
+Can I see?
+Can it wait?
+May I?
+Shall we?
+Shall I?
+Do I?
+Does it matter?
+Does it hurt?
+Does it work?
+Did it work?
+Did it break?
+Did you know?
+Did you see?
+Did you hear?
+What happened?
+What changed?
+What's wrong?
+What's that?
+What's next?
+What's left?
+Who's there?
+Who's next?
+Where to?
+Where from?
+Where is it?
+When exactly?
+How exactly?
+How big?
+How fast?
+How often?
+Which is faster?
+Which is bigger?
+Any idea?
+Any news?
+Anything else?
+Nothing else?
+Everyone?
+Both?
+Neither?
+Twice?
+Forever?
+For how long?
+Out of what?
+In what sense?
+Compared to what?
+Meaning what?
+## tag question
+It works, doesn't it?
+That was quick, wasn't it?
+You saw it too, didn't you?
+The answer is seven, isn't it?
+We can do better, can't we?
+It isn't finished, is it?
+They won't mind, will they?
+You haven't told her, have you?
+The bank keeps some of it, doesn't it?
+That makes sense, right?
+It's a lovely day, isn't it?
+You'd rather wait, wouldn't you?
+The two lines are parallel, aren't they?
+Nobody noticed, did they?
+Let's try again, shall we?
+It can't be that simple, can it?
+We've been here before, haven't we?
+The river rises in spring, doesn't it?
+You know the rule, don't you?
+She was right after all, wasn't she?
+## exclamation
+There it is!
+That's brilliant!
+What a mess!
+Look at that curve!
+It works!
+Stop right there!
+Watch out!
+How strange!
+What a surprise!
+Not again!
+That's it!
+I knew it!
+Of course!
+Absolutely not!
+Well done!
+Wait a moment!
+Listen to this!
+Here comes the train!
+That's far too much!
+What a beautiful view!
+It's completely empty!
+The whole thing collapsed!
+You did it!
+Nobody saw it coming!
+And that changes everything!
+Now that is fast!
+This is the best part!
+The numbers finally match!
+Never do that again!
+How wonderful!
+Hold on!
+Be careful!
+Good luck!
+Thank you so much!
+Happy birthday!
+That's impossible!
+Unbelievable!
+At last!
+Finally!
+Run!
+Help!
+Wow!
+Bravo!
+Enough!
+Quiet, please!
+Come here!
+Go on, then!
+Look out below!
+That was close!
+What a day!
+## short statement
+Not quite.
+That's it.
+Exactly.
+Not yet.
+Almost.
+Of course.
+Yes.
+No.
+Maybe.
+I see.
+Fair enough.
+Good question.
+Right.
+Done.
+Too slow.
+Much better.
+Not really.
+Close, but no.
+That's the trick.
+Here's why.
+Let's see.
+Watch closely.
+In other words, nothing.
+Only once.
+That's all.
+Not at all.
+Nothing changes.
+Twice as fast.
+Half the time.
+Zero.
+## question and answer
+Why does the curve bend here? Because the rate slows down.
+Is the cache warm? Not yet.
+What happens when the queue is full? The next job waits.
+Does the bank keep all the money? No, it lends most of it.
+Where does the energy go? Most of it becomes heat.
+Can we skip this step? Only if the data is clean.
+How long does it take? About ten minutes.
+Is that the answer? Almost.
+Who pays for it in the end? The customer does.
+Will it scale? Yes, with one change.
+What does the arrow mean? It shows the direction of the force.
+Why not use a bigger model? It would be too slow on a phone.
+Did the test pass? It did, the second time.
+How do we know? We measure it.
+Is zero even? Yes, it is.
+So what is a derivative? It is the slope at one point.
+Which line is longer? Neither. They are the same.
+When should we stop? When the error stops falling.
+And the result? Exactly what we expected.
+Does order matter here? It does, and here is why.
+## question inside
+So the question is, what does the cache hold?
+If the queue is full, where does the next job go?
+Before we start, have you saved the file?
+Now, why would the price fall so fast?
+But then, who checks the checker?
+In that case, do we need the second step at all?
+After all that work, was it worth it?
+Given these two numbers, which one is larger?
+If the bridge is so strong, why did it crack?
+The cache is cold. So why is the page fast?
+We have the formula. But does it hold for every case?
+The river is calm today. Will it stay that way?
+The test passed. So what changed?
+Everything looks fine. Or does it?
