@@ -1,19 +1,42 @@
 ---
 name: aula-voice-video
-description: Make or change the aula-voice explainer videos in this repository (video/01-how-speech-is-made, video/02-the-body, video/03-the-head, video/04-learning-and-shipping, video/05-inside-the-head), with the aula method.
+description: Make or change the aula-voice explainer videos in this repository (the folders of video/) with the aula method.
 ---
 
-Follow the aula skills of `@beff/aula-method` (the version in `video/package.json`): `video/node_modules/@beff/aula-method/skills/aula-video-new/SKILL.md` to make a new video, and `video/node_modules/@beff/aula-method/skills/aula-video-improve/SKILL.md` to change or polish a video that exists. Both read `METHOD.md`, `RULES.md` and `REVIEW.md` in the package root. This file adds only what is about these videos.
+Follow the skill `aula-video` of `@beff/aula-method` (`video/node_modules/@beff/aula-method/skills/aula-video/SKILL.md`). This file adds only what is about these videos.
 
-- **Where things are:** five video folders under `video/`. `video/index.ts` is an `AulaSeries` that lists them in order; `aula web .` reads it. Each video and each chapter has an `id`: its folder or file name without the `NN-` prefix:
-  - `01-how-speech-is-made/` — pipeline from tokens to wave (current model); probes keep the head as a grey box.
-  - `02-the-body/` — tokens → encoder → durations → Expand → frame transformer A → frame transformer B → body input `[192]`.
-  - `03-the-head/` — the `convnext-src` head as a concrete machine (current code).
-  - `04-learning-and-shipping/` — teacher, training, metrics, weight files.
-  - `05-inside-the-head/` — one frame through the head of the current release, step by step, with real values (`head.json` and the clips in `samples/` from `python -m aula_voice.head_inside`).
-  Run each command in `video/` as `pnpm aula <command> <folder>`. A chapter argument is its id, such as `durations` (for example `pnpm aula check 01-how-speech-is-made`, `pnpm aula check 02-the-body`, `pnpm aula check 03-the-head`, `pnpm aula check 04-learning-and-shipping`, `pnpm aula check 05-inside-the-head`). Each project has its own `kit.ts`, `notes.md`, `GUIDE.md` and chapter modules. Shared sample curves come from `python -m aula_voice.samples` (`src/aula_voice/samples.py`); WAVs that a project embeds live in that project's `samples/`.
-- **Sources:** files of this repository, as paths from `video/`: each project's `notes.md` and the code or docs it names (`../src/aula_voice/…`, `../docs/arch/run-6-arm-23.md`, `../docs/adr/001-run-6-narrator-head.md`, `../docs/model.md`). A paragraph names the files of its claims. The recap has `["recap"]`. The code and docs of `main` are the source of truth. Issue 64 is only the request for the first video.
-- **Rules:** each project's `GUIDE.md` adds rules. Read it with the method's `RULES.md`. Use `paragraph` from `@beff/aula-method` (via the kit), not the core `paragraph()` of `@beff/aula`. Each video stands alone in narration, captions and on-screen text: no playlist pointers ("next video", "previous video", "video 2", "later in this series"). The `NN-` folder order is the index; do not repeat it in speech or pictures. Same rule inside one video: no chapter-structure pointers ("next chapter", "earlier in this video", "as we saw in chapter 2", "here is the video in short", "the last chapter left…"). Let each chapter teach its content; open with a content bridge, not by naming the playlist or the chapter list. Keep one deferral only when it is a genuine "we'll get to this later — do not get stuck on it now" that stops a viewer on an unexplained term; otherwise delete the pointer. No external-material pointers in narration, captions or on-screen text ("in the docs", "see the repo", "read the ADR", "the README has", "more in the code", "details in the report", "→ docs", file names meant as references). The project is open source; viewers can read the rest themselves. Each video only teaches the ideas it chose — delete a "read more" line; do not relocate it, and do not add an open-source / see-the-repo outro.
-- **Rubric, extra items (blocking):** a curve or a token strip that does not come from `curves.json` when the picture claims real data; a sentence that says the viewer hears or listens to a sample; a claim about how a sample sounds that no source measures; a number that differs from that project's `notes.md` or from the cited docs; a cross-video playlist pointer, a within-video chapter-structure pointer, or an external-material pointer in narration or on-screen text (except one genuine "later" deferral that prevents a stuck unexplained term).
-- **Step 4, text gate:** none.
-- **Step 9, watch gate:** the owner watches in `pnpm aula web .` (or each project) on the pull-request branch, and decides.
+## Where things are
+
+Run each command in `video/`, for example `pnpm aula check` or `pnpm aula preview <folder> --video the-head`. `index.ts` is the series: it lists the videos in order.
+
+| Video | What it shows |
+| --- | --- |
+| `how-speech-is-made/` | One sentence from letters to sound: tokens, lengths, the three curves, the wave. |
+| `the-body/` | Tokens to frames: the text encoder, the duration predictor, expand, and the two frame stacks. |
+| `the-head/` | One frame of a vowel through the head, step by step. |
+| `learning-and-shipping/` | The teacher, its labels, the training, what stays hard, and the file that aula downloads. |
+
+`shared/` has the code of two or more videos: `look.ts` (the colours, each with one meaning) and `speech.ts` (tokens, curves and waves).
+
+## The data
+
+Every curve, length, wave and value that a picture shows is a real value of the release in `RELEASE` of `src/aula_voice/samples.py`. Do not draw a curve by hand and do not invent a number. A diagram of an idea, such as the average of many falls, may use computed shapes, and its storyboard says so. Run these at the root of the repository to make the files again:
+
+| File | Command |
+| --- | --- |
+| `shared/curves.json`, `shared/samples/` | `uv run --frozen python -m aula_voice.samples OUT --curves FILE` (it needs `data/kokoro` and `data/rmvpe`). Keep only the samples that a video uses: their `.wav` files, their lines in the `files` of `manifest.json`, and their keys in `curves.json`. |
+| `the-body/body.json` | `uv run --frozen python -m aula_voice.body_inside video/the-body/body.json` |
+| `the-head/head.json`, `the-head/samples/` | `uv run --frozen python -m aula_voice.head_inside --json video/the-head/head.json --samples video/the-head/samples` |
+
+## Sources
+
+A source is a file of this repository, as a path from `video/`, or a URL. The code and the docs of `main` are the truth. The recap has `["recap"]`.
+
+## Rules
+
+- Each video stands alone. The narration, the captions and the pictures do not point to another video, to another chapter or to outside material ("in the docs", "see the repo").
+- The videos show the current model. They have no run numbers, no release names and no research history.
+- The narration says which clip plays and what changed in it. It never says how a clip sounds.
+- `music: false` in each video.
+
+These rules are blocking in the text review.

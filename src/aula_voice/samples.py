@@ -11,7 +11,7 @@ or the energy. Each sample is one WAV file (16 bit, 24 kHz) in OUT, with a JSON 
 
 The model has no noise input, so each run gives the same files on one machine: the same
 checkpoint, the same PyTorch, the same thread count (the script uses one thread). The checkpoint is
-the pinned run 6 release (`RELEASE`, v0.2.0 / arm 23 / convnext-src), downloaded into `exports/`
+the pinned release (`RELEASE`, v0.2.13), downloaded into `exports/`
 when it is missing. Kokoro and the two pitch trackers (pYIN and RMVPE) make the teacher sample:
 Kokoro's files come from `data/kokoro`.
 
@@ -41,13 +41,13 @@ CONFIG = Config()
 SAMPLE_RATE = CONFIG.sample_rate
 HOP = CONFIG.hop
 
-# Run 6 arm 23 at step 50,000 (aula's pin, release v0.2.0): fp32 weights and settings.
+# The release of every picture and clip of `video/` (arm 38 at step 100,000): fp32 weights and settings.
 RELEASE = {
-    "tag": "v0.2.0",
-    "url": "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.0/",
+    "tag": "v0.2.13",
+    "url": "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.13/",
     "files": {
-        "model.safetensors": "03bdd37a34c50ec7a9b0668bdeb22ec8db0c42eb430a1c49bbdc9c09d4a7c91d",
-        "config.json": "340eefd2b52b2b3579ff9305414b614cd59437af92952d7815b1dc136e93680d",
+        "model.safetensors": "5cd8dfa5950c5224dc0cf44ee6563ec51f4b82fb91460563182ef6412b7f8a5f",
+        "config.json": "aafcc3885a3679c9c2de5530cca3af5407492bc77ef29b81e0ccf655097ce01a",
     },
 }
 
@@ -257,7 +257,7 @@ def student_samples(model, batch):
     add("pitch-octave-up", "The pitch is one octave higher on all voiced frames.", pitch=shifted_pitch(base, OCTAVE))
     add("pitch-octave-down", "The pitch is one octave lower on all voiced frames.", pitch=shifted_pitch(base, -OCTAVE))
     # On convnext-src the source ignores voiced (pitch only); the override still reaches
-    # prosody_projection and the trunk, so the wave moves a little (mel ≈ 0.10 on v0.2.0).
+    # prosody_projection and the trunk, so the wave moves a little (a small mel distance).
     add("voicing-all", "All frames are voiced, also the consonants and the pauses.", voiced=np.ones_like(base.voiced))
     add("voicing-none", "No frame is voiced.", voiced=np.zeros_like(base.voiced))
     add("energy-flat", "One energy on all voiced frames: the median of their predicted energy.",
@@ -320,13 +320,7 @@ def teacher_samples(model, batch, kokoro_dir, rmvpe_dir, run2=None):
         })
     }
     base = plan(model, batch)
-    # Keep the file name teacher-run1.wav for the pinned student so existing embeds keep working
-    # until chapters are rewritten; the label is the current release.
-    out["run1"] = sample(
-        base,
-        speak(model, base),
-        f"Run 6 / arm 23 at 50,000 steps (release {RELEASE['tag']}), on its own plan.",
-    )
+    out["student"] = sample(base, speak(model, base), f"The student (release {RELEASE['tag']}), on its own plan.")
     if run2:
         other = student_from_checkpoint(torch.load(run2, map_location="cpu", weights_only=True))
         plan2 = plan(other, batch)

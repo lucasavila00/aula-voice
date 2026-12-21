@@ -7,10 +7,10 @@ engine, byte-equal to Python misaki 0.9.4), batches of at most 510, and Kokoro's
 
 The pin of an English set: aula's CLI is the npm package `@beff/aula-cli`, at one version in the
 root `package.json` and in `pnpm-lock.yaml` (issue #56). Install it once, at the root of this
-repository, with `pnpm install --frozen-lockfile` (Node 24 or newer). `PIN` names it. A change of
+repository, with `pnpm install --frozen-lockfile` (Node 26 or newer). `PIN` names it. A change of
 the pin changes the shard settings, so the shards are made again.
 
-Portuguese and Spanish tokens are not that package. `@beff/aula-cli` has no `--language`. They come
+Portuguese and Spanish tokens are not that package, so the pin stays the English one. They come
 from the local aula build named by `AULA_CLI`: the path of `packages/aula-cli-src/src/cli.ts` of a
 checkout that has the flag (aula#1423, and the Spanish build of aula#1418). It runs fully in aula's
 engine under `node`. aula runs no Python for this. The English command never reads `AULA_CLI`, so
@@ -25,7 +25,7 @@ from pathlib import Path
 
 PACKAGE = "@beff/aula-cli"
 ROOT = Path(__file__).resolve().parents[2]  # the repository: package.json and node_modules/
-NODE_MAJOR = 24
+NODE_MAJOR = 26
 
 
 def _pin() -> str:
@@ -83,11 +83,11 @@ def local_aula_revision() -> str | None:
 def _command(language: str | None) -> list[str]:
     """The `aula tokens` command.
 
-    English is the pinned npm binary, with no `--language`. Another language (`pt-BR`, `es-419`)
+    English is the pinned npm binary, with `--language en`. Another language (`pt-BR`, `es-419`)
     is the local build in `AULA_CLI` (a `cli.ts` runs under `node`), with `--language` and the
     language. Neither needs Python."""
     if _english(language):
-        return [str(cli()), "tokens"]
+        return [str(cli()), "tokens", "--language", "en"]
     raw = os.environ.get("AULA_CLI")
     if not raw:
         raise RuntimeError(
@@ -112,8 +112,7 @@ def token_batches(texts: list[str], language: str | None = None) -> list[list[di
     """For each text, its batches as aula makes them: one `{"phonemes", "ids"}` per Kokoro run,
     the ids without the pad tokens. One Node process for all.
 
-    English sends `[cli, "tokens"]` with no language flag: the pinned CLI has no such flag, and
-    the phonemes of the English tests stay the same. Portuguese sends `--language pt-BR` and
+    English sends `--language en` to the pinned CLI. Portuguese sends `--language pt-BR` and
     Spanish `--language es-419` to the checkout in `AULA_CLI`."""
     if not texts:
         return []
