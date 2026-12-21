@@ -78,6 +78,7 @@ Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints a
 
 ## More
 
+- [The explainer videos](https://lucasavila00.github.io/aula-voice/): how the model makes speech.
 - [docs/model.md](./docs/model.md): the details of the model and the labels.
 - The [releases](https://github.com/lucasavila00/aula-voice/releases).
 - The model file for aula: aula serves it from its asset host, `https://aula.lucasavila.com/aula-voice/models/<family>/<sha256>/<file>` (Cloudflare R2). The `models-avw-*` releases keep each float32 file. `python -m aula_voice.avw2` writes the quantized file that aula downloads now (int8 for the acoustic stack, f16 for the head, 20.3 MB).
