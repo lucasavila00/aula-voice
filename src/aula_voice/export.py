@@ -244,6 +244,8 @@ def source_graph(model):
 
 def noise_graph(model):
     c = model.config
+    if c.unvoiced_noise:
+        raise ValueError("the ONNX export has no unvoiced_noise rule (Config.unvoiced_noise)")
     return TimeNoiseGraph(c) if c.head == "convnext-src" and c.source_aperiodic else None
 
 
