@@ -22,7 +22,6 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .context import WIDTH, PLBert
 from .text import VOWEL_IDS
 
 
@@ -477,12 +476,6 @@ class Student(nn.Module):
         self.encoder = Stack(c, c.encoder_layers)
         # One output per token: log(1 + frames). Kokoro gives every token at least one frame.
         self.duration = Predictor(c, 1)
-        if c.context:
-            # Frozen PL-BERT; its projection starts at zero, so a fine-tune starts from the model it loads.
-            self.context = PLBert(c.vocab_size)
-            self.context_projection = nn.Linear(WIDTH, c.channels)
-            nn.init.zeros_(self.context_projection.weight)
-            nn.init.zeros_(self.context_projection.bias)
         if c.parts == "durations":
             # The text encoder and the duration predictor only. No frame position, prosody, acoustic
             # stack or head (issue #165).
@@ -509,12 +502,7 @@ class Student(nn.Module):
     def encode(self, tokens, lengths, speakers):
         mask = length_mask(lengths, tokens.shape[1])
         x = (self.tokens(tokens) + self.voices(speakers)[:, None]) * mask[..., None]
-        hidden = self.encoder(x, mask)
-        if self.config.context:
-            with torch.no_grad():
-                context = self.context(tokens, mask)
-            hidden = hidden + self.context_projection(context.to(hidden.dtype)) * mask[..., None]
-        return hidden, mask
+        return self.encoder(x, mask), mask
 
     def expand(self, hidden, durations, token_mask, speakers):
         """Repeat token states by integer durations and add each frame's place inside its token."""

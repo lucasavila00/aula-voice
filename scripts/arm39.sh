@@ -1,6 +1,6 @@
 #!/bin/bash
 # Arm 39 (issues #143 and #183): a fine-tune of arm 37 at step 70,000 on full-015-george (full-014-george and the
-# intonation texts of #183), with the recipe of arm 38 (--short-windows) and a critic of pitch contours
+# intonation texts of #183), with --short-windows and a critic of pitch contours
 # (--prosody-critic 1). Arm 37's per-frame L1 pitch loss gives early, slow moves at phrase ends (a step of
 # 1.7 semitones per frame against the teacher's 4.5, the peak 33 ms early at a statement end, 56 ms at a
 # question end); the critic punishes that glide.

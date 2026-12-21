@@ -78,10 +78,6 @@ class Config:
     # each window holds its own token's sound, issue #81; aula_voice.data.durfix). The model learns
     # the durations of its set, so this says how to read the durations that it gives.
     duration_labels: str = "kokoro"
-    # A frozen text context encoder (issue #143): Kokoro's PL-BERT (aula_voice.context), whose per-token output,
-    # projected to `channels`, is added to the text encoder's output before the duration predictor and the
-    # prosody stack. False: none (every run before arm 40).
-    context: bool = False
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -141,8 +137,6 @@ class Config:
             del value["source_fade"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
-        if not self.context:   # the same: the checkpoints before arm 40 stay as they were
-            del value["context"]
         if self.parts == "full":   # the same: old checkpoints and English config.json have no parts
             del value["parts"]
         return value
@@ -160,7 +154,6 @@ class Config:
             if name in value and value.pop(name) != default:
                 raise ValueError(f"the setting {name} was removed with its experiment; only {default!r} loads")
         value.setdefault("language", LANGUAGE_EN)  # a checkpoint with no language is English
-        value.setdefault("context", False)
         value.setdefault("parts", "full")  # a checkpoint with no parts is the whole student
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
@@ -177,5 +170,8 @@ SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnex
 # - the fixed phase table of the aperiodic part (issues #101 and #146): aperiodic_noise ("time" is kept). The
 #   checkpoints and releases with the table (arm 36 and earlier, v0.2.11 and earlier) have no key: they load
 #   with the noise in time, which is not the sound that they learned.
+# - the text context encoder of arm 40 (issue #143, Kokoro's PL-BERT): context (False is kept). The config.json
+#   of v0.0.1-george has it; aula_voice.release still writes it, because aula's engine checks it.
 REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32,
-           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase", "aperiodic_noise": "time"}
+           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase", "aperiodic_noise": "time",
+           "context": False}

@@ -111,15 +111,7 @@ Arm 39 (`scripts/arm39.sh`) is a fine-tune of arm 37 at 70k on full-015-george, 
 
 The critic makes the steps as steep as the teacher's. It does not move the build-up on single words: on "What?" the peak stays at 0.350 s (the teacher: 0.412 s), and the pitch at the teacher's voicing end goes from 114 to 80 Hz (the teacher: 183 Hz). On "arm!" the peak stays near 1.40 s (the teacher: 1.48 s). The teacher's voicing stops in one frame; the student's probability fades over about 100 ms.
 
-**Text context (arm 40, `scripts/arm40.sh`).** The student sees only the tokens of a few words around each token. `--context` adds Kokoro's PL-BERT (`aula_voice/context.py`: an ALBERT of 5.7M parameters on the same token table, MIT, with Kokoro v1.0's Apache-2.0 weights from the pinned ONNX file) as a frozen encoder. A projection (768 to 192, zero at the start) adds its output to the text encoder's output, before the duration predictor and the prosody stack. Arm 40 fine-tunes arm 39 at 15k with its recipe, `--context` and `--freeze-acoustic` (only the text side and the prosody train), on full-015-george:
-
-| End | Peak ms, base / 5k / 10k | At cut st, base / 5k / 10k | Cut ms, base / 5k / 10k | Fade ms, base / 5k / 10k |
-| --- | --- | --- | --- | --- |
-| Statement | 10 / -13 / -2 | -1.0 / -1.5 / -0.4 | -11 / -9 / -6 | 103 / 86 / 80 |
-| Question | -22 / -7 / -25 | -2.0 / -0.6 / -1.7 | -23 / -25 / -19 | 92 / 67 / 70 |
-| Short reply | -41 / -32 / -42 | -2.7 / -1.2 / -1.7 | -48 / -33 / -25 | 95 / 77 / 67 |
-
-The owner hears 5k as better than the base. But the context does not move the build-up on single words: the peak of "What?" goes from 0.350 to 0.362 s (the teacher: 0.412 s), its pitch at the teacher's voicing end from 80 to 100 Hz (183 Hz), and the peak of "arm!" stays at 1.39 s (1.48 s). The fade of the voicing stays 70 to 90 ms wide, where the teacher's is one frame.
+Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the acoustic stack frozen, did not make the phrase ends better at 10k steps. The next approach is a generative pitch predictor ([issue #184](https://github.com/lucasavila00/aula-voice/issues/184)).
 
 ## The George recipe
 
@@ -136,7 +128,7 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 ### The training
 
-1. Train arm 37 from step 0 on full-014-george, to step 70,000. It uses the recipe of [issue #167](https://github.com/lucasavila00/aula-voice/issues/167) with `--pitch-labels exact`:
+1. Get arm 37 at step 70,000: `r2:aula-voice/runs/37-george-main/milestone-00070000.pt`. To make it again, train arm 37 from step 0 on full-014-george, to step 70,000. It uses the recipe of [issue #167](https://github.com/lucasavila00/aula-voice/issues/167) with `--pitch-labels exact`:
 
    ```bash
    STEPS=70000 bash scripts/arm37.sh data/sets/full-014-george runs/37-george-main
@@ -155,11 +147,14 @@ Both runs resume from their own checkpoints: run the same command again after a 
 
 ### The checkpoints on R2
 
-| Step of arm 39 | Path | SHA-256 |
+Each checkpoint has a `.sha256` file beside it.
+
+| Checkpoint | Path | SHA-256 |
 | --- | --- | --- |
-| 100,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00100000.pt` | `b77533383b410f78fb13cf07ba0a94e2acf8a56ead4ed3fcea80229eb14d15bb` |
-| 150,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00150000.pt` | `ceba72801dac86f0ad66a61b4994fd100d43c87c1fa8218c205b9fd6f6f18490` |
-| 200,000 (the release) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
+| Arm 37 at 70,000 | `r2:aula-voice/runs/37-george-main/milestone-00070000.pt` | `bd5b74bd4eba0edce0b17770cd593b7c046797db64ee78fb3420cb7194d815f0` |
+| Arm 39 at 100,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00100000.pt` | `b77533383b410f78fb13cf07ba0a94e2acf8a56ead4ed3fcea80229eb14d15bb` |
+| Arm 39 at 150,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00150000.pt` | `ceba72801dac86f0ad66a61b4994fd100d43c87c1fa8218c205b9fd6f6f18490` |
+| Arm 39 at 200,000 (the release) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
 
 ## The pitch stress test
 
