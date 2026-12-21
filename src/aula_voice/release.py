@@ -48,8 +48,9 @@ def sha256(path):
 
 
 def _student_config(config):
-    """The student settings of config.json. English omits `language`. The full student omits `parts`."""
-    value = asdict(config) | {"speakers": list(config.speakers)}
+    """The student settings of config.json. English omits `language`. The full student omits `parts`.
+    `context` is always false: aula's engine checks it (the context encoder was removed, Config.REMOVED)."""
+    value = asdict(config) | {"speakers": list(config.speakers), "context": False}
     if value.get("language") == LANGUAGE_EN:
         del value["language"]
     if value.get("parts", "full") == "full":

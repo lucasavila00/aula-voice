@@ -47,10 +47,12 @@ class SpectralLoss(nn.Module):
 
     def __init__(self, sample_rate, resolutions=((512, 128), (1024, 256), (2048, 512)), mel=(1024, 256, 80)):
         super().__init__()
-        self.resolutions, self.mel = tuple(resolutions), tuple(mel)
-        for fft in {fft for fft, _ in self.resolutions} | {self.mel[0]}:
+        # mel None: the STFT terms only (the short windows of train.py --short-windows); the mel distance is None.
+        self.resolutions, self.mel = tuple(resolutions), None if mel is None else tuple(mel)
+        for fft in {fft for fft, _ in self.resolutions} | ({self.mel[0]} if self.mel else set()):
             self.register_buffer(f"window_{fft}", torch.hann_window(fft), persistent=False)
-        self.register_buffer("filters", mel_filterbank(sample_rate, self.mel[0], self.mel[2]), persistent=False)
+        if self.mel:
+            self.register_buffer("filters", mel_filterbank(sample_rate, self.mel[0], self.mel[2]), persistent=False)
 
     def log_mel(self, wave):
         fft, hop, _ = self.mel
@@ -66,6 +68,8 @@ class SpectralLoss(nn.Module):
             # Spectral convergence per utterance; the floor keeps silent input finite.
             convergence = (((p - t).square() * mask).sum((1, 2)) + 1e-9).sqrt() / (t.square() * mask).sum((1, 2)).sqrt().clamp_min(1.0)
             total = total + logarithmic + convergence.mean()
+        if self.mel is None:
+            return total / len(self.resolutions), None
         hop = self.mel[1]
         p, t = self.log_mel(predicted), self.log_mel(target)
         mask = (torch.arange(p.shape[-1], device=p.device)[None] * hop < lengths[:, None]).float()[:, None]
@@ -195,6 +199,30 @@ class Discriminators(nn.Module):
 
     def forward(self, wave):
         return [network(wave) for network in self.networks]
+
+
+class ProsodyCritic(nn.Module):
+    """Training-only critic of pitch contours (issue #143, `--prosody-critic`): it reads the log pitch on the
+    voiced frames and the voicing, with the frame states of the text as its condition, and says per frame whether
+    the contour is a recorded one. A per-frame L1 loss averages a fast rise or fall over the times it may happen,
+    into an early, slow glide; a critic punishes that glide. Its receptive field is about 0.8 s."""
+
+    def __init__(self, channels, width=64, condition=32):
+        super().__init__()
+        self.condition = nn.Linear(channels, condition)
+        sizes = [(2 + condition, width, 1)] + [(width, width, d) for d in (1, 2, 4, 8)]
+        self.layers = nn.ModuleList(weight_norm(nn.Conv1d(a, b, 5, padding=2 * d, dilation=d)) for a, b, d in sizes)
+        self.output = weight_norm(nn.Conv1d(width, 1, 3, padding=1))
+
+    def forward(self, contour, frames, mask):
+        """contour [B, T, 2] (scaled log pitch times voicing, voicing), frames [B, T, C], mask [B, T]."""
+        keep = mask[:, None].to(contour.dtype)
+        x = torch.cat((contour, self.condition(frames)), dim=-1).transpose(1, 2) * keep
+        features = []
+        for layer in self.layers:
+            x = F.leaky_relu(layer(x), 0.1) * keep
+            features.append(x)
+        return [(self.output(x)[:, 0] * keep[:, 0], features)]
 
 
 def discriminator_loss(real, fake):

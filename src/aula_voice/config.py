@@ -170,5 +170,8 @@ SOURCE_FIELDS = ("head", "harmonic_limit", "source_phase")   # the head "convnex
 # - the fixed phase table of the aperiodic part (issues #101 and #146): aperiodic_noise ("time" is kept). The
 #   checkpoints and releases with the table (arm 36 and earlier, v0.2.11 and earlier) have no key: they load
 #   with the noise in time, which is not the sound that they learned.
+# - the text context encoder of arm 40 (issue #143, Kokoro's PL-BERT): context (False is kept). The config.json
+#   of v0.0.1-george has it; aula_voice.release still writes it, because aula's engine checks it.
 REMOVED = {"synth_hop": 150, "noise_hop": 75, "cep_causal": 80, "cep_anti": 16, "noise_cep": 32,
-           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase", "aperiodic_noise": "time"}
+           "harmonic_gain_bias": -2.5, "aperiodic_cap": 0.0, "src_features": "phase", "aperiodic_noise": "time",
+           "context": False}

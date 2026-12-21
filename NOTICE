@@ -18,3 +18,13 @@ src/aula_voice/data/rmvpe.py is changed from the RMVPE pitch tracker:
 The data pipeline downloads RVC's RMVPE weights (rmvpe.pt, Hugging Face
 lj1995/VoiceConversionWebUI, MIT License) when the RMVPE option is used. The weights are
 not in this repository and are not in the released model: they only make training labels.
+
+The data job of issue #143 (src/aula_voice/data/ming.py and teacher.py) uses:
+- Ming-3.0-tts (https://github.com/inclusionAI/Ming-3.0-tts, code and the weights
+  inclusionAI/Ming-3.0-tts-0.5B), Copyright Ant Group, licensed under the MIT License. Its
+  built-in English voice `UK_George` speaks the training audio of the sets made with
+  `build --teacher ming`. src/aula_voice/data/ming_dtype.patch is a change to Ming's code (the dtype
+  can be chosen) under the same license. The code and weights are not in this repository and are
+  not in the released model.
+- the forced aligner facebook/wav2vec2-xlsr-53-espeak-cv-ft (Hugging Face), licensed under the
+  Apache License, Version 2.0. It only makes training labels (the durations).
