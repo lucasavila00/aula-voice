@@ -24,7 +24,7 @@ Every curve, length, wave and value that a picture shows is a real value of the 
 
 | File | Command |
 | --- | --- |
-| `shared/curves.json`, `shared/samples/` | `uv run --frozen python -m aula_voice.samples OUT --curves FILE` (it needs `data/kokoro` and `data/rmvpe`). Copy the `.wav` files and `manifest.json`, and keep only the `.wav` files in the `files` of the manifest. |
+| `shared/curves.json`, `shared/samples/` | `uv run --frozen python -m aula_voice.samples OUT --curves FILE` (it needs `data/kokoro` and `data/rmvpe`). Keep only the samples that a video uses: their `.wav` files, their lines in the `files` of `manifest.json`, and their keys in `curves.json`. |
 | `the-body/body.json` | `uv run --frozen python -m aula_voice.body_inside video/the-body/body.json` |
 | `the-head/head.json`, `the-head/samples/` | `uv run --frozen python -m aula_voice.head_inside --json video/the-head/head.json --samples video/the-head/samples` |
 
