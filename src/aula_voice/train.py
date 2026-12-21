@@ -238,13 +238,20 @@ class TrainingSystem(nn.Module):
         wave = m.head(acoustic, head_condition, frame_mask)
         noise = (NoiseRegion(head_condition[..., 1] < 0.5, c.unvoiced_noise, c.hop, c.sample_rate)
                  if c.unvoiced_noise else None)
-        stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop, noise)
+
+        def compare(module):
+            """A loss of the audio. With a noise region, it is computed again in the backward pass (checkpoint):
+            the levels need more memory than an 8 GB card has beside the critics."""
+            inputs = (wave, batch["wave"], lengths * c.hop, noise)
+            return module(*inputs) if noise is None else checkpoint(module, *inputs, use_reentrant=False)
+
+        stft, mel = compare(self.spectral)
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
         loss = sum(weights[name] * value for name, value in terms.items())
         if self.phase_loss:
             # Not in `reconstruction`: the adversarial scale stays as without the phase loss.
-            phase_if, phase_gd = self.phase(wave, batch["wave"], lengths * c.hop, noise)
+            phase_if, phase_gd = compare(self.phase)
             terms.update(phase=(phase_if + phase_gd) / 2, phase_if=phase_if, phase_gd=phase_gd)
             loss = loss + self.phase_loss * terms["phase"]
         if self.short_windows:
