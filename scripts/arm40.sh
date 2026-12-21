@@ -1,6 +1,6 @@
 #!/bin/bash
 # Arm 40 (issue #143): does text context fix the build-up at a phrase end? A fine-tune of arm 39 at step
-# 15,000 (the George base) on full-015-george with arm 39's recipe, plus Kokoro's frozen PL-BERT as a context
+# 15,000 on full-015-george with arm 39's recipe, plus Kokoro's frozen PL-BERT as a context
 # encoder (--context). Only the text side and the prosody train (--freeze-acoustic).
 #   bash scripts/arm40.sh <set folder> <arm 39 milestone> <run folder> <log>
 # The log ends with "ARM40 DONE" or "ARM40 FAILED". The run resumes from its own checkpoints.

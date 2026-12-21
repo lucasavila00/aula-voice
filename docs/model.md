@@ -99,7 +99,7 @@ What is not the cause:
 
 Loss terms that see short times fix part of it: `--short-windows` (STFT 128 and 256, a phase term and a critic at 256) takes the high-band fall from 23.5 to 21 ms. For the pitch, `--prosody-critic W` adds a critic of the pitch contour ([issue #143](https://github.com/lucasavila00/aula-voice/issues/143)). It reads the log pitch on the voiced frames and the voicing, with the frame states of the text as its condition, and adds adversarial and feature-matching terms on the predicted pitch at weight W. The training texts must also hold questions, exclamations and short replies ([issue #183](https://github.com/lucasavila00/aula-voice/issues/183)).
 
-Arm 39 (`scripts/arm39.sh`) is a fine-tune of arm 37 at 70k on full-015-george, with `--short-windows` and `--prosody-critic 1`. At 15k steps it makes the falls steeper, and the owner hears it as a lot better. **Arm 39 is the George base.** It trains on with no step limit. The checkpoint on R2 is `r2:aula-voice/runs/39-george-prosody-critic/milestone-00100000.pt` (SHA-256 `b77533383b410f78fb13cf07ba0a94e2acf8a56ead4ed3fcea80229eb14d15bb`). Its recipe is arm 37's (#167) plus `--short-windows --prosody-critic 1`.
+Arm 39 (`scripts/arm39.sh`) is a fine-tune of arm 37 at 70k on full-015-george, with `--short-windows` and `--prosody-critic 1`. At 15k steps it makes the falls steeper. The release [v0.0.1-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-george) is arm 39 at step 200,000. "The George recipe" below gives the steps.
 
 `scripts/pitch_kinds.py` gives, for each kind of phrase end, the step, the peak, the pitch at the teacher's last voiced frame ("at cut", semitones), the place of the voicing cut (where the voicing probability falls through 0.5, against the teacher's edge) and the width of its fade (0.9 to 0.1). On the 579 validation clips of full-015-george, with the teacher's durations:
 
@@ -111,7 +111,7 @@ Arm 39 (`scripts/arm39.sh`) is a fine-tune of arm 37 at 70k on full-015-george, 
 
 The critic makes the steps as steep as the teacher's. It does not move the build-up on single words: on "What?" the peak stays at 0.350 s (the teacher: 0.412 s), and the pitch at the teacher's voicing end goes from 114 to 80 Hz (the teacher: 183 Hz). On "arm!" the peak stays near 1.40 s (the teacher: 1.48 s). The teacher's voicing stops in one frame; the student's probability fades over about 100 ms.
 
-**Text context (arm 40, `scripts/arm40.sh`).** The student sees only the tokens of a few words around each token. `--context` adds Kokoro's PL-BERT (`aula_voice/context.py`: an ALBERT of 5.7M parameters on the same token table, MIT, with Kokoro v1.0's Apache-2.0 weights from the pinned ONNX file) as a frozen encoder. A projection (768 to 192, zero at the start) adds its output to the text encoder's output, before the duration predictor and the prosody stack. Arm 40 fine-tunes the George base with its recipe, `--context` and `--freeze-acoustic` (only the text side and the prosody train), on full-015-george:
+**Text context (arm 40, `scripts/arm40.sh`).** The student sees only the tokens of a few words around each token. `--context` adds Kokoro's PL-BERT (`aula_voice/context.py`: an ALBERT of 5.7M parameters on the same token table, MIT, with Kokoro v1.0's Apache-2.0 weights from the pinned ONNX file) as a frozen encoder. A projection (768 to 192, zero at the start) adds its output to the text encoder's output, before the duration predictor and the prosody stack. Arm 40 fine-tunes arm 39 at 15k with its recipe, `--context` and `--freeze-acoustic` (only the text side and the prosody train), on full-015-george:
 
 | End | Peak ms, base / 5k / 10k | At cut st, base / 5k / 10k | Cut ms, base / 5k / 10k | Fade ms, base / 5k / 10k |
 | --- | --- | --- | --- | --- |
@@ -120,6 +120,46 @@ The critic makes the steps as steep as the teacher's. It does not move the build
 | Short reply | -41 / -32 / -42 | -2.7 / -1.2 / -1.7 | -48 / -33 / -25 | 95 / 77 / 67 |
 
 The owner hears 5k as better than the base. But the context does not move the build-up on single words: the peak of "What?" goes from 0.350 to 0.362 s (the teacher: 0.412 s), its pitch at the teacher's voicing end from 80 to 100 Hz (183 Hz), and the peak of "arm!" stays at 1.39 s (1.48 s). The fade of the voicing stays 70 to 90 ms wide, where the teacher's is one frame.
+
+## The George recipe
+
+These steps make the release [v0.0.1-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-george). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+
+### The sets
+
+| Set | What it holds | Script | On R2 |
+| --- | --- | --- | --- |
+| full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | `r2:aula-voice/sets/full-014-george.tar` |
+| full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | `r2:aula-voice/sets/full-015-george.tar` |
+
+The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack a set into `data/sets/` before the training.
+
+### The training
+
+1. Train arm 37 from step 0 on full-014-george, to step 70,000. It uses the recipe of [issue #167](https://github.com/lucasavila00/aula-voice/issues/167) with `--pitch-labels exact`:
+
+   ```bash
+   STEPS=70000 bash scripts/arm37.sh data/sets/full-014-george runs/37-george-main
+   ```
+
+2. Fine-tune arm 37 at step 70,000 on full-015-george, to step 200,000. This is arm 39. It adds `--short-windows --prosody-critic 1` and starts the critics and the full teacher forcing at once (`--teacher-hold 0 --teacher-ramp 1 --gan-start 0`):
+
+   ```bash
+   bash scripts/arm39.sh data/sets/full-015-george runs/37-george-main/milestone-00070000.pt \
+     runs/39-george-prosody-critic runs/39-george-prosody-critic.log
+   ```
+
+3. Release `milestone-00200000.pt` with `aula_voice.release`. The later milestones sound worse. The run went to step 220,000.
+
+Both runs resume from their own checkpoints: run the same command again after a stop.
+
+### The checkpoints on R2
+
+| Step of arm 39 | Path | SHA-256 |
+| --- | --- | --- |
+| 100,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00100000.pt` | `b77533383b410f78fb13cf07ba0a94e2acf8a56ead4ed3fcea80229eb14d15bb` |
+| 150,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00150000.pt` | `ceba72801dac86f0ad66a61b4994fd100d43c87c1fa8218c205b9fd6f6f18490` |
+| 200,000 (the release) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
 
 ## The pitch stress test
 

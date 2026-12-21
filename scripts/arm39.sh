@@ -8,6 +8,7 @@
 # After the run, scripts/pitch_kinds.py writes the pitch table of each milestone to <run folder>/kinds.txt.
 # The log ends with "ARM39 DONE" or "ARM39 FAILED". The run resumes from its own checkpoints: run the same
 # command again after a stop.
+# STEPS: 200000 (the default). This is the step of the release v0.0.1-george: the later milestones sound worse.
 set -uo pipefail
 SET=$(realpath "${1:?usage: bash scripts/arm39.sh <set folder> <arm 37 milestone> <run folder> <log>}")
 INIT=$(realpath "${2:?}")
@@ -17,7 +18,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 PY=${PY:-.venv/bin/python}
 mkdir -p "$OUT"
 cd "$HERE"
-PYTHONUNBUFFERED=1 $PY -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-40000}" \
+PYTHONUNBUFFERED=1 $PY -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-200000}" \
   --precision "${PRECISION:-fp16}" --device cuda --latest-every 1000 --milestone-every 5000 --sample-every 10000 \
   --save-minutes 10 --init-from "$INIT" \
   --pitch-labels exact --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \
