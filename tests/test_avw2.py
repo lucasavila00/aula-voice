@@ -36,9 +36,10 @@ def weight_file(seed=0):
 
 
 def test_the_scheme_by_name():
-    assert [dtype_of(n) for n, _ in SHAPES] == ["f32", "i8", "f32", "f32", "f32", "f16", "i8", "f32", "f16", "f32"]
+    assert [dtype_of(n) for n, _ in SHAPES] == ["f32", "i8", "f32", "f32", "f32", "f16", "f16", "f32", "f16", "f32"]
     assert dtype_of("model.head.source_in.weight") == "f16"
     assert dtype_of("model.acoustic_stack.blocks.4.attention.out.weight") == "i8"
+    assert dtype_of("model.head.blocks.7.expand.weight") == "f16"
     assert dtype_of("model.encoder.blocks.0.expand.weight") == "f32"
 
 
