@@ -292,7 +292,7 @@ class Tools:
         return audio, 2 * frames, {}
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
-        """aula's Kokoro batches of each text (aula_text.py). English sends no language flag."""
+        """aula's Kokoro batches of each text (aula_text.py)."""
         if self.language == LANGUAGE_EN:
             return aula_text.token_batches(texts)
         return aula_text.token_batches(texts, language=self.language)

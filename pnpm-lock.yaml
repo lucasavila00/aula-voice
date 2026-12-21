@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@beff/aula-cli':
-        specifier: 0.34.0
-        version: 0.34.0
+        specifier: 0.46.0
+        version: 0.46.0
 
   bench:
     dependencies:
@@ -24,14 +24,14 @@ importers:
   video:
     dependencies:
       '@beff/aula':
-        specifier: 0.34.0
-        version: 0.34.0
+        specifier: 0.46.0
+        version: 0.46.0
       '@beff/aula-cli':
-        specifier: 0.34.0
-        version: 0.34.0
+        specifier: 0.46.0
+        version: 0.46.0
       '@beff/aula-method':
-        specifier: 0.34.0
-        version: 0.34.0(@beff/aula@0.34.0)
+        specifier: 0.46.0
+        version: 0.46.0(@beff/aula@0.46.0)
     devDependencies:
       '@types/node':
         specifier: ^24.0.0
@@ -42,19 +42,19 @@ importers:
 
 packages:
 
-  '@beff/aula-cli@0.34.0':
-    resolution: {integrity: sha512-TsLlmtYapPaXKSFszPmJ/Qeb2IMjVRPX+OnOYuiJq8tZkpWmb1fPTLeYrorYtAq5PNS6LmvligEs+EnQOjpfYg==}
+  '@beff/aula-cli@0.46.0':
+    resolution: {integrity: sha512-N/vgGlMpXvgBhYgJYlqpl2qLJgPdQ5P3j/soouo3ufgDM2Lix3TE+Ug2oT2cPfmJK0kLPFFFHYk9bqBCP/fjhw==}
     engines: {node: '>=26'}
     hasBin: true
 
-  '@beff/aula-method@0.34.0':
-    resolution: {integrity: sha512-q31BzEHKgAAMmgMHsd2k7Eh+wzZkVq/MaIg6gXX2ZdHexSJM+yS4+fvO9w88whav562Kql2Au6LvyXXd8t0z6g==}
+  '@beff/aula-method@0.46.0':
+    resolution: {integrity: sha512-G80lC+vDdm3rMLR3GQxiIX2oCvDCehdqEfs0sxvreE9lBp9UZ2gt++Y5dZye+ueGJ/F5HXPyFm8sT33BHB07Og==}
     engines: {node: '>=26'}
     peerDependencies:
-      '@beff/aula': 0.34.0
+      '@beff/aula': 0.46.0
 
-  '@beff/aula@0.34.0':
-    resolution: {integrity: sha512-6JPdLOWM8yhaB1nH1duA6duHl1/ktLW8Ux/Rx4jrXigQVu0qjP3NLaBteMrERD/6Ix3LXl6K5NNzM5prKvGc3w==}
+  '@beff/aula@0.46.0':
+    resolution: {integrity: sha512-TgWFypickvBbr2cFEiryQRTrUXbP9C41euYeePbscXiUUJW71X8CPFPoeWSiak/3GZdVe0ZAgbxSW2yEIxohzQ==}
     engines: {node: '>=26'}
 
   '@beff/diy@0.0.38':
@@ -459,16 +459,16 @@ packages:
 
 snapshots:
 
-  '@beff/aula-cli@0.34.0':
+  '@beff/aula-cli@0.46.0':
     dependencies:
       esbuild-wasm: 0.28.2
       phonon-tts: 0.8.5
 
-  '@beff/aula-method@0.34.0(@beff/aula@0.34.0)':
+  '@beff/aula-method@0.46.0(@beff/aula@0.46.0)':
     dependencies:
-      '@beff/aula': 0.34.0
+      '@beff/aula': 0.46.0
 
-  '@beff/aula@0.34.0':
+  '@beff/aula@0.46.0':
     dependencies:
       '@beff/diy': 0.0.38
 

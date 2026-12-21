@@ -1,0 +1,36 @@
+{
+  "checkpoint": {
+    "files": {
+      "config.json": "aafcc3885a3679c9c2de5530cca3af5407492bc77ef29b81e0ccf655097ce01a",
+      "model.safetensors": "5cd8dfa5950c5224dc0cf44ee6563ec51f4b82fb91460563182ef6412b7f8a5f"
+    },
+    "release": "v0.2.13"
+  },
+  "files": {
+    "end-fall.wav": "bc6a82c276798ad6dfcde785041368059c484b7a30f524b0fda24d6ae9296653",
+    "end-plain.wav": "cbe8c36f178077b019b69b7dcfbb9b540708404b446e455214eee8f10fd9b447",
+    "end-rise.wav": "fcdd27f95d0a099a3cc9ccadcb7a022cdbfc6391079999c29dc777e3471bf8d6",
+    "main-durations-equal.wav": "eb4e17a1142c404bc6c36443be27677525eea844200cbf659132b2664406b2eb",
+    "main-energy-flat.wav": "516d7af0b0da075ae60d64fcd8f0b0c755775b294e796da81abeaaf7e8d2bb87",
+    "main-pitch-flat.wav": "08f729e9155f87b992205db70c0c458a46d291cfd4bcf095e19e68347f4a5921",
+    "main-pitch-octave-down.wav": "b4fdd7ec567c6b1b5d2423d6ba761e7e1c9829e2a6645c958d204cb1bfd81b93",
+    "main-pitch-octave-up.wav": "b88e08d2551e44e70831b8181d1cb5337cbdb40cc95848f96da6160082c22f4f",
+    "main-plain.wav": "53020cd678318552a9e75f4c2e8cb67d843ac94012ac043b186dabd89172db2f",
+    "main-voicing-all.wav": "f8ae52f933c60ad818345c4a36fdd66f42e5393261af619772135db2c24d8175",
+    "main-voicing-none.wav": "d455ecea99ad7924ae5acd557f1c824cd83fecb205c6034d80f24e98521e24a4",
+    "teacher-kokoro.wav": "55fa42000f5b2a08ebee35cba95716cf35ca7104b4d8b417f54b73a2d837139e",
+    "teacher-student.wav": "700bc3073849ccc59f1c689d63e432919c771ffe4ac358c5d9bc22261717c588"
+  },
+  "hop": 300,
+  "run2": null,
+  "sample_rate": 24000,
+  "sentences": {
+    "end": "The train comes at six.",
+    "main": "She keeps the fresh bread on the top shelf.",
+    "teacher": "We walked along the river until it got dark."
+  },
+  "test_set": null,
+  "threads": 1,
+  "torch": "2.15.0+cpu",
+  "version": 1
+}

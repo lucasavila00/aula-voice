@@ -2,7 +2,7 @@
 
     uv run --frozen python -m aula_voice.head_inside [--release DIR] [--json FILE] [--samples DIR]
 
-The script runs the released model (`RELEASE`, v0.2.12) on `SENTENCE`, and follows the head
+The script runs the released model (`samples.RELEASE`) on `SENTENCE`, and follows the head
 (`ConvNeXtSourceHead`) step by step with the same modules and the same functions as
 `ConvNeXtSourceHead.spectrum` and `Head.forward`. It checks that its steps give the same wave as the model,
 then writes:
@@ -26,22 +26,12 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from .data.pins import fetch, file_sha256
+from .data.pins import file_sha256
 from .model import hann, istft_crop, source_band, time_noise
-from .samples import plan, tokens, write_wav
+from .samples import RELEASE, plan, release_dir, tokens, write_wav
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 1
-
-# Run 7 arm 38 at step 50,000 (release v0.2.12): fp32 weights and settings.
-RELEASE = {
-    "tag": "v0.2.12",
-    "url": "https://github.com/lucasavila00/aula-voice/releases/download/v0.2.12/",
-    "files": {
-        "model.safetensors": "40afe72bce55b9950ae5d872c79146101a816158feeeb353f3ef588154aea70d",
-        "config.json": "f7806e97672217faa8a10f76c69953e5ba0360eb1df13b089f5b5bf9c5c62393",
-    },
-}
 
 SENTENCE = "At about eight steps a second."
 WORD = "eight"   # the word of the frame that the video follows
@@ -50,13 +40,6 @@ HIGH_HZ = 3200   # a bin above the band limit, where the trunk makes the phase i
 LEAD_FRAMES = 4  # frames of the first pad that the clips and the curves keep
 TAIL_FRAMES = 8  # frames of the last pad that they keep
 WINDOW_FRAMES = 3  # the frames t - 1, t, t + 1 of the inverse STFT
-
-
-def release_dir(directory: Path = ROOT / "exports" / RELEASE["tag"]) -> Path:
-    """The release files in `directory`, downloaded and checked."""
-    for name, sha in RELEASE["files"].items():
-        fetch(RELEASE["url"] + name, directory / name, sha)
-    return directory
 
 
 def rounded(values, digits=4):

@@ -1,0 +1,24 @@
+{
+  "checkpoint": {
+    "files": {
+      "config.json": "aafcc3885a3679c9c2de5530cca3af5407492bc77ef29b81e0ccf655097ce01a",
+      "model.safetensors": "5cd8dfa5950c5224dc0cf44ee6563ec51f4b82fb91460563182ef6412b7f8a5f"
+    },
+    "release": "v0.2.13"
+  },
+  "files": {
+    "head-aperiodic.wav": "f2d4aeb490c158498f166c4ea50d2c54c0d8834f8d63981bfc947a4f8e719898",
+    "head-harmonic.wav": "7580daf921d6f8e9d02bb3d06964149e02028d8b53c8ef2acd08813526863a8f",
+    "head-whole.wav": "032a76def481466a77c0a9a1d854b52aa1ff066c1bd73f63ab563a57e67096cf"
+  },
+  "frames": [
+    17,
+    159
+  ],
+  "hop": 300,
+  "sample_rate": 24000,
+  "sentence": "At about eight steps a second.",
+  "threads": 1,
+  "torch": "2.15.0+cpu",
+  "version": 1
+}

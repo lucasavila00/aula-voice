@@ -54,12 +54,12 @@ def _capture_tokens(monkeypatch):
     return commands
 
 
-def test_english_token_batches_send_no_language(monkeypatch):
-    """English stays `[aula, tokens]`. The pinned CLI has no --language flag."""
+def test_english_token_batches_use_the_pinned_cli(monkeypatch):
+    """English is `aula tokens --language en` of the pinned CLI."""
     commands = _capture_tokens(monkeypatch)
     assert aula_text.token_batches(["Hello."]) == [[{"phonemes": "a", "ids": [1]}]]
     assert aula_text.token_batches(["Hello."], language="en-GB") == [[{"phonemes": "a", "ids": [1]}]]
-    assert commands == [["aula", "tokens"], ["aula", "tokens"]]
+    assert commands == [["aula", "tokens", "--language", "en"]] * 2
 
 
 def test_portuguese_token_batches_use_the_local_cli(monkeypatch, tmp_path):
@@ -71,7 +71,7 @@ def test_portuguese_token_batches_use_the_local_cli(monkeypatch, tmp_path):
     aula_text.token_batches(["Hello."])
     aula_text.token_batches(["olá"], language="pt-BR")
     assert commands == [
-        ["aula", "tokens"],
+        ["aula", "tokens", "--language", "en"],
         ["node", str(script), "tokens", "--language", "pt-BR"],
     ]
     # The local aula runs fully in its engine: the command gets no special environment.

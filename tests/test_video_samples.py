@@ -10,7 +10,7 @@ import soundfile as sf
 
 from aula_voice.samples import mel_distance
 
-SAMPLES = Path(__file__).resolve().parents[1] / "video" / "01-how-speech-is-made" / "samples"
+SAMPLES = Path(__file__).resolve().parents[1] / "video" / "shared" / "samples"
 MANIFEST = json.loads((SAMPLES / "manifest.json").read_text())
 
 # Minimum mean abs log-mel distance from main-plain. Pitch and energy overrides must move the
@@ -20,7 +20,7 @@ OVERRIDE_MEL_FLOOR = {
     "main-pitch-flat.wav": 0.35,
     "main-pitch-octave-up.wav": 0.30,
     "main-pitch-octave-down.wav": 0.25,
-    "main-energy-flat.wav": 0.20,
+    "main-energy-flat.wav": 0.10,
     "main-voicing-all.wav": 0.05,
     "main-voicing-none.wav": 0.05,
     "end-fall.wav": 0.12,

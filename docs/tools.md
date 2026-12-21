@@ -10,9 +10,9 @@ The grid is on the left half of the page. The player panel is on the right half,
 
 The listening page (`python -m aula_voice.listen site`) uses the same player panel. The panel is one shared component in `src/aula_voice/web/` (`dsp.js`, `panel.js`, `panel.css`), with one small script for each page (`listen.js`, `folder.js`). `src/aula_voice/panel.py` writes the HTML of the panel and inlines the files into each page. There is no build step: the files are plain scripts, so a page works from any static server.
 
-## The video "How Speech Is Made"
+## The videos
 
-`video/` holds five aula projects (aula-method `NN-` order): `01-how-speech-is-made/` (pipeline from tokens to wave), `02-the-body/` (Expand and the two frame transformers), `03-the-head/` (`convnext-src` as a concrete machine), `04-learning-and-shipping/` (teacher, training, metrics, weight files), and `05-inside-the-head/` (one frame through the head of release v0.2.12, with real values from `python -m aula_voice.head_inside`). They use release v0.2.0. Pictures in the pipeline video draw real curves from `curves.json`; `python -m aula_voice.samples` makes the curves and WAVs with the pinned checkpoint. Packages are `@beff/aula`, `@beff/aula-cli` and `@beff/aula-method` 0.8.0 in `video/package.json`. From `video/`: `pnpm aula check how-speech-is-made`, `pnpm aula check the-body`, `pnpm aula check the-head`, `pnpm aula check learning-and-shipping`, `pnpm aula check 05-inside-the-head`, `pnpm aula web .`.
+`video/` is one aula project with four explainer videos about the model. [video/SKILL.md](../video/SKILL.md) lists them, and gives the commands that make their data and their clips. Run `pnpm aula web` in `video/` to watch them, and `pnpm aula check` to check them.
 
 ## The release files
 
@@ -37,7 +37,7 @@ aula downloads a quantized weight file, not `model.safetensors`. Put it in the s
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
 
 - Python: `pyproject.toml` and `uv.lock`. Install with `uv sync --locked`, and run with `uv run --frozen`. The groups `cpu` (the default), `gpu` (CUDA 13) and `gpu-cu12` (CUDA 12) hold torch and ONNX Runtime. Use one of them, for example `uv sync --locked --no-default-groups --group gpu --group dev`. The group `pitch` has matplotlib for `docs/arch/plot_metrics.py`. Its torchcrepe and the group `run0` (tiny-voca and dizione) have no user now; they stay because a change of the groups changes the lock of the others.
-- Node: `package.json` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 24 or newer). This also installs aula's text code, the npm package `@beff/aula-cli`, for `aula tokens`.
+- Node: `package.json` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 26 or newer). This also installs aula's text code, the npm package `@beff/aula-cli`, for `aula tokens`.
 - The test set comes from a clone of aula at a commit SHA (`--aula`).
 - GitHub Actions: each `uses:` names a commit SHA, with the version in a comment.
 

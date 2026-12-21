@@ -172,7 +172,7 @@ def test_spanish_token_batches_send_es_419_to_the_local_cli(monkeypatch, tmp_pat
     aula_text.token_batches(["Hola."])
     aula_text.token_batches(["Hola."], language="es-419")
     assert commands == [
-        ["aula", "tokens"],
+        ["aula", "tokens", "--language", "en"],
         ["node", str(script), "tokens", "--language", "es-419"],
     ]
 

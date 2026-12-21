@@ -142,7 +142,7 @@ class KokoroLabels:
     def __init__(self, kokoro_dir: Path, cache: Path, language: str | None = None, voice: str | None = None):
         self.kokoro_dir = kokoro_dir
         self.cache_path = cache
-        self.language = language  # None is English: aula tokens gets no language flag
+        self.language = language  # None is English
         self.voice = voice  # None loads bf_emma
         saved = json.loads(cache.read_text()) if cache.exists() else {}
         same_pin = saved.get("aula") == aula_text.PIN and saved.get("language") == language
