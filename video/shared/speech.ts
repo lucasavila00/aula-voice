@@ -1,7 +1,7 @@
 import { m } from "@beff/aula";
 
 import curves from "./curves.json" with { type: "json" };
-import { type Box, DIM, ENERGY, FAINT, midY, PITCH, TOKEN, VOICING, WAVE } from "./look.ts";
+import { type Box, DIM, ENERGY, midY, PITCH, TOKEN, VOICING, WAVE } from "./look.ts";
 
 /** One token of a sentence: its symbol (null for the blank token at an end), its first frame and its length in frames. */
 export interface Token {
@@ -140,5 +140,13 @@ export function wave(peaks: readonly number[], box: Box, color: string = WAVE, t
   return m.Polygon(...side(1), ...side(-1).toReversed(), { color, strokeWidth: 1 }).setFill(color, { opacity: 0.85 });
 }
 
-/** A thin line that marks the bottom of a row. */
-export const baseline = (box: Box) => m.Line([box.left, box.bottom], [box.right, box.bottom], { color: FAINT, strokeWidth: 2 });
+/** The largest value of the wave in each frame, as one bar for each frame: a wave of few frames. */
+export const waveBars = (peaks: readonly number[], box: Box, color: string = WAVE) =>
+  m.VGroup(
+    ...peaks.map((peak, i) => {
+      const width = (box.right - box.left) / peaks.length;
+      const height = Math.max(0.04, ((box.top - box.bottom) * peak) / 0.72);
+      const bar = m.Rectangle({ width: width * 0.86, height, strokeWidth: 0, color });
+      return bar.setFill(color, { opacity: 0.85 }).moveTo([box.left + (i + 0.5) * width, midY(box)]);
+    }),
+  );

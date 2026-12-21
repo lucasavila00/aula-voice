@@ -1,8 +1,8 @@
 import { m } from "@beff/aula";
 
-import { type Box, ENERGY, midY, PITCH, rowLabel, VOICING, WAVE } from "../shared/look.ts";
-import { curve, pitchCurve, plain, type Sample, voicingBar } from "../shared/speech.ts";
-import { FRAMES, slot } from "./columns.ts";
+import { type Box, ENERGY, PITCH, rowLabel, VOICING } from "../shared/look.ts";
+import { curve, pitchCurve, plain, type Sample, voicingBar, waveBars } from "../shared/speech.ts";
+import { FRAMES } from "./columns.ts";
 
 /** The row of the twenty frames of "bread", with room for the curves under it. */
 export const LINE: Box = { left: -4.6, right: 6.4, bottom: 0.2, top: 1.7 };
@@ -26,13 +26,5 @@ export const wordCurves = () => ({
   energy: curve(word.energy, ENERGY_ROW, { low: -2, high: 1.4, color: ENERGY, total: FRAMES }),
 });
 
-/** The largest value of the wave in each frame of "bread", as one bar for each frame. */
-export const soundBars = (box: Box) =>
-  m.VGroup(
-    ...cut(plain.peak).map((peak, i) => {
-      const { x, width } = slot(box, i, FRAMES);
-      const height = Math.max(0.04, ((box.top - box.bottom) * peak) / 0.7);
-      const bar = m.Rectangle({ width: width * 0.86, height, strokeWidth: 0, color: WAVE });
-      return bar.setFill(WAVE, { opacity: 0.85 }).moveTo([x, midY(box)]);
-    }),
-  );
+/** The wave of "bread", one bar for each frame. */
+export const soundBars = (box: Box) => waveBars(cut(plain.peak), box);

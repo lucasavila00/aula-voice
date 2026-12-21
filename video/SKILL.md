@@ -20,7 +20,7 @@ Run each command in `video/`, for example `pnpm aula check` or `pnpm aula previe
 
 ## The data
 
-Every curve, length, wave and value that a picture shows is a real value of the release in `RELEASE` of `src/aula_voice/samples.py`. Do not draw a curve by hand and do not invent a number. Run these at the root of the repository to make the files again:
+Every curve, length, wave and value that a picture shows is a real value of the release in `RELEASE` of `src/aula_voice/samples.py`. Do not draw a curve by hand and do not invent a number. A diagram of an idea, such as the average of many falls, may use computed shapes, and its storyboard says so. Run these at the root of the repository to make the files again:
 
 | File | Command |
 | --- | --- |
