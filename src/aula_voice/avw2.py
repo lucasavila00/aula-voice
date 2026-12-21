@@ -28,18 +28,17 @@ import numpy as np
 
 MAGIC = b"AVW2"
 
-# The head tensors that move F0 and the phase: f16, not i8.
-F16 = {"model.head.out.weight", "model.head.source_in.weight", "model.head.embed.weight"}
-# The matrices of the acoustic stack and of the head blocks.
-I8 = re.compile(
-    r"model\.(acoustic_stack\.blocks\.\d+\.(attention\.qkv|attention\.out|expand|project)"
-    r"|head\.blocks\.\d+\.(expand|project))\.weight"
-)
+# The head tensors that move F0 and the phase, and the matrices of the head blocks: f16, not i8.
+# With i8 head blocks, the log-mel error of the UK_George voice (v0.0.1-george) is up to 0.33 dB
+# at the 99th percentile; with f16 head blocks it is 0.12 dB or less.
+F16 = re.compile(r"model\.head\.(out|source_in|embed|blocks\.\d+\.(expand|project))\.weight")
+# The matrices of the acoustic stack.
+I8 = re.compile(r"model\.acoustic_stack\.blocks\.\d+\.(attention\.qkv|attention\.out|expand|project)\.weight")
 
 
 def dtype_of(name):
     """The storage of the tensor `name`: "f16", "i8" or "f32"."""
-    if name in F16:
+    if F16.fullmatch(name):
         return "f16"
     if I8.fullmatch(name):
         return "i8"
