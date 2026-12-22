@@ -103,6 +103,30 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 - The labelled sentences come on top of the certain ones. One in 40 of those with a heteronym is in `heteronyms.jsonl`, and `evaluate` gives the accuracy of each reading.
 - Our own texts are never sent.
 
+## A voice that reads it
+
+A voice reads the phonemes that it was trained on. The George voices up to v0.0.2-george read misaki's phonemes. Arm 44 is a fine-tune of v0.0.2-george that reads the phonemes of this G2P.
+
+```bash
+R=/home/lucas/fluff/aula-voice
+# 1. The set with new phonemes and durations. On the RTX 2070.
+.venv/bin/python -m aula_voice.data g2p --set $R/data/george/full-015-george \
+  --g2p $R/runs/43-g2p-en-labels/g2p.safetensors --dictionary $R/data/g2p --out $R/data/george/full-016-george-g2p
+# 2. Train, or go on with a stopped run.
+bash scripts/arm44.sh $R/data/george/full-016-george-g2p $R/runs/41-george-unvoiced-noise/milestone-00050000.pt \
+  $R/runs/44-george-new-g2p $R/runs/44-george-new-g2p.log
+# 3. The listening texts of a checkpoint. Step 2 can run at the same time.
+CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george-new-g2p/milestone-00005000.pt \
+  $R/data/george/full-015-george $R/runs/44-listen/wav --name arm44-5000 --probes \
+  --g2p $R/data/george/full-016-george-g2p/g2p.safetensors
+```
+
+- **The set** (`src/aula_voice/data/g2pset.py`). The audio, the pitch labels and the split stay. A diphthong of two symbols shares the time that its one letter had.
+- **The audio decides between two sounds.** The G2P and misaki do not always give a word the same sound. The aligner scores the two on the audio. misaki's sound takes the place of the G2P's when it fits clearly better. When no dictionary entry has the G2P's sound, misaki's also wins a tie. When no sound fits, the clip is left out. So a wrong word of the G2P does not teach the voice a wrong sound.
+- **Weak forms are not compared.** "and" is always `ənd`, also where the voice says it strong.
+- **The start** (`src/aula_voice/g2p/start.py`). Each symbol starts from the learned row of the same sound. The symbol can be another one: misaki writes the vowel of "cat" as `a`, and here it is `æ`.
+- **Give the G2P one sentence at a time** (`src/aula_voice/g2p/read.py`). It is trained on single sentences, and it makes more errors on a longer text.
+
 ## What it cannot learn yet
 
 - Names and other words that the dictionary does not have. Claude's phonemes for known names were not good enough (`word` group).
