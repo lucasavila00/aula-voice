@@ -39,10 +39,11 @@ from pathlib import Path
 
 from ..data.testset import TestSet, chapter_cues, normalize
 from . import numbers, words
+from .choice import WORD
 from .frames import Values, fill
 from .model import fits
 from .sentences import Label, clean, label
-from .symbols import SOUNDS, SYMBOLS
+from .symbols import SOUNDS, SYMBOLS, one_main_stress, right_shape
 
 LANGUAGE = "en-GB"
 SEED = 189
@@ -50,10 +51,15 @@ ROOT = Path(__file__).resolve().parents[3]
 OWN_TEXTS = ("aula_style", "aula_examples_style", "headings", "short_headings", "intonation")
 MAX_CHARACTERS = 240
 TRAIN_SENTENCES = 600_000
-HELD_OUT_WORDS = 300  # one family of words in 300
-HELD_OUT_NAMES = 60
+# A small test: one family of words in 1,500. The model learns all the other words of the dictionary.
+HELD_OUT_WORDS = 1500
+HELD_OUT_NAMES = 180
 FILLS = 14  # the sentences of each technical frame
 JOINED = 0.12  # texts of two or three sentences, for each sentence
+READING_FILLS = 40  # the sentences of each frame of readings_en.tsv
+CAPITALS = 40_000  # sentences with a word in capitals
+CAPITAL_WORDS = 15_000  # words in capitals alone
+TITLES = 6_000
 PROCESSES = 4
 RARE = 20  # a character with fewer rows than this is not in the set of the model
 # A word that is more frequent than this stays in the training set: without "house" too many sentences go.
@@ -152,7 +158,7 @@ def correct(row: dict, dictionary: dict) -> dict:
     found = label(numbers.in_words(row["text"]) or row["text"], dictionary)
     ipa = found.ipa
     if ipa is None:
-        places = [n for n, t in enumerate(found.tokens) if t.kind in ("word", "number", "other", "name")]
+        places = [n for n, t in enumerate(found.tokens) if t.kind in ("word", "number", "other", "name", "spelled")]
         parts = row["ipa"].split(" ")
         spans = [n for n, part in enumerate(parts) if set(part) & set(SOUNDS)]
         if len(places) == len(spans):
@@ -161,7 +167,7 @@ def correct(row: dict, dictionary: dict) -> dict:
                 entry = dictionary.get(token.text) or dictionary.get(token.text.lower())
                 if token.kind == "word" and token.ipa and entry and entry.get("hand") and len(entry["readings"]) == 1:
                     parts[place] = re.sub("[" + re.escape(SOUNDS) + "]+", token.ipa, parts[place], count=1)
-        ipa = " ".join(parts)
+        ipa = one_main_stress(" ".join(parts))
     out = {**row, "ipa": ipa}
     if row.get("heteronyms"):
         sounds = ["".join(c for c in w if c in SOUNDS) for w in ipa.split()]
@@ -184,6 +190,62 @@ def joined(rows: list[dict], count: int, rng: random.Random) -> list[dict]:
         if len(text) <= MAX_CHARACTERS:
             out.append({"text": text, "ipa": " ".join(row["ipa"] for row in part), "source": "joined"})
     return out
+
+
+# In capitals these are another word, or can be one.
+_OTHER_IN_CAPITALS = {"us", "it", "who", "am", "pm", "ad", "bc", "la", "dc", "id", "ok", "aids", "or", "mr", "mrs", "ms", "dr"}
+
+
+def capitals(rows: list[dict], dictionary: dict, common: set[str], count: int, rng: random.Random) -> list[dict]:
+    """The sentences with a word in capitals, or all of them: it is the same word ("THE END", "a NULL value"). The words
+    with the fewest rows come first, so each common word is there."""
+    def can(word: str) -> bool:
+        small = word.lower()
+        return (len(word) > 1 and word.isascii() and small in common and small not in _OTHER_IN_CAPITALS
+                and word.upper() not in dictionary)
+
+    out, used = [], Counter()
+    for row in rng.sample(rows, len(rows)):
+        if len(out) == count:
+            break
+        found = [m for m in WORD.finditer(row["text"]) if not (m.group().isupper() and len(m.group()) > 1)]
+        good = [m for m in found if can(m.group())]
+        if not good:
+            continue
+        if rng.random() < 0.25:
+            if len(good) < sum(len(m.group()) > 1 for m in found) or len(row["text"]) > 90:
+                continue
+            chosen = good
+        else:
+            chosen = [min(good, key=lambda m: used[m.group().lower()])]
+            if used[chosen[0].group().lower()] > 12:
+                continue
+        text = row["text"]
+        for match in chosen:
+            used[match.group().lower()] += 1
+            text = text[: match.start()] + match.group().upper() + text[match.end() :]
+        out.append({"text": text, "ipa": row["ipa"], "source": "capitals"})
+    return out
+
+
+def titles(rows: list[dict], dictionary: dict, names: list[str], count: int, rng: random.Random) -> list[dict]:
+    """The sentences about Tom, with a title and a family name in his place ("Mr Jackson")."""
+    out = []
+    for row in rng.sample(rows, len(rows)):
+        if len(out) == count:
+            break
+        if re.search(r"\bTom\b(?!')", row["text"]):
+            title = rng.choice(("Mr", "Mr", "Mr", "mr", "Mrs", "Mrs", "mrs", "Ms", "Dr"))
+            text = re.sub(r"\bTom\b(?!')", f"{title} {rng.choice(names)}", row["text"])
+            if len(text) <= MAX_CHARACTERS and (ipa := label(text, dictionary).ipa):
+                out.append({"text": text, "ipa": ipa, "source": "titles"})
+    return out
+
+
+def readings_frames() -> list[tuple[str, str, str]]:
+    """(word, phonemes, frame) of `texts/g2p/readings_en.tsv`."""
+    lines = (ROOT / "texts" / "g2p" / "readings_en.tsv").read_text(encoding="utf-8").splitlines()
+    return [tuple(line.split("\t")) for line in lines if line and line[0] != "#"]
 
 
 def frames(data: Path) -> list[str]:
@@ -319,18 +381,32 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
     counts["labelled: train"], counts["labelled: not used"] = len(more), len(labelled) - len(more)
     counts["sentences: Claude does not agree"] = sum(row["text"] in wrong for row in rows)
     rows = [row for row in rows if row["text"] not in wrong and normalize(row["text"]) not in never]
-    rows += [{key: row[key] for key in ("text", "ipa", "source")} for row in more]
+    rows += [{"text": row["text"], "ipa": one_main_stress(row["ipa"]), "source": row["source"]} for row in more]
     values = Values(sorted(w for w, n in frequency.items() if n >= 50 and 3 <= len(w) <= 9 and w.isascii() and w.isalpha()
                            and words.one_reading(w, dictionary) and not held(w)), dictionary)
-    technical_rows = [row for frame in frames(data) for _ in range(FILLS) if (row := fill(frame, values, rng))
-                      and not testset.match(row["text"]) and normalize(row["text"]) not in never
+    wanted = [(frame, "", "", FILLS) for frame in frames(data)]
+    wanted += [(frame, word, reading, READING_FILLS) for word, reading, frame in readings_frames()]
+    technical_rows = [row for frame, word, reading, fills in wanted for _ in range(fills)
+                      if (row := fill(frame, values, rng, word, reading)) and not testset.match(row["text"]) and normalize(row["text"]) not in never
                       and not any(held(w) for w in spoken_words(row["text"]))]
     counts["technical: train"] = len(technical_rows)
-    rows += technical_rows
+    common = {word for word, n in frequency.items() if n >= 20}
+    upper = capitals(rows, dictionary, common, CAPITALS, rng)
+    can = [row for row in train if row["text"].isascii() and row["text"].isalpha() and len(row["text"]) > 3
+           and row["text"].islower() and frequency[row["text"]] and row["text"].upper() not in dictionary]
+    upper += [{**row, "text": row["text"].upper()} for row in rng.sample(can, min(CAPITAL_WORDS, len(can)))]
+    surnames = sorted(w for w, entry in dictionary.items() if w.istitle() and w.isalpha() and frequency[w.lower()] >= 20
+                      and entry["readings"][0]["pos"] == ["name"] and not held(w))
+    titled = [row for row in titles(rows, dictionary, surnames, TITLES, rng) if not testset.match(row["text"])
+              and normalize(row["text"]) not in never]
+    counts["capitals: train"], counts["titles: train"] = len(upper), len(titled)
+    rows += technical_rows + upper + titled
     rows += joined(rows, round(len(rows) * JOINED), rng)
     train += rows
     characters = Counter(c for row in train for c in row["text"])
     alphabet = {c for c, n in characters.items() if n >= RARE}
+    counts["train: malformed"] = sum(not right_shape(row["ipa"]) for row in train)
+    train = [row for row in train if right_shape(row["ipa"])]
     possible = [row for row in train if alphabet.issuperset(row["text"])]
     counts["train: rare character"] = len(train) - len(possible)
     train = [row for row in possible if fits(row["text"], row["ipa"])]

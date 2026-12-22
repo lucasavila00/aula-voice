@@ -6,14 +6,14 @@ The G2P turns a sentence into the phonemes that a voice reads. It is one small m
 
 ```bash
 D=/home/lucas/fluff/aula-voice/data
-.venv/bin/python -m aula_voice.g2p.words --data $D/g2p-fixes      # the word list
-.venv/bin/python -m aula_voice.g2p.data --data $D/g2p-fixes --texts $D/texts/sources --aula /home/lucas/fluff/aula
+.venv/bin/python -m aula_voice.g2p.words --data $D/g2p-45      # the word list
+.venv/bin/python -m aula_voice.g2p.data --data $D/g2p-45 --texts $D/texts/sources --aula /home/lucas/fluff/aula
 bash scripts/g2p_train.sh                                   # train, or go on with a stopped run
-.venv/bin/python -m aula_voice.g2p.choice <run>/g2p.safetensors --data $D/g2p-fixes     # after the training: the list of pronunciations
-.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p-fixes/en-GB/hard.jsonl --show 40
+.venv/bin/python -m aula_voice.g2p.choice <run>/g2p.safetensors --data $D/g2p-45     # after the training: the list of pronunciations and the known words
+.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p-45/en-GB/hard.jsonl --show 40
 ```
 
-The source files must be in `$D/g2p-fixes/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin. `$D/g2p/` has the data of v0.0.1.
+The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin. `$D/g2p/` has the data of v0.0.1.
 
 ## The release
 
@@ -39,6 +39,22 @@ Each slot chooses its symbol alone. Where the model hesitates between two pronun
 - The small words ("that", "to", "have") are not in the list: with them, the output is a little worse.
 - The list comes from Wiktionary, so its license is CC BY-SA 4.0, as for the model file.
 - The trainer does not use the list. `python -m aula_voice.g2p.choice` makes it from the data and puts it in the header of the model file, as `readings`.
+
+## The words that can be wrong
+
+The model gives phonemes for each word, also for a word that it never saw. About half of these are wrong. So `phonemes()` (`model.py`) gives the phonemes of the text and a list of its words. Each word has its text, its place in the text, its phonemes and a doubt:
+
+| Doubt | Meaning |
+| --- | --- |
+| `new` | The word is not in the training. |
+| `unsure` | The word is in the training, but the model gives these phonemes less than half of the chance, or they cannot be a word (/ɹˈn/). |
+| none | No sign of an error. The phonemes can still be wrong. |
+
+- **A known word is a word in the text of a training row**: the word list, the sentences and the made rows. "Cat", "cat" and "cat's" are one word. A word in capitals ("NATO") is another word than the same word in small letters. The held-out test words are not known.
+- The known words are a filter (Bloom) in the model file: about 220 KB, with no text. It knows each word of the training. It also takes about 1 in 100 other words for a known one.
+- The bits of a word: the 64-bit FNV-1a hash of its UTF-8 bytes has a low and a high half of 32 bits. Bit `n` (0 to 6) is at `(low + n × high) mod size`. The lowest bit of a byte is the first.
+- The chance is the CTC score of the whole word in its slots. It is a much better sign than the slot with the lowest chance.
+- A model file from the trainer has no filter. Then no word is `new`.
 
 ## The phonemes
 
@@ -84,7 +100,12 @@ An American transcription is used only when it gives the British vowel. The vowe
 - `inflect.py` makes regular forms ("-s", "-ed", "-ing") of words in the dictionary.
 - A number in digits has a label only when the words around it give one reading ("in 1984", "365 days", "5%"). `numbers.py` also puts other numbers of the same kind in these sentences.
 - `frames.py` makes technical sentences: it puts versions, file names, tools, amounts and abbreviations in the slots of sentences that Claude wrote.
+- The frames in `texts/g2p/readings_en.tsv` give one pronunciation of a word ("The trade winds meet near the equator.").
+- A word in capitals is the same word ("THE END", "a NULL value"), if it is not an abbreviation in the word lists. The data has copies of its rows with a word, or the full sentence, in capitals.
+- Sentences about Tom also have a title and a family name in his place ("Mr Jackson").
+- A word has one main stress. When a source gives two, the last one stays.
 - `names.jsonl` in the data folder has words that the dictionary lacks, where two sources agree: misaki's word lists, the British spelling, two known words in one, and Claude.
+- "C P U" with spaces is one word, the same as "CPU". Small letters with spaces ("dot s v g") are one word each.
 - 12% of the sentences are also in texts of two or three sentences.
 - `texts/g2p/hard_en_review.txt` has the hard sentences that a person must decide.
 
@@ -100,7 +121,7 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | `technical.jsonl` | 200 sentences of `texts/g2p/technical_en.tsv` |
 | `aula.jsonl` | the 98 cues of aula's narration. A person must still check the labels in `texts/g2p/aula_en_review.tsv` |
 | `hard.jsonl` | the sentences of `texts/g2p/hard_en.tsv`, with the support of each label |
-| `words.jsonl`, `names.jsonl` | words that no training row has in any form |
+| `words.jsonl`, `names.jsonl` | words that no training row has in any form. This is a small test: one family of words in 1,500, and one in 180 for the names |
 
 ### The copies on R2
 
@@ -120,10 +141,10 @@ The rules do not decide each word: "read" can be now or in the past, and "that" 
 ```bash
 uv sync --locked --no-default-groups --group gpu --group dev --group label
 L=".venv/bin/python scripts/g2p_label.py"
-$L collect --data $D/g2p-fixes                  # the open questions
-$L plan --data $D/g2p-fixes --group reading     # the requests and their cost
-$L ask --data $D/g2p-fixes --group reading      # send, wait, keep the answers
-$L accept --data $D/g2p-fixes                   # labelled.jsonl
+$L collect --data $D/g2p-45                  # the open questions
+$L plan --data $D/g2p-45 --group reading     # the requests and their cost
+$L ask --data $D/g2p-45 --group reading      # send, wait, keep the answers
+$L accept --data $D/g2p-45                   # labelled.jsonl
 ```
 
 Do the groups in this order. Each `plan` uses the answers of the groups before it.

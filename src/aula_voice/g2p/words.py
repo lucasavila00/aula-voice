@@ -26,7 +26,7 @@ from pathlib import Path
 
 from ..data.pins import file_sha256
 from .inflect import add_s, derive, inflect
-from .symbols import STRESS, normalize_ipa
+from .symbols import STRESS, normalize_ipa, one_main_stress, well_formed
 
 # (address, SHA-256, license). kaikki.org and Tatoeba replace their files, so the copy on disk is the pin.
 SOURCES = {
@@ -379,6 +379,12 @@ def load(data: Path) -> dict[str, dict]:
     for row in map(json.loads, more.read_text(encoding="utf-8").splitlines() if more.exists() else ()):
         out.setdefault(row["word"], {"word": row["word"], "readings": [{"ipa": row["ipa"], "pos": ["name"], "gloss": ""}],
                                      "sure": True, "derived": False, "second": True})
+    for word, entry in list(out.items()):
+        readings = [{**r, "ipa": one_main_stress(r["ipa"])} for r in entry["readings"] if r["ipa"]]
+        if all(well_formed(part) for r in readings for part in r["ipa"].split()):
+            out[word] = {**entry, "readings": readings}
+        else:
+            del out[word]
     known = set(out)
     for word, chosen in read_hand().items():
         old = {r["ipa"]: r for r in out[word]["readings"]} if word in out else {}
@@ -389,10 +395,11 @@ def load(data: Path) -> dict[str, dict]:
             readings = [old.get(ipa) or {"ipa": ipa, "pos": next(iter(old.values()))["pos"] if old else [], "gloss": ""}]
         entry = {"word": word, "readings": readings, "sure": True, "derived": False, "hand": True}
         out[word] = entry
-        if len(chosen) == 1 and chosen[0][1] in ("tool", "word"):  # "github" in a web address
-            for form in {word.lower(), word.capitalize()} - known:
+        kind = chosen[0][1] if len(chosen) == 1 else ""
+        if kind in ("tool", "word", "letters"):  # "github" in a web address, "ssh" in a command
+            for form in {word.lower(), word.capitalize() if kind != "letters" else word.lower()} - known - {"it", "us"}:
                 out[form] = {**entry, "word": form}
-        if chosen[0][1] == "letters":
+        if kind == "letters":
             out[word + "s"] = {**entry, "word": word + "s", "readings": [{"ipa": add_s(readings[0]["ipa"]), "pos": ["noun"], "gloss": ""}]}
     return out
 

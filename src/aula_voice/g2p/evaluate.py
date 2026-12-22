@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .choice import Answer
 from .model import Codec, answer, load_model
 from .symbols import SOUNDS, well_formed
 
@@ -83,11 +84,11 @@ def heteronyms(rows: list[dict], found: list[str]) -> dict[str, tuple[int, int]]
 
 
 @torch.inference_mode()
-def outputs(model, texts: list[str], batch: int = 64) -> list[str]:
-    """The phonemes of each text. Texts of about the same length are in one batch."""
+def answers(model, texts: list[str], batch: int = 64) -> list[Answer]:
+    """The phonemes and the words of each text. Texts of about the same length are in one batch."""
     codec, device = Codec(model.config), model.slot_counts.device
     order = sorted(range(len(texts)), key=lambda n: len(texts[n]))
-    out = [""] * len(texts)
+    out = [Answer("", [])] * len(texts)
     for at in range(0, len(order), batch):
         part = order[at : at + batch]
         codes = [torch.from_numpy(codec.encode(texts[n]).astype(np.int64)) for n in part]
@@ -96,6 +97,11 @@ def outputs(model, texts: list[str], batch: int = 64) -> list[str]:
         for n, code, row, total in zip(part, codes, logits, totals.tolist(), strict=True):
             out[n] = answer(model, codec, texts[n], code.to(device), row[:total])
     return out
+
+
+def outputs(model, texts: list[str]) -> list[str]:
+    """The phonemes of each text."""
+    return [found.ipa for found in answers(model, texts)]
 
 
 def read(path: Path) -> list[dict]:

@@ -39,6 +39,23 @@ def well_formed(word: str) -> bool:
     return bool(_SHAPE.fullmatch(word)) and word.count("ˈ") < 2
 
 
+def right_shape(ipa: str) -> bool:
+    """Each word of `ipa` is well formed, and there is one or more."""
+    words = re.findall(f"[{SOUNDS}]+", ipa)
+    return bool(words) and all(map(well_formed, words))
+
+
+def one_main_stress(ipa: str) -> str:
+    """A word with one main stress, the last one: /ˌɪntjˈuːˈɪtɪv/ is /ˌɪntjˌuːˈɪtɪv/. Each word of `ipa` is on its own."""
+    return re.sub(f"ˈ(?=[{SOUNDS}]*ˈ)", "ˌ", ipa)
+
+
+# The same phonemes in larger parts, for a model whose slots give a whole vowel with its stress: no slot can then give a
+# half of a vowel ("ɜə"). It is the `symbols` of the manifest in place of SYMBOLS.
+_WHOLE = "eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ ɒ ə ɛ ɪ i ʊ u ʌ".split() + [f"{v}{NASAL}{length}" for v in "æɑɒɔɛ" for length in ("", "ː")]
+UNITS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE)]
+
+
 def syllables(ipa: str) -> int:
     """The number of vowel groups that count as one syllable each (a diphthong and a long vowel are one)."""
     return len(re.findall("eɪ|aɪ|ɔɪ|aʊ|əʊ|ɪə|ɛə|ʊə|[" + VOWELS + "]", ipa))

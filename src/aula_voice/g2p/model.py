@@ -13,6 +13,7 @@ language. Another language is the same code with other data.
 
 import dataclasses
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,7 +22,7 @@ import torch
 from torch import nn
 
 from ..model import Stack, length_mask
-from .choice import choose
+from .choice import Answer, Known, choose
 
 BLANK = 0  # the output "nothing"; the input "a character that the training data does not have" and the padding
 
@@ -46,7 +47,7 @@ def fits(text: str, ipa: str) -> bool:
 @dataclass(frozen=True)
 class Config:
     characters: str
-    symbols: str
+    symbols: str | list[str]  # what a slot can give: characters, or parts of more than one character
     channels: int = 192
     heads: int = 4
     feedforward: int = 768
@@ -60,7 +61,8 @@ class G2P(nn.Module):
     def __init__(self, config: Config):
         super().__init__()
         self.config = config
-        self.readings: dict[str, list[str]] = {}  # the list of `choice.py`, which is not a part of the training
+        self.readings: dict[str, list[str]] = {}  # `choice.py` puts both in the model file, after the training
+        self.known = Known(np.zeros(0, dtype=np.uint8))
         counts = [1, *map(slots, config.characters)]
         self.register_buffer("slot_counts", torch.tensor(counts), persistent=False)
         self.characters = nn.Embedding(len(counts), config.channels, padding_idx=BLANK)
@@ -99,12 +101,13 @@ class Codec:
         for n, character in enumerate(config.characters, 1):
             self.table[ord(character)] = n
         self.symbol_table = {symbol: n for n, symbol in enumerate(config.symbols, 1)}
+        self.symbol = re.compile("|".join(map(re.escape, sorted(config.symbols, key=len, reverse=True))) + "|.")
 
     def encode(self, text: str) -> np.ndarray:
         return self.table[np.frombuffer(text.encode("utf-32-le"), dtype=np.uint32)]
 
     def encode_symbols(self, ipa: str) -> np.ndarray:
-        return np.array([self.symbol_table[symbol] for symbol in ipa], dtype=np.uint8)
+        return np.array([self.symbol_table[symbol] for symbol in self.symbol.findall(ipa)], dtype=np.uint8)
 
     def decode(self, best: np.ndarray) -> str:
         """The phonemes of the best output of each slot."""
@@ -117,6 +120,8 @@ def save_model(model: G2P, path: Path) -> None:
     from safetensors.torch import save_file
 
     weights = {name: value.detach().to("cpu", torch.float16).contiguous() for name, value in model.state_dict().items()}
+    if len(model.known.table):
+        weights["known"] = torch.from_numpy(model.known.table)
     header = {"config": dataclasses.asdict(model.config), "readings": model.readings}
     save_file(weights, path, metadata={k: json.dumps(v, ensure_ascii=False, separators=(",", ":")) for k, v in header.items()})
 
@@ -127,19 +132,23 @@ def load_model(path: Path) -> G2P:
     with safe_open(path, "pt") as stream:
         header = {name: json.loads(value) for name, value in stream.metadata().items()}
         model = G2P(Config(**header["config"]))
-        model.readings = header.get("readings", {})  # a file from the trainer has none before `choice.py` adds them
-        model.load_state_dict({name: stream.get_tensor(name).float() for name in stream.keys()})  # noqa: SIM118
+        model.readings = header.get("readings", {})
+        tensors = {name: stream.get_tensor(name) for name in stream.keys()}  # noqa: SIM118
+    if "known" in tensors:
+        model.known = Known(tensors.pop("known").numpy())
+    model.load_state_dict({name: value.float() for name, value in tensors.items()})
     return model.eval()
 
 
 @torch.inference_mode()
-def phonemes(model: G2P, codec: Codec, text: str) -> str:
+def phonemes(model: G2P, codec: Codec, text: str) -> Answer:
+    """The phonemes of `text`, and each word with its place, its phonemes and why they can be wrong."""
     codes = torch.from_numpy(codec.encode(text).astype(np.int64)).to(model.slot_counts.device)
     logits, _ = model(codes[None])
     return answer(model, codec, text, codes, logits[0])
 
 
-def answer(model: G2P, codec: Codec, text: str, codes: torch.Tensor, logits: torch.Tensor) -> str:
+def answer(model: G2P, codec: Codec, text: str, codes: torch.Tensor, logits: torch.Tensor) -> Answer:
     """The phonemes of `text` from the logits [S, symbols + 1] of its slots."""
     slots = model.slot_counts[codes].cpu().numpy()
-    return choose(text, logits.float().log_softmax(-1).cpu().numpy(), slots, codec, model.readings)
+    return choose(text, logits.float().log_softmax(-1).cpu().numpy(), slots, codec, model.readings, model.known)

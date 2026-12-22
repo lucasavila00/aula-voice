@@ -1,8 +1,8 @@
-"""Technical sentences with certain labels: a frame ("Open {file} in the editor.") with a value in each slot.
+"""Sentences with certain labels: a frame ("Open {file} in the editor.") with a value in each slot.
 
 Claude wrote the frames (scripts/g2p_label.py, group `frame`). `fill` puts random values in: tool names, file names, web
 addresses, packages, versions, amounts and abbreviations. The rules of sentences.py and numbers.py then give the phonemes,
-so one frame teaches many values.
+so one frame teaches many values. The frames of `texts/g2p/readings_en.tsv` also give the pronunciation of one word.
 """
 
 import random
@@ -12,13 +12,14 @@ from collections import ChainMap
 from . import numbers
 from .inflect import add_s
 from .sentences import clean, label
-from .symbols import STRESS, VOWELS
+from .symbols import STRESS, VOWELS, one_main_stress
 from .words import LETTERS, read_hand, spell
 
 SLOT = re.compile(r"(?:\b(a/an|A/An|A/an) )?\{(\w+)\}")
 ENDINGS = ("ts js tsx jsx mjs md html css rs yml txt png svg pdf exe sh csv tsv json jsonl toml yaml py wasm wit mp3 mp4 jpg gif wav zip "
            "lock env d.ts config.ts config.js test.ts log bin").split()
 SITES = "com com com org org net dev io ai app co.uk uk eu gov".split()
+SPELLED = "js ts jsx css html yml txt png svg pdf csv tsv rs md".split()
 SMALL = "KB MB GB TB".split()
 
 
@@ -34,10 +35,27 @@ class Values:
     def name(self, rng: random.Random) -> str:
         return "-".join(rng.choice(self.names) for _ in range(rng.choice((1, 1, 1, 2))))
 
+    def joined(self, rng: random.Random) -> tuple[str, str]:
+        """A name of two or three words, as in code ("openFile"), and its phonemes."""
+        parts = [rng.choice(self.names) for _ in range(rng.choice((2, 2, 3)))]
+        sounds = "".join(self.dictionary[part]["readings"][0]["ipa"] for part in parts)
+        first = parts[0] if rng.random() < 0.7 else parts[0].capitalize()
+        return first + "".join(part.capitalize() for part in parts[1:]), one_main_stress(sounds)
+
+    def letter_names(self, rng: random.Random) -> str:
+        """Small letters that are read by name: one letter ("x"), or some with no vowel ("cmd")."""
+        while True:
+            word = "".join(rng.choice("bcdfghjklmnpqrstvwxz") for _ in range(rng.choice((1, 1, 1, 2, 3, 3, 4))))
+            if word not in self.dictionary and word.upper() not in self.dictionary or len(word) == 1:
+                return word
+
     def abbreviation(self, rng: random.Random) -> str:
         """A real one, or random letters: the model must read each letter, not remember the list."""
-        if rng.random() < 0.4:
+        kind = rng.random()
+        if kind < 0.35:
             return rng.choice(self.letters)
+        if kind < 0.47:
+            return rng.choice("BCDEFGHJKLMNOPQRSTUVWXYZ")
         while True:
             word = "".join(rng.choice(list(LETTERS)) for _ in range(rng.choice((2, 3, 3, 3, 4))))
             if word not in self.dictionary and word.lower() not in self.dictionary:
@@ -63,24 +81,42 @@ class Values:
             whole = rng.choice((0, 0, rng.randint(1, 9), rng.randint(1, 99)))
             return f"{whole}.{''.join(str(rng.randint(0, 9)) for _ in range(rng.choice((1, 2, 2, 2, 3, 3, 4))))}"
         if slot in ("size", "rate", "duration"):
-            unit = rng.choice({"size": SMALL, "rate": ("Hz", "kHz", "kHz", "MHz", "GHz"), "duration": ("ms",)}[slot])
+            unit = rng.choice({"size": SMALL, "rate": ("Hz", "kHz", "kHz", "MHz", "GHz", "fps", "kbps", "Mbps"), "duration": ("ms",)}[slot])
             return f"{self.amount(rng)} {unit}"
         if slot in ("letters", "plural"):
-            return self.abbreviation(rng) + "s" * (slot == "plural")
+            word = self.abbreviation(rng)
+            return word + "s" * (slot == "plural" and len(word) > 1)
         raise ValueError(f"no slot {slot!r}")
 
 
-def fill(frame: str, values: Values, rng: random.Random) -> dict | None:
-    """The frame with a value in each slot, and its phonemes, or None when one word of it is not certain."""
+def fill(frame: str, values: Values, rng: random.Random, word: str = "", reading: str = "") -> dict | None:
+    """The frame with a value in each slot, and its phonemes, or None when one word of it is not certain. `reading` is the
+    pronunciation of `word` in this frame."""
     added: dict[str, dict] = {}
+    if word:
+        entry = {"readings": [{"ipa": reading, "pos": [], "gloss": ""}], "sure": True, "derived": False}
+        added.update({word: entry, word.capitalize(): entry})
     dictionary = ChainMap(added, values.dictionary)
 
     def put(match: re.Match) -> str:
-        value = values.value(match[2], rng)
-        if match[2] in ("letters", "plural"):
+        def teach(word: str, sounds: str) -> None:
+            added[word] = {"readings": [{"ipa": sounds, "pos": [], "gloss": ""}], "sure": True, "derived": False, "hand": True}
+
+        value, way = values.value(match[2], rng), rng.random()
+        if match[2] == "letters" and way < 0.2 and frame[: match.start()][-1:] in ("", " "):
+            value = values.letter_names(rng)
+            teach(value, spell(value))
+        elif match[2] in ("letters", "plural"):
             bare = value.removesuffix("s") if match[2] == "plural" else value
-            sounds = add_s(spell(bare)) if bare != value else spell(bare)
-            added[value] = {"readings": [{"ipa": sounds, "pos": [], "gloss": ""}], "sure": True, "derived": False}
+            teach(value, add_s(spell(bare)) if bare != value else spell(bare))
+        elif match[2] in ("package", "tool") and way < 0.2:
+            value, sounds = values.joined(rng)
+            teach(value, sounds)
+        elif match[2] == "file" and way < 0.15:  # "chapter dot c s v"
+            ending = rng.choice(SPELLED)
+            value = f"{values.name(rng)} dot {' '.join(ending)}"
+            for letter in ending:
+                teach(letter, spell(letter))
         if not match[1]:
             return value
         first = label(_speak(value), dictionary).ipa or ""

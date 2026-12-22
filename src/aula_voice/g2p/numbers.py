@@ -132,7 +132,9 @@ AFTER = {
     "KB": ("kilobyte", "kilobytes"), "kB": ("kilobyte", "kilobytes"), "MB": ("megabyte", "megabytes"),
     "GB": ("gigabyte", "gigabytes"), "TB": ("terabyte", "terabytes"), "Hz": ("hertz", "hertz"),
     "kHz": ("kilohertz", "kilohertz"), "MHz": ("megahertz", "megahertz"), "GHz": ("gigahertz", "gigahertz"),
-    "ms": ("millisecond", "milliseconds"), "px": ("pixel", "pixels"), "fps": ("frame per second", "frames per second"),
+    "ms": ("millisecond", "milliseconds"), "px": ("pixel", "pixels"), "dB": ("decibel", "decibels"),
+    "V": ("volt", "volts"), "W": ("watt", "watts"), "mA": ("milliamp", "milliamps"), "mV": ("millivolt", "millivolts"),
+    **{unit: (unit, unit) for unit in ("fps", "kbps", "Mbps", "Gbps", "dBFS", "LUFS")},  # read letter by letter
     "kg": ("kilogram", "kilograms"), "km": ("kilometre", "kilometres"), "cm": ("centimetre", "centimetres"),
     "mm": ("millimetre", "millimetres"), "ml": ("millilitre", "millilitres"), "kW": ("kilowatt", "kilowatts"),
 }
