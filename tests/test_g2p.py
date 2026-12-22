@@ -11,7 +11,8 @@ import pytest
 import torch
 
 from aula_voice.g2p import evaluate, numbers, train
-from aula_voice.g2p.data import family, hard_cases, in_digits
+from aula_voice.g2p.data import correct, family, hard_cases, in_digits
+from aula_voice.g2p.frames import Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model
 from aula_voice.g2p.sentences import clean, label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa
@@ -72,7 +73,13 @@ def test_a_number_in_words_gives_the_same_sentence_in_digits():
     ("The rope is 3.14 metres long.", "The rope is three point one four metres long."),
     ("It has 12,345 pages.", "It has twelve thousand three hundred and forty-five pages."),
     ("It costs £20.", "It costs twenty pounds."),
-    ("Call 1984.", None), ("A $20 note.", None), ("At 10:30 sharp.", None), ("See 4.2.1 there.", None), ("June 5th.", None),
+    ("Python 3.12 is out.", "Python three point one two is out."),
+    ("Version 3.12 is out.", "Version three point twelve is out."),
+    ("Use v0.48.0 now.", "Use version zero point forty-eight point zero now."),
+    ("It plays at 44.1 kHz.", "It plays at forty-four point one kilohertz."),
+    ("Open a 5.4 MB file.", "Open a five point four megabyte file."),
+    ("Call 1984.", None), ("A $20 note.", None), ("At 10:30 sharp.", None), ("June 5th.", None),
+    ("It leaves at 7.15 pm.", None), ("It costs $3.50.", None),
 ])
 def test_a_number_is_spelled_only_when_the_context_gives_its_reading(text, wanted):
     assert numbers.in_words(text) == wanted
@@ -181,5 +188,35 @@ def test_another_number_can_always_be_read():
 
 
 def test_the_accuracy_of_a_heteronym_is_its_place_only():
-    rows = [{"ipa": "ðə bˈæs swˈæm.", "heteronyms": [["bass", "bˈæs", 1]]}] * 2
+    rows = [{"ipa": "ðə bˈæs swˈæm.", "heteronyms": [["bass", "bˈæs", 1, ["bˈæs", "bˈeɪs"]]]}] * 2
     assert evaluate.heteronyms(rows, ["ðə bˈæs swˈʌm.", "ðə bˈeɪs swˈæm."]) == {"bass bˈæs": (1, 2)}
+    assert evaluate.mixes(rows, ["ðə bˈeɪs swˈæm.", "ðə bˈæɪs swˈæm."]) == 1
+
+
+@pytest.mark.parametrize(("text", "wanted"), [
+    ("Install Node.js.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˌeɪˈɛs."),
+    ("Install demo.node.js.", "ɪnstˈɔːl dˈɛməʊ dˈɒt nˈəʊd dˈɒt ʤˌeɪˈɛs."),
+    ("Install node.", "ɪnstˈɔːl nˈəʊd."),
+])
+def test_a_point_inside_a_name_is_dot(text, wanted):
+    known = {"install": entry(("ɪnstˈɔːl", "verb")), "node": entry(("nˈəʊd", "noun")), "demo": entry(("dˈɛməʊ", "noun")),
+             ".js": entry(("ʤˌeɪˈɛs", ""))}
+    assert label(text, known).ipa == wanted
+
+
+def test_a_frame_gives_the_article_and_the_phonemes_of_its_value():
+    known = DICTIONARY | {"costs": entry(("kˈɒsts", "verb"))}
+    values = Values(["cat"], known)
+    for seed in range(50):
+        row = fill("A/an {letters} sat.", values, random.Random(seed))
+        article, letters, _ = row["text"].split()
+        assert (article == "An") == (letters[0] in "AEFHILMNORSX")
+        assert row["ipa"].startswith("ən " if article == "An" else "ə ")
+
+
+def test_a_held_out_sentence_keeps_its_label_but_for_a_corrected_word():
+    known = DICTIONARY | {"data": entry(("dˈeɪtə", "noun")) | {"hand": True}}
+    row = {"text": "The bass data sat.", "ipa": "ðə bˈæs dˈɑːtə sˈæt.", "heteronyms": [["bass", "bˈæs", 1]]}
+    new = correct(row, known)
+    assert new["ipa"] == "ðə bˈæs dˈeɪtə sˈæt."
+    assert new["heteronyms"] == [["bass", "bˈæs", 1, ["bˈeɪs", "bˈæs"]]]

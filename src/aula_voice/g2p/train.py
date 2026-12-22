@@ -27,10 +27,10 @@ import torch
 from torch.nn import functional as F
 
 from ..train import atomic_save, checkpoints, learning_rate, pick_precision
-from .evaluate import errors, heteronyms, outputs, read
+from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
-EVALUATION_SETS = ("words", "sentences", "aula", "hard", "heteronyms")
+EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "aula", "hard", "heteronyms")
 WORD_REPEATS = 3  # a word alone is short: each one is in an epoch this many times
 FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_every", "evaluate_every", "evaluate_rows",
         "milestone_every", "reserve_gb"}
@@ -194,6 +194,7 @@ class Trainer:
                            errors([(o, row["ipa"]) for o, row in zip(out, rows, strict=True)]).items()}
             if places := heteronyms(rows, out).values():
                 found[name]["reading_error"] = round(1 - sum(r for r, _ in places) / sum(n for _, n in places), 5)
+                found[name]["mixes"] = mixes(rows, out)
         self.model.train()
         return found
 

@@ -2,7 +2,9 @@
 
     .venv/bin/python -m aula_voice.g2p.evaluate <run folder>/g2p.safetensors <set>.jsonl [--show 40]
 
-A set with heteronyms (`heteronyms.jsonl`) also gives the accuracy of each heteronym.
+A set with heteronyms (`heteronyms.jsonl`) also gives the accuracy of each heteronym, and the mixes: the words whose output
+is none of their readings ("router" as /ɹˈauːtə/). `malformed` is the part of all words that no word can sound like: a
+vowel or a consonant is lost or doubled.
 
 The phoneme error is the edits between the output and the label, divided by the symbols of the label (stress,
 spaces and punctuation are symbols). The word error is the same with whole words, so a wrong stress is a wrong word.
@@ -18,6 +20,7 @@ import numpy as np
 import torch
 
 from .model import Codec, load_model
+from .symbols import SOUNDS, well_formed
 
 
 def edits(a, b) -> int:
@@ -44,15 +47,36 @@ def errors(pairs: list[tuple[str, str]]) -> dict[str, float]:
         "phoneme_error": sum(edits(out, label) for out, label in pairs) / symbols,
         "word_error": sum(edits(out.split(), label.split()) for out, label in pairs) / words,
         "sentence_error": sum(out != label for out, label in pairs) / len(pairs),
+        "malformed": sum(not well_formed(w) for out, _ in pairs for w in sounds(out)) / words,
     }
 
 
+def sounds(ipa: str) -> list[str]:
+    """The words of `ipa` with no punctuation."""
+    return [word for part in ipa.split() if (word := "".join(c for c in part if c in SOUNDS))]
+
+
+def mixes(rows: list[dict], found: list[str]) -> int:
+    """How many heteronyms have an output that is none of their readings."""
+    count = 0
+    for row, out in zip(rows, found, strict=True):
+        label, words = row["ipa"].split(), out.split()
+        blocks = SequenceMatcher(None, label, words, autojunk=False).get_opcodes()
+        for _, _, place, options in row.get("heteronyms", []):
+            for tag, a, b, c, d in blocks:
+                if a <= place < b and tag != "equal":
+                    word = words[c + place - a] if b - a == d - c else ""
+                    count += "".join(s for s in word if s in SOUNDS) not in options
+    return count
+
+
 def heteronyms(rows: list[dict], found: list[str]) -> dict[str, tuple[int, int]]:
-    """The right and all places of each "word reading". `row["heteronyms"]` has (word, reading, place in the label)."""
+    """The right and all places of each "word reading". `row["heteronyms"]` has (word, reading,
+    place in the label, all readings)."""
     right, total = Counter(), Counter()
     for row, out in zip(rows, found, strict=True):
         blocks = SequenceMatcher(None, row["ipa"].split(), out.split(), autojunk=False).get_matching_blocks()
-        for word, reading, place in row.get("heteronyms", []):
+        for word, reading, place, _ in row.get("heteronyms", []):
             total[f"{word} {reading}"] += 1
             right[f"{word} {reading}"] += any(b.a <= place < b.a + b.size for b in blocks)
     return {name: (right[name], total[name]) for name in sorted(total)}
@@ -96,7 +120,7 @@ def main(argv=None):
         print(f"{name}  {right}/{total}")
     if places:
         right, total = map(sum, zip(*places.values(), strict=True))
-        print(f"all heteronyms  {right}/{total} = {right / total:.4f}")
+        print(f"all heteronyms  {right}/{total} = {right / total:.4f}, mixes {mixes(rows, found)}")
     print(json.dumps({"rows": len(rows), **errors([(out, row["ipa"]) for row, out in zip(rows, found, strict=True)])}))
 
 

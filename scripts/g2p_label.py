@@ -53,6 +53,8 @@ LIMIT_USD = 150
 BATCH = 25
 CONTROLS = 0.08  # controls for each question
 ACCURACY = 0.97
+WEAK_READING = 1_000  # sentences for each reading of `weak.tsv`
+WRITE = ("write", "write-weak")
 FEW = 10  # a word with fewer controls has only the result of its type
 OWN = "aula-style"  # our own texts are never sent
 STRESS_LIMIT = 40_000  # sentences for each family of words with a weak form
@@ -130,9 +132,32 @@ SYSTEM = {
     "word": f"You give the phonemes of names and words, {VOICE}. Use only these symbols: {SOUNDS} . ˈ and ˌ stand directly "
             "before the vowel of the syllable, not before its consonants (əbˈaʊt, ˌɪnfəmˈeɪʃən). Every word has one ˈ. No r "
             "where no vowel follows. ə and a consonant for a weak syllable (bˈɒtəl). i at the end of \"city\". The vowels are æ ɑː ɒ ɔː "
-            "ə ɛ ɜː ɪ iː ʊ uː ʌ eɪ aɪ ɔɪ aʊ əʊ ɪə ɛə ʊə. Answer with one line for each word: its number, a space, and the phonemes. "
+            "ə ɛ ɜː ɪ iː ʊ uː ʌ eɪ aɪ ɔɪ aʊ əʊ ɪə ɛə ʊə. tʃ is ʧ and dʒ is ʤ. A foreign name has the form that British newsreaders use. "
+            "Answer with one line for each word: its number, a space, and the phonemes. "
             "Write X when you are not sure how British people say it. Write nothing else.",
 }
+SYSTEM["same"] = (
+    f"You clean a pronunciation dictionary, {VOICE}. You get words with two or more pronunciations, each with a letter, its "
+    "part of speech and its meaning. Decide which pronunciations the narrator needs for books, news and technical videos. "
+    "Keep two only when a careful speaker says them for different meanings or parts of speech, and both meanings are in "
+    "normal modern text (\"lead\" the metal and to lead, \"record\" noun and verb). When speakers use them for the same meaning, "
+    "keep the most usual one in modern British speech. Drop a pronunciation whose meaning is archaic, obscure or very rare, or that is "
+    "wrong for its meaning. Answer with one line for each word: its number, a space, and the letters to keep, the most "
+    "common first (\"3 A\", \"4 BA\"). Write nothing else.")
+SYSTEM["frame"] = (
+    "You write natural English sentences for the voice of technical videos. Each sentence is a frame: it has one to three "
+    "slots in braces, and a program fills them. The slots are {tool} (a program, a language or a library), {file} (a file name), "
+    "{site} (a web address), {package} (a package name), {version} (a version number), {decimal} (a number with a decimal "
+    "point), {size} (an amount such as 12 KB), {rate} (a frequency such as 44.1 kHz), {duration} (such as 20 ms), {letters} (an "
+    "abbreviation that is read letter by letter, such as CDN), {plural} (the plural of one, such as GPUs). A slot is one whole word or amount: put "
+    "no letter, hyphen, apostrophe or other digit on it. Write \"a/an\" before a slot when the article depends on it. Each "
+    "sentence must be good English with each value that can stand in its slot. Use no other digits, abbreviations, file names "
+    "or product names. Make the sentences as different as you can: 4 to 20 words, the slot at the start, in the middle and at "
+    "the end, statements, commands and questions, British spelling. Write one frame on each line, with no number and no other text.")
+FRAMES = ["files and folders", "web addresses", "versions and updates", "measurements and results", "sizes and memory", "sound and pictures",
+          "speed and time", "tools and languages", "packages and builds", "abbreviations at the start", "abbreviations after a, an or the",
+          "abbreviations and tools", "bugs and fixes", "servers and networks", "a lesson for beginners", "tests and checks", "a talk between two "
+          "engineers", "video production", "machine learning", "data and tables"]
 INVENTED = [
     "times of the day (10:30, 7.15 pm, 18:45, 9 a.m., 6 o'clock)", "dates (14 July 1789, March 3rd, 21/06/2021, the 1990s, 5 May)",
     "years and spans of years (in 1066, 1939-1945, 2008, 2023)", "version numbers of software (version 2.15.0, Python 3.12, v1.4)",
@@ -327,6 +352,8 @@ def pack(group: str, questions: dict[tuple[str, str], list[dict]], certain: dict
 
 def rule_is_wrong(question: dict) -> bool:
     """True for a control where the rules are wrong: "the idea that one can", and the end of "you knew, did you?"."""
+    if "text" not in question:
+        return False
     after = question["text"].split(question["word"])[-1] if "certain" in question else ""
     return "certain" in question and (
         question["word"] == "that" and re.search(r"\bthat (one|way)\b", question["text"], re.IGNORECASE) is not None
@@ -368,17 +395,47 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
     if any(row["group"] == group for row in read(out / "batches.jsonl")):
         sys.exit(f"{group} is sent already: its requests cannot change")
     rng = random.Random(group)
-    base = group.removesuffix("-2")
-    if group.endswith("-2"):  # the same questions, in another order and in other company
+    base = group.removesuffix("-2").removesuffix("-weak")
+    if group.endswith("-2") and base != "same":  # the same questions, in another order and in other company
         questions = defaultdict(list)
         for request in read(out / f"{base}.requests.jsonl"):
             if request["type"] != "stress" or request["key"] in AGAIN:
                 questions[request["type"], request["key"]] += [q for q in request["questions"] if not rule_is_wrong(q)]
+        if base == "name":  # a word where another source agrees needs no second answer
+            votes = name_votes(folder, dictionary)
+            questions["word", ""] = [q for q in questions["word", ""] if "certain" in q or not agreed(votes[q["word"]])]
         requests = pack(group, questions, {}, dictionary, rng)
     elif base == "invent":
         requests = invent_requests(group, 30, 0)
+    elif group == "write-weak":
+        requests = write_requests(group, weak_readings(folder, dictionary))
     elif base == "write":
         requests = write_requests(group, rare_readings(folder, dictionary))
+    elif base == "name":
+        counts = {row["word"]: row["count"] for row in read(out / "unknown.jsonl")}
+        votes = name_votes(folder, dictionary)
+        asked = [{"word": w} for w, n in counts.items() if n >= 4 and not agreed(votes[w])]
+        misaki = words.read_misaki(folder.parent)
+        both = [w for w in misaki if w.isalpha() and (ipa := words.one_reading(w, dictionary)) and ipa == misaki[w]
+                and not dictionary[w]["derived"]]
+        known = [w for part in ([w for w in both if w[0].isupper()], [w for w in both if w.islower() and len(w) > 7])
+                 for w in rng.sample(part, min(len(part), 1_000))]
+        requests = pack(group, {("word", ""): asked}, {("word", ""): [{"word": w, "certain": misaki[w]} for w in known]}, dictionary, rng)
+    elif base == "frame":
+        requests = [{"id": f"{group}-{n:06d}", "type": "frame", "key": topic, "options": [], "questions": [],
+                     "prompt": f"Topic: {topic}. Style: {STYLES[n % len(STYLES)]}.\nWrite 40 frames."}
+                    for n, topic in enumerate(FRAMES * 7)]
+    elif base == "same":
+        seen = {q["key"] for row in read(out / "questions.jsonl") for q in row["questions"] if q["type"] == "reading"}
+        words_ = [w for w in sorted(seen) if len(readings(w, dictionary)) > 1 and w != "used"]
+        rng.shuffle(words_)
+        requests = []
+        for at in range(0, len(words_), BATCH):
+            lines = [f"{n}. {w}: " + " | ".join(f"{chr(65 + k)} {r['ipa']} ({'/'.join(r['pos'])}: {r['gloss'][:90]})"
+                                                for k, r in enumerate(readings(w, dictionary)))
+                     for n, w in enumerate(words_[at : at + BATCH], 1)]
+            requests.append({"id": f"{group}-{at // BATCH:06d}", "type": "same", "key": "", "options": [], "prompt": "\n".join(lines),
+                             "questions": [{"word": w} for w in words_[at : at + BATCH]]})
     else:
         certain = {} if base == "check" else controls(folder, dictionary, rng)
         rows = read(out / "questions.jsonl")
@@ -409,13 +466,18 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             requests = pack(group, {("word", ""): unknown}, certain, dictionary, rng)
         else:
             if base == "check":
-                rows = [row for row in written_rows(folder, dictionary) if row["source"] == "llm-write"]
+                asked_ = {q["text"] for path in out.glob("check*.requests.jsonl") if path.name != f"{group}.requests.jsonl"
+                          for request in read(path) for q in request["questions"]}
+                rows = [row for row in written_rows(folder, dictionary) if row["source"] == "llm-write" and row["text"] not in asked_]
             elif base in ("reading", "stress"):
                 rows += [row for row in written_rows(folder, dictionary) if row["source"] != "llm-write"]
             if base == "check":
                 questions = by_key(rows, "reading") | by_key(rows, "stress")
             else:
                 questions = by_key(limited(rows) if base == "stress" else rows, base)
+                if group == "reading-weak":  # the words that had one pronunciation in the first round
+                    old = {request["key"] for request in read(out / "reading.requests.jsonl")}
+                    questions = {key: asked for key, asked in questions.items() if key[1] not in old}
             requests = pack(group, questions, certain, dictionary, rng)
     write(path, requests)
     size = sum(len(r["prompt"]) + len(SYSTEM[r["type"]]) for r in requests)
@@ -592,6 +654,38 @@ def read_aloud(text: str, spoken: str, dictionary: dict) -> str | None:
     return spoken if in_order(kept, said) else None
 
 
+def said(answer: str | None) -> str | None:
+    """The phonemes of an answer about a word, or None when they are not one well-formed word."""
+    return normalize_ipa(f"/{answer.strip('/ ')}/") if answer and answer != "X" else None
+
+
+def name_votes(folder: Path, dictionary: dict) -> dict[str, dict[str, str]]:
+    """The pronunciations of each word that the dictionary does not have, from each source."""
+    data, out = folder.parent, defaultdict(dict)
+    misaki = words.read_misaki(data)
+    for row in read(folder / "label" / "unknown.jsonl"):
+        word = row["word"]
+        small = word.islower()
+        found = {"misaki": misaki.get(word) or misaki.get(word.lower()), "spelling": words.other_spelling(word, dictionary) if small else None,
+                 "joined": words.joined(word, dictionary) if small else None}
+        out[word] = {name: ipa for name, ipa in found.items() if ipa}
+    for name in ("name", "name-2"):
+        for _, q, answer in answered(folder / "label", name):
+            if "certain" not in q and (ipa := said(answer)):
+                out[q["word"]][name] = ipa
+    return out
+
+
+def agreed(votes: dict[str, str]) -> str | None:
+    """The pronunciation that two independent sources give. Claude is one source, also with two answers. The first
+    source in the order below writes it."""
+    order = [votes[name] for name in ("spelling", "misaki", "name", "joined") if name in votes]
+    for n, ipa in enumerate(order):
+        if any(words.alike(ipa, other) for other in order[n + 1 :]):
+            return ipa
+    return None
+
+
 def written_rows(folder: Path, dictionary: dict) -> list[dict]:
     """The sentences with a spoken form (`written`, `invent`) and the written sentences (`write`), with their questions."""
     out, rows = folder / "label", []
@@ -608,8 +702,8 @@ def written_rows(folder: Path, dictionary: dict) -> list[dict]:
         if spoken and text not in seen and (result := analyse(spoken, dictionary)):
             seen.add(text)
             rows.append({"text": text, "spoken": spoken, "source": source, "questions": result[1]})
-    requests = {r["id"]: r for r in read(out / "write.requests.jsonl")}
-    for row in read(out / "write.answers.jsonl"):
+    requests = {r["id"]: r for name in WRITE for r in read(out / f"{name}.requests.jsonl")}
+    for row in (row for name in WRITE for row in read(out / f"{name}.answers.jsonl")):
         request = requests[row["id"]]
         for line in row["answer"].splitlines():
             text = clean(re.sub(r"^\s*\d+[.)]\s+", "", line))
@@ -630,7 +724,7 @@ def results(folder: Path) -> tuple[dict, Counter, Counter, list[dict]]:
     out = folder / "label"
     right, total, review = Counter(), Counter(), []
     votes, rules, once = defaultdict(list), defaultdict(list), set()
-    for group in ("reading", "stress", "check"):
+    for group in ("reading", "reading-weak", "stress", "check", "check-weak"):
         for name in (group, f"{group}-2"):
             if name == "stress-2":  # its prompt has more rules, so its controls are the ones that count
                 for key in [key for key in total if key.removeprefix("stress ").split(":")[0] in AGAIN]:
@@ -707,6 +801,49 @@ def rare_readings(folder: Path, dictionary: dict) -> list[tuple[str, dict, int]]
     return out
 
 
+def names(folder: Path, dictionary: dict) -> None:
+    """`<data>/names.jsonl`: the words that the dictionary does not have, where two sources agree. Two equal answers of
+    Claude are enough for a kind of word (a name, a common word) when they are right on its controls."""
+    dictionary = {word: entry for word, entry in dictionary.items() if not entry.get("second")}
+    twice, right, total = defaultdict(list), Counter(), Counter()
+    certain = {}
+    for name in ("name", "name-2"):
+        for _, q, answer in answered(folder / "label", name):
+            twice[q["word"]].append(said(answer))
+            if "certain" in q:
+                certain[q["word"]] = q["certain"]
+    equal = {word: given[0] for word, given in twice.items() if len(given) == 2 and given[0] and given[0] == given[1]}
+    for word in equal.keys() & certain.keys():
+        total[word.islower()] += 1
+        right[word.islower()] += words.alike(equal[word], certain[word])
+    good = {small for small in total if right[small] / total[small] >= ACCURACY}
+    rows, why = [], Counter()
+    for word, votes in name_votes(folder, dictionary).items():
+        ipa = agreed(votes)
+        why["two sources"] += ipa is not None
+        if ipa is None and word in equal and word.islower() in good:
+            ipa = equal[word]
+            why["two equal answers"] += 1
+        if ipa and word not in dictionary:
+            rows.append({"word": word, "ipa": ipa})
+    write(folder.parent / "names.jsonl", rows)
+    print(json.dumps({"words": len(rows), "from": why, "controls of two equal answers": {
+        "common words" if small else "names": f"{right[small]}/{total[small]} = {right[small] / total[small]:.4f}" for small in total}}, indent=1))
+
+
+def weak_readings(folder: Path, dictionary: dict) -> list[tuple[str, dict, int]]:
+    """The readings of `weak.tsv` (word, phonemes), each up to WEAK_READING sentences."""
+    have = {tuple(line.split("\t")[:2]): int(line.split("\t")[2]) for line in
+            (folder / "label" / "readings.tsv").read_text(encoding="utf-8").splitlines()}
+    out = []
+    for line in (folder / "label" / "weak.tsv").read_text(encoding="utf-8").splitlines():
+        word, ipa = line.split("\t")[:2]
+        n = [r["ipa"] for r in readings(word, dictionary)].index(ipa)
+        wanted = WEAK_READING - have.get((word, ipa), 0)
+        out += [(word, reading_of(word, n, dictionary), 40)] * max(0, -(-wanted // 36))  # some do not pass the check
+    return out
+
+
 def accept(folder: Path, dictionary: dict) -> None:
     out = folder / "label"
     accepted, right, total, review = results(folder)
@@ -744,7 +881,7 @@ def accept(folder: Path, dictionary: dict) -> None:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("collect", "plan", "ask", "accept"))
+    parser.add_argument("step", choices=("collect", "plan", "ask", "names", "accept"))
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--group")
     args = parser.parse_args(argv)
@@ -756,7 +893,7 @@ def main(argv=None):
     elif args.step == "plan":
         plan(folder, words.load(args.data), args.group)
     else:
-        {"collect": collect, "accept": accept}[args.step](folder, words.load(args.data))
+        {"collect": collect, "names": names, "accept": accept}[args.step](folder, words.load(args.data))
 
 
 if __name__ == "__main__":
