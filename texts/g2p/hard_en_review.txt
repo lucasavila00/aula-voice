@@ -1,0 +1,22 @@
+# Hard sentences with no certain label: a person must say how the narrator reads them. Then they go to hard_en.tsv.
+# The question is after the tab.
+I know that that is wrong.	Which "that" has the stress?
+What do you mean, "maybe"?	Has "what" more stress than "mean"?
+You did what?	Is "did" stressed?
+Yes, I do.	Is a final "do" stressed?
+Who are you talking to?	Is a final "to" /tuː/ with no stress?
+There it is.	Is a final "is" stressed?
+The meeting is at 10:30.	"half past ten" or "ten thirty"?
+Call me at 020 7946 0958.	Digit by digit, and is 0 "oh" or "zero"?
+The GPU has 8 GB of memory.	"eight gigabytes" or "eight G B"?
+Version 2.15.0 is out.	"two point fifteen point zero" or "two point one five point oh"?
+Open index.ts and look at line 12.	"index dot T S"?
+The ratio is 3:1.	"three to one"?
+Paris, 14/07/1789.	The order of the day and the month, and "of"?
+See section 4.2.1.	"four point two point one"?
+The API returns JSON over HTTPS.	"jay-son"? Is each letter of HTTPS stressed?
+She works at NASA with a SQL database.	"sequel" or "S Q L"?
+Ming, George and Emma are voices.	Names with no British entry
+The model runs on an RTX 2070.	"twenty seventy"?
+Dr Smith lives at 5 St James St.	"Saint James Street"
+He wrote e.g. "read" vs. "read".	"for example", "versus", and which "read"?

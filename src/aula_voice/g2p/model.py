@@ -1,0 +1,129 @@
+"""The G2P model: the characters of a sentence to its phonemes, in one pass.
+
+A transformer reads the characters (the blocks of the voice model, `aula_voice.model.Stack`, which aula's engine
+already runs). Then each character gets a few slots, one more block lets the slots see each other, and each slot
+gives one symbol or nothing. The phonemes are the symbols of the slots in order, without repeats (CTC). There is
+no loop over the output, so a sentence costs one pass, and a wrong symbol cannot change the ones after it.
+
+The characters, the symbols and the sizes are in the configuration, which is in the model file. A model has one
+language. Another language is the same code with other data.
+"""
+
+import dataclasses
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch import nn
+
+from ..model import Stack, length_mask
+
+BLANK = 0  # the output "nothing"; the input "a character that the training data does not have" and the padding
+
+
+def slots(character: str) -> int:
+    """How many symbols a character can give. "7" is "seven", "W" is "double-u", "x" is /ks/ and "a" is /ˈeɪ/."""
+    if character.isdigit():
+        return 14
+    if character.isalpha():
+        return 9 if character.isupper() else 3 if character in "aeiouyx" else 2
+    return 10 if character in "%£$€" else 2
+
+
+def fits(text: str, ipa: str) -> bool:
+    """CTC needs one slot for each symbol, and one between two equal ones."""
+    return len(ipa) + sum(a == b for a, b in zip(ipa, ipa[1:], strict=False)) <= sum(map(slots, text))
+
+
+@dataclass(frozen=True)
+class Config:
+    characters: str
+    symbols: str
+    channels: int = 192
+    heads: int = 4
+    feedforward: int = 768
+    kernel: int = 5
+    layers: int = 5
+    slot_layers: int = 1
+    dropout: float = 0.1
+
+
+class G2P(nn.Module):
+    def __init__(self, config: Config):
+        super().__init__()
+        self.config = config
+        counts = [1, *map(slots, config.characters)]
+        self.register_buffer("slot_counts", torch.tensor(counts), persistent=False)
+        self.characters = nn.Embedding(len(counts), config.channels, padding_idx=BLANK)
+        self.encoder = Stack(config, config.layers)
+        self.slots = nn.Embedding(max(counts), config.channels)
+        self.decoder = Stack(config, config.slot_layers)
+        self.out = nn.Linear(config.channels, len(config.symbols) + 1)
+
+    def forward(self, characters: torch.Tensor, lengths: torch.Tensor | None = None):
+        """Characters [B, N] to logits [B, S, symbols + 1] and the slots of each row [B]. `lengths` is None for
+        one sentence, with no padding."""
+        mask = None if lengths is None else length_mask(lengths, characters.shape[1])
+        hidden = self.encoder(self.characters(characters), mask)
+        counts = self.slot_counts[characters]
+        if mask is not None:
+            counts = counts * mask
+        ends = counts.cumsum(1)
+        totals = ends[:, -1]
+        size = int(totals.max())
+        place = torch.arange(size, device=characters.device).expand(len(characters), size)
+        owner = torch.searchsorted(ends, place.contiguous(), right=True).clamp_max(characters.shape[1] - 1)
+        within = place - (ends - counts).gather(1, owner)
+        slot_mask = None if lengths is None else length_mask(totals, size)
+        if slot_mask is not None:
+            within = within * slot_mask
+        x = hidden.gather(1, owner[..., None].expand(-1, -1, hidden.shape[-1])) + self.slots(within)
+        return self.out(self.decoder(x, slot_mask)), totals
+
+
+class Codec:
+    """Text to character ids, and output ids to phonemes."""
+
+    def __init__(self, config: Config):
+        self.symbols = config.symbols
+        self.table = np.zeros(0x110000, dtype=np.uint8)
+        for n, character in enumerate(config.characters, 1):
+            self.table[ord(character)] = n
+        self.symbol_table = {symbol: n for n, symbol in enumerate(config.symbols, 1)}
+
+    def encode(self, text: str) -> np.ndarray:
+        return self.table[np.frombuffer(text.encode("utf-32-le"), dtype=np.uint32)]
+
+    def encode_symbols(self, ipa: str) -> np.ndarray:
+        return np.array([self.symbol_table[symbol] for symbol in ipa], dtype=np.uint8)
+
+    def decode(self, best: np.ndarray) -> str:
+        """The phonemes of the best output of each slot."""
+        keep = (best != BLANK) & (best != np.concatenate(([BLANK], best[:-1])))
+        return "".join(self.symbols[n - 1] for n in best[keep])
+
+
+def save_model(model: G2P, path: Path) -> None:
+    """The weights in fp16 (safetensors), with the configuration in the header."""
+    from safetensors.torch import save_file
+
+    weights = {name: value.detach().to("cpu", torch.float16).contiguous() for name, value in model.state_dict().items()}
+    save_file(weights, path, metadata={"config": json.dumps(dataclasses.asdict(model.config), ensure_ascii=False)})
+
+
+def load_model(path: Path) -> G2P:
+    from safetensors import safe_open
+
+    with safe_open(path, "pt") as stream:
+        model = G2P(Config(**json.loads(stream.metadata()["config"])))
+        model.load_state_dict({name: stream.get_tensor(name).float() for name in stream.keys()})  # noqa: SIM118
+    return model.eval()
+
+
+@torch.inference_mode()
+def phonemes(model: G2P, codec: Codec, text: str) -> str:
+    device = model.slot_counts.device
+    logits, _ = model(torch.from_numpy(codec.encode(text).astype(np.int64))[None].to(device))
+    return codec.decode(logits[0].argmax(-1).cpu().numpy())
