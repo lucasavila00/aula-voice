@@ -2,10 +2,11 @@
 
 Copied from tiny-voca's src/tiny_voca/losses.py (https://github.com/n4ze3m/tiny-voca, Apache-2.0,
 see NOTICE). Added: `FrameMel`, the target of the auxiliary mel head and the input of the head-only
-fallback, on the student's frame grid. The rest is unchanged.
+fallback, on the student's frame grid, and `NoiseRegion`. The rest is unchanged.
 """
 
 import math
+from dataclasses import dataclass
 
 import torch
 from torch import nn
@@ -38,11 +39,51 @@ def mel_filterbank(sample_rate, fft, n_mels):
     return weights.float()
 
 
+@dataclass
+class NoiseRegion:
+    """Where the student's audio is noise (Config.unvoiced_noise): the bins above `above` Hz in the frames
+    `unvoiced` [B, T]. Noise never matches the exact bins of the target, so there the losses compare levels.
+    An STFT frame is in the region when its centre is in an unvoiced frame."""
+
+    unvoiced: torch.Tensor
+    above: float
+    hop: int
+    sample_rate: int
+    band: float = 1000.0   # Hz: the width of the mean of `levels`
+
+    def where(self, fft, hop, count):
+        """The first bin above the limit, and the STFT frames in the region [B, count]."""
+        frame = (torch.arange(count, device=self.unvoiced.device) * hop // self.hop).clamp(max=self.unvoiced.shape[1] - 1)
+        return math.floor(self.above * fft / self.sample_rate) + 1, self.unvoiced[:, frame]
+
+    def levels(self, value, fft, hop):
+        """Magnitudes [B, bins, frames] with each bin of the region replaced by its level: the root mean square
+        over `band` Hz and one frame of the model (the head sets one level for each frame), from bins of the
+        region only. All other bins stay as they are."""
+        first, inside = self.where(fft, hop, value.shape[-1])
+        inside = inside[:, None]
+        bins, frames = (2 * (int(size) // 2) for size in (self.band * fft / self.sample_rate, self.hop / hop))
+        high = value[:, first:]
+        power = F.avg_pool2d(high.square() * inside, (bins + 1, frames + 1), 1, (bins // 2, frames // 2),
+                             count_include_pad=False)
+        share = F.avg_pool1d(inside.to(power.dtype), frames + 1, 1, frames // 2, count_include_pad=False)
+        # The small term: a finite gradient outside the region, where the power is 0.
+        level = (power / share.clamp_min(1e-3) + 1e-12).sqrt()
+        return torch.cat((value[:, :first], torch.where(inside, level, high)), dim=1)
+
+    def exact(self, value, fft, hop):
+        """1 for the bins of `value` [B, bins, frames] outside the region, 0 inside."""
+        first, inside = self.where(fft, hop, value.shape[-1])
+        high = torch.arange(value.shape[1], device=value.device) >= first
+        return (~(high[None, :, None] & inside[:, None])).float()
+
+
 class SpectralLoss(nn.Module):
     """Multi-resolution STFT and log-mel distances over whole utterances.
 
     Frames whose centre lies beyond an utterance's length are masked, so padded
     batches give the same value as the utterances would alone. No parameters.
+    With a NoiseRegion, the magnitudes in the region are smoothed levels in all the terms.
     """
 
     def __init__(self, sample_rate, resolutions=((512, 128), (1024, 256), (2048, 512)), mel=(1024, 256, 80)):
@@ -54,24 +95,29 @@ class SpectralLoss(nn.Module):
         if self.mel:
             self.register_buffer("filters", mel_filterbank(sample_rate, self.mel[0], self.mel[2]), persistent=False)
 
-    def log_mel(self, wave):
+    def log_mel(self, wave, noise=None):
         fft, hop, _ = self.mel
-        return torch.log((self.filters @ magnitude(wave, fft, hop, getattr(self, f"window_{fft}"))).clamp_min(1e-5))
+        value = magnitude(wave, fft, hop, getattr(self, f"window_{fft}"))
+        value = value if noise is None else noise.levels(value, fft, hop)
+        return torch.log((self.filters @ value).clamp_min(1e-5))
 
-    def forward(self, predicted, target, lengths):
+    def forward(self, predicted, target, lengths, noise=None):
         total = predicted.new_zeros((), dtype=torch.float32)
         for fft, hop in self.resolutions:
             window = getattr(self, f"window_{fft}")
             p, t = magnitude(predicted, fft, hop, window), magnitude(target, fft, hop, window)
             mask = (torch.arange(p.shape[-1], device=p.device)[None] * hop < lengths[:, None]).float()[:, None]
+            energy = (t.square() * mask).sum((1, 2)).sqrt()
+            if noise is not None:
+                p, t = noise.levels(p, fft, hop), noise.levels(t, fft, hop)
             logarithmic = ((p.clamp_min(1e-5).log() - t.clamp_min(1e-5).log()).abs() * mask).sum() / (mask.sum() * p.shape[1]).clamp_min(1)
             # Spectral convergence per utterance; the floor keeps silent input finite.
-            convergence = (((p - t).square() * mask).sum((1, 2)) + 1e-9).sqrt() / (t.square() * mask).sum((1, 2)).sqrt().clamp_min(1.0)
+            convergence = (((p - t).square() * mask).sum((1, 2)) + 1e-9).sqrt() / energy.clamp_min(1.0)
             total = total + logarithmic + convergence.mean()
         if self.mel is None:
             return total / len(self.resolutions), None
         hop = self.mel[1]
-        p, t = self.log_mel(predicted), self.log_mel(target)
+        p, t = self.log_mel(predicted, noise), self.log_mel(target, noise)
         mask = (torch.arange(p.shape[-1], device=p.device)[None] * hop < lengths[:, None]).float()[:, None]
         mel = ((p - t).abs() * mask).sum() / (mask.sum() * p.shape[1]).clamp_min(1)
         return total / len(self.resolutions), mel
@@ -93,6 +139,8 @@ class PhaseLoss(nn.Module):
     so silent bins (where the phase means nothing) do not count, and the quiet high harmonics count
     more than with the plain magnitude.
     Frames whose centre lies beyond an utterance's length are masked. Returns (IF, GD). No parameters.
+    With a NoiseRegion, a pair with a bin in the region adds 0. It still counts in the total weight, so the
+    other pairs keep their weight.
     """
 
     def __init__(self, resolutions=((512, 128), (1024, 256)), power=0.5, floor=1e-3):
@@ -106,11 +154,12 @@ class PhaseLoss(nn.Module):
         return torch.stft(wave.float(), fft, hop, window=window, center=True, pad_mode="constant", return_complex=True)
 
     @staticmethod
-    def distance(p, t, weight):
-        """The weighted mean of |p - t|^2 / 2: 1 - cos(angle(p) - angle(t)) for unit phasors."""
-        return (torch.view_as_real(p - t).square().sum(-1) / 2 * weight).sum() / weight.sum().clamp_min(1e-12)
+    def distance(p, t, weight, keep):
+        """The weighted mean of |p - t|^2 / 2: 1 - cos(angle(p) - angle(t)) for unit phasors. A pair with
+        `keep` 0 adds 0."""
+        return (torch.view_as_real(p - t).square().sum(-1) / 2 * weight * keep).sum() / weight.sum().clamp_min(1e-12)
 
-    def forward(self, predicted, target, lengths):
+    def forward(self, predicted, target, lengths, noise=None):
         frequency = predicted.new_zeros((), dtype=torch.float32)
         delay = predicted.new_zeros((), dtype=torch.float32)
         for fft, hop in self.resolutions:
@@ -123,11 +172,13 @@ class PhaseLoss(nn.Module):
             # Squares of the parts, not abs(): abs() of a complex 0 has no gradient.
             power = torch.view_as_real(p).square().sum(-1)
             up, ut = p / (power + floor).sqrt(), t / (magnitude.square() + floor).sqrt()
+            exact = torch.ones_like(level) if noise is None else noise.exact(level, fft, hop)
             pair_time = (level[..., 1:] * level[..., :-1]).pow(self.power / 2)
             frequency = frequency + self.distance(up[..., 1:] * up[..., :-1].conj(), ut[..., 1:] * ut[..., :-1].conj(),
-                                                  pair_time)
+                                                  pair_time, exact[..., 1:] * exact[..., :-1])
             pair_bins = (level[:, 1:] * level[:, :-1]).pow(self.power / 2)
-            delay = delay + self.distance(up[:, 1:] * up[:, :-1].conj(), ut[:, 1:] * ut[:, :-1].conj(), pair_bins)
+            delay = delay + self.distance(up[:, 1:] * up[:, :-1].conj(), ut[:, 1:] * ut[:, :-1].conj(), pair_bins,
+                                          exact[:, 1:] * exact[:, :-1])
         return frequency / len(self.resolutions), delay / len(self.resolutions)
 
 

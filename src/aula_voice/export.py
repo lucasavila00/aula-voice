@@ -20,7 +20,8 @@ seeded start phases at the F0 of the condition, and their STFT. The graph comput
 with the start phases as 226 stored numbers; there is no noise.
 
 With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
-model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators).
+model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators). With `Config.unvoiced_noise`, the graph
+has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only.
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.
@@ -233,8 +234,16 @@ def head_spectrum(head, source, hidden, condition, zero, noise=None):
         frame = torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1
         level = torch.exp(aperiodic[0].clamp(max=6.0))
         noise_real, noise_imaginary = noise(frame, zero)   # the STFT of the noise in time, made in the graph
-        real = real + level * noise_real
-        imaginary = imaginary + level * noise_imaginary
+        both_real, both_imaginary = real + level * noise_real, imaginary + level * noise_imaginary
+        above = head.config.unvoiced_noise
+        if not above:
+            return both_real, both_imaginary
+        # The bins above this frequency in an unvoiced frame: the noise only, at the level of the two parts together.
+        frequency = torch.arange(head.bins) * head.config.sample_rate / head.config.istft_fft
+        region = (condition[..., 1:2] < 0.5) & (frequency > above)
+        level = torch.sqrt(magnitude.square() + level.square())
+        real = torch.where(region, level * noise_real, both_real)
+        imaginary = torch.where(region, level * noise_imaginary, both_imaginary)
     return real, imaginary
 
 

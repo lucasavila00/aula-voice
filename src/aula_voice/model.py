@@ -402,6 +402,9 @@ class ConvNeXtSourceHead(SourcedHead):
     With Config.source_aperiodic (issue #101), a third output for each bin is the log magnitude of an
     aperiodic part, added to the harmonic part. It multiplies the STFT of a noise in time
     (time_noise_spectrum, issue #146), as the noise branch of NSF and DDSP.
+
+    With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
+    level of the two parts together.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -454,7 +457,14 @@ class ConvNeXtSourceHead(SourcedHead):
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
         total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase) * phasor
         if aperiodic:   # Config.source_aperiodic
-            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * self.noise_rows(total.shape[1])
+            noise = self.noise_rows(total.shape[1])
+            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * noise
+            above = self.config.unvoiced_noise
+            if above:
+                # The level of the two parts together: the root of the sum of their powers.
+                level = torch.exp(torch.logaddexp(2 * log_magnitude.clamp(max=6.0), 2 * aperiodic[0].clamp(max=6.0)) / 2)
+                frequency = torch.arange(self.bins, device=total.device) * self.config.sample_rate / self.config.istft_fft
+                total = torch.where((condition[..., 1:2] < 0.5) & (frequency > above), level * noise, total)
         if mask is not None:
             total = total * mask[..., None]   # no sound from the padded frames: their overlap would reach the row
         return total.real, total.imag
