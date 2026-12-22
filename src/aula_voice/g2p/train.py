@@ -94,7 +94,7 @@ class Trainer:
         self.precision = pick_precision(args.precision, self.device)
         if self.device.type == "cuda":  # the desktop uses the same card
             total = torch.cuda.get_device_properties(self.device).total_memory
-            torch.cuda.set_per_process_memory_fraction(1 - args.reserve_gb * 2**30 / total, self.device)
+            torch.cuda.set_per_process_memory_fraction(1 - args.reserve_gb * 2**30 / total)  # of the current device
             torch.backends.cuda.matmul.allow_tf32 = True
         torch.manual_seed(args.seed)
         self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device)
