@@ -151,6 +151,8 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 
 A voice reads the phonemes that it was trained on. The George voices up to v0.0.2-george read misaki's phonemes. Arm 44 is a fine-tune of v0.0.2-george that reads the phonemes of this G2P.
 
+A voice depends on the symbols and the conventions of "The phonemes". A new version of the G2P can correct words, but it must keep these, or the voice needs a new training.
+
 ```bash
 R=/home/lucas/fluff/aula-voice
 # 0. The model file with its list of pronunciations.
