@@ -2,12 +2,16 @@
 
     .venv/bin/python -m aula_voice.g2p.evaluate <run folder>/g2p.safetensors <set>.jsonl [--show 40]
 
+A set with heteronyms (`heteronyms.jsonl`) also gives the accuracy of each heteronym.
+
 The phoneme error is the edits between the output and the label, divided by the symbols of the label (stress,
 spaces and punctuation are symbols). The word error is the same with whole words, so a wrong stress is a wrong word.
 """
 
 import argparse
 import json
+from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +47,17 @@ def errors(pairs: list[tuple[str, str]]) -> dict[str, float]:
     }
 
 
+def heteronyms(rows: list[dict], found: list[str]) -> dict[str, tuple[int, int]]:
+    """The right and all places of each "word reading". `row["heteronyms"]` has (word, reading, place in the label)."""
+    right, total = Counter(), Counter()
+    for row, out in zip(rows, found, strict=True):
+        blocks = SequenceMatcher(None, row["ipa"].split(), out.split(), autojunk=False).get_matching_blocks()
+        for word, reading, place in row.get("heteronyms", []):
+            total[f"{word} {reading}"] += 1
+            right[f"{word} {reading}"] += any(b.a <= place < b.a + b.size for b in blocks)
+    return {name: (right[name], total[name]) for name in sorted(total)}
+
+
 @torch.inference_mode()
 def outputs(model, texts: list[str], batch: int = 64) -> list[str]:
     """The phonemes of each text. Texts of about the same length are in one batch."""
@@ -76,6 +91,12 @@ def main(argv=None):
     wrong = [(row, out) for row, out in zip(rows, found, strict=True) if row["ipa"] != out]
     for row, out in wrong[: args.show]:
         print(f"{row['text']}\n  label  {row['ipa']}\n  model  {out}")
+    places = heteronyms(rows, found)
+    for name, (right, total) in places.items():
+        print(f"{name}  {right}/{total}")
+    if places:
+        right, total = map(sum, zip(*places.values(), strict=True))
+        print(f"all heteronyms  {right}/{total} = {right / total:.4f}")
     print(json.dumps({"rows": len(rows), **errors([(out, row["ipa"]) for row, out in zip(rows, found, strict=True)])}))
 
 

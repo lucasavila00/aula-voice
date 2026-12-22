@@ -34,7 +34,7 @@ WEAK = {
 # The strong forms, for a word that is the whole phrase. "his" and "a" are heteronyms in the dictionary only on paper.
 STRONG = {"a": "ˈeɪ", "the": "ðˈiː", "is": "ˈɪz", "his": "hˈɪz", "be": "bˈiː", "as": "ˈæz", "he": "hˈiː", "with": "wˈɪð",
           "do": "dˈuː", "does": "dˈʌz", "has": "hˈæz", "we": "wˈiː", "she": "ʃˈiː", "doing": "dˈuːɪŋ", "mr": "mˈɪstə",
-          "mrs": "mˈɪsɪz", "ms": "mˈɪz", "i": "ˈaɪ", "am": "ˈæm"}
+          "mrs": "mˈɪsɪz", "ms": "mˈɪz", "i": "ˈaɪ", "am": "ˈæm", "to": "tˈuː"}
 PRONOUNS = {"i", "you", "he", "she", "it", "we", "they"}
 OBJECTS = {"me", "you", "him", "her", "it", "us", "them"}
 MODALS = {"will", "can", "could", "would", "should", "must", "may", "might", "shall", "cannot", "can't", "don't", "didn't",
@@ -175,9 +175,10 @@ def _function_word(word: str, before: str, after: str, question: bool, opens: bo
         return [_AUXILIARY[word], full]
     if word in {"who", "which", "when", "where", "whose"}:
         full = {"who": "hˈuː", "which": "wˈɪʧ", "when": "wˈɛn", "where": "wˈɛə", "whose": "hˈuːz"}[word]
+        relative = "hu" if word == "who" else full.replace("ˈ", "")
         if question:
-            return full if opens else [full.replace("ˈ", ""), full]
-        return full.replace("ˈ", "").replace("uː", "u") if word != "whose" else full.replace("ˈ", "")
+            return full if opens else [relative, full]
+        return relative
     return None
 
 
@@ -238,8 +239,7 @@ def label(text: str, dictionary: dict) -> Label:
                 token.ipa = WEAK.get(word, strong).replace("ə", "ʌ" if word == "us" else "ɛ" if word == "them" else "ə")
             else:
                 strong = readings[0]["ipa"] if readings else ""
-                weak = WEAK.get(word) or _AUXILIARY.get(word) or strong.replace("ˈ", "")
-                reasons.append(("stress", n, [weak, strong.replace("ˈ", ""), strong]))
+                reasons.append(("stress", n, [strong.replace("ˈ", ""), strong]))  # never a weak vowel at the end
         elif function and (sounds := _function_word(word, before, after, question, opens,
                                                     _only_past(after, dictionary))):
             if isinstance(sounds, str):

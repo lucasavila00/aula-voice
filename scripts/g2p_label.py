@@ -1,62 +1,152 @@
-"""LLM labels for the sentences that the dictionary does not decide (`unsure.jsonl` of aula_voice.g2p.data).
+"""Claude labels for the sentences that the dictionary does not decide (`unsure.jsonl` of aula_voice.g2p.data).
 
-    .venv/bin/python scripts/g2p_label.py plan   --data <data>/g2p
-    .venv/bin/python scripts/g2p_label.py ask    --data <data>/g2p --url http://127.0.0.1:8080/v1 --model <name>
-    .venv/bin/python scripts/g2p_label.py accept --data <data>/g2p
+    P=.venv/bin/python; D=<data>/g2p
+    $P scripts/g2p_label.py collect --data $D             # the open questions of each sentence, with no cost
+    $P scripts/g2p_label.py plan    --data $D --group G   # the requests of a group, with no cost
+    $P scripts/g2p_label.py ask     --data $D --group G   # send them, wait, and keep the answers
+    $P scripts/g2p_label.py accept  --data $D             # check all answers, write `labelled.jsonl`
 
-The LLM never writes the phonemes of a sentence. It answers one small question for each uncertain word:
+The model never writes phonemes for the training set. It answers small questions:
 
-- `choice`: which of the known pronunciations a word has here ("read", or a stressed "that"). The answer is a letter.
-- `written`: the words that a number or an abbreviation is read as ("3.5 GB"). The dictionary then gives the
-  phonemes, and an answer with a word that it does not know is refused.
-- `word`: the phonemes of a word that the dictionary does not have, once for each word. These never go to the
-  training set by themselves: they go to `review-words.tsv`.
+| Type | Question |
+| --- | --- |
+| `reading` | Which pronunciation of the dictionary has "read" here? |
+| `stress` | Is "that" or "have" weak or strong here? |
+| `written` | How is this sentence with numbers and abbreviations read aloud, in words? |
+| `write` | Write sentences where "bass" is the fish. A blind `reading` question must then agree. |
+| `invent` | Write sentences with times, dates and units, and how they are read. |
+| `word` | The phonemes of a word that the dictionary does not have. |
 
-One question in `CONTROL_EVERY` has an answer that is already certain. `accept` compares it with the LLM. A kind of
-question (one word, or all numbers) with too many wrong controls is refused, and every disagreement is in
-`review.jsonl`. `plan` writes `batches.jsonl`, `ask` adds to `answers.jsonl` and goes on after a stop, `accept` writes
-`labelled.jsonl`, which the next `python -m aula_voice.g2p.data` puts in the training set.
+Some questions are controls: their answer is certain already. The words at the end of a phrase (`stress final`) have no
+controls: a person read a sample. A type, or a word, with too many wrong controls is
+refused. A second group with the same questions in another order (`reading-2`) removes each label that is not the
+same in both. The dictionary gives the phonemes of each accepted answer.
 
-`ask` talks to a chat-completions server, for example llama.cpp's `llama-server` on this machine.
+The certain sentences of each heteronym are controls too, and `wrong.jsonl` has the ones where Claude does not agree
+with the rules. aula_voice.g2p.data keeps those out of the training set.
+
+The groups are `pilot`, `written`, `invent`, `reading`, `write`, `check`, `stress`, `word`, and each one with `-2`.
+The files are in `<data>/en-GB/label/`. `batches.jsonl` has each batch before and after it is sent, so a stop never
+sends the same questions twice. The key is in `~/.config/aula-voice/anthropic.key`, and nothing prints it.
+It needs `uv sync --locked --no-default-groups --group gpu --group dev --group label`.
 """
 
 import argparse
 import json
-import os
 import random
 import re
 import sys
-import urllib.request
+import time
 from collections import Counter, defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 from aula_voice.g2p import words
-from aula_voice.g2p.sentences import label
+from aula_voice.g2p.inflect import add_s
+from aula_voice.g2p.sentences import Label, _join, _lookup, clean, label
 from aula_voice.g2p.symbols import SOUNDS, normalize_ipa
 
-BATCH = 20
-CONTROL_EVERY = 10
-CONTROL_ACCURACY = 0.97
-FEW_CONTROLS = 10
-FEW = "words with few controls"
-# Enough examples of each question. More of the same word teaches little.
-PER_WORD = 300
-PER_STRESS = 3_000
-WRITTEN = 15_000
-UNKNOWN_WORD_COUNT = 20
+MODEL = "claude-sonnet-5-6"
+KEY = Path.home() / ".config" / "aula-voice" / "anthropic.key"
+USD_IN, USD_OUT = 1e-6, 5e-6  # the Batches API, for a token
+LIMIT_USD = 150
+BATCH = 25
+CONTROLS = 0.08  # controls for each question
+ACCURACY = 0.97
+FEW = 10  # a word with fewer controls has only the result of its type
+OWN = "aula-style"  # our own texts are never sent
+STRESS_LIMIT = 40_000  # sentences for each family of words with a weak form
+COMMON = 20  # new sentences are written for the words with this many sentences
+RARE = 200  # a reading with fewer sentences gets written ones
+MANY = 600  # the same for the words of FIRST
+FIRST = set("read lead tear wind live lives close bass bow row wound minute desert record content increase use house".split())
+# Words where the rules give a wrong reading ("to row a boat"), from a person who read the differences.
+RULES_WRONG = {"row", "bass", "minute", "allied", "batman", "macon", "conflicts"}
+AGAIN = {"do", "that"}  # the weak forms that need two equal answers
+FUNCTION = set("a is he his with be as do has doing does id o".split())  # no heteronyms, in spite of the dictionary
+STYLES = ["news", "talk between friends", "a technical manual", "a school lesson", "a story", "an advertisement", "a history book",
+          "a work email", "sport", "travel", "cooking", "health", "a science video", "money advice", "a film review", "gardening",
+          "music", "a diary", "nature", "an interview", "law and police", "a children's book", "art", "engineering", "family life",
+          "politics", "the sea and ships", "computers", "farming", "a letter"]
 
-SYSTEM = {
-    "choice": "You mark how a word is spoken by a careful British narrator. Each line has a number, a sentence with one "
-              "word in [brackets], and the choices. Answer with one line for each number: the number, a space, and the "
-              "letter. Write nothing else.",
-    "written": "You write out text as a British narrator reads it aloud. Each line has a number and a sentence with one "
-               "part in [brackets]. Answer with one line for each number: the number, a space, and only that part in "
-               "plain English words, with no digits, symbols or abbreviations. Letters that are read by name are single "
-               "capital letters with spaces (\"C P U\"). Write nothing else.",
-    "word": "You give British (Received Pronunciation) phonemes in IPA. Each line has a number and a word. Answer with "
-            f"one line for each number: the number, a space, and the phonemes, only with these symbols: {SOUNDS} . "
-            "The stress mark is directly before the stressed vowel. Write nothing else.",
+LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (
+    "ˈeɪ bˈiː sˈiː dˈiː ˈiː ˈɛf ʤˈiː ˈeɪʧ ˈaɪ ʤˈeɪ kˈeɪ ˈɛl ˈɛm ˈɛn ˈəʊ pˈiː kjˈuː ˈɑː ˈɛs tˈiː jˈuː vˈiː dˈʌbəljuː "
+    "ˈɛks wˈaɪ zˈɛd").split(), strict=True))
+ABBREVIATIONS = set("dr st mt vs etc ltd inc jr sr prof gen capt lt sgt rev approx dept km kg cm mm ml mg hz khz mhz ghz kb "
+                    "mb gb tb ft lb lbs oz mph kw kwh ms".split())
+FAMILIES = {"that": "that", "have": "have", "has": "have", "had": "have", "do": "do", "does": "do", "did": "do",
+            "who": "wh", "which": "wh", "when": "wh", "where": "wh", "whose": "wh"}
+
+VOICE = "for a careful British narrator (modern Received Pronunciation) who reads one sentence at a time"
+LINES = ("Answer with one line for each sentence: its number, a space, and the letter. Write X when the sentence does not "
+         "show which one is right, or when none is right. Write nothing else.")
+STRESS_RULES = {
+    "that": "weak: it joins a clause (\"I know that he left\", \"so big that it broke\", \"the man that I saw\"). strong: it "
+            "points at something, alone or before a noun (\"that is wrong\", \"I like that car\", \"after that\"), or it means "
+            "\"so\" (\"not that big\").",
+    "have": "weak: it helps another verb in the perfect (\"I have often seen it\", \"Has Tom left?\"). strong: it is the main verb "
+            "(\"I have blue eyes\", \"they had to go\", \"I had my hair cut\", \"does he have time\").",
+    "do": "weak: it only helps another verb in a question (\"What do they want?\", \"Does Tom know?\") or comes before \"not\" "
+          "with a verb after it (\"I do not know\", \"Do not go\"). strong: it is the "
+          "main verb (\"I do my best\", \"they did well\"), it stands for a verb (\"he runs faster than I do\"), or it adds force "
+          "to another verb (\"I do like it\").",
+    "wh": "strong: it asks the question of the sentence (\"And where did you go?\"). weak: it joins a clause, also inside a "
+          "question (\"Do you know where he is?\", \"Is she the one who called?\").",
+    "final": "The word is at the end of a phrase. strong: it is an adverb or a part of the verb (\"come in\", \"turn it on\"), or it is "
+             "\"be\", \"have\", \"do\" or a verb like \"can\" with the rest left out (\"yes, I can\", \"I know what it was\"). weak: it is a "
+             "preposition whose noun is earlier in the sentence (\"what are you looking for\", \"the man I talked to\"), or a "
+             "word that joins the next phrase, after a break in the sentence.",
 }
+WRITTEN = (
+    f"You write sentences out in words, {VOICE}. Change only the numbers, symbols, units, titles and abbreviations. Keep "
+    "every other word, its spelling and every other mark. Rules: \"and\" after hundred (three hundred and five). A year is "
+    "read as a year (nineteen eighty-four, nineteen oh five, two thousand and five; from 2010 on twenty nineteen, twenty thirty). "
+    "Put no comma inside a number (ten thousand three hundred and five). The digits after a "
+    "decimal point are read one by one (three point one four), and 0 is \"zero\". \"14 July\" is \"the fourteenth of July\", "
+    "\"July 14\" is \"July the fourteenth\". \"10:30\" is \"ten thirty\", "
+    "\"09:00\" is \"nine o'clock\". A telephone number is read digit by digit. "
+    "\"$5 million\" is \"five million dollars\". \"8 GB\" is \"eight gigabytes\". \"%\" is \"percent\". "
+    "A version is read as whole numbers with \"point\" (Python 3.12 is \"Python three point twelve\"). "
+    "Letters that are read by name are single capital letters with spaces (\"the C P U\", \"two G P Us\"); an abbreviation "
+    "that people say as a word stays as it is (NASA). An abbreviation loses its full stop (\"Dr. Lee\" is \"Doctor Lee\"). Use no "
+    "digits. Answer with one line for each sentence: its number, a space, and the full sentence in words. Write only X "
+    "after the number when you are not sure how it is read. Write nothing else.")
+SYSTEM = {
+    "reading": f"You decide which pronunciation a word has, {VOICE}. You get the word, its pronunciations with a letter, and "
+               f"sentences with the word in [brackets]. {LINES}",
+    "stress": f"You decide if a small word is weak or strong, {VOICE}, with no special emphasis. The word is in [brackets]. {LINES}",
+    "written": WRITTEN,
+    "write": "You write natural English sentences to teach the pronunciation of words with more than one. Each sentence has "
+             "the word one time, in exactly the given form, and the other words of the sentence make the meaning clear. Make "
+             "them as different as you can: 4 to 25 words, statements and questions, everyday talk, stories, news, science and "
+             "technology, the word at the start, in the middle and at the end, different grammar and different words next to it. Use "
+             "British spelling, no digits, no abbreviations and few names. Write one sentence on each line, with no number and "
+             "no other text. If the word is not used in this way in modern English, write only X.",
+    "invent": "You write natural English sentences to teach how numbers and abbreviations are read aloud. For each sentence give "
+              "two versions on one line: the normal written form, then \" ||| \", then the same sentence in words. The second "
+              "version follows these rules. " + WRITTEN.split("Rules: ")[1].split("Answer with")[0] +
+              "Make the sentences as different as you can: 4 to 25 words, different values, contexts and places in the "
+              "sentence, British spelling, few names. Write one pair on each line, with no number and no other text.",
+    "word": f"You give the phonemes of names and words, {VOICE}. Use only these symbols: {SOUNDS} . ˈ and ˌ stand directly "
+            "before the vowel of the syllable, not before its consonants (əbˈaʊt, ˌɪnfəmˈeɪʃən). Every word has one ˈ. No r "
+            "where no vowel follows. ə and a consonant for a weak syllable (bˈɒtəl). i at the end of \"city\". The vowels are æ ɑː ɒ ɔː "
+            "ə ɛ ɜː ɪ iː ʊ uː ʌ eɪ aɪ ɔɪ aʊ əʊ ɪə ɛə ʊə. Answer with one line for each word: its number, a space, and the phonemes. "
+            "Write X when you are not sure how British people say it. Write nothing else.",
+}
+INVENTED = [
+    "times of the day (10:30, 7.15 pm, 18:45, 9 a.m., 6 o'clock)", "dates (14 July 1789, March 3rd, 21/06/2021, the 1990s, 5 May)",
+    "years and spans of years (in 1066, 1939-1945, 2008, 2023)", "version numbers of software (version 2.15.0, Python 3.12, v1.4)",
+    "computer units (8 GB, 512 MB, 2 TB, 100 Mbps, 3.6 GHz, 44.1 kHz, 20 ms)",
+    "units of science (5 kg, 12 km, 30 cm, 250 ml, 9.8 m/s, 230 V, 60 Hz, 25 °C)", "money (£3.50, $20 note, €1,200, $5 million, 99p)",
+    "abbreviations of computing that are letters (GPU, CPU, API, HTTP, URL, SQL, HTML, PDF, USB, CSS)",
+    "abbreviations of daily life that are letters (BBC, UK, USA, TV, DVD, GP, HR, ID, FAQ, ATM)",
+    "abbreviations that are said as words (NASA, NATO, RAM, JSON, PIN, UNESCO, JPEG, GIF)",
+    "titles and short forms (Dr. Lee, St. Paul's, Prof. Jones, vs., etc., e.g., i.e., No. 5)",
+    "percentages, fractions and ratios (12.5%, 1/2, 3/4, 3:1, 2.5 times)", "telephone numbers and codes (020 7946 0958, room 101, flight BA 249)",
+    "large numbers (1,250,000, 3.2 billion, 45,300, 1 million)", "scores, ages, sizes and ordinals (3-1, a 6-year-old, 20 x 30, the 21st, 3rd place)",
+    "simple mathematics (2 + 2 = 4, 7 × 8, x = 5, 10 - 3, 5²)", "file names and web addresses (index.ts, main.py, example.com, report.pdf)",
+    "numbers with letters (MP3, 4K, 5G, A4 paper, H2O, M25, F1, B2B)",
+]
 
 
 def read(path: Path) -> list[dict]:
@@ -70,118 +160,379 @@ def write(path: Path, rows: list[dict]) -> None:
     path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), encoding="utf-8")
 
 
+def append(path: Path, rows: list[dict]) -> None:
+    with path.open("a", encoding="utf-8") as stream:
+        stream.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in rows)
+
+
+# --- the questions of a sentence -------------------------------------------------------------------------
+
+
+def analyse(spoken: str, dictionary: dict) -> tuple[Label, list[dict]] | None:
+    """The label of a sentence in words, and its open questions, or None when a word is not known."""
+    found = label(spoken, dictionary)
+    tokens, reasons = found.tokens, {n: (kind, options) for kind, n, options in found.reasons}
+    at = 0
+    while at < len(tokens):  # letters that are read by name: "G P U", "G P Us"
+        end = at
+        while end < len(tokens) and re.fullmatch("[A-Z]", tokens[end].text) and end + 2 < len(tokens) \
+                and tokens[end + 1].text == " " and re.fullmatch("[A-Z]s?", tokens[end + 2].text):
+            end += 2
+        letters = tokens[at : end + 1 : 2]
+        if end > at or re.fullmatch("[B-HJ-Z]", tokens[at].text):
+            for n, token in enumerate(letters):
+                name = LETTERS[token.text[0]]
+                token.ipa = add_s(name) if len(token.text) > 1 else name
+                if n < len(letters) - 1:
+                    token.ipa = token.ipa.replace("ˈ", "ˌ")
+                    tokens[at + 2 * n + 1].kind, tokens[at + 2 * n + 1].ipa = "joined", ""
+                reasons.pop(at + 2 * n, None)
+        at = end + 1
+    questions = []
+    for n, (kind, options) in sorted(reasons.items()):
+        token, word = tokens[n], tokens[n].text.lower()
+        if token.text == "'" and n and tokens[n - 1].text[-1:] in "sxz":  # "the bands' tours"
+            token.ipa = ""
+            del reasons[n]
+            continue
+        if kind not in ("reading", "stress"):
+            return None
+        if kind == "stress":
+            final = n + 1 == len(tokens) or all(t.kind != "word" for t in tokens[n + 1 : n + 3])
+            family = "final" if final else FAMILIES.get(word, "final")
+            questions.append({"type": "stress", "key": family, "word": word, "n": n, "options": options})
+        else:
+            questions.append({"type": "reading", "key": word, "word": token.text, "n": n, "options": options})
+    found.reasons = [(kind, n, options) for n, (kind, options) in sorted(reasons.items())]
+    _join(tokens)
+    return found, questions
+
+
+def needs_words(found: Label) -> bool:
+    """True when the sentence has numbers or abbreviations and no other unknown word."""
+    spoken = False
+    for kind, n, _ in found.reasons:
+        text = found.tokens[n].text
+        if kind == "spoken" and text != "'" or kind == "word" and text.lower() in ABBREVIATIONS:
+            spoken = True
+        elif kind == "word":
+            return False
+    return spoken
+
+
+def collect(folder: Path, dictionary: dict) -> None:
+    """`questions.jsonl` (each sentence with its questions), `numbers.jsonl` and `unknown.jsonl`."""
+    asked, numbers, unknown = [], [], Counter()
+    for row in read(folder / "unsure.jsonl"):
+        if row["source"] == OWN or re.search("%[0-9A-F]{2}", row["text"]) or row["text"].isupper():
+            continue
+        found = label(row["text"], dictionary)
+        if needs_words(found):
+            numbers.append({"text": row["text"], "source": row["source"]})
+        elif result := analyse(row["text"], dictionary):
+            asked.append({"text": row["text"], "source": row["source"], "questions": result[1]})
+        else:
+            unknown.update({re.sub("'s$", "", found.tokens[n].text) for kind, n, _ in found.reasons if kind == "word"})
+    out = folder / "label"
+    out.mkdir(exist_ok=True)
+    write(out / "questions.jsonl", asked)
+    write(out / "numbers.jsonl", numbers)
+    write(out / "unknown.jsonl", [{"word": w, "count": n} for w, n in unknown.most_common() if n > 1 and w.isalpha()])
+    types = Counter(q["type"] + (" " + q["key"] if q["type"] == "stress" else "") for row in asked for q in row["questions"])
+    print(json.dumps({"sentences": len(asked), "questions": types, "with numbers": len(numbers), "unknown words": len(unknown)},
+                     indent=1))
+
+
+# --- the requests of a group -----------------------------------------------------------------------------
+
+
+def readings(word: str, dictionary: dict) -> list[dict]:
+    """The pronunciations of a heteronym, each with its meanings."""
+    out = [dict(r) for r in _lookup(word, True, dictionary) or [] if r["ipa"]]
+    if word.lower() == "used":
+        out.append({"ipa": "jˈuːst", "pos": ["verb"], "gloss": 'in "used to" for a habit in the past, or "be used to" (accustomed)'})
+    return out
+
+
 def marked(text: str, dictionary: dict, position: int) -> str:
     return "".join(f"[{t.text}]" if n == position else t.text for n, t in enumerate(label(text, dictionary).tokens))
 
 
-def meaning(word: str, ipa: str, dictionary: dict) -> str:
-    entry = dictionary.get(word) or dictionary.get(word.lower())
-    for reading in entry["readings"] if entry else []:
-        if reading["ipa"] == ipa and reading["gloss"]:
-            return f"{ipa} ({'/'.join(reading['pos'])}: {reading['gloss'][:60]})"
-    return f"{ipa} ({'stressed' if 'ˈ' in ipa else 'not stressed'})"
-
-
-def questions(rows: list[dict], dictionary: dict, rng: random.Random) -> list[dict]:
-    """The questions of the sentences, with a limit for each word."""
-    out, taken = [], Counter()
-    for row in rows:
-        kinds = {kind for kind, *_ in row["reasons"]}
-        if "word" in kinds:
-            continue
-        tokens = label(row["text"], dictionary).tokens
-        if not all(re.search(r"\w", tokens[n].text) for _, n, _ in row["reasons"]):
-            continue  # a mark that is not a word, for example the ' of "the bands' tours"
-        keys = [("written" if kind == "spoken" else tokens[n].text.lower()) for kind, n, _ in row["reasons"]]
-        limits = [WRITTEN if key == "written" else PER_STRESS if kind == "stress" else PER_WORD
-                  for key, (kind, *_) in zip(keys, row["reasons"], strict=True)]
-        if any(taken[key] >= limit for key, limit in zip(keys, limits, strict=True)):
-            continue
-        taken.update(keys)
-        for key, (kind, n, options) in zip(keys, row["reasons"], strict=True):
-            options = list(dict.fromkeys(options))
-            rng.shuffle(options)  # the letter must not give the answer away
-            out.append({"kind": "written" if kind == "spoken" else "choice", "key": key, "text": row["text"],
-                        "position": n, "options": options})
-    return out
-
-
-def controls(rows: list[dict], wanted: Counter, dictionary: dict, rng: random.Random) -> list[dict]:
-    """Questions with a certain answer: a word of `wanted` in a sentence of the training set, or a number there."""
-    out, left = [], Counter({key: n // CONTROL_EVERY + 1 for key, n in wanted.items()})
-    options = defaultdict(set)
-    found = []
+def controls(folder: Path, dictionary: dict, rng: random.Random) -> dict[tuple[str, str], list[dict]]:
+    """Questions with a certain answer from the training set, for each (type, key)."""
+    out = defaultdict(list)
+    rows = [row for row in read(folder / "train.jsonl") if row["source"] not in (OWN, "word") and row["source"][:3] != "llm"]
+    rng.shuffle(rows)
     for row in rows:
         if row["source"] == "digits":
-            if left["written"] > 0 and len(reasons := label(row["text"], dictionary).reasons) == 1:
-                left["written"] -= 1
-                out.append({"kind": "written", "key": "written", "text": row["text"], "position": reasons[0][1],
-                            "certain": row["ipa"]})
+            if len(out["written", ""]) < 3_000:
+                out["written", ""].append({"text": row["text"], "certain": row["ipa"]})
             continue
-        if row["source"] == "word":
+        found = label(row["text"], dictionary)
+        if found.ipa is None:
             continue
-        certain = label(row["text"], dictionary)
-        for n, token in enumerate(certain.tokens):
-            key = token.text.lower()
-            if key in left and token.kind == "word" and token.ipa:
-                options[key].add(token.ipa)
-                if left[key] > 0:
-                    left[key] -= 1
-                    found.append((key, row["text"], n, token.ipa))
-    for key, text, n, ipa in found:
-        entry = dictionary.get(key)
-        choices = sorted(options[key] | {r["ipa"] for r in (entry["readings"] if entry else []) if len(entry["readings"]) > 1})
-        if len(choices) > 1:
-            rng.shuffle(choices)
-            out.append({"kind": "choice", "key": key, "text": text, "position": n, "options": choices, "certain": ipa})
+        for n, token in enumerate(found.tokens):
+            word = token.text.lower()
+            if token.kind != "word":
+                continue
+            following = found.tokens[n + 1 : n + 3]
+            if word in FAMILIES and any(t.kind == "word" for t in following):
+                strong = "ˈ" in token.ipa
+                key = ("stress", FAMILIES[word])
+                if sum(("ˈ" in q["certain"]) == strong for q in out[key]) < 1_500:
+                    out[key].append({"text": row["text"], "n": n, "word": word, "certain": token.ipa,
+                                     "options": [token.ipa]})
+            elif (entry := dictionary.get(word)) and entry["sure"] and len(entry["readings"]) > 1 and word not in FUNCTION:
+                out["reading", word].append({"text": row["text"], "n": n, "word": token.text, "certain": token.ipa})
+    names = [w for w, e in dictionary.items() if w[0].isupper() and w[1:].islower() and len(w) > 3 and e["sure"]
+             and len(e["readings"]) == 1 and not e["derived"] and e["readings"][0]["pos"] == ["name"]]
+    out["word", ""] = [{"word": w, "certain": dictionary[w]["readings"][0]["ipa"]} for w in rng.sample(names, min(len(names), 2_000))]
     return out
 
 
-def shown(question: dict, dictionary: dict) -> str:
-    """The line of a question in the prompt, without its number."""
-    if question["kind"] == "word":
-        return question["key"]
-    text = marked(question["text"], dictionary, question["position"])
-    if question["kind"] == "written":
-        return text
-    word = label(question["text"], dictionary).tokens[question["position"]].text
-    return text + " | " + "; ".join(f"{chr(65 + n)} = {meaning(word, ipa, dictionary)}"
-                                    for n, ipa in enumerate(question["options"]))
+def prompt(kind: str, key: str, questions: list[dict], dictionary: dict, options: list[dict]) -> str:
+    if kind == "reading":
+        head = [f"Word: {key}"] + [f"{chr(65 + n)} = {r['ipa']} — {'/'.join(r['pos'])}: {r['gloss'][:140]}" for n, r in enumerate(options)]
+    elif kind == "stress":
+        head = [f"{chr(65 + n)} = {name}" for n, name in enumerate(options)] + [STRESS_RULES[key]]
+    else:
+        head = []
+    if kind == "word":
+        lines = [q["word"] for q in questions]
+    elif kind == "written":
+        lines = [q["text"] for q in questions]
+    else:
+        lines = [marked(q["text"], dictionary, q["n"]) for q in questions]
+    return "\n".join(head + [""] * bool(head) + [f"{n}. {line}" for n, line in enumerate(lines, 1)])
 
 
-def plan(folder: Path, dictionary: dict) -> None:
-    rng = random.Random(189)
-    unsure = read(folder / "unsure.jsonl")
-    counts = Counter("+".join(sorted({kind for kind, *_ in row["reasons"]})) for row in unsure)
-    rng.shuffle(unsure)
-    unsure.sort(key=lambda row: row["source"] not in ("aula-style", "libritts-r"))
-    asked = questions(unsure, dictionary, rng)
-    asked += controls(read(folder / "train.jsonl"), Counter(q["key"] for q in asked), dictionary, rng)
-    unknown = Counter()
-    for row in unsure:
-        tokens = label(row["text"], dictionary).tokens
-        unknown.update(re.sub("'s$", "", tokens[n].text) for kind, n, _ in row["reasons"] if kind == "word")
-    new = [word for word, n in unknown.items() if n >= UNKNOWN_WORD_COUNT and word.isalpha() and len(word) > 2]
-    asked += [{"kind": "word", "key": word} for word in new]
-    known = sorted(w for w, e in dictionary.items() if e["sure"] and len(e["readings"]) == 1 and not e["derived"] and w.isalpha())
-    asked += [{"kind": "word", "key": word, "certain": dictionary[word]["readings"][0]["ipa"]}
-              for word in rng.sample(known, len(new) // CONTROL_EVERY)]
-    rng.shuffle(asked)
-    batches = []
-    for kind in SYSTEM:
-        part = [q for q in asked if q["kind"] == kind]
-        batches += [{"id": f"{kind}-{at // BATCH:05d}", "kind": kind, "questions": part[at : at + BATCH]}
-                    for at in range(0, len(part), BATCH)]
-    for batch in batches:
-        batch["prompt"] = "\n".join(f"{n}. {shown(q, dictionary)}" for n, q in enumerate(batch["questions"], 1))
-    (folder / "label").mkdir(exist_ok=True)
-    write(folder / "label" / "batches.jsonl", batches)
-    sentences = {q["text"] for q in asked if "text" in q and "certain" not in q}
-    prompts = sum(len(b["prompt"]) + len(SYSTEM[b["kind"]]) for b in batches)
-    print(json.dumps({"sentences that are not certain": dict(counts.most_common()), "sentences to ask about": len(sentences),
-                      "questions": dict(Counter(q["kind"] for q in asked)),
-                      "controls": dict(Counter(q["kind"] for q in asked if "certain" in q)),
-                      "batches": len(batches), "prompt characters": prompts}, indent=1))
+def pack(group: str, questions: dict[tuple[str, str], list[dict]], certain: dict, dictionary: dict,
+         rng: random.Random) -> list[dict]:
+    """The requests: up to BATCH questions of one key, with some controls among them."""
+    out = []
+    for (kind, key), asked in questions.items():
+        known = certain.get((kind, key), [])
+        size = len(known) if kind == "reading" else round(len(asked) * CONTROLS) + 1  # each certain heteronym is checked
+        asked = asked + rng.sample(known, min(len(known), size))
+        rng.shuffle(asked)
+        for at in range(0, len(asked), BATCH):
+            part = asked[at : at + BATCH]
+            options = readings(key, dictionary) if kind == "reading" else ["weak", "strong"] if kind == "stress" else []
+            rng.shuffle(options)
+            out.append({"id": f"{group}-{len(out):06d}", "type": kind, "key": key,
+                        "options": [o["ipa"] if isinstance(o, dict) else o for o in options],
+                        "prompt": prompt(kind, key, part, dictionary, options), "questions": part})
+    return out
+
+
+def rule_is_wrong(question: dict) -> bool:
+    """True for a control where the rules are wrong: "the idea that one can", and the end of "you knew, did you?"."""
+    after = question["text"].split(question["word"])[-1] if "certain" in question else ""
+    return "certain" in question and (
+        question["word"] == "that" and re.search(r"\bthat (one|way)\b", question["text"], re.IGNORECASE) is not None
+        or question["word"] in FAMILIES and re.fullmatch(r" (I|you|he|she|it|we|they)\?\W*", after) is not None)
+
+
+def by_key(rows: list[dict], kind: str) -> dict[tuple[str, str], list[dict]]:
+    out = defaultdict(list)
+    for row in rows:
+        for q in row["questions"]:
+            if q["type"] == kind:
+                out[kind, q["key"]].append({"text": row.get("spoken", row["text"]), "n": q["n"], "word": q["word"], "options": q["options"]})
+    return out
+
+
+def write_requests(group: str, wanted: list[tuple[str, dict, int]]) -> list[dict]:
+    """Requests for `count` sentences with each (word, reading)."""
+    out, times = [], Counter()
+    for word, reading, count in wanted:
+        style = STYLES[times[word, reading["ipa"]] % len(STYLES)]
+        times[word, reading["ipa"]] += 1
+        others = "; ".join(f"{r['ipa']} ({'/'.join(r['pos'])}: {r['gloss'][:140]})" for r in reading["others"])
+        text = (f"Word: {word}\nWanted: {reading['ipa']} — {'/'.join(reading['pos'])}: {reading['gloss'][:140]}\n"
+                f"Not wanted: {others}\nStyle of most sentences: {style}.\nWrite {count} sentences.")
+        out.append({"id": f"{group}-{len(out):06d}", "type": "write", "key": word, "options": [reading["ipa"]], "prompt": text,
+                    "questions": []})
+    return out
+
+
+def invent_requests(group: str, each: int, start: int) -> list[dict]:
+    return [{"id": f"{group}-{start + n:06d}", "type": "invent", "key": topic, "options": [],
+             "prompt": f"Topic: {topic}. The examples show the form only: use other values.\nStyle: {STYLES[k % len(STYLES)]}.\nWrite 40 pairs.",
+             "questions": []} for n, (topic, k) in enumerate((t, k) for t in INVENTED for k in range(each))]
+
+
+def plan(folder: Path, dictionary: dict, group: str) -> None:
+    out = folder / "label"
+    path = out / f"{group}.requests.jsonl"
+    if any(row["group"] == group for row in read(out / "batches.jsonl")):
+        sys.exit(f"{group} is sent already: its requests cannot change")
+    rng = random.Random(group)
+    base = group.removesuffix("-2")
+    if group.endswith("-2"):  # the same questions, in another order and in other company
+        questions = defaultdict(list)
+        for request in read(out / f"{base}.requests.jsonl"):
+            if request["type"] != "stress" or request["key"] in AGAIN:
+                questions[request["type"], request["key"]] += [q for q in request["questions"] if not rule_is_wrong(q)]
+        requests = pack(group, questions, {}, dictionary, rng)
+    elif base == "invent":
+        requests = invent_requests(group, 30, 0)
+    elif base == "write":
+        requests = write_requests(group, rare_readings(folder, dictionary))
+    else:
+        certain = {} if base == "check" else controls(folder, dictionary, rng)
+        rows = read(out / "questions.jsonl")
+        rng.shuffle(rows)
+        numbers = [{"text": row["text"]} for row in read(out / "numbers.jsonl")]
+        rng.shuffle(numbers)
+        unknown = [{"word": row["word"]} for row in read(out / "unknown.jsonl")]
+        if base == "pilot":
+            reading = by_key(rows, "reading")
+            common = "read lead live lives close wind bass bow row minute record used use house".split()
+            tail = rng.sample(sorted(k for _, k in reading if k not in common and len(reading["reading", k]) > 5), 20)
+            questions = {("reading", k): reading["reading", k][: 20 if k in common else 5] for k in common + tail}
+            questions |= {key: asked[:60] for key, asked in by_key(rows, "stress").items()}
+            questions |= {("written", ""): numbers[:150], ("word", ""): unknown[:100]}
+            certain = {key: known[: 150 if key[0] in ("word", "written") else 3 if key[0] == "reading" else 20]
+                       for key, known in certain.items()}
+            requests = []
+            for key, asked in questions.items():
+                known = certain.get(key, [])
+                requests += pack(group, {key: asked + known}, {}, dictionary, rng)
+            wanted = [(w, reading_of(w, k, dictionary), 40) for w, k in (("bass", 1), ("tear", 1), ("minute", 1), ("wind", 1))]
+            requests += write_requests(group, wanted) + invent_requests(group, 1, 0)[::3]
+            for n, request in enumerate(requests):
+                request["id"] = f"{group}-{n:06d}"
+        elif base == "written":
+            requests = pack(group, {("written", ""): numbers}, certain, dictionary, rng)
+        elif base == "word":
+            requests = pack(group, {("word", ""): unknown}, certain, dictionary, rng)
+        else:
+            if base == "check":
+                rows = [row for row in written_rows(folder, dictionary) if row["source"] == "llm-write"]
+            elif base in ("reading", "stress"):
+                rows += [row for row in written_rows(folder, dictionary) if row["source"] != "llm-write"]
+            if base == "check":
+                questions = by_key(rows, "reading") | by_key(rows, "stress")
+            else:
+                questions = by_key(limited(rows) if base == "stress" else rows, base)
+            requests = pack(group, questions, certain, dictionary, rng)
+    write(path, requests)
+    size = sum(len(r["prompt"]) + len(SYSTEM[r["type"]]) for r in requests)
+    print(json.dumps({"requests": len(requests), "questions": Counter(r["type"] for r in requests for _ in r["questions"]),
+                      "controls": Counter(r["type"] for r in requests for q in r["questions"] if "certain" in q),
+                      "characters": size, "estimate in USD": round(estimate(out, requests), 2), "spent in USD": round(spent(out), 2)},
+                     indent=1))
+
+
+def reading_of(word: str, n: int, dictionary: dict) -> dict:
+    options = readings(word, dictionary)
+    return {**options[n], "others": [r for r in options if r is not options[n]]}
+
+
+def limited(rows: list[dict]) -> list[dict]:
+    """A part of the sentences with a weak or strong word: there are more than the model needs."""
+    taken, out = Counter(), []
+    for row in sorted(rows, key=lambda row: all(q["type"] == "stress" for q in row["questions"])):  # with a heteronym first
+        keys = {q["key"] for q in row["questions"] if q["type"] == "stress"}
+        if keys and all(taken[key] < STRESS_LIMIT for key in keys):
+            taken.update(keys)
+            out.append(row)
+    return out
+
+
+# --- the API ---------------------------------------------------------------------------------------------
+
+
+def usd(usage: dict) -> float:
+    return usage["in"] * USD_IN + usage["out"] * USD_OUT
+
+
+def spent(out: Path) -> float:
+    return sum(usd(row) for path in out.glob("*.answers.jsonl") for row in read(path))
+
+
+def estimate(out: Path, requests: list[dict]) -> float:
+    """The cost of `requests` from the real use of each type until now."""
+    known = {r["id"]: r for path in out.glob("*.requests.jsonl") for r in read(path)}
+    sent, characters, asked, answered = Counter(), Counter(), Counter(), Counter()
+    for path in out.glob("*.answers.jsonl"):
+        for row in read(path):
+            request = known[row["id"]]
+            sent[request["type"]] += row["in"]
+            characters[request["type"]] += len(request["prompt"]) + len(SYSTEM[request["type"]])
+            asked[request["type"]] += max(len(request["questions"]), 1)
+            answered[request["type"]] += row["out"]
+    total = 0.0
+    for r in requests:
+        kind = r["type"]
+        rate, tokens = (sent[kind] / characters[kind], answered[kind] / asked[kind]) if asked[kind] else (0.5, 80)
+        total += (len(r["prompt"]) + len(SYSTEM[kind])) * rate * USD_IN + max(len(r["questions"]), 1) * tokens * USD_OUT
+    return total
+
+
+def connect():
+    import anthropic
+
+    return anthropic.Anthropic(api_key=KEY.read_text(encoding="utf-8").strip())
+
+
+def ask(folder: Path, group: str, client, wait=time.sleep) -> None:
+    """Send the requests of a group that have no answer, wait for the batch, and keep the answers."""
+    out = folder / "label"
+    ledger, path = out / "batches.jsonl", out / f"{group}.answers.jsonl"
+    requests = read(out / f"{group}.requests.jsonl")
+    if not requests:
+        sys.exit(f"no requests for {group}: run plan first")
+    events = read(ledger)
+    mine = [row for row in events if row["group"] == group]
+    batch_id = None
+    if mine and mine[-1]["event"] == "sent":
+        batch_id = mine[-1]["id"]
+    elif mine and mine[-1]["event"] == "intent":  # a stop came between the send and the note of its id
+        known = {row.get("id") for row in events}
+        for batch in client.messages.batches.list(limit=100):
+            counts = batch.request_counts
+            size = counts.processing + counts.succeeded + counts.errored + counts.canceled + counts.expired
+            if batch.id not in known and batch.created_at.timestamp() >= mine[-1]["time"] - 60 and size == mine[-1]["requests"]:
+                batch_id = batch.id
+                append(ledger, [{"group": group, "event": "sent", "id": batch_id}])
+                break
+    if batch_id is None:
+        done = {row["id"] for row in read(path)}
+        todo = [r for r in requests if r["id"] not in done]
+        if not todo:
+            print(f"{group}: every request has an answer")
+            return
+        cost = estimate(out, todo)
+        if spent(out) + cost > LIMIT_USD:
+            sys.exit(f"{group} costs about {cost:.2f} USD, {spent(out):.2f} USD are spent, and the limit is {LIMIT_USD} USD")
+        append(ledger, [{"group": group, "event": "intent", "requests": len(todo), "time": datetime.now(UTC).timestamp()}])
+        batch = client.with_options(max_retries=0).messages.batches.create(requests=[
+            {"custom_id": r["id"], "params": {
+                "model": MODEL, "max_tokens": 16_000, "output_config": {"effort": "low"}, "system": SYSTEM[r["type"]],
+                "messages": [{"role": "user", "content": r["prompt"]}]}} for r in todo])
+        batch_id = batch.id
+        append(ledger, [{"group": group, "event": "sent", "id": batch_id}])
+    while client.messages.batches.retrieve(batch_id).processing_status != "ended":
+        wait(60)
+    done, rows, failed = {row["id"] for row in read(path)}, [], Counter()
+    for result in client.messages.batches.results(batch_id):
+        if result.result.type != "succeeded":
+            error = result.result.error.error if result.result.type == "errored" else None
+            failed[f"{result.result.type} {error.type if error else ''}"] += 1
+        elif result.custom_id not in done:
+            message = result.result.message
+            rows.append({"id": result.custom_id, "stop": message.stop_reason, "in": message.usage.input_tokens,
+                         "out": message.usage.output_tokens,
+                         "answer": "".join(b.text for b in message.content if b.type == "text")})
+    append(path, rows)
+    append(ledger, [{"group": group, "event": "collected", "id": batch_id, "usd": sum(map(usd, rows)), "failed": failed}])
+    print(json.dumps({"group": group, "answers": len(rows), "failed": failed, "stops": Counter(r["stop"] for r in rows),
+                      "usd": round(sum(map(usd, rows)), 3), "total usd": round(spent(out), 2)}))
+
+
+# --- the answers -----------------------------------------------------------------------------------------
 
 
 def parse(answer: str, size: int) -> dict[int, str]:
@@ -195,106 +546,217 @@ def parse(answer: str, size: int) -> dict[int, str]:
     return {n: text for n, text in out.items() if n not in twice}
 
 
-def ask(folder: Path, url: str, model: str) -> None:
-    path = folder / "label" / "answers.jsonl"
-    done = {row["id"] for row in read(path)}
-    headers = {"Content-Type": "application/json"}
-    if key := os.environ.get("G2P_LLM_KEY"):
-        headers["Authorization"] = f"Bearer {key}"
-    with path.open("a", encoding="utf-8") as stream:
-        for batch in read(folder / "label" / "batches.jsonl"):
-            if batch["id"] in done:
-                continue
-            body = {"model": model, "temperature": 0, "max_tokens": 40 * BATCH,
-                    "chat_template_kwargs": {"enable_thinking": False},  # llama-server: the answers are one letter
-                    "messages": [{"role": "system", "content": SYSTEM[batch["kind"]]},
-                                 {"role": "user", "content": batch["prompt"]}]}
-            request = urllib.request.Request(f"{url.rstrip('/')}/chat/completions", json.dumps(body).encode(), headers)
-            with urllib.request.urlopen(request, timeout=600) as response:
-                answer = json.load(response)["choices"][0]["message"]["content"]
-            stream.write(json.dumps({"id": batch["id"], "model": model, "answer": answer}, ensure_ascii=False) + "\n")
-            stream.flush()
+def answered(out: Path, group: str) -> list[tuple[dict, dict, str | None]]:
+    """(request, question, answer) of a group. The answer is None when it is not there or not in the right form."""
+    given = {row["id"]: row for row in read(out / f"{group}.answers.jsonl") if row["stop"] == "end_turn"}
+    rows = []
+    for request in read(out / f"{group}.requests.jsonl"):
+        lines = parse(given[request["id"]]["answer"], len(request["questions"])) if request["id"] in given else {}
+        rows += [(request, q, lines.get(n)) for n, q in enumerate(request["questions"], 1)]
+    return rows
 
 
-def read_answer(question: dict, answer: str, dictionary: dict) -> str | None:
-    """The phonemes that an answer gives, or None when it is not valid."""
-    if question["kind"] == "choice":
-        place = ord(answer) - 65 if re.fullmatch("[A-Z]", answer) else -1
-        return question["options"][place] if 0 <= place < len(question["options"]) else None
-    if question["kind"] == "word":
-        return normalize_ipa(f"/{answer.strip('/')}/")
-    if re.search(r"\d", answer):
+def chosen(request: dict, question: dict, answer: str | None) -> str | None:
+    """The phonemes of the chosen letter."""
+    place = ord(answer) - 65 if answer and re.fullmatch("[A-W]", answer) else -1
+    if not 0 <= place < len(request["options"]):
         return None
-    written = label(answer, dictionary)
-    return written.ipa if all(t.kind in ("word", "space", "hyphen") for t in written.tokens) else None
+    option = request["options"][place]
+    if question["word"].lower() == "to":  # at the end of a phrase it has its full vowel and no stress
+        return question["options"][0]
+    if request["type"] == "reading":
+        # "live's" and "Read's": the option of the base word, with the ending of the word here
+        return add_s(option) if question["word"].lower().endswith("'s") and not request["key"].endswith("'s") else option
+    if "certain" in question:
+        return option
+    return next((ipa for ipa in question["options"] if ("ˈ" in ipa) == (option == "strong")), None)
+
+
+def in_order(part: list[str], whole: list[str]) -> bool:
+    items = iter(whole)
+    return all(word in items for word in part)
+
+
+def read_aloud(text: str, spoken: str, dictionary: dict) -> str | None:
+    """`spoken` in its clean form when it is `text` in words: no digit, and every other word of `text` in its place."""
+    spoken = re.sub(r"(?<=thousand), (?=\w+ hundred)|(?<=[mb]illion), (?=[\w -]+ (?:thousand|hundred))", " ", clean(spoken))
+    if re.search(r"\b20[1-9]\d\b", text) and re.search(r"two thousand and (?!one|two|three|four|five|six|seven|eight|nine)", spoken):
+        return None  # "twenty nineteen" is the one form for these years
+    if re.search(r"[\d£$€%@#&*/\\<>=+_|\[\]]", spoken) or spoken[-1:] in ".!?" and text[-1:] in ".!?" and spoken[-1] != text[-1]:
+        return None
+    found = label(clean(text), dictionary)
+    special = {n for kind, n, _ in found.reasons if kind in ("spoken", "word")}
+    kept = [t.text.lower() for n, t in enumerate(found.tokens)
+            if t.kind == "word" and n not in special and len(t.text) > 2 and not t.text.isupper() and t.text.lower() not in ("dollar", "dollars", "pounds")]
+    said = [t.text.lower() for t in label(spoken, dictionary).tokens if t.kind == "word"]
+    return spoken if in_order(kept, said) else None
+
+
+def written_rows(folder: Path, dictionary: dict) -> list[dict]:
+    """The sentences with a spoken form (`written`, `invent`) and the written sentences (`write`), with their questions."""
+    out, rows = folder / "label", []
+    second = {q["text"]: answer for _, q, answer in answered(out, "written-2")}
+    pairs = [("llm-written", q["text"], answer) for _, q, answer in answered(out, "written")
+             if answer and answer != "X" and "certain" not in q
+             and (not second or clean(second.get(q["text"]) or "").lower() == clean(answer).lower())]
+    seen = set()
+    for row in read(out / "invent.answers.jsonl"):
+        pairs += [("llm-invent", *line.split(" ||| ")) for line in row["answer"].splitlines() if line.count(" ||| ") == 1]
+    for source, text, answer in pairs:
+        text = clean(text)
+        spoken = read_aloud(text, answer, dictionary)
+        if spoken and text not in seen and (result := analyse(spoken, dictionary)):
+            seen.add(text)
+            rows.append({"text": text, "spoken": spoken, "source": source, "questions": result[1]})
+    requests = {r["id"]: r for r in read(out / "write.requests.jsonl")}
+    for row in read(out / "write.answers.jsonl"):
+        request = requests[row["id"]]
+        for line in row["answer"].splitlines():
+            text = clean(re.sub(r"^\s*\d+[.)]\s+", "", line))
+            result = analyse(text, dictionary) if " " in text and text not in seen else None
+            place = [q for q in result[1] if q["key"] == request["key"]] if result else []
+            if len(place) != 1 and result:  # the rules decide the word, or it is there twice
+                word = [t for t in result[0].tokens if t.text.lower() == request["key"]]
+                if len(word) != 1 or word[0].ipa != request["options"][0]:
+                    continue
+            if result:
+                seen.add(text)
+                rows.append({"text": text, "source": "llm-write", "questions": result[1], "wanted": [request["key"], request["options"][0]]})
+    return rows
+
+
+def results(folder: Path) -> tuple[dict, Counter, Counter, list[dict]]:
+    """The accepted phonemes of (sentence, position), the right and all controls of each type and word, the review."""
+    out = folder / "label"
+    right, total, review = Counter(), Counter(), []
+    votes, rules, once = defaultdict(list), defaultdict(list), set()
+    for group in ("reading", "stress", "check"):
+        for name in (group, f"{group}-2"):
+            if name == "stress-2":  # its prompt has more rules, so its controls are the ones that count
+                for key in [key for key in total if key.removeprefix("stress ").split(":")[0] in AGAIN]:
+                    del total[key], right[key]
+            for request, q, answer in answered(out, name):
+                ipa = chosen(request, q, answer)
+                kind = request["type"] + (" " + request["key"] if request["type"] == "stress" else "")
+                if "certain" in q:
+                    if request["type"] == "reading":
+                        rules[q["text"], q["n"], q["word"], q["certain"]].append(ipa)
+                    if ipa is None or request["key"] in RULES_WRONG:
+                        continue  # X gives no label, so it is no wrong label
+                    agrees = ("ˈ" in q["certain"]) == (ipa == "strong") if request["type"] == "stress" and ipa else ipa == q["certain"]
+                    for key in (kind, f"{kind}: {q['word'].lower()}"):
+                        total[key] += 1
+                        right[key] += agrees
+                    if not agrees:
+                        review.append({"why": "control", "group": name, "word": q["word"], "text": q["text"], "answer": ipa, "certain": q["certain"]})
+                else:
+                    votes[q["text"], q["n"]].append((kind, q["word"], ipa))
+                    if group == "stress" and request["key"] in AGAIN:
+                        once ^= {(q["text"], q["n"])}
+    accepted = {}
+    for (text, n), given in votes.items():
+        kind, word, _ = given[0]
+        choices = {ipa for *_, ipa in given}
+        narrow = f"{kind}: {word.lower()}"
+        good = kind == "stress final" or total[kind] and right[kind] / total[kind] >= ACCURACY and (
+            total[narrow] < FEW or total[narrow] - right[narrow] <= max(1, (1 - ACCURACY) * total[narrow]))
+        if (text, n) in once:  # it needs two answers
+            continue
+        if len(choices) > 1:
+            review.append({"why": "two answers", "word": word, "text": text, "answers": [ipa for *_, ipa in given]})
+        elif None not in choices and good:
+            accepted[text, n] = choices.pop()
+    write(out / "wrong.jsonl", [{"text": text, "word": word, "rule": certain, "answer": given[0]}
+                                for (text, _, word, certain), given in rules.items() if None not in given and {*given} != {certain}])
+    return accepted, right, total, review
+
+
+def finish(row: dict, accepted: dict, dictionary: dict) -> dict | None:
+    """The training row of a sentence, when each of its questions has an accepted answer."""
+    spoken = row.get("spoken", row["text"])
+    found, questions = analyse(spoken, dictionary)
+    answers = {q["n"]: accepted.get((spoken, q["n"])) for q in questions}
+    if None in answers.values():
+        return None
+    settled = found.settle(answers)
+    heteronyms = [[q["key"], answers[q["n"]], len(("".join(t.ipa for t in settled.tokens[: q["n"]]) + "x").split()) - 1]
+                  for q in questions if q["type"] == "reading"]
+    if "wanted" in row and any(key == row["wanted"][0] and ipa != row["wanted"][1] for key, ipa, _ in heteronyms):
+        return None  # the blind answer is not the reading that the sentence was written for
+    return {"text": row["text"], "ipa": settled.ipa, "source": row["source"], "heteronyms": heteronyms}
+
+
+def rare_readings(folder: Path, dictionary: dict) -> list[tuple[str, dict, int]]:
+    """The readings of the words in the sentences that have few accepted sentences, and how many to write."""
+    accepted, *_ = results(folder)
+    rows = read(folder / "label" / "questions.jsonl")
+    seen = Counter(q["key"] for row in rows for q in row["questions"] if q["type"] == "reading")
+    have = Counter()
+    for row in rows:
+        have.update((q["key"], accepted.get((row["text"], q["n"]))) for q in row["questions"] if q["type"] == "reading")
+    out = []
+    for word, count in sorted(seen.items()):
+        options = readings(word, dictionary)
+        if count < COMMON or len(options) < 2 or "'" in word or word in FUNCTION | {"used"}:
+            continue
+        for n, option in enumerate(options):
+            if not {*option["pos"]} - {"name", "intj"}:
+                continue
+            wanted = (MANY if word in FIRST else RARE) - have[word, option["ipa"]]
+            out += [(word, reading_of(word, n, dictionary), 40)] * max(0, -(-wanted // 40))
+    return out
 
 
 def accept(folder: Path, dictionary: dict) -> None:
-    answers = {row["id"]: row["answer"] for row in read(folder / "label" / "answers.jsonl")}
-    given, review, right, total = [], [], Counter(), Counter()
-    for batch in read(folder / "label" / "batches.jsonl"):
-        if batch["id"] not in answers:
-            continue
-        lines = parse(answers[batch["id"]], len(batch["questions"]))
-        for n, question in enumerate(batch["questions"], 1):
-            ipa = read_answer(question, lines[n], dictionary) if n in lines else None
-            given.append((question, ipa))
-            if "certain" in question:
-                if ipa and question["kind"] == "written":  # its certain answer is the whole sentence
-                    agrees = label(question["text"], dictionary).settle({question["position"]: ipa}).ipa == question["certain"]
-                else:
-                    agrees = ipa == question["certain"]
-                key = question["key"] if question["kind"] == "choice" else question["kind"]
-                total[key] += 1
-                right[key] += agrees
-            if ipa is None or "certain" in question and not agrees:
-                review.append({**question, "answer": lines.get(n), "phonemes": ipa})
-    few = [key for key in total if total[key] < FEW_CONTROLS]  # these words have one result together
-    total[FEW], right[FEW] = sum(total[key] for key in few), sum(right[key] for key in few)
-
-    def good(key: str) -> bool:
-        key = key if total[key] >= FEW_CONTROLS else FEW
-        return total[key] > 0 and right[key] / total[key] >= CONTROL_ACCURACY
-
-    by_text = defaultdict(dict)
-    refused = Counter()
-    new_words = []
-    for question, ipa in given:
-        if question["kind"] == "word":
-            new_words.append((question["key"], ipa or "", question.get("certain", "")))
-        elif "certain" not in question:
-            if not good(question["key"]):
-                refused[question["key"]] += 1
-                ipa = None
-            by_text[question["text"]][question["position"]] = ipa
-    labelled = []
-    for text, found in by_text.items():
-        sentence = label(text, dictionary)
-        if all(found.get(n) for _, n, _ in sentence.reasons):
-            labelled.append({"text": text, "ipa": sentence.settle(found).ipa})
-    write(folder / "label" / "labelled.jsonl", labelled)
-    write(folder / "label" / "review.jsonl", review)
-    (folder / "label" / "review-words.tsv").write_text(
-        "word\tLLM\tdictionary\n" + "".join("\t".join(row) + "\n" for row in sorted(new_words)), encoding="utf-8")
-    print(json.dumps({"labelled": len(labelled), "to review": len(review), "words to review": len(new_words),
-                      "controls right": {key: f"{right[key]}/{total[key]}" for key in sorted(total)},
-                      "refused, controls not good": dict(refused)}, indent=1, ensure_ascii=False))
+    out = folder / "label"
+    accepted, right, total, review = results(folder)
+    for name in ("written", "written-2"):
+        for _, q, answer in answered(out, name):
+            if "certain" in q:
+                result = analyse(form, dictionary) if answer and (form := read_aloud(q["text"], answer, dictionary)) else None
+                agrees = result is not None and result[0].ipa == q["certain"]
+                total["written"] += 1
+                right["written"] += agrees
+                if not agrees:
+                    review.append({"why": "control", "group": name, "text": q["text"], "answer": answer, "certain": q["certain"]})
+    for name in ("word", "word-2"):
+        for _, q, answer in answered(out, name):
+            if "certain" in q:
+                total["word"] += 1
+                right["word"] += normalize_ipa(f"/{answer}/") == q["certain"]
+    rows = read(out / "questions.jsonl") + [row for row in written_rows(folder, dictionary)
+                                          if row["source"] != "llm-written" or total["written"] and right["written"] / total["written"] >= ACCURACY]
+    labelled, dropped = [], Counter()
+    for row in rows:
+        done = finish(row, accepted, dictionary)
+        if done:
+            labelled.append(done)
+        else:
+            dropped[row["source"]] += 1
+    write(out / "labelled.jsonl", labelled)
+    write(out / "review.jsonl", review)
+    have = Counter((word, ipa) for row in labelled for word, ipa, _ in row["heteronyms"])
+    (out / "readings.tsv").write_text("".join(f"{w}\t{ipa}\t{n}\n" for (w, ipa), n in sorted(have.items())), encoding="utf-8")
+    print(json.dumps({"labelled": Counter(row["source"] for row in labelled), "no label": dropped,
+                      "controls": {k: f"{right[k]}/{total[k]} = {right[k] / total[k]:.3f}" for k in sorted(total) if ":" not in k},
+                      "review": Counter(row["why"] for row in review), "usd": round(spent(out), 2)}, indent=1, ensure_ascii=False))
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("plan", "ask", "accept"))
+    parser.add_argument("step", choices=("collect", "plan", "ask", "accept"))
     parser.add_argument("--data", type=Path, required=True)
-    parser.add_argument("--url")
-    parser.add_argument("--model")
+    parser.add_argument("--group")
     args = parser.parse_args(argv)
     folder = args.data / "en-GB"
+    if args.step in ("plan", "ask") and not args.group:
+        sys.exit(f"{args.step} needs --group")
     if args.step == "ask":
-        if not (args.url and args.model):
-            sys.exit("ask needs --url and --model")
-        ask(folder, args.url, args.model)
+        ask(folder, args.group, connect())
+    elif args.step == "plan":
+        plan(folder, words.load(args.data), args.group)
     else:
-        {"plan": plan, "accept": accept}[args.step](folder, words.load(args.data))
+        {"collect": collect, "accept": accept}[args.step](folder, words.load(args.data))
 
 
 if __name__ == "__main__":

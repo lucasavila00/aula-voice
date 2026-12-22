@@ -178,3 +178,8 @@ def test_another_number_can_always_be_read():
         for seed in range(300):
             new = numbers.other(text, random.Random(seed))
             assert numbers.in_words(new), new
+
+
+def test_the_accuracy_of_a_heteronym_is_its_place_only():
+    rows = [{"ipa": "ðə bˈæs swˈæm.", "heteronyms": [["bass", "bˈæs", 1]]}] * 2
+    assert evaluate.heteronyms(rows, ["ðə bˈæs swˈʌm.", "ðə bˈeɪs swˈæm."]) == {"bass bˈæs": (1, 2)}

@@ -5,7 +5,7 @@
 # command again after a stop. To stop it: kill -TERM <pid> (it saves first).
 # It calls .venv/bin/python, never `uv run`: `uv run` and `uv sync` put the CPU build of torch back. This makes the
 # environment again, from the local cache when it has the files:
-#   uv sync --locked --no-default-groups --group gpu --group dev
+#   uv sync --locked --no-default-groups --group gpu --group dev --group label
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=${ROOT:-$HOME/fluff/aula-voice}

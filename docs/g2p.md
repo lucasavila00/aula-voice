@@ -62,14 +62,38 @@ An American transcription is used only when it gives the British vowel. The vowe
 - The split is by a hash. `words.jsonl` has words that no training row has in any form. `sentences.jsonl` has new sentences with known words. They are two different measures.
 - `texts/g2p/hard_en.tsv` is the list of hard sentences, with the support of each label. `texts/g2p/hard_en_review.txt` has the ones that a person must decide.
 
+- `aula.jsonl` has aula's narration where the label is certain. `texts/g2p/aula_en_review.tsv` has more of it, with a reason for each label. A person must check that file before a test uses it.
+
+## The labels from Claude
+
+The rules do not decide each word: "read" can be now or in the past, and "that" can be weak or strong. `scripts/g2p_label.py` asks Claude about these, with the Message Batches API. The model gets small questions, and the dictionary gives the phonemes.
+
+```bash
+uv sync --locked --no-default-groups --group gpu --group dev --group label
+L=".venv/bin/python scripts/g2p_label.py"
+$L collect --data $D/g2p                  # the open questions
+$L plan --data $D/g2p --group reading     # the requests and their cost
+$L ask --data $D/g2p --group reading      # send, wait, keep the answers
+$L accept --data $D/g2p                   # labelled.jsonl
+```
+
+Do the groups in this order. Each `plan` uses the answers of the groups before it.
+
+| Group | Questions |
+| --- | --- |
+| `written`, `invent` | numbers, times, dates, units and abbreviations, in words |
+| `reading` | the heteronyms |
+| `stress`, `stress-2` | weak and strong forms, two times for "that" and "do" |
+| `write` | new sentences for each reading that has few |
+| `check` | the heteronyms of the new sentences, with no sign of the wanted reading |
+
+- A group that is sent does not change. After a stop, run `ask` again: it gets the batch that is sent, and pays nothing more.
+- Some questions are controls with a known answer. A type or a word with too many wrong controls gives no labels.
+- `accept` writes `review.jsonl` (answers that differ), `readings.tsv` (the sentences of each reading) and `wrong.jsonl` (certain sentences where Claude does not agree with the rules; they are not in the training set).
+- The labelled sentences come on top of the certain ones. One in 40 of those with a heteronym is in `heteronyms.jsonl`, and `evaluate` gives the accuracy of each reading.
+- Our own texts are never sent.
+
 ## What it cannot learn yet
 
-These have no certain label, so they are not in the training set:
-
-- a stressed "that", "have", "do" or preposition, where the grammar does not decide
-- a heteronym in a sentence where the words next to it do not decide
-- times, dates, version numbers, telephone numbers, "$20 note"
-- units and abbreviations ("8 GB", "e.g.")
-- names that the dictionary does not have
-
-`scripts/g2p_label.py` asks an LLM these small questions. It checks the answers with questions that have a certain answer. Its labels go in the training set at the next run of `aula_voice.g2p.data`.
+- Names and other words that the dictionary does not have. Claude's phonemes for known names were not good enough (`word` group).
+- A stressed word for contrast ("I said *on* the table").

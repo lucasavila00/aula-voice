@@ -3,7 +3,8 @@
     .venv/bin/python -m aula_voice.g2p.data --data <data folder> --texts <data/texts/sources> --aula <aula clone>
 
 Every label is certain (sentences.py): a sentence with one uncertain word is not in the training set, it is in
-`unsure.jsonl` with the reason. When scripts/g2p_label.py has made `label/labelled.jsonl`, those sentences are in too.
+`unsure.jsonl` with the reason. scripts/g2p_label.py labels those (`label/labelled.jsonl`). They come on top of the certain
+sentences, so the held-out words and sentences are the same with and without them.
 The output in `<data>/en-GB/`:
 
 | File | Content |
@@ -12,6 +13,7 @@ The output in `<data>/en-GB/`:
 | `words.jsonl` | held-out words that no training word or sentence has, in any inflection |
 | `sentences.jsonl` | held-out sentences |
 | `aula.jsonl` | the narration of aula's `projects/en`, where the label is certain |
+| `heteronyms.jsonl` | held-out labelled sentences with a heteronym, each with its place |
 | `hard.jsonl` | the hard sentences of `texts/g2p/hard_en.tsv` |
 | `unsure.jsonl` | sentences that need a label, with the reasons |
 | `manifest.json` | the symbols, the characters, the counts, the sources and the settings |
@@ -44,6 +46,7 @@ OWN_TEXTS = ("aula_style", "aula_examples_style", "headings", "short_headings", 
 MAX_CHARACTERS = 240
 TRAIN_SENTENCES = 600_000
 HELD_OUT_WORDS = 50  # one family of words in 50
+HELD_OUT_HETERONYMS = 40
 HELD_OUT_SENTENCES = 200  # one sentence in 200
 EVALUATION = 3_000
 PROCESSES = 4
@@ -166,6 +169,11 @@ def _label(text: str) -> tuple[str, str | None, list[tuple[str, str]], list]:
     return spelled, found.ipa, out, []
 
 
+def read_labels(data: Path, name: str) -> list[dict]:
+    path = data / LANGUAGE / "label" / f"{name}.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+
+
 def build(data: Path, texts: Path, aula: Path) -> dict:
     dictionary = words.load(data)
     cues = aula_narration(aula)
@@ -194,12 +202,6 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
             else:
                 counts[f"{source}: certain"] += 1
                 certain.append((source, text, ipa, digits))
-    labelled = data / LANGUAGE / "label" / "labelled.jsonl"
-    if labelled.exists():
-        for line in labelled.read_text(encoding="utf-8").splitlines():
-            row = json.loads(line)
-            certain.append(("llm", row["text"], row["ipa"], []))
-        counts["llm: labelled"] = sum(row[0] == "llm" for row in certain)
 
     @functools.cache
     def held(word: str) -> bool:
@@ -228,7 +230,7 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
 
     def useful(row) -> bool:
         source, text, _, digits = row
-        return source in ("aula-style", "libritts-r", "llm") or digits or (
+        return source in ("aula-style", "libritts-r") or digits or (
             text.endswith("?") and len(text) < 25) or any(w in heteronyms for w in spoken_words(text)[1:])
 
     certain.sort(key=lambda row: not useful(row))
@@ -249,7 +251,18 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
     counts["sentences: train"], counts["sentences: held out"] = len(rows), len(test_sentences)
     rng.shuffle(test_sentences)
     rng.shuffle(test_words)
-    train += rows
+    labelled = read_labels(data, "labelled")
+    wrong = {row["text"] for row in read_labels(data, "wrong")}
+    tests = [row for row in labelled if row["heteronyms"] and bucket(normalize(row["text"]), HELD_OUT_HETERONYMS) == 0]
+    rng.shuffle(tests)
+    closed = never | {normalize(row["text"]) for row in tests + test_sentences}
+    more = [row for row in labelled if normalize(row["text"]) not in closed and len(row["text"]) <= MAX_CHARACTERS
+            and bucket(normalize(row["text"]), HELD_OUT_SENTENCES) and not testset.match(row["text"])
+            and not any(held(w) for w in spoken_words(row["text"]))]
+    counts["labelled: train"], counts["labelled: not used"] = len(more), len(labelled) - len(more) - len(tests)
+    counts["sentences: Claude does not agree"] = sum(row["text"] in wrong for row in rows)
+    rows = [row for row in rows if row["text"] not in wrong and normalize(row["text"]) not in closed]
+    train += rows + [{key: row[key] for key in ("text", "ipa", "source")} for row in more]
     characters = Counter(c for row in train for c in row["text"])
     known = {c for c, n in characters.items() if n >= RARE}
     possible = [row for row in train if known.issuperset(row["text"])]
@@ -263,7 +276,7 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
     out.mkdir(exist_ok=True)
     files = {
         "train": train, "words": test_words[:EVALUATION], "sentences": test_sentences[:EVALUATION],
-        "hard": hard,
+        "heteronyms": tests, "hard": hard,
         "aula": [{"text": n.text, "ipa": n.ipa, "source": "aula"} for n in narration if n.ipa],
         "unsure": [{"text": t, "source": s, "reasons": r} for s, t, r in unsure],
     }
