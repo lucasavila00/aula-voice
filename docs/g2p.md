@@ -14,6 +14,10 @@ bash scripts/g2p_train.sh                                   # train, or go on wi
 
 The source files must be in `$D/g2p/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin.
 
+## The release
+
+[v0.0.1-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-en) is run 43 at step 40,000. Its model card has the accuracy and the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary; the code stays Apache 2.0. [Issue #196](https://github.com/lucasavila00/aula-voice/issues/196) has the fixes for the next version.
+
 ## The model
 
 - The input is the characters of a sentence. The output is one string of phonemes, spaces and punctuation.
