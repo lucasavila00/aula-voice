@@ -259,11 +259,15 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
                 counts[f"{source}: certain"] += 1
                 certain.append((source, text, ipa, digits))
 
+    # A word is held out with all its forms, in small letters and capitals. A family with a common word stays in the training.
+    known = {family(word) for word, count in frequency.items() if count > COMMON}
+    known |= {family(word.lower()) for word, entry in dictionary.items() if entry.get("hand")}
+    held_out = {key for word, entry in dictionary.items() if (key := family(word.lower())) not in known
+                and bucket(key, HELD_OUT_NAMES if entry.get("second") else HELD_OUT_WORDS) == 0}
+
     @functools.cache
     def held(word: str) -> bool:
-        entry = dictionary.get(word)
-        parts = HELD_OUT_NAMES if entry and entry.get("second") else HELD_OUT_WORDS
-        return frequency[word.lower()] <= COMMON and not (entry and entry.get("hand")) and bucket(family(word), parts) == 0
+        return family(word.lower()) in held_out
 
     # Words: each one alone, when it has one reading. A word that only a suffix rule gives must be in a sentence.
     train, test_words, test_names = [], [], []
@@ -319,14 +323,15 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
     values = Values(sorted(w for w, n in frequency.items() if n >= 50 and 3 <= len(w) <= 9 and w.isascii() and w.isalpha()
                            and words.one_reading(w, dictionary) and not held(w)), dictionary)
     technical_rows = [row for frame in frames(data) for _ in range(FILLS) if (row := fill(frame, values, rng))
-                      and not testset.match(row["text"]) and normalize(row["text"]) not in never]
+                      and not testset.match(row["text"]) and normalize(row["text"]) not in never
+                      and not any(held(w) for w in spoken_words(row["text"]))]
     counts["technical: train"] = len(technical_rows)
     rows += technical_rows
     rows += joined(rows, round(len(rows) * JOINED), rng)
     train += rows
     characters = Counter(c for row in train for c in row["text"])
-    known = {c for c, n in characters.items() if n >= RARE}
-    possible = [row for row in train if known.issuperset(row["text"])]
+    alphabet = {c for c, n in characters.items() if n >= RARE}
+    possible = [row for row in train if alphabet.issuperset(row["text"])]
     counts["train: rare character"] = len(train) - len(possible)
     train = [row for row in possible if fits(row["text"], row["ipa"])]
     counts["train: more symbols than slots"] = len(possible) - len(train)
@@ -349,7 +354,7 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
             stream.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in content)
     manifest = {
         "language": LANGUAGE, "symbols": SYMBOLS,
-        "characters": "".join(sorted(known)),
+        "characters": "".join(sorted(alphabet)),
         "counts": dict(sorted(counts.items())),
         "sources": {name: {"url": url, "sha256": sha, "license": terms} for name, (url, sha, terms) in words.SOURCES.items()},
         "files": {name: words.file_sha256(out / f"{name}.jsonl") for name in files},
