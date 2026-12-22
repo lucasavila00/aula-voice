@@ -30,6 +30,15 @@ _ENGLISH = [
 ]
 
 
+_VOWEL = f"(?:eɪ|aɪ|aʊ|ɔɪ|əʊ|ɪə|ɛə|ʊə|[iuɑɔɜ]ː|[æɒəɛɪiʊuʌ]|[{VOWELS}]{NASAL}ː?)"
+_SHAPE = re.compile(f"(?:[{CONSONANTS}]*[{STRESS}]?{_VOWEL})+[{CONSONANTS}]*")
+
+
+def well_formed(word: str) -> bool:
+    """Consonants and whole vowels, each stress mark before a vowel, and one main stress at most."""
+    return bool(_SHAPE.fullmatch(word)) and word.count("ˈ") < 2
+
+
 def syllables(ipa: str) -> int:
     """The number of vowel groups that count as one syllable each (a diphthong and a long vowel are one)."""
     return len(re.findall("eɪ|aɪ|ɔɪ|aʊ|əʊ|ɪə|ɛə|ʊə|[" + VOWELS + "]", ipa))

@@ -6,13 +6,18 @@ The G2P turns a sentence into the phonemes that a voice reads. It is one small m
 
 ```bash
 D=/home/lucas/fluff/aula-voice/data
-.venv/bin/python -m aula_voice.g2p.words --data $D/g2p      # the word list
-.venv/bin/python -m aula_voice.g2p.data --data $D/g2p --texts $D/texts/sources --aula /home/lucas/fluff/aula
+.venv/bin/python -m aula_voice.g2p.words --data $D/g2p-fixes      # the word list
+.venv/bin/python -m aula_voice.g2p.data --data $D/g2p-fixes --texts $D/texts/sources --aula /home/lucas/fluff/aula
 bash scripts/g2p_train.sh                                   # train, or go on with a stopped run
-.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p/en-GB/hard.jsonl --show 40
+.venv/bin/python -m aula_voice.g2p.choice <run>/g2p.safetensors --data $D/g2p-fixes     # after the training: the list of pronunciations
+.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p-fixes/en-GB/hard.jsonl --show 40
 ```
 
-The source files must be in `$D/g2p/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin.
+The source files must be in `$D/g2p-fixes/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin. `$D/g2p/` has the data of v0.0.1.
+
+## The release
+
+[v0.0.1-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-en) is run 43 at step 40,000. Its model card has the accuracy and the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary; the code stays Apache 2.0. [Issue #196](https://github.com/lucasavila00/aula-voice/issues/196) has the fixes for the next version.
 
 ## The model
 
@@ -21,11 +26,28 @@ The source files must be in `$D/g2p/sources/`. `words.py` has their addresses, t
 - The model file (`g2p.safetensors`, fp16) has the characters, the symbols and the sizes in its header.
 - A new language is the same model and trainer with the data of that language. It needs its own rules in `symbols.py`, `words.py` and `sentences.py`.
 
+## The list of pronunciations
+
+Each slot chooses its symbol alone. Where the model hesitates between two pronunciations, a word can get a part of each: "router" as /ɹˈauːtə/. So the model file has a list of the words with more than one pronunciation, and the output of such a word is always one of the list (`choice.py`).
+
+1. The word is the part of the output between two spaces that has most of the slots of the word.
+2. Each pronunciation in the list gets a score: its chance (CTC) in these slots.
+3. The best one replaces the sounds of the word. The punctuation stays.
+
+- The list has the words that have more than one pronunciation in the dictionary and that are in labelled sentences: about 400 words, 19 KB. The rare words of the dictionary are not in it, because the model did not learn when each pronunciation is right.
+- "Read" and "bass's" use the entries of "read" and "bass". A word in capitals ("LEAD") does not. A word that is not in the list does not change.
+- The small words ("that", "to", "have") are not in the list: with them, the output is a little worse.
+- The list comes from Wiktionary, so its license is CC BY-SA 4.0, as for the model file.
+- The trainer does not use the list. `python -m aula_voice.g2p.choice` makes it from the data and puts it in the header of the model file, as `readings`.
+
 ## The phonemes
 
 - One symbol is one character. `ʧ` and `ʤ` are one symbol. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
 - `ˈ` and `ˌ` are directly before the vowel, not before the syllable: `əbˈaʊt`.
 - The accent has no r after a vowel (`kˈɑː`), and no linking r.
+- A number with a point is read digit by digit ("3.14", "Python 3.12"). A version is read in whole numbers: it has two points or more ("0.48.0"), a "v" ("v1.12"), or the word "version" or "release" before it.
+- A point inside a name is "dot": "Node.js", "index.d.ts", "example.com".
+- The text can have one sentence or more, up to 240 characters.
 - Each word has its dictionary form. Only three things change with the sentence: a heteronym ("read"), a weak or strong form ("to", "that", "have"), and the vowel of "the" and "to" before a vowel.
 
 The sources do not write the same sound in one way. `symbols.py` changes these:
@@ -50,19 +72,35 @@ An American transcription is used only when it gives the British vowel. The vowe
 | --- | --- | --- |
 | Common words | Britfone | MIT |
 | Other words, heteronyms, parts of speech | English Wiktionary (kaikki.org) | CC BY-SA 4.0 and GFDL |
+| A second source for words that the dictionary lacks | misaki's British lists | Apache 2.0 |
 | A check of the sounds, not in the data | WikiPron | CC BY-SA 4.0 and GFDL |
 | Sentences | Tatoeba | CC BY 2.0 FR |
 | Sentences | Common Voice 17 | CC0 |
 | Sentences | LibriTTS-R | CC BY 4.0 |
 | Sentences | `texts/` of this repository | ours |
 
+- **Two lists have the words that a person chose.** They take the place of the dictionary. `texts/g2p/words_en.tsv` has the tools, the technical words, the abbreviations, the endings of file names, and corrected readings. `texts/g2p/one_reading_en.tsv` has the words whose two pronunciations do not differ in meaning ("syringes"), with the one that stays.
 - **A sentence label is made from the word list, and only when each word is certain.** If one word can have two sounds and the rules of `sentences.py` do not decide, the sentence goes to `unsure.jsonl`.
 - `inflect.py` makes regular forms ("-s", "-ed", "-ing") of words in the dictionary.
 - A number in digits has a label only when the words around it give one reading ("in 1984", "365 days", "5%"). `numbers.py` also puts other numbers of the same kind in these sentences.
-- The split is by a hash. `words.jsonl` has words that no training row has in any form. `sentences.jsonl` has new sentences with known words. They are two different measures.
-- `texts/g2p/hard_en.tsv` is the list of hard sentences, with the support of each label. `texts/g2p/hard_en_review.txt` has the ones that a person must decide.
+- `frames.py` makes technical sentences: it puts versions, file names, tools, amounts and abbreviations in the slots of sentences that Claude wrote.
+- `names.jsonl` in the data folder has words that the dictionary lacks, where two sources agree: misaki's word lists, the British spelling, two known words in one, and Claude.
+- 12% of the sentences are also in texts of two or three sentences.
+- `texts/g2p/hard_en_review.txt` has the hard sentences that a person must decide.
 
-- `aula.jsonl` has aula's narration where the label is certain. `texts/g2p/aula_en_review.tsv` has more of it, with a reason for each label. A person must check that file before a test uses it.
+### The tests
+
+No training row has these sentences or words. The sentences in `$D/<folder>/tests/` stay the same in each new set. When a list or a rule corrects a label, `corrected.jsonl` has the old and the new one.
+
+| File | What it measures |
+| --- | --- |
+| `sentences.jsonl` | new sentences with known words |
+| `joined.jsonl` | the same sentences, two or three in one text |
+| `heteronyms.jsonl` | the reading of each heteronym, and the mixes of two readings |
+| `technical.jsonl` | 200 sentences of `texts/g2p/technical_en.tsv` |
+| `aula.jsonl` | the 98 cues of aula's narration. A person must still check the labels in `texts/g2p/aula_en_review.tsv` |
+| `hard.jsonl` | the sentences of `texts/g2p/hard_en.tsv`, with the support of each label |
+| `words.jsonl`, `names.jsonl` | words that no training row has in any form |
 
 ### The copies on R2
 
@@ -71,6 +109,7 @@ An American transcription is used only when it gives the British vowel. The vowe
 | The data of run 43 (`en-GB/` and `dictionary.jsonl`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-en-43.tar.zst` | `99aaa3321bc2bdf6d54de3b3512bf32bba0d9072c72c5b4e5a0ad9cd762bb0eb` |
 | The source files (`sources/`), and the Portuguese and Spanish data (`later-pt-es/`) | `r2:aula-voice/sets/g2p-sources.tar.zst` | `bb20f78c92c4d3398447d030d6a2ab2d998ed0f50fb864893b3dbb43a19d9861` |
 | Run 42 at 40,000, trained without the labels from Claude | `r2:aula-voice/runs/42-g2p-en/milestone-00040000.pt` | `67d4b0e30c8276147441e0c4243a9314fa8a2d980cd81090365eb476cc362f20` |
+| Run 43 at 40,000, trained with the labels from Claude | `r2:aula-voice/runs/43-g2p-en-labels/milestone-00040000.pt` | `c9fe5862ba71fe0a9d7fc1644ccca34395d494c46907a5f5f0aa9511f73932ca` |
 
 Unpack the two sets into `$D/g2p/`. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
@@ -81,10 +120,10 @@ The rules do not decide each word: "read" can be now or in the past, and "that" 
 ```bash
 uv sync --locked --no-default-groups --group gpu --group dev --group label
 L=".venv/bin/python scripts/g2p_label.py"
-$L collect --data $D/g2p                  # the open questions
-$L plan --data $D/g2p --group reading     # the requests and their cost
-$L ask --data $D/g2p --group reading      # send, wait, keep the answers
-$L accept --data $D/g2p                   # labelled.jsonl
+$L collect --data $D/g2p-fixes                  # the open questions
+$L plan --data $D/g2p-fixes --group reading     # the requests and their cost
+$L ask --data $D/g2p-fixes --group reading      # send, wait, keep the answers
+$L accept --data $D/g2p-fixes                   # labelled.jsonl
 ```
 
 Do the groups in this order. Each `plan` uses the answers of the groups before it.
@@ -96,11 +135,16 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 | `stress`, `stress-2` | weak and strong forms, two times for "that" and "do" |
 | `write` | new sentences for each reading that has few |
 | `check` | the heteronyms of the new sentences, with no sign of the wanted reading |
+| `same`, `same-2` | which pronunciations of a word differ in meaning. A person makes `one_reading_en.tsv` from the answers |
+| `write-weak`, `check-weak` | the same as `write` and `check` for the readings in `weak.tsv`, up to 1,000 sentences each |
+| `reading-weak` | the words that a list gives two pronunciations after the first round |
+| `frame` | technical sentences with slots |
+| `name`, `name-2` | the phonemes of words that the dictionary lacks. `names` then writes `names.jsonl` |
 
 - A group that is sent does not change. After a stop, run `ask` again: it gets the batch that is sent, and pays nothing more.
 - Some questions are controls with a known answer. A type or a word with too many wrong controls gives no labels.
 - `accept` writes `review.jsonl` (answers that differ), `readings.tsv` (the sentences of each reading) and `wrong.jsonl` (certain sentences where Claude does not agree with the rules; they are not in the training set).
-- The labelled sentences come on top of the certain ones. One in 40 of those with a heteronym is in `heteronyms.jsonl`, and `evaluate` gives the accuracy of each reading.
+- The labelled sentences come on top of the certain ones. A label that breaks the rule for numbers with a point goes out.
 - Our own texts are never sent.
 
 ## A voice that reads it
@@ -129,5 +173,5 @@ CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george
 
 ## What it cannot learn yet
 
-- Names and other words that the dictionary does not have. Claude's phonemes for known names were not good enough (`word` group).
+- Many names. Two equal answers of Claude are right for 96.6% of the known names (912 of 944), and the limit is 97%. So a name is in the data only when a second source has the same sounds.
 - A stressed word for contrast ("I said *on* the table").
