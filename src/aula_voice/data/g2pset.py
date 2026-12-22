@@ -101,8 +101,9 @@ def differences(new: str, old: str) -> list[tuple[int, int, str]]:
 def fit(log_probs: np.ndarray, vocab: dict, text: str, places: list[tuple[int, int, str]],
         blank: int = 0) -> list[tuple[float, float]] | None:
     """For each place of `differences`: how far the G2P's sound and misaki's are under the best path of the
-    aligner, in log probability (0 is the sound that the aligner hears). They are scored on the frames of the word
-    and of the sounds beside it. None when `text` does not fit in the frames."""
+    aligner, in log probability (0 is the sound that the aligner hears). They are scored on the same frames: those
+    of the word and of the sounds beside it, with the one sound or with the other. So a sound that a word lost
+    counts against it. None when `text` does not fit in the frames."""
     positions, labels = align.sounds([0, *tokenize(text), 0], vocab)
     spans = align.viterbi(log_probs, labels, blank)
     if spans is None:
@@ -114,9 +115,14 @@ def fit(log_probs: np.ndarray, vocab: dict, text: str, places: list[tuple[int, i
         inside = [n for n, k in enumerate(positions) if words[first][0] < k <= words[end - 1][1]]
         a, b = (inside[0], inside[-1] + 1) if inside else (0, 0)
         left, right = max(a - 1, 0), min(b + 1, len(labels))
-        frames = slice(spans[left][0], spans[right - 1][1] + 1)
+        theirs = align.sounds([0, *tokenize(other), 0], vocab)[1]
+        ends = [(spans[left][0], spans[right - 1][1])]
+        moved = align.viterbi(log_probs, [*labels[:a], *theirs, *labels[b:]], blank) if theirs else None
+        if moved:
+            ends.append((moved[left][0], moved[right - 1 + len(theirs) - (b - a)][1]))
+        frames = slice(min(e[0] for e in ends), max(e[1] for e in ends) + 1)
         pair = []
-        for sound in (labels[a:b], align.sounds([0, *tokenize(other), 0], vocab)[1]):
+        for sound in (labels[a:b], theirs):
             found = align.best_path(log_probs[frames], [*labels[left:a], *sound, *labels[b:right]], blank)
             pair.append(float(best[frames].sum() - found[0]) if sound and found else float("inf"))
         out.append(tuple(pair))

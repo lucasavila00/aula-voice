@@ -81,6 +81,16 @@ def test_the_audio_decides_between_two_sounds():
     assert g2pset.choose("ðə bˈauːk tˈæk", places, [(0.0, 1.0)])[0] == "ðə bˈæk tˈæk"  # not the sounds of a word
 
 
+@pytest.mark.parametrize(("lost", "whole"), [("bˈæ", "bˈæk"), ("ˈæk", "bˈæk")])
+def test_a_sound_that_the_word_lost_counts_against_it(lost, whole):
+    for text, said in ((lost, whole), (f"ðə {lost}", f"ðə {whole}"), (f"{lost} tˈiː", f"{whole} tˈiː")):
+        place = text.split().index(lost)
+        found = [(place, place + 1, whole)]
+        (new, old), = g2pset.fit(spoken(said, 60), LABELS, text, found)
+        assert old + g2pset.MARGIN <= new
+        assert g2pset.choose(text, found, [(new, old)])[0] == said
+
+
 def test_a_mix_of_two_pronunciations_is_in_no_entry():
     dictionary = {"router": {"sure": True, "readings": [{"ipa": i, "pos": [], "gloss": ""} for i in ("ɹˈuːtə", "ɹˈaʊtə")]}}
     for sound, wanted in (("ɹˈuːtə", set()), ("ɹˈaʊtə", set()), ("ɹˈuːtaʊ", {1})):
