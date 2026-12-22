@@ -52,7 +52,7 @@ from torch.utils.checkpoint import checkpoint
 from .config import HEADS, LANGUAGE_EN, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import (Discriminators, FrameMel, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
+from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
                      generator_gan_loss, masked_mean)
 from .model import Student
 
@@ -67,8 +67,8 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
-        "source_aperiodic", "harmonic_limit", "source_fade", "switch_data")
-# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit` and `source_fade` are
+        "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "init_critics", "switch_data")
+# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit`, `source_fade` and `unvoiced_noise` are
 # in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
@@ -77,7 +77,7 @@ REMOVED_RECIPE = {"head_only_mel": False}
 # Flags of the head and of the adversarial phase. --parts durations rejects them when they are not
 # the default: the user passed them. A default is the user not passing the flag.
 DURATION_FLAG_ERRORS = (
-    "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "head_fft",
+    "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "head_fft", "init_critics",
     "gan_start", "gan_ratio", "gan_ramp", "feature_matching", "gan_scale_max",
     "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows",
 )
@@ -234,14 +234,24 @@ class TrainingSystem(nn.Module):
                                     frame_mask)
         mel_target = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
-        wave = m.head(acoustic, condition if self.stored_condition else target, frame_mask)
-        stft, mel = self.spectral(wave, batch["wave"], lengths * c.hop)
+        head_condition = condition if self.stored_condition else target
+        wave = m.head(acoustic, head_condition, frame_mask)
+        noise = (NoiseRegion(head_condition[..., 1] < 0.5, c.unvoiced_noise, c.hop, c.sample_rate)
+                 if c.unvoiced_noise else None)
+
+        def compare(module):
+            """A loss of the audio. With a noise region, it is computed again in the backward pass (checkpoint):
+            the levels need more memory than an 8 GB card has beside the critics."""
+            inputs = (wave, batch["wave"], lengths * c.hop, noise)
+            return module(*inputs) if noise is None else checkpoint(module, *inputs, use_reentrant=False)
+
+        stft, mel = compare(self.spectral)
         terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
                      mel_head=mel_head, stft=stft, mel=mel)
         loss = sum(weights[name] * value for name, value in terms.items())
         if self.phase_loss:
             # Not in `reconstruction`: the adversarial scale stays as without the phase loss.
-            phase_if, phase_gd = self.phase(wave, batch["wave"], lengths * c.hop)
+            phase_if, phase_gd = compare(self.phase)
             terms.update(phase=(phase_if + phase_gd) / 2, phase_if=phase_if, phase_gd=phase_gd)
             loss = loss + self.phase_loss * terms["phase"]
         if self.short_windows:
@@ -249,11 +259,12 @@ class TrainingSystem(nn.Module):
             # `reconstruction`: the adversarial scale stays as without them.
             # Recomputed in the backward pass (checkpoint): on whole utterances at a hop of 32 samples, the
             # intermediate tensors would not fit beside the critics on an 8 GB card.
-            short_stft, _ = checkpoint(self.short_spectral, wave, batch["wave"], lengths * c.hop, use_reentrant=False)
+            short_stft, _ = checkpoint(self.short_spectral, wave, batch["wave"], lengths * c.hop, noise,
+                                       use_reentrant=False)
             terms.update(stft_short=short_stft)
             loss = loss + weights["stft"] * short_stft * len(SHORT_STFT) / len(self.spectral.resolutions)
             if self.phase_loss:
-                short_if, short_gd = checkpoint(self.short_phase, wave, batch["wave"], lengths * c.hop,
+                short_if, short_gd = checkpoint(self.short_phase, wave, batch["wave"], lengths * c.hop, noise,
                                                 use_reentrant=False)
                 terms.update(phase_short=(short_if + short_gd) / 2)
                 loss = loss + self.phase_loss * terms["phase_short"] * len(SHORT_PHASE) / len(self.phase.resolutions)
@@ -412,6 +423,8 @@ class Trainer:
             refuse_duration_flags(args)
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
+        if args.init_critics and not args.init_from:
+            raise ValueError("--init-critics needs --init-from")
         of_set = manifest_settings(args.data)
         language = of_set.get("language", LANGUAGE_EN)
         voice = set_voice(of_set)
@@ -420,6 +433,7 @@ class Trainer:
                                  source_aperiodic=args.source_aperiodic,
                                  harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
+                                 unvoiced_noise=args.unvoiced_noise,
                                  voiced_vowels=args.pitch_labels == "tracker",
                                  duration_labels=duration_labels(args.data),
                                  speakers=(voice,),
@@ -499,6 +513,12 @@ class Trainer:
             refuse_other_language(args.data, state)
             fresh = load_matching(self.system.model, state["model"])
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
+            if args.init_critics:
+                self.system.mel_head.load_state_dict({k.removeprefix("mel_head."): v for k, v in state["system"].items()
+                                                      if k.startswith("mel_head.")})
+                self.critics.load_state_dict(state["critics"])
+                if self.prosody_critic is not None:
+                    self.prosody_critic.load_state_dict(state["prosody_critic"])
 
     # --- checkpoints ---------------------------------------------------------------------------
 
@@ -995,6 +1015,10 @@ def parser():
                    help="--head convnext-src with a lowered --harmonic-limit: the soft edge of the source above the "
                         "limit, in octaves (Config.source_fade, issue #138; 0: none). The head sees the source up to "
                         "limit x 2^fade; the output phase is the source's only below the limit")
+    p.add_argument("--unvoiced-noise", type=float, default=0.0,
+                   help="With --source-aperiodic: in unvoiced frames, the bins above this frequency (Hz) are noise only "
+                        "(Config.unvoiced_noise). There the phase loss does not count, and the STFT and mel losses "
+                        "compare smoothed levels (losses.NoiseRegion). 0: off")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
                         "0: n_fft, 1,200). The hop stays 300")
@@ -1008,6 +1032,9 @@ def parser():
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
+    p.add_argument("--init-critics", action="store_true",
+                   help="With --init-from: also load the critics and the auxiliary mel head of the checkpoint. The "
+                        "optimizers and the schedules start fresh")
     p.add_argument("--switch-data", action="store_true",
                    help="A resume may read a checkpoint trained on other data (issue #111: a set with more clips). "
                         "All the state goes on (the step, the optimizers, the schedules, the critics), except the "
