@@ -133,6 +133,13 @@ def main():
     fix = commands.add_parser("durfix", help="copy a set with durations on their own sound (issue #81)")
     fix.add_argument("--set", type=Path, required=True, help="a finished set with Kokoro's durations")
     fix.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
+    neural = commands.add_parser("g2p", help="copy a George set with the phonemes of the neural G2P (issue #189)")
+    neural.add_argument("--set", type=Path, required=True, help="a finished set made with --teacher ming")
+    neural.add_argument("--g2p", type=Path, required=True, help="the g2p.safetensors of a finished G2P run")
+    neural.add_argument("--dictionary", type=Path, required=True, help="the G2P's data folder, with dictionary.jsonl")
+    neural.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
+    neural.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
+    neural.add_argument("--shards", type=int, help="only the first shards (a test: the set is not complete)")
     join = commands.add_parser("merge", help="join finished sets with the same labels into one set (issue #111)")
     join.add_argument("--set", type=Path, required=True, help="the base set; its shards come first")
     join.add_argument("--part", type=Path, action="append", required=True, help="a set to add (repeat for more)")
@@ -156,6 +163,12 @@ def main():
 
         manifest = durfix_relabel(args.set, args.out)
         print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips")}))
+    elif args.command == "g2p":
+        from ..g2p.words import load as load_words
+        from .g2pset import relabel as g2p_relabel
+
+        manifest = g2p_relabel(args.set, args.g2p, load_words(args.dictionary), args.out, args.device, shards=args.shards)
+        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips", "refused")}))
     elif args.command == "merge":
         from .merge import merge
 
