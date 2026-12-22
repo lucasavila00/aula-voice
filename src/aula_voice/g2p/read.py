@@ -1,6 +1,6 @@
 """The phonemes of any text: the neural G2P, one sentence at a time.
 
-The model is trained on single sentences. A text of two or more gives more errors in one pass, so it is cut first.
+The model also reads a text of two or three sentences, but it makes a few more errors than with one. So the text is cut first.
 """
 
 import re

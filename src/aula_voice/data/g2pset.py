@@ -1,7 +1,7 @@
 """A set with the phonemes of the neural G2P (aula_voice.g2p) in place of misaki's (issue #189).
 
     .venv/bin/python -m aula_voice.data g2p --set <George set> --g2p <run>/g2p.safetensors \\
-        --dictionary data/g2p --out <new set>
+        --dictionary data/g2p-fixes --out <new set>
 
 Only the token ids and the durations change. The audio, the pitch, the voicing and the energy are hard links to
 the files of the old set, and each clip stays in its split. For each kept clip:
@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 
 from ..g2p.sentences import TOKEN, clean, readings
-from ..g2p.symbols import CONSONANTS, NASAL, PUNCTUATION, STRESS, VOWELS, normalize_ipa
+from ..g2p.symbols import PUNCTUATION, STRESS, VOWELS, normalize_ipa, well_formed
 from ..g2p.words import alike
 from ..text import tokenize
 from . import align
@@ -45,8 +45,6 @@ WORST = 20.0
 # misaki's letters in the symbols of the G2P.
 MISAKI = {"A": "eɪ", "I": "aɪ", "O": "əʊ", "Q": "əʊ", "W": "aʊ", "Y": "ɔɪ", "a": "æ", "ɐ": "ə", "ᵊ": "ə"}
 _WORD = re.compile("[^ " + re.escape(PUNCTUATION) + "]+")
-_VOWEL = f"(?:eɪ|aɪ|aʊ|ɔɪ|əʊ|ɪə|ɛə|ʊə|[iuɑɔɜ]ː|[æɒəɛɪiʊuʌ]|[{VOWELS}]{NASAL}ː?)"
-_SHAPE = re.compile(f"(?:[{CONSONANTS}]*[{STRESS}]?{_VOWEL})+[{CONSONANTS}]*")
 
 
 def convert(word: str) -> str:
@@ -54,11 +52,6 @@ def convert(word: str) -> str:
     form with only /ə/) changes its letters only."""
     letters = "".join(MISAKI.get(c, c) for c in word)
     return normalize_ipa(f"/{letters}/") or letters
-
-
-def well_formed(word: str) -> bool:
-    """Consonants and whole vowels, each stress mark before a vowel, and one main stress at most."""
-    return bool(_SHAPE.fullmatch(word)) and word.count("ˈ") < 2
 
 
 def unknown(text: str, new: str, dictionary: dict) -> set[int]:

@@ -153,9 +153,12 @@ A voice reads the phonemes that it was trained on. The George voices up to v0.0.
 
 ```bash
 R=/home/lucas/fluff/aula-voice
+# 0. The model file with its list of pronunciations.
+cp $R/runs/44-g2p-en-fixes/g2p.safetensors $R/data/george/g2p-44.safetensors
+.venv/bin/python -m aula_voice.g2p.choice $R/data/george/g2p-44.safetensors --data $R/data/g2p-fixes
 # 1. The set with new phonemes and durations. On the RTX 2070.
 .venv/bin/python -m aula_voice.data g2p --set $R/data/george/full-015-george \
-  --g2p $R/runs/43-g2p-en-labels/g2p.safetensors --dictionary $R/data/g2p --out $R/data/george/full-016-george-g2p
+  --g2p $R/data/george/g2p-44.safetensors --dictionary $R/data/g2p-fixes --out $R/data/george/full-016-george-g2p
 # 2. Train, or go on with a stopped run.
 bash scripts/arm44.sh $R/data/george/full-016-george-g2p $R/runs/41-george-unvoiced-noise/milestone-00050000.pt \
   $R/runs/44-george-new-g2p $R/runs/44-george-new-g2p.log
@@ -169,7 +172,7 @@ CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george
 - **The audio decides between two sounds.** The G2P and misaki do not always give a word the same sound. The aligner scores the two on the audio. misaki's sound takes the place of the G2P's when it fits clearly better. When no dictionary entry has the G2P's sound, misaki's also wins a tie. When no sound fits, the clip is left out. So a wrong word of the G2P does not teach the voice a wrong sound.
 - **Weak forms are not compared.** "and" is always `ənd`, also where the voice says it strong.
 - **The start** (`src/aula_voice/g2p/start.py`). Each symbol starts from the learned row of the same sound. The symbol can be another one: misaki writes the vowel of "cat" as `a`, and here it is `æ`.
-- **Give the G2P one sentence at a time** (`src/aula_voice/g2p/read.py`). It is trained on single sentences, and it makes more errors on a longer text.
+- **Give the G2P one sentence at a time** (`src/aula_voice/g2p/read.py`). It also reads two or three together, with a few more errors: where the two ways differ, the audio of the George set agrees with the single sentences two times as often.
 
 ## What it cannot learn yet
 
