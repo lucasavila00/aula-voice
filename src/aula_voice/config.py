@@ -71,7 +71,7 @@ class Config:
     source_fade: float = 0.0
     # Real noise in the highs of unvoiced sounds, with source_aperiodic: in a frame with voicing 0, the bins above
     # this frequency (Hz) are the noise in time only, at the level of the two parts together. A voiced frame
-    # does not change. An experiment: the ONNX export refuses it. 0: off.
+    # does not change. 0: off.
     unvoiced_noise: float = 0.0
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,

@@ -11,10 +11,10 @@ from test_train import arguments, fake_data
 from test_twang_fixes import gliding_condition
 
 from aula_voice.config import Config
-from aula_voice.export import export
+from aula_voice.export import export_head
 from aula_voice.losses import NoiseRegion, PhaseLoss, SpectralLoss
 from aula_voice.model import Student
-from aula_voice.train import Trainer
+from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 ABOVE = 4000.0
 RULE = replace(TIME, unvoiced_noise=ABOVE)
@@ -120,6 +120,20 @@ def test_a_run_goes_on_from_a_checkpoint_with_its_critics(tmp_path):
         assert np.isfinite(list(trainer.train_step().values())).all()
 
 
-def test_the_onnx_export_refuses_the_rule(tmp_path):
-    with pytest.raises(ValueError, match="unvoiced_noise"):
-        export(Student(RULE), tmp_path / "student.onnx")
+def test_the_onnx_graph_has_the_rule(tmp_path):
+    """The head's graph gives PyTorch's audio with voiced and unvoiced frames, and for all lengths."""
+    import onnxruntime as ort
+
+    plain, rule, hidden, condition = heads()
+    students = [Student(config).eval() for config in (TIME, RULE)]
+    for student, head in zip(students, (plain, rule)):
+        student.head.load_state_dict(head.state_dict())
+    paths = [export_head(student, tmp_path / f"{i}.onnx") for i, student in enumerate(students)]
+    without, session = (ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]) for path in paths)
+    for frames in (UNVOICED.start, FRAMES):   # voiced frames only, then both kinds
+        inputs = {"hidden": hidden[:, :frames].numpy(), "condition": condition[:, :frames].numpy()}
+        with torch.no_grad():
+            wave = rule(hidden[:, :frames], condition[:, :frames]).numpy()
+        audio, = session.run(None, inputs)
+        assert snr_db(wave, audio) >= EXPORT_MIN_SNR_DB_SOURCE
+        assert np.array_equal(audio, without.run(None, inputs)[0]) == (frames == UNVOICED.start)

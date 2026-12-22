@@ -423,8 +423,6 @@ class Trainer:
             refuse_duration_flags(args)
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
-        if args.unvoiced_noise and args.export_check:
-            raise ValueError("--unvoiced-noise has no ONNX export: add --no-export-check")
         if args.init_critics and not args.init_from:
             raise ValueError("--init-critics needs --init-from")
         of_set = manifest_settings(args.data)
@@ -1020,7 +1018,7 @@ def parser():
     p.add_argument("--unvoiced-noise", type=float, default=0.0,
                    help="With --source-aperiodic: in unvoiced frames, the bins above this frequency (Hz) are noise only "
                         "(Config.unvoiced_noise). There the phase loss does not count, and the STFT and mel losses "
-                        "compare smoothed levels (losses.NoiseRegion). Needs --no-export-check. 0: off")
+                        "compare smoothed levels (losses.NoiseRegion). 0: off")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
                         "0: n_fft, 1,200). The hop stays 300")

@@ -28,8 +28,8 @@ The parts of convnext-src:
 - **Its STFT** has the window and the hop of the inverse STFT, and frame t covers the same samples.
 - **The input.** For each bin, the log magnitude of the source STFT and the cosine and sine of its phase go through a linear layer into the input of the ConvNeXt blocks.
 - **The output.** For each bin, a log magnitude and a phase. The output phase is the source's phase plus the trunk's phase, so each harmonic moves with F0 from frame to frame and the trunk learns only a smooth change.
-- **The aperiodic part** (`--source-aperiodic`, `Config.source_aperiodic`; issue #101). A third output for each bin: the log magnitude of a noise part, added to the harmonic part before the inverse STFT. It makes breath, /s/, /t/ and the noise between harmonics. It starts quiet (`Config.aperiodic_bias`). The noise is a noise in time (issue #146). Sample n is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance (`time_noise`). It is a function of the sample index only, and it does not repeat for 2³² samples (49 hours). Its STFT has the frames of the source, divided by the square root of the sum of the squared window, so each bin has a mean power of 1 (`time_noise_spectrum`). The aperiodic part is exp(log magnitude) × this STFT: the noise branch of NSF and DDSP. The output then has the level that the head requests (within 0.5 dB, `tests/test_time_noise.py`). In training, the STFT for `max_frames` is a buffer that is not saved. The ONNX graph makes the same samples from the sample index, with integer arithmetic only (`export.TimeNoiseGraph`, issue #147). The releases from v0.2.12 use it (v0.2.13: arm 38 at 100,000). The checkpoints and releases before (arm 36 and earlier, v0.2.11 and earlier) used a fixed phase table, which was removed: they load, but with the noise in time, which is not the sound that they learned.
-- **Noise in unvoiced highs** (`--unvoiced-noise <Hz>`, `Config.unvoiced_noise`; an experiment, off by default). In a frame with voicing 0, the bins above this frequency are the noise in time only, at the level of the harmonic and aperiodic parts together. Voiced frames do not change. In this region the phase loss does not count, and the STFT and mel losses compare levels: the root mean square over 1 kHz and one frame (`losses.NoiseRegion`). The ONNX export refuses such a model. `scripts/arm41.sh` is the fine-tune of arm 39 with 4,000 Hz.
+- **The aperiodic part** (`--source-aperiodic`, `Config.source_aperiodic`; issue #101). A third output for each bin: the log magnitude of a noise part, added to the harmonic part before the inverse STFT. It is for breath, /s/, /t/ and the noise between harmonics, but the head almost does not use it: in v0.0.1-george it has 0.02% of the energy above 4 kHz. It starts quiet (`Config.aperiodic_bias`). The noise is a noise in time (issue #146). Sample n is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance (`time_noise`). It is a function of the sample index only, and it does not repeat for 2³² samples (49 hours). Its STFT has the frames of the source, divided by the square root of the sum of the squared window, so each bin has a mean power of 1 (`time_noise_spectrum`). The aperiodic part is exp(log magnitude) × this STFT: the noise branch of NSF and DDSP. The output then has the level that the head requests (within 0.5 dB, `tests/test_time_noise.py`). In training, the STFT for `max_frames` is a buffer that is not saved. The ONNX graph makes the same samples from the sample index, with integer arithmetic only (`export.TimeNoiseGraph`, issue #147). The releases from v0.2.12 use it (v0.2.13: arm 38 at 100,000). The checkpoints and releases before (arm 36 and earlier, v0.2.11 and earlier) used a fixed phase table, which was removed: they load, but with the noise in time, which is not the sound that they learned.
+- **Noise in unvoiced highs** (`--unvoiced-noise <Hz>`, `Config.unvoiced_noise`; [issue #187](https://github.com/lucasavila00/aula-voice/issues/187)). In a frame with voicing 0, the bins above this frequency are the noise in time only. Its level is that of the harmonic and aperiodic parts together: the root of the sum of their powers. Voiced frames do not change. Without the rule, the harmonic part imitates the noise of /s/, /t/ and /f/, and they sound metallic. In training, the phase loss does not count this region, and the STFT and mel losses compare levels: the root mean square over 1 kHz and one frame (`losses.NoiseRegion`). The ONNX graph and aula's engine have the rule. v0.0.2-george uses 4,000 Hz. 0 is off: the other releases do not have it.
 - **The band limit** (`--harmonic-limit`, `Config.harmonic_limit`; issue #101). The highest harmonic, as a fraction of the sample rate (0.47 by default; the releases from v0.2.8 use 0.1042, 2.5 kHz). Above the limit the source has no bins, and the trunk sets the phase.
 - **The soft edge** (`--source-fade <octaves>`, `Config.source_fade`; issue #138, arm 36). With a lowered limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0 (a raised cosine). The input of the head sees the source up to the end of the edge; the output phase is the source's only below the limit. 0 is off.
 - **The window** (`--head-fft <N>`, `Config.head_fft`; issues #90 and #122). The size and the window of the head's inverse STFT, a whole number of hops; the hop stays 300. 0 is n_fft (1,200). The releases from v0.2.7 use 600 (25 ms), so a stop and the next vowel do not share one 50 ms window. The labels and the mel targets keep n_fft.
@@ -39,7 +39,7 @@ Two training options go with it:
 - **Phase loss** (`--phase-loss <weight>`, `losses.PhaseLoss`; issue #90). STFTs of the audio and of Kokoro's audio at (512, 128) and (1024, 256). Each bin becomes a unit phasor. The loss compares two phase steps: from frame to frame (the instantaneous frequency) and from bin to bin (the group delay). The distance of a pair is 1 − cos of the difference of the two steps. The weight of a pair is the square root of Kokoro's magnitude in its two bins, so silent bins do not count. The loss is not in the reconstruction gradient that sets the adversarial scale.
 - **The own-pitch fine-tune** (`--stored-condition --freeze-predictors`; issue #120). The set holds Kokoro's audio made on the student's own pitch (`aula_voice.data.ownpitch`), and `condition.npy` holds that prosody. The acoustic stack and the head get it in every step. The text encoder and the predictors do not change.
 
-**The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
+**The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. `Config.unvoiced_noise` adds And and Less. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
 
 This head is much more sensitive to rounding than the ConvNeXt head. Its input features (the cosine and sine of the source phase) and its output phase follow the running phase of the source. A small change of F0 adds up over the utterance, and the trunk then makes a different output. In PyTorch, a pitch change of 1e-4 in log F0 (0.17 cents) changes the log mel of the output by 0.05 (L1). So:
 
@@ -116,20 +116,20 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 
 ## The George recipe
 
-These steps make the release [v0.0.1-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-george). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the release [v0.0.2-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-george). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
 | Set | What it holds | Script | On R2 |
 | --- | --- | --- | --- |
-| full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | `r2:aula-voice/sets/full-014-george.tar` |
+| full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | No. All its clips are in full-015-george. |
 | full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | `r2:aula-voice/sets/full-015-george.tar` |
 
-The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack a set into `data/sets/` before the training.
+The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
 ### The training
 
-1. Get arm 37 at step 70,000: `r2:aula-voice/runs/37-george-main/milestone-00070000.pt`. To make it again, train arm 37 from step 0 on full-014-george, to step 70,000. It uses the recipe of [issue #167](https://github.com/lucasavila00/aula-voice/issues/167) with `--pitch-labels exact`:
+1. Get arm 37 at step 70,000: `r2:aula-voice/runs/37-george-main/milestone-00070000.pt`. To make it again, make full-014-george with `scripts/george_data.sh`, then train arm 37 from step 0 on it, to step 70,000. It uses the recipe of [issue #167](https://github.com/lucasavila00/aula-voice/issues/167) with `--pitch-labels exact`:
 
    ```bash
    STEPS=70000 bash scripts/arm37.sh data/sets/full-014-george runs/37-george-main
@@ -142,9 +142,18 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
      runs/39-george-prosody-critic runs/39-george-prosody-critic.log
    ```
 
-3. Release `milestone-00200000.pt` with `aula_voice.release`. The later milestones sound worse. The run went to step 220,000.
+   Its step 200,000 is the release [v0.0.1-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-george). The later milestones sound worse.
 
-Both runs resume from their own checkpoints: run the same command again after a stop.
+3. Fine-tune arm 39 at step 200,000 on full-015-george, to step 50,000. This is arm 41. It adds the noise rule (`--unvoiced-noise 4000`), and it also starts from the critics of arm 39 (`--init-critics`). The learning rate starts at 5e-5 and halves every 10,000 steps:
+
+   ```bash
+   bash scripts/arm41.sh data/sets/full-015-george runs/39-george-prosody-critic/milestone-00200000.pt \
+     runs/41-george-unvoiced-noise runs/41-george-unvoiced-noise.log
+   ```
+
+4. Release `milestone-00050000.pt` with `aula_voice.release`.
+
+The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The checkpoints on R2
 
@@ -155,7 +164,8 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 37 at 70,000 | `r2:aula-voice/runs/37-george-main/milestone-00070000.pt` | `bd5b74bd4eba0edce0b17770cd593b7c046797db64ee78fb3420cb7194d815f0` |
 | Arm 39 at 100,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00100000.pt` | `b77533383b410f78fb13cf07ba0a94e2acf8a56ead4ed3fcea80229eb14d15bb` |
 | Arm 39 at 150,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00150000.pt` | `ceba72801dac86f0ad66a61b4994fd100d43c87c1fa8218c205b9fd6f6f18490` |
-| Arm 39 at 200,000 (the release) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
+| Arm 39 at 200,000 (v0.0.1-george) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
+| Arm 41 at 50,000 (v0.0.2-george) | `r2:aula-voice/runs/41-george-unvoiced-noise/milestone-00050000.pt` | `390a36a7ceb7c6da34430f5a639c3e9688114963d0117800b22dc3578db994a6` |
 
 ## The pitch stress test
 
