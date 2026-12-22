@@ -9,8 +9,8 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=${ROOT:-$HOME/fluff/aula-voice}
-DATA=${DATA:-$ROOT/data/g2p/en-GB}
-OUT=${OUT:-$ROOT/runs/42-g2p-en}
+DATA=${DATA:-$ROOT/data/g2p-fixes/en-GB}
+OUT=${OUT:-$ROOT/runs/44-g2p-en-fixes}
 LOG=${LOG:-$OUT.log}
 PY=$HERE/.venv/bin/python
 cd "$HERE"

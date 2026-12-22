@@ -6,13 +6,13 @@ The G2P turns a sentence into the phonemes that a voice reads. It is one small m
 
 ```bash
 D=/home/lucas/fluff/aula-voice/data
-.venv/bin/python -m aula_voice.g2p.words --data $D/g2p      # the word list
-.venv/bin/python -m aula_voice.g2p.data --data $D/g2p --texts $D/texts/sources --aula /home/lucas/fluff/aula
+.venv/bin/python -m aula_voice.g2p.words --data $D/g2p-fixes      # the word list
+.venv/bin/python -m aula_voice.g2p.data --data $D/g2p-fixes --texts $D/texts/sources --aula /home/lucas/fluff/aula
 bash scripts/g2p_train.sh                                   # train, or go on with a stopped run
-.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p/en-GB/hard.jsonl --show 40
+.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p-fixes/en-GB/hard.jsonl --show 40
 ```
 
-The source files must be in `$D/g2p/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin.
+The source files must be in `$D/g2p-fixes/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin. `$D/g2p/` has the data of v0.0.1.
 
 ## The release
 
@@ -105,10 +105,10 @@ The rules do not decide each word: "read" can be now or in the past, and "that" 
 ```bash
 uv sync --locked --no-default-groups --group gpu --group dev --group label
 L=".venv/bin/python scripts/g2p_label.py"
-$L collect --data $D/g2p                  # the open questions
-$L plan --data $D/g2p --group reading     # the requests and their cost
-$L ask --data $D/g2p --group reading      # send, wait, keep the answers
-$L accept --data $D/g2p                   # labelled.jsonl
+$L collect --data $D/g2p-fixes                  # the open questions
+$L plan --data $D/g2p-fixes --group reading     # the requests and their cost
+$L ask --data $D/g2p-fixes --group reading      # send, wait, keep the answers
+$L accept --data $D/g2p-fixes                   # labelled.jsonl
 ```
 
 Do the groups in this order. Each `plan` uses the answers of the groups before it.
@@ -135,4 +135,5 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 ## What it cannot learn yet
 
 - Many names. Two equal answers of Claude are right for 96.6% of the known names (912 of 944), and the limit is 97%. So a name is in the data only when a second source has the same sounds.
+- One choice for the whole word. Each slot chooses alone, so a word with two pronunciations can get a part of each ("router" as /ɹˈauːtə/). `evaluate` counts these mixes. A second block that reads the first answer did not remove them.
 - A stressed word for contrast ("I said *on* the table").

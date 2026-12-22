@@ -24,7 +24,10 @@ BLANK = 0  # the output "nothing"; the input "a character that the training data
 
 
 def slots(character: str) -> int:
-    """How many symbols a character can give. "7" is "seven", "W" is "double-u", "x" is /ks/ and "a" is /ˈeɪ/."""
+    """How many symbols a character can give. "7" is "seven", "W" is "double-u", "x" is /ks/ and "a" is /ˈeɪ/.
+    A point can be " dot " and the names of the letters after it: ".js"."""
+    if character == ".":
+        return 16
     if character.isdigit():
         return 14
     if character.isalpha():
