@@ -6,6 +6,11 @@ from .data.pins import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT
 from .text import VOCAB_SIZE
 
 
+MISAKI = "misaki"
+AULA_EN = "aula-en"
+G2PS = (MISAKI, AULA_EN)
+
+
 @dataclass(frozen=True)
 class Config:
     # Audio: Kokoro's rate. One Kokoro duration frame (600 samples) is two student frames.
@@ -82,6 +87,9 @@ class Config:
     # each window holds its own token's sound, issue #81; aula_voice.data.durfix). The model learns
     # the durations of its set, so this says how to read the durations that it gives.
     duration_labels: str = "kokoro"
+    # The phonemes that the voice reads: "misaki", or "aula-en" (the symbols and the conventions of docs/g2p.md, "The
+    # phonemes"). It is not a version of the G2P: each version writes these phonemes. aula's engine refuses a name that it does not know.
+    g2p: str = MISAKI
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -108,6 +116,8 @@ class Config:
             raise ValueError("unvoiced_noise is a frequency in Hz below half the sample rate, and needs source_aperiodic")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
+        if self.g2p not in G2PS:
+            raise ValueError(f"g2p must be one of {G2PS}")
         if self.head_fft and (self.head_fft % self.hop or self.head_fft < 2 * self.hop):
             raise ValueError("head_fft is a whole number of hops, at least two")
         if self.language not in (LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES):
@@ -124,7 +134,7 @@ class Config:
         """The settings. With the default head, the head choice and the settings of the other heads are not
         written, so the dict (and the checkpoints and config.json) stay as they were before the choice.
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
-        it is off, `duration_labels` only when it is not "kokoro", `language` only when it is not English,
+        it is off, `duration_labels` only when it is not "kokoro", `g2p` only when it is not misaki, `language` only when it is not English,
         and `parts` only when it is not the full student."""
         value = asdict(self)
         del value["aperiodic_bias"]   # a start value of training only: never written
@@ -135,6 +145,8 @@ class Config:
             del value["voiced_vowels"]
         if self.duration_labels == "kokoro":
             del value["duration_labels"]
+        if self.g2p == MISAKI:   # the same
+            del value["g2p"]
         if not self.head_fft:   # the same
             del value["head_fft"]
         if not self.source_aperiodic:   # the same: the checkpoints of arm 16 stay as they were

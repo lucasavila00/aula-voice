@@ -71,6 +71,7 @@ def test_config_json_has_every_setting():
         names = {field.name for field in fields(Config)}
         names.remove("language")
         names.remove("parts")
+        names.remove("g2p")
         assert config.language == LANGUAGE_EN and "language" not in written and "parts" not in written
         # `context` of the removed context encoder: always false, because aula's engine checks it.
         assert written.pop("context") is False
@@ -82,6 +83,21 @@ def test_config_json_has_every_setting():
     assert written["language"] == LANGUAGE_PT and written["speakers"] == ["pf_dora"]
     assert "parts" not in written
     assert Config.from_dict(written) == portuguese
+
+
+def test_config_json_says_which_phonemes_the_voice_reads(tmp_path):
+    """A voice of the set of our G2P writes `g2p`. For a checkpoint that does not say it, the caller does."""
+    import pytest
+
+    from aula_voice.train import set_g2p
+
+    assert (set_g2p({"text": {}}), set_g2p({"text": {"g2p": "a hash"}})) == ("misaki", "aula-en")
+    config = Config()
+    torch.save({"config": config.to_dict(), "model": Student(config).state_dict(), "step": 1}, tmp_path / "old.pt")
+    release(tmp_path / "old.pt", tmp_path / "out", onnx=False, g2p="aula-en")
+    assert json.loads((tmp_path / "out" / CONFIG).read_text())["student_config"]["g2p"] == "aula-en"
+    with pytest.raises(ValueError, match="g2p"):
+        Config(g2p="other")
 
 
 # The student_config of the release v0.2.10 (exports/v0.2.10/config.json): every setting of its day, also the
