@@ -37,6 +37,8 @@ from aula_voice.g2p.symbols import SOUNDS, normalize_ipa
 BATCH = 20
 CONTROL_EVERY = 10
 CONTROL_ACCURACY = 0.97
+FEW_CONTROLS = 10
+FEW = "words with few controls"
 # Enough examples of each question. More of the same word teaches little.
 PER_WORD = 300
 PER_STRESS = 3_000
@@ -88,6 +90,8 @@ def questions(rows: list[dict], dictionary: dict, rng: random.Random) -> list[di
         if "word" in kinds:
             continue
         tokens = label(row["text"], dictionary).tokens
+        if not all(re.search(r"\w", tokens[n].text) for _, n, _ in row["reasons"]):
+            continue  # a mark that is not a word, for example the ' of "the bands' tours"
         keys = [("written" if kind == "spoken" else tokens[n].text.lower()) for kind, n, _ in row["reasons"]]
         limits = [WRITTEN if key == "written" else PER_STRESS if kind == "stress" else PER_WORD
                   for key, (kind, *_) in zip(keys, row["reasons"], strict=True)]
@@ -109,10 +113,10 @@ def controls(rows: list[dict], wanted: Counter, dictionary: dict, rng: random.Ra
     found = []
     for row in rows:
         if row["source"] == "digits":
-            if left["written"] > 0 and len(numbers := re.findall(r"\S*\d\S*", row["text"])) == 1:
+            if left["written"] > 0 and len(reasons := label(row["text"], dictionary).reasons) == 1:
                 left["written"] -= 1
-                shown = row["text"].replace(numbers[0], f"[{numbers[0]}]")
-                out.append({"kind": "written", "key": "written", "shown": shown, "text": row["text"], "certain": row["ipa"]})
+                out.append({"kind": "written", "key": "written", "text": row["text"], "position": reasons[0][1],
+                            "certain": row["ipa"]})
             continue
         if row["source"] == "word":
             continue
@@ -137,7 +141,7 @@ def shown(question: dict, dictionary: dict) -> str:
     """The line of a question in the prompt, without its number."""
     if question["kind"] == "word":
         return question["key"]
-    text = question.get("shown") or marked(question["text"], dictionary, question["position"])
+    text = marked(question["text"], dictionary, question["position"])
     if question["kind"] == "written":
         return text
     word = label(question["text"], dictionary).tokens[question["position"]].text
@@ -202,6 +206,7 @@ def ask(folder: Path, url: str, model: str) -> None:
             if batch["id"] in done:
                 continue
             body = {"model": model, "temperature": 0, "max_tokens": 40 * BATCH,
+                    "chat_template_kwargs": {"enable_thinking": False},  # llama-server: the answers are one letter
                     "messages": [{"role": "system", "content": SYSTEM[batch["kind"]]},
                                  {"role": "user", "content": batch["prompt"]}]}
             request = urllib.request.Request(f"{url.rstrip('/')}/chat/completions", json.dumps(body).encode(), headers)
@@ -235,14 +240,22 @@ def accept(folder: Path, dictionary: dict) -> None:
             ipa = read_answer(question, lines[n], dictionary) if n in lines else None
             given.append((question, ipa))
             if "certain" in question:
-                # The certain answer of a number is the whole sentence, so it must have the phonemes of the answer.
-                agrees = ipa is not None and (ipa in question["certain"] if question["kind"] == "written"
-                                              else ipa == question["certain"])
-                total[question["key"] if question["kind"] == "choice" else question["kind"]] += 1
-                right[question["key"] if question["kind"] == "choice" else question["kind"]] += agrees
+                if ipa and question["kind"] == "written":  # its certain answer is the whole sentence
+                    agrees = label(question["text"], dictionary).settle({question["position"]: ipa}).ipa == question["certain"]
+                else:
+                    agrees = ipa == question["certain"]
+                key = question["key"] if question["kind"] == "choice" else question["kind"]
+                total[key] += 1
+                right[key] += agrees
             if ipa is None or "certain" in question and not agrees:
                 review.append({**question, "answer": lines.get(n), "phonemes": ipa})
-    good = {key for key in total if right[key] / total[key] >= CONTROL_ACCURACY}
+    few = [key for key in total if total[key] < FEW_CONTROLS]  # these words have one result together
+    total[FEW], right[FEW] = sum(total[key] for key in few), sum(right[key] for key in few)
+
+    def good(key: str) -> bool:
+        key = key if total[key] >= FEW_CONTROLS else FEW
+        return total[key] > 0 and right[key] / total[key] >= CONTROL_ACCURACY
+
     by_text = defaultdict(dict)
     refused = Counter()
     new_words = []
@@ -250,7 +263,7 @@ def accept(folder: Path, dictionary: dict) -> None:
         if question["kind"] == "word":
             new_words.append((question["key"], ipa or "", question.get("certain", "")))
         elif "certain" not in question:
-            if question["key"] not in good:
+            if not good(question["key"]):
                 refused[question["key"]] += 1
                 ipa = None
             by_text[question["text"]][question["position"]] = ipa
@@ -265,7 +278,7 @@ def accept(folder: Path, dictionary: dict) -> None:
         "word\tLLM\tdictionary\n" + "".join("\t".join(row) + "\n" for row in sorted(new_words)), encoding="utf-8")
     print(json.dumps({"labelled": len(labelled), "to review": len(review), "words to review": len(new_words),
                       "controls right": {key: f"{right[key]}/{total[key]}" for key in sorted(total)},
-                      "refused, no good controls": dict(refused)}, indent=1, ensure_ascii=False))
+                      "refused, controls not good": dict(refused)}, indent=1, ensure_ascii=False))
 
 
 def main(argv=None):

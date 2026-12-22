@@ -1,4 +1,4 @@
-# Hard sentences of the English G2P: the evaluation set `hard` of aula_voice.g2p.data, never in the training set.
+# Hard sentences of the English G2P: the evaluation set `hard` of aula_voice.g2p.data. They are not in the training set, except the ones with one word.
 # A tab between the columns: the sentence, the answers that the rules do not give, and the support of the label.
 # An answer is phonemes, or the words that a number is read as. The rest of the sentence is from the word list.
 What?	What=wˈɒt	Wiktionary: strong form; alone it has the stress

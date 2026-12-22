@@ -33,4 +33,4 @@ mkdir -p "$OUT"
 echo "g2p_train: the log is $LOG, the errors are in $OUT/metrics.jsonl"
 # expandable_segments: less memory lost to fragments (8 GB card, shared with the desktop).
 PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aula_voice.g2p.train \
-  --data "$DATA" --out "$OUT" --steps "${STEPS:-30000}" --precision fp16 --device cuda >> "$LOG" 2>&1
+  --data "$DATA" --out "$OUT" --steps "${STEPS:-40000}" --precision fp16 --device cuda >> "$LOG" 2>&1
