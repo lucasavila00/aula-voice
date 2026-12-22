@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .model import Codec, load_model
+from .model import Codec, answer, load_model
 from .symbols import SOUNDS, well_formed
 
 
@@ -93,9 +93,8 @@ def outputs(model, texts: list[str], batch: int = 64) -> list[str]:
         codes = [torch.from_numpy(codec.encode(texts[n]).astype(np.int64)) for n in part]
         lengths = torch.tensor([len(c) for c in codes], device=device)
         logits, totals = model(torch.nn.utils.rnn.pad_sequence(codes, batch_first=True).to(device), lengths)
-        best = logits.argmax(-1).cpu().numpy()
-        for n, row, total in zip(part, best, totals.tolist(), strict=True):
-            out[n] = codec.decode(row[:total])
+        for n, code, row, total in zip(part, codes, logits, totals.tolist(), strict=True):
+            out[n] = answer(model, codec, texts[n], code.to(device), row[:total])
     return out
 
 

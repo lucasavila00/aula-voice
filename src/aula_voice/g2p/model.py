@@ -5,6 +5,8 @@ already runs). Then each character gets a few slots, one more block lets the slo
 gives one symbol or nothing. The phonemes are the symbols of the slots in order, without repeats (CTC). There is
 no loop over the output, so a sentence costs one pass, and a wrong symbol cannot change the ones after it.
 
+The model file also has the words with more than one pronunciation. For these, `choice.choose` takes one of the list.
+
 The characters, the symbols and the sizes are in the configuration, which is in the model file. A model has one
 language. Another language is the same code with other data.
 """
@@ -19,6 +21,7 @@ import torch
 from torch import nn
 
 from ..model import Stack, length_mask
+from .choice import choose
 
 BLANK = 0  # the output "nothing"; the input "a character that the training data does not have" and the padding
 
@@ -57,6 +60,7 @@ class G2P(nn.Module):
     def __init__(self, config: Config):
         super().__init__()
         self.config = config
+        self.readings: dict[str, list[str]] = {}  # the list of `choice.py`, which is not a part of the training
         counts = [1, *map(slots, config.characters)]
         self.register_buffer("slot_counts", torch.tensor(counts), persistent=False)
         self.characters = nn.Embedding(len(counts), config.channels, padding_idx=BLANK)
@@ -109,24 +113,33 @@ class Codec:
 
 
 def save_model(model: G2P, path: Path) -> None:
-    """The weights in fp16 (safetensors), with the configuration in the header."""
+    """The weights in fp16 (safetensors), with the configuration and the list of pronunciations in the header."""
     from safetensors.torch import save_file
 
     weights = {name: value.detach().to("cpu", torch.float16).contiguous() for name, value in model.state_dict().items()}
-    save_file(weights, path, metadata={"config": json.dumps(dataclasses.asdict(model.config), ensure_ascii=False)})
+    header = {"config": dataclasses.asdict(model.config), "readings": model.readings}
+    save_file(weights, path, metadata={k: json.dumps(v, ensure_ascii=False, separators=(",", ":")) for k, v in header.items()})
 
 
 def load_model(path: Path) -> G2P:
     from safetensors import safe_open
 
     with safe_open(path, "pt") as stream:
-        model = G2P(Config(**json.loads(stream.metadata()["config"])))
+        header = {name: json.loads(value) for name, value in stream.metadata().items()}
+        model = G2P(Config(**header["config"]))
+        model.readings = header.get("readings", {})  # a file from the trainer has none before `choice.py` adds them
         model.load_state_dict({name: stream.get_tensor(name).float() for name in stream.keys()})  # noqa: SIM118
     return model.eval()
 
 
 @torch.inference_mode()
 def phonemes(model: G2P, codec: Codec, text: str) -> str:
-    device = model.slot_counts.device
-    logits, _ = model(torch.from_numpy(codec.encode(text).astype(np.int64))[None].to(device))
-    return codec.decode(logits[0].argmax(-1).cpu().numpy())
+    codes = torch.from_numpy(codec.encode(text).astype(np.int64)).to(model.slot_counts.device)
+    logits, _ = model(codes[None])
+    return answer(model, codec, text, codes, logits[0])
+
+
+def answer(model: G2P, codec: Codec, text: str, codes: torch.Tensor, logits: torch.Tensor) -> str:
+    """The phonemes of `text` from the logits [S, symbols + 1] of its slots."""
+    slots = model.slot_counts[codes].cpu().numpy()
+    return choose(text, logits.float().log_softmax(-1).cpu().numpy(), slots, codec, model.readings)

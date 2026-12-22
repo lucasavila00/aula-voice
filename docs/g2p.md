@@ -9,6 +9,7 @@ D=/home/lucas/fluff/aula-voice/data
 .venv/bin/python -m aula_voice.g2p.words --data $D/g2p-fixes      # the word list
 .venv/bin/python -m aula_voice.g2p.data --data $D/g2p-fixes --texts $D/texts/sources --aula /home/lucas/fluff/aula
 bash scripts/g2p_train.sh                                   # train, or go on with a stopped run
+.venv/bin/python -m aula_voice.g2p.choice <run>/g2p.safetensors --data $D/g2p-fixes     # after the training: the list of pronunciations
 .venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/g2p-fixes/en-GB/hard.jsonl --show 40
 ```
 
@@ -24,6 +25,20 @@ The source files must be in `$D/g2p-fixes/sources/`. `words.py` has their addres
 - A transformer reads the characters. Then each character gives a few slots, and each slot gives one symbol or nothing (CTC). There is no loop over the output.
 - The model file (`g2p.safetensors`, fp16) has the characters, the symbols and the sizes in its header.
 - A new language is the same model and trainer with the data of that language. It needs its own rules in `symbols.py`, `words.py` and `sentences.py`.
+
+## The list of pronunciations
+
+Each slot chooses its symbol alone. Where the model hesitates between two pronunciations, a word can get a part of each: "router" as /ɹˈauːtə/. So the model file has a list of the words with more than one pronunciation, and the output of such a word is always one of the list (`choice.py`).
+
+1. The word is the part of the output between two spaces that has most of the slots of the word.
+2. Each pronunciation in the list gets a score: its chance (CTC) in these slots.
+3. The best one replaces the sounds of the word. The punctuation stays.
+
+- The list has the words that have more than one pronunciation in the dictionary and that are in labelled sentences: about 400 words, 19 KB. The rare words of the dictionary are not in it, because the model did not learn when each pronunciation is right.
+- "Read" and "bass's" use the entries of "read" and "bass". A word in capitals ("LEAD") does not. A word that is not in the list does not change.
+- The small words ("that", "to", "have") are not in the list: with them, the output is a little worse.
+- The list comes from Wiktionary, so its license is CC BY-SA 4.0, as for the model file.
+- The trainer does not use the list. `python -m aula_voice.g2p.choice` makes it from the data and puts it in the header of the model file, as `readings`.
 
 ## The phonemes
 
@@ -135,5 +150,4 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 ## What it cannot learn yet
 
 - Many names. Two equal answers of Claude are right for 96.6% of the known names (912 of 944), and the limit is 97%. So a name is in the data only when a second source has the same sounds.
-- One choice for the whole word. Each slot chooses alone, so a word with two pronunciations can get a part of each ("router" as /ɹˈauːtə/). `evaluate` counts these mixes. A second block that reads the first answer did not remove them.
 - A stressed word for contrast ("I said *on* the table").

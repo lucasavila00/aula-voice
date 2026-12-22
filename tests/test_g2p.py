@@ -7,13 +7,15 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 
 from aula_voice.g2p import evaluate, numbers, train
+from aula_voice.g2p.choice import chance, choose, find
 from aula_voice.g2p.data import correct, family, hard_cases, in_digits
 from aula_voice.g2p.frames import Values, fill
-from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model
+from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import clean, label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa
 
@@ -125,6 +127,65 @@ def test_padding_and_the_model_file_do_not_change_the_output(tmp_path):
     assert evaluate.outputs(model, texts) == one_by_one
     save_model(model.half().float(), tmp_path / "g2p.safetensors")
     assert load_model(tmp_path / "g2p.safetensors").config == SMALL
+
+
+LIST = {"cat": ["kˈæt", "kˈɑːt"], "read": ["ɹˈiːd", "ɹˈɛd"]}
+
+
+def test_the_chance_of_a_word_is_the_loss_of_torch():
+    generator = np.random.default_rng(0)
+    for symbols in ([3], [1, 2, 3], [4, 4, 1], [2, 2, 2]):
+        scores = torch.from_numpy(generator.normal(size=(7, 6))).log_softmax(-1)
+        loss = torch.nn.functional.ctc_loss(scores[:, None], torch.tensor([symbols]), torch.tensor([7]),
+                                            torch.tensor([len(symbols)]), reduction="sum")
+        assert chance(scores.numpy(), np.array(symbols)) == pytest.approx(-loss.item())
+
+
+def test_a_listed_word_has_a_listed_pronunciation_and_the_model_file_keeps_the_list(tmp_path):
+    for seed in range(20):  # the weights are random, so the output is bad everywhere else
+        torch.manual_seed(seed)
+        model = G2P(SMALL).eval()
+        model.readings = LIST
+        save_model(model, tmp_path / "g2p.safetensors")
+        model = load_model(tmp_path / "g2p.safetensors")
+        assert model.readings == LIST
+        out = evaluate.outputs(model, ["The cat read.", "Cat's a read cat"])
+        assert all(any(ipa in text for ipa in LIST[word]) for text in out for word in LIST)
+
+
+def scores_of(text: str, words: list[str], doubt: float) -> tuple[np.ndarray, np.ndarray]:
+    """The scores of a model that gives `words`, each in the slots of its word, and `doubt` for all else."""
+    codec, counts = Codec(SMALL), np.array([slots(c) for c in text])
+    scores = np.full((counts.sum(), len(SYMBOLS) + 1), doubt)
+    starts = np.cumsum(counts) - counts
+    place = 0
+    for word, source in zip(words, text.split(" "), strict=True):
+        ids = codec.encode_symbols(word)
+        at = starts[place] + np.arange(sum(slots(c) for c in source))
+        scores[at, 0] = 1.0
+        scores[at[: len(ids)], 0], scores[at[: len(ids)], ids] = doubt, 1.0
+        place += len(source) + 1
+        if place < len(text):
+            scores[starts[place - 1], codec.symbol_table[" "]] = 1.0
+            scores[starts[place - 1] + 1 : starts[place], 0] = 1.0
+    return torch.from_numpy(scores).log_softmax(-1).numpy(), counts
+
+
+def test_the_list_mends_a_mix_and_changes_no_other_word():
+    codec = Codec(SMALL)
+    for mix, wanted in (("ɹˈiɛd", {"ɹˈiːd", "ɹˈɛd"}), ("ɹˈiːd", {"ɹˈiːd"}), ("ɹˈɛd", {"ɹˈɛd"})):
+        scores, counts = scores_of("zebra read.", ["zˈɛb", f"{mix}."], -9.0)
+        assert choose("zebra read.", scores, counts, codec, {}) == f"zˈɛb {mix}."
+        first, second = choose("zebra read.", scores, counts, codec, LIST).split(" ")
+        assert first == "zˈɛb"
+        assert second[:-1] in wanted
+        assert second[-1] == "."
+
+
+def test_a_listed_word_is_found_in_its_other_forms():
+    assert find("Read", LIST) == LIST["read"]
+    assert find("cat's", LIST) == ["kˈæts", "kˈɑːts"]
+    assert find("CAT", LIST) == find("cats", LIST) == []
 
 
 def test_ctc_slots():
