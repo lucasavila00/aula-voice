@@ -64,6 +64,16 @@ An American transcription is used only when it gives the British vowel. The vowe
 
 - `aula.jsonl` has aula's narration where the label is certain. `texts/g2p/aula_en_review.tsv` has more of it, with a reason for each label. A person must check that file before a test uses it.
 
+### The copies on R2
+
+| What | On R2 | SHA-256 |
+| --- | --- | --- |
+| The data of run 43 (`en-GB/` and `dictionary.jsonl`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-en-43.tar.zst` | `99aaa3321bc2bdf6d54de3b3512bf32bba0d9072c72c5b4e5a0ad9cd762bb0eb` |
+| The source files (`sources/`), and the Portuguese and Spanish data (`later-pt-es/`) | `r2:aula-voice/sets/g2p-sources.tar.zst` | `bb20f78c92c4d3398447d030d6a2ab2d998ed0f50fb864893b3dbb43a19d9861` |
+| Run 42 at 40,000, trained without the labels from Claude | `r2:aula-voice/runs/42-g2p-en/milestone-00040000.pt` | `67d4b0e30c8276147441e0c4243a9314fa8a2d980cd81090365eb476cc362f20` |
+
+Unpack the two sets into `$D/g2p/`. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
+
 ## The labels from Claude
 
 The rules do not decide each word: "read" can be now or in the past, and "that" can be weak or strong. `scripts/g2p_label.py` asks Claude about these, with the Message Batches API. The model gets small questions, and the dictionary gives the phonemes.
