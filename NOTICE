@@ -28,3 +28,9 @@ The data job of issue #143 (src/aula_voice/data/ming.py and teacher.py) uses:
   not in the released model.
 - the forced aligner facebook/wav2vec2-xlsr-53-espeak-cv-ft (Hugging Face), licensed under the
   Apache License, Version 2.0. It only makes training labels (the durations).
+
+The neural G2P (src/aula_voice/g2p) learns from these. The data is not in this repository:
+- Wiktionary (https://en.wiktionary.org), by its editors, as wiktextract parses it (https://kaikki.org),
+  licensed under CC BY-SA 4.0 and the GFDL;
+- Britfone (https://github.com/JoseLlarena/Britfone), by Jose Llarena, licensed under the MIT License;
+- sentences of Tatoeba (https://tatoeba.org, CC BY 2.0 FR), Common Voice 17 (CC0) and LibriTTS-R (CC BY 4.0).

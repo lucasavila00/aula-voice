@@ -1,0 +1,83 @@
+"""The error of a G2P model on a labelled set.
+
+    .venv/bin/python -m aula_voice.g2p.evaluate <run folder>/g2p.safetensors <set>.jsonl [--show 40]
+
+The phoneme error is the edits between the output and the label, divided by the symbols of the label (stress,
+spaces and punctuation are symbols). The word error is the same with whole words, so a wrong stress is a wrong word.
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from .model import Codec, load_model
+
+
+def edits(a, b) -> int:
+    """The edit distance of two sequences."""
+    if a == b:
+        return 0
+    codes = {item: n for n, item in enumerate({*a, *b})}
+    other = np.array([codes[item] for item in b], dtype=np.int64)
+    steps = np.arange(len(b) + 1)
+    row = steps.copy()
+    for n, item in enumerate(a, 1):
+        new = np.empty_like(row)
+        new[0] = n
+        new[1:] = np.minimum(row[1:] + 1, row[:-1] + (other != codes[item]))
+        row = np.minimum.accumulate(new - steps) + steps  # an insertion costs one for each step to the right
+    return int(row[-1])
+
+
+def errors(pairs: list[tuple[str, str]]) -> dict[str, float]:
+    """The errors of (output, label) pairs."""
+    symbols = sum(len(label) for _, label in pairs)
+    words = sum(len(label.split()) for _, label in pairs)
+    return {
+        "phoneme_error": sum(edits(out, label) for out, label in pairs) / symbols,
+        "word_error": sum(edits(out.split(), label.split()) for out, label in pairs) / words,
+        "sentence_error": sum(out != label for out, label in pairs) / len(pairs),
+    }
+
+
+@torch.inference_mode()
+def outputs(model, texts: list[str], batch: int = 64) -> list[str]:
+    """The phonemes of each text. Texts of about the same length are in one batch."""
+    codec, device = Codec(model.config), model.slot_counts.device
+    order = sorted(range(len(texts)), key=lambda n: len(texts[n]))
+    out = [""] * len(texts)
+    for at in range(0, len(order), batch):
+        part = order[at : at + batch]
+        codes = [torch.from_numpy(codec.encode(texts[n]).astype(np.int64)) for n in part]
+        lengths = torch.tensor([len(c) for c in codes], device=device)
+        logits, totals = model(torch.nn.utils.rnn.pad_sequence(codes, batch_first=True).to(device), lengths)
+        best = logits.argmax(-1).cpu().numpy()
+        for n, row, total in zip(part, best, totals.tolist(), strict=True):
+            out[n] = codec.decode(row[:total])
+    return out
+
+
+def read(path: Path) -> list[dict]:
+    with path.open(encoding="utf-8") as stream:
+        return [json.loads(line) for line in stream]
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("model", type=Path)
+    parser.add_argument("set", type=Path)
+    parser.add_argument("--show", type=int, default=0, help="print this many wrong outputs")
+    args = parser.parse_args(argv)
+    rows = read(args.set)
+    found = outputs(load_model(args.model), [row["text"] for row in rows])
+    wrong = [(row, out) for row, out in zip(rows, found, strict=True) if row["ipa"] != out]
+    for row, out in wrong[: args.show]:
+        print(f"{row['text']}\n  label  {row['ipa']}\n  model  {out}")
+    print(json.dumps({"rows": len(rows), **errors([(out, row["ipa"]) for row, out in zip(rows, found, strict=True)])}))
+
+
+if __name__ == "__main__":
+    main()

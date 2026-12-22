@@ -1,0 +1,180 @@
+"""The G2P: the labels, the data, the model and the trainer (docs/g2p.md)."""
+
+import json
+import random
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+from aula_voice.g2p import evaluate, numbers, train
+from aula_voice.g2p.data import family, hard_cases, in_digits
+from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model
+from aula_voice.g2p.sentences import clean, label
+from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def entry(*readings, sure=True):
+    return {"readings": [{"ipa": ipa, "pos": pos, "gloss": ""} for ipa, *pos in readings], "sure": sure, "derived": False}
+
+
+DICTIONARY = {
+    "cat": entry(("kˈæt", "noun")), "apple": entry(("ˈæpəl", "noun")), "sat": entry(("sˈæt", "verb")),
+    "twenty": entry(("twˈɛnti", "num")), "cats": entry(("kˈæts", "noun")), "gone": entry(("ɡˈɒn", "verb")),
+    "bass": entry(("bˈeɪs", "noun"), ("bˈæs", "noun")),
+}
+
+
+@pytest.mark.parametrize(("source", "british", "wanted"), [
+    ("/ˈwɔː.tə(ɹ)/", True, "wˈɔːtə"),
+    ("/ˈtiːt͡ʃə/", True, "tˈiːʧə"),
+    ("/ˈkɑɹ/", False, "kˈɑː"),
+    ("/ˈlɑt/", False, None),  # the American LOT vowel does not give the British one
+    ("/əˈbaʊt/", True, "əbˈaʊt"),
+    ("/-ɪŋ/", True, None),
+])
+def test_dictionary_ipa_gets_one_form(source, british, wanted):
+    assert normalize_ipa(source, british) == wanted
+
+
+def test_the_vowel_of_the_follows_the_next_word():
+    assert label("The cat sat.", DICTIONARY).ipa == "ðə kˈæt sˈæt."
+    assert label("The apple.", DICTIONARY).ipa == "ði ˈæpəl."
+
+
+def test_a_sentence_with_an_uncertain_word_has_no_label():
+    for text, kind in (("The bass sat.", "reading"), ("The zorp sat.", "word"), ("The 20 cats.", "spoken")):
+        found = label(text, DICTIONARY)
+        assert found.ipa is None
+        assert [reason[0] for reason in found.reasons] == [kind]
+
+
+def test_an_answer_completes_the_label():
+    found = label("The bass sat.", DICTIONARY)
+    place = found.reasons[0][1]
+    assert found.settle({place: "bˈeɪs"}).ipa == "ðə bˈeɪs sˈæt."
+
+
+def test_a_number_in_words_gives_the_same_sentence_in_digits():
+    assert numbers.find(["twenty"])
+    assert in_digits(label("The twenty cats sat.", DICTIONARY)) == ("The 20 cats sat.", "ðə twˈɛnti kˈæts sˈæt.")
+
+
+@pytest.mark.parametrize(("text", "wanted"), [
+    ("It ended in 1984.", "It ended in nineteen eighty-four."),
+    ("There are 365 days in a year.", "There are three hundred and sixty-five days in a year."),
+    ("About 5% left.", "About five percent left."),
+    ("The rope is 3.14 metres long.", "The rope is three point one four metres long."),
+    ("It has 12,345 pages.", "It has twelve thousand three hundred and forty-five pages."),
+    ("It costs £20.", "It costs twenty pounds."),
+    ("Call 1984.", None), ("A $20 note.", None), ("At 10:30 sharp.", None), ("See 4.2.1 there.", None), ("June 5th.", None),
+])
+def test_a_number_is_spelled_only_when_the_context_gives_its_reading(text, wanted):
+    assert numbers.in_words(text) == wanted
+
+
+def test_the_forms_of_a_word_are_in_one_family():
+    assert len({family(w) for w in ("walk", "walks", "walked", "walking", "walker")}) == 1
+
+
+def test_every_hard_sentence_has_a_reviewed_form():
+    for line in (ROOT / "texts" / "g2p" / "hard_en.tsv").read_text(encoding="utf-8").splitlines():
+        if not line.startswith("#"):
+            text, _, support = line.split("\t")
+            assert clean(text) and support
+
+
+def test_hard_cases_need_an_answer_for_each_uncertain_word(tmp_path):
+    path = tmp_path / "hard.tsv"
+    path.write_text("The bass sat.\tbass=bˈeɪs\ta source\n", encoding="utf-8")
+    assert hard_cases(path, DICTIONARY)[0]["ipa"] == "ðə bˈeɪs sˈæt."
+    path.write_text("The bass sat.\t\ta source\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no answer"):
+        hard_cases(path, DICTIONARY)
+
+
+def test_edit_distance():
+    assert evaluate.edits("kitten", "sitting") == 3
+    assert evaluate.edits("", "abc") == 3
+    assert evaluate.edits("abc", "") == 3
+    assert evaluate.edits(["a", "b", "c", "d"], ["d"]) == 3
+
+
+SMALL = Config(characters="abcdefghijklmnopqrstuvwxyzT .", symbols=SYMBOLS, channels=32, feedforward=64, layers=1,
+               heads=2)
+
+
+def test_padding_and_the_model_file_do_not_change_the_output(tmp_path):
+    torch.manual_seed(0)
+    model = G2P(SMALL).eval()
+    texts = ["The cat sat.", "a", "zebra zebra zebra zebra"]
+    codec = Codec(SMALL)
+    one_by_one = [phonemes(model, codec, text) for text in texts]
+    assert evaluate.outputs(model, texts) == one_by_one
+    save_model(model.half().float(), tmp_path / "g2p.safetensors")
+    assert load_model(tmp_path / "g2p.safetensors").config == SMALL
+
+
+def test_ctc_slots():
+    assert fits("cat", "kˈæt")
+    assert not fits("c", "kˈæt")
+
+
+def write_set(folder: Path) -> None:
+    folder.mkdir()
+    rows = [("cat", "kˈæt"), ("cats", "kˈæts"), ("apple", "ˈæpəl"), ("The cat sat.", "ðə kˈæt sˈæt.")]
+    lines = [json.dumps({"text": t, "ipa": i, "source": "word"}) for t, i in rows]
+    for name in ("train", "words", "sentences"):
+        (folder / f"{name}.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (folder / "manifest.json").write_text(json.dumps(
+        {"characters": SMALL.characters, "symbols": SYMBOLS, "files": {"train": "x"}}), encoding="utf-8")
+
+
+def command(data: Path, out: Path, steps: int) -> list[str]:
+    return ["--data", str(data), "--out", str(out), "--steps", str(steps), "--device", "cpu", "--channels", "32",
+            "--layers", "1", "--batch-slots", "60", "--log-every", "1", "--evaluate-every", "1000", "--warmup", "1"]
+
+
+def test_a_stopped_run_ends_with_the_weights_of_a_run_with_no_stop(tmp_path):
+    write_set(tmp_path / "set")
+    train.main(command(tmp_path / "set", tmp_path / "whole", 12))
+    train.main(command(tmp_path / "set", tmp_path / "parts", 5))
+    train.main(command(tmp_path / "set", tmp_path / "parts", 12))
+    whole, parts = (torch.load(tmp_path / name / "checkpoint-00000012.pt", weights_only=True) for name in ("whole", "parts"))
+    assert all(torch.equal(whole["model"][k], parts["model"][k]) for k in whole["model"])
+
+
+def test_sigterm_saves(tmp_path):
+    write_set(tmp_path / "set")
+    process = subprocess.Popen([sys.executable, "-m", "aula_voice.g2p.train",
+                                *command(tmp_path / "set", tmp_path / "run", 10**9)], stdout=subprocess.PIPE, text=True)
+    for line in process.stdout:
+        if json.loads(line).get("step", 0) >= 3:
+            process.send_signal(signal.SIGTERM)
+            break
+    rest = process.stdout.read().splitlines()
+    assert process.wait() == 1
+    stopped = json.loads(rest[-1])
+    assert stopped["event"] == "stop"
+    assert (tmp_path / "run" / f"checkpoint-{stopped['step']:08d}.pt").exists()
+
+
+def test_other_data_does_not_continue_a_run(tmp_path):
+    write_set(tmp_path / "set")
+    train.main(command(tmp_path / "set", tmp_path / "run", 2))
+    manifest = tmp_path / "set" / "manifest.json"
+    manifest.write_text(manifest.read_text().replace('"x"', '"y"'))
+    with pytest.raises(SystemExit, match="data"):
+        train.main(command(tmp_path / "set", tmp_path / "run", 4))
+
+
+def test_another_number_can_always_be_read():
+    for text in ("The 5th door.", "It ended in 1984.", "About 5% left.", "It costs £20.", "It took 3 days."):
+        for seed in range(300):
+            new = numbers.other(text, random.Random(seed))
+            assert numbers.in_words(new), new

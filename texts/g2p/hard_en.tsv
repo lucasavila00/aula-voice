@@ -1,0 +1,73 @@
+# Hard sentences of the English G2P: the evaluation set `hard` of aula_voice.g2p.data, never in the training set.
+# A tab between the columns: the sentence, the answers that the rules do not give, and the support of the label.
+# An answer is phonemes, or the words that a number is read as. The rest of the sentence is from the word list.
+What?	What=wˈɒt	Wiktionary: strong form; alone it has the stress
+What? You sold it?	What=wˈɒt	Wiktionary: strong form; alone it has the stress
+And?	And=ˈænd	Wiktionary: strong form; alone it has the stress
+Who?	Who=hˈuː	Wiktionary; alone it has the stress
+Why not?		Britfone
+I read it every morning.	read=ɹˈiːd	Wiktionary: verb, present
+I read it yesterday.	read=ɹˈɛd	Wiktionary: simple past of read
+She has read the report twice.	read=ɹˈɛd	Wiktionary: past participle of read
+Have you read this chapter?	read=ɹˈɛd	Wiktionary: past participle of read
+You should read the error message first.	read=ɹˈiːd	Wiktionary: verb, present
+The pipe is made of lead.	lead=lˈɛd	Wiktionary: noun, the metal
+Lead is a soft and heavy metal.	Lead=lˈɛd	Wiktionary: noun, the metal
+She took the lead in the last lap.	lead=lˈiːd	Wiktionary: noun, the front position
+These stairs lead to the roof.	lead=lˈiːd	Wiktionary: verb
+He wiped a tear from his eye.	tear=tˈɪə	Wiktionary: noun, from the eyes
+Be careful not to tear the paper.	tear=tˈɛə	Wiktionary: verb, to rend
+The wind blew all night.	wind=wˈɪnd	Wiktionary: noun, moving air
+Remember to wind the clock.	wind=wˈaɪnd	Wiktionary: verb, to turn
+They live near the coast.	live=lˈɪv	Wiktionary: verb
+The concert was broadcast live.	live=lˈaɪv	Wiktionary: adverb
+Be careful, the wire is live.	live=lˈaɪv	Wiktionary: adjective
+A cat is said to have nine lives.	lives=lˈaɪvz	Wiktionary: plural of life
+She lives in London.	lives=lˈɪvz	Wiktionary: verb, third person
+Please close the door.	close=klˈəʊz	Wiktionary: verb
+The shop is close to the station.	close=klˈəʊs	Wiktionary: adjective, near
+The bass is too loud in this mix.	bass=bˈeɪs	Wiktionary: noun, low sounds
+He caught a bass in the river.	bass=bˈæs	Wiktionary: noun, the fish
+Take a bow, you earned it.	bow=bˈaʊ	Wiktionary: noun, the gesture
+The archer drew his bow.	bow=bˈəʊ	Wiktionary: noun, the weapon
+They had a row about money.	row=ɹˈaʊ	Wiktionary: noun, a noisy argument
+Each row of the table is one customer.	row=ɹˈəʊ	Wiktionary: noun, a line
+The nurse cleaned the wound.	wound=wˈuːnd	Wiktionary: noun, an injury
+He wound the rope around the post.	wound=wˈaʊnd	Wiktionary: past of wind
+Wait a minute.	minute=mˈɪnɪt	Wiktionary: noun
+The difference is minute, but you can measure it.	minute=maɪnjˈuːt	Wiktionary: adjective
+Do not desert your friends.	desert=dɪzˈɜːt	Wiktionary: verb
+The desert is cold at night.	desert=dˈɛzət	Wiktionary: noun
+We record every call.	record=ɹɪkˈɔːd	Wiktionary: verb
+She broke the world record.	record=ɹˈɛkɔːd	Wiktionary: noun
+They object to the plan.	object=əbʤˈɛkt	Wiktionary: verb
+Each object has its own state.	object=ˈɒbʤɛkt	Wiktionary: noun
+What is the use of this?	use=jˈuːs	Wiktionary: noun
+We use it every day.	use=jˈuːz	Wiktionary: verb
+The content of the page changed.	content=kˈɒntɛnt	Wiktionary: noun, what is contained
+He was content with his life.	content=kəntˈɛnt	Wiktionary: adjective, satisfied
+Prices increase every year.	increase=ɪnkɹˈiːs	Wiktionary: verb
+We saw an increase in sales.	increase=ˈɪnkɹˌiːs	Wiktionary: noun
+I used to live here.	used=jˈuːst live=lˈɪv	Wiktionary: /juːst/ "in used to"
+A hammer is used to drive nails.	used=jˈuːzd	Wiktionary: past participle of use
+The estimate was wrong.	estimate=ˈɛstɪmɪt	Wiktionary: noun
+We estimate the cost first.	estimate=ˈɛstɪmˌeɪt	Wiktionary: verb
+It happened in 1984.	1984=nineteen eighty-four	British reading of a year
+The war ended in 1945.	1945=nineteen forty-five	British reading of a year
+In 2019 the price doubled.	2019=twenty nineteen	British reading of a year
+There are 365 days in a year.	365=three hundred and sixty-five	British reading: "and" after the hundred
+The room holds 120 people.	120=one hundred and twenty	British reading: "and" after the hundred
+About 5% of the users left.	5%=five percent	The reading of %
+It costs £20.	£20=twenty pounds	The unit is after the number
+The file has 1,000 lines.	1,000=one thousand	The comma is a thousands mark
+On the 21st of June the days are longest.	21st=twenty-first	The reading of an ordinal
+Pi is about 3.14.	3.14=three point one four	The digits after the point are read one by one
+The CPU is idle.		Britfone and Wiktionary
+The café serves croissants.		Wiktionary
+His résumé was short.	résumé=ɹˈɛzjʊmˌeɪ	Wiktionary: noun
+A genre is a kind of story.		Wiktionary
+The entrepreneur hired a chauffeur.		Wiktionary
+Put the data in a queue.		Britfone
+She studied the schema of the database.		Wiktionary
+The colonel spoke to the lieutenant.		Wiktionary
+Worcester is near Leicester.		Wiktionary
