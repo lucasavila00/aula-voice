@@ -7,7 +7,7 @@
 # The learning rate starts at 1.5e-4 and halves every 50,000 steps: the text encoder must learn new symbols, which the
 # rate of arm 41 (5e-5, halved every 10,000 steps) is too small for, and at step 50,000 it is at 7.5e-5, the rate at
 # which arm 39 ended.
-# STEPS: 1000000 (the default) is only an upper end. A person stops the run by ear: kill -TERM <pid> (it saves first).
+# STEPS: 5000 (the default). This is the step of the release v0.0.3-george. To stop earlier: kill -TERM <pid> (it saves first).
 # The run resumes from its own checkpoints: run the same command again after a stop.
 # It does not start while another process uses the GPU. The environment must have the CUDA build of torch: see
 # scripts/g2p_train.sh for the command.
@@ -42,7 +42,7 @@ mkdir -p "$OUT"
 [ -f "$OUT/start.pt" ] || "$PY" -m aula_voice.g2p.start "$INIT" "$OUT/start.pt"
 echo "arm44: the log is $LOG"
 # expandable_segments: less memory lost to fragments (8 GB card, shared with the desktop).
-PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-1000000}" \
+PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-5000}" \
   --precision "${PRECISION:-fp16}" --device "$DEVICE" --latest-every 1000 --milestone-every 5000 --sample-every 5000 \
   --save-minutes 10 --init-from "$OUT/start.pt" --init-critics --no-export-check \
   --pitch-labels exact --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \

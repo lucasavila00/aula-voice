@@ -149,7 +149,9 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 
 ## A voice that reads it
 
-A voice reads the phonemes that it was trained on. The George voices up to v0.0.2-george read misaki's phonemes. Arm 44 is a fine-tune of v0.0.2-george that reads the phonemes of this G2P.
+A voice reads the phonemes that it was trained on. [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george) reads the phonemes of this G2P: it is arm 44 at step 5,000, a fine-tune of v0.0.2-george. The other releases read misaki's phonemes.
+
+`student_config.g2p` in the `config.json` of a release says which phonemes the voice reads. `"aula-en"` is the symbols and the conventions of "The phonemes", and not a version of the G2P. A release without it reads misaki's. aula's engine refuses a name that it does not know.
 
 A voice depends on the symbols and the conventions of "The phonemes". A new version of the G2P can correct words, but it must keep these, or the voice needs a new training.
 

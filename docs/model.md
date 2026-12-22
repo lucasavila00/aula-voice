@@ -29,7 +29,7 @@ The parts of convnext-src:
 - **The input.** For each bin, the log magnitude of the source STFT and the cosine and sine of its phase go through a linear layer into the input of the ConvNeXt blocks.
 - **The output.** For each bin, a log magnitude and a phase. The output phase is the source's phase plus the trunk's phase, so each harmonic moves with F0 from frame to frame and the trunk learns only a smooth change.
 - **The aperiodic part** (`--source-aperiodic`, `Config.source_aperiodic`; issue #101). A third output for each bin: the log magnitude of a noise part, added to the harmonic part before the inverse STFT. It is for breath, /s/, /t/ and the noise between harmonics, but the head almost does not use it: in v0.0.1-george it has 0.02% of the energy above 4 kHz. It starts quiet (`Config.aperiodic_bias`). The noise is a noise in time (issue #146). Sample n is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance (`time_noise`). It is a function of the sample index only, and it does not repeat for 2³² samples (49 hours). Its STFT has the frames of the source, divided by the square root of the sum of the squared window, so each bin has a mean power of 1 (`time_noise_spectrum`). The aperiodic part is exp(log magnitude) × this STFT: the noise branch of NSF and DDSP. The output then has the level that the head requests (within 0.5 dB, `tests/test_time_noise.py`). In training, the STFT for `max_frames` is a buffer that is not saved. The ONNX graph makes the same samples from the sample index, with integer arithmetic only (`export.TimeNoiseGraph`, issue #147). The releases from v0.2.12 use it (v0.2.13: arm 38 at 100,000). The checkpoints and releases before (arm 36 and earlier, v0.2.11 and earlier) used a fixed phase table, which was removed: they load, but with the noise in time, which is not the sound that they learned.
-- **Noise in unvoiced highs** (`--unvoiced-noise <Hz>`, `Config.unvoiced_noise`; [issue #187](https://github.com/lucasavila00/aula-voice/issues/187)). In a frame with voicing 0, the bins above this frequency are the noise in time only. Its level is that of the harmonic and aperiodic parts together: the root of the sum of their powers. Voiced frames do not change. Without the rule, the harmonic part imitates the noise of /s/, /t/ and /f/, and they sound metallic. In training, the phase loss does not count this region, and the STFT and mel losses compare levels: the root mean square over 1 kHz and one frame (`losses.NoiseRegion`). The ONNX graph and aula's engine have the rule. v0.0.2-george uses 4,000 Hz. 0 is off: the other releases do not have it.
+- **Noise in unvoiced highs** (`--unvoiced-noise <Hz>`, `Config.unvoiced_noise`; [issue #187](https://github.com/lucasavila00/aula-voice/issues/187)). In a frame with voicing 0, the bins above this frequency are the noise in time only. Its level is that of the harmonic and aperiodic parts together: the root of the sum of their powers. Voiced frames do not change. Without the rule, the harmonic part imitates the noise of /s/, /t/ and /f/, and they sound metallic. In training, the phase loss does not count this region, and the STFT and mel losses compare levels: the root mean square over 1 kHz and one frame (`losses.NoiseRegion`). The ONNX graph and aula's engine have the rule. v0.0.2-george and v0.0.3-george use 4,000 Hz. 0 is off: the other releases do not have it.
 - **The band limit** (`--harmonic-limit`, `Config.harmonic_limit`; issue #101). The highest harmonic, as a fraction of the sample rate (0.47 by default; the releases from v0.2.8 use 0.1042, 2.5 kHz). Above the limit the source has no bins, and the trunk sets the phase.
 - **The soft edge** (`--source-fade <octaves>`, `Config.source_fade`; issue #138, arm 36). With a lowered limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0 (a raised cosine). The input of the head sees the source up to the end of the edge; the output phase is the source's only below the limit. 0 is off.
 - **The window** (`--head-fft <N>`, `Config.head_fft`; issues #90 and #122). The size and the window of the head's inverse STFT, a whole number of hops; the hop stays 300. 0 is n_fft (1,200). The releases from v0.2.7 use 600 (25 ms), so a stop and the next vowel do not share one 50 ms window. The labels and the mel targets keep n_fft.
@@ -116,7 +116,7 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 
 ## The George recipe
 
-These steps make the release [v0.0.2-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-george). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the release [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george). It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -124,6 +124,7 @@ These steps make the release [v0.0.2-george](https://github.com/lucasavila00/aul
 | --- | --- | --- | --- |
 | full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | No. All its clips are in full-015-george. |
 | full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | `r2:aula-voice/sets/full-015-george.tar` |
+| full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
@@ -151,7 +152,20 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
      runs/41-george-unvoiced-noise runs/41-george-unvoiced-noise.log
    ```
 
-4. Release `milestone-00050000.pt` with `aula_voice.release`.
+   Its step 50,000 is the release [v0.0.2-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-george). It reads misaki's phonemes.
+
+4. Fine-tune arm 41 at step 50,000 on full-016-george-g2p, to step 5,000. This is arm 44. The new symbols start from the rows of the same sounds, and the learning rate starts at 1.5e-4:
+
+   ```bash
+   bash scripts/arm44.sh data/sets/full-016-george-g2p runs/41-george-unvoiced-noise/milestone-00050000.pt \
+     runs/44-george-new-g2p runs/44-george-new-g2p.log
+   ```
+
+5. Release `milestone-00005000.pt`. This checkpoint does not say which phonemes it reads, so give them:
+
+   ```bash
+   uv run --frozen python -m aula_voice.release runs/44-george-new-g2p/milestone-00005000.pt out/ --g2p aula-en
+   ```
 
 The runs resume from their own checkpoints: run the same command again after a stop.
 
@@ -166,6 +180,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 39 at 150,000 | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00150000.pt` | `ceba72801dac86f0ad66a61b4994fd100d43c87c1fa8218c205b9fd6f6f18490` |
 | Arm 39 at 200,000 (v0.0.1-george) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
 | Arm 41 at 50,000 (v0.0.2-george) | `r2:aula-voice/runs/41-george-unvoiced-noise/milestone-00050000.pt` | `390a36a7ceb7c6da34430f5a639c3e9688114963d0117800b22dc3578db994a6` |
+| Arm 44 at 5,000 (v0.0.3-george) | `r2:aula-voice/runs/44-george-new-g2p/milestone-00005000.pt` | `94db234ac238ea3658632fe4ca3384ce88059518b17f59765d06ea925f4374ee` |
 
 ## The pitch stress test
 
