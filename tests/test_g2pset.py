@@ -57,6 +57,7 @@ def test_a_diphthong_of_two_tokens_has_the_window_of_its_one_letter():
     ("bˈætən", "bˈatᵊn", []),
     ("bˈeɪk", "bˈak", [(0, 1, "bˈæk")]),
     ("ðə bˈˌk tˈæk", "ðə bˈIk tˈak", [(1, 2, "bˈaɪk")]),  # bad output is never the same sound
+    ("ˌeɪmˈæk", "ɐ mˈak", [(0, 1, "ə mˈæk")]),
     ("sˈæm bˈæk tˈæk", "sˈam tˈak", [(0, 2, "sˈæm")]),
 ])
 def test_differences_are_other_sounds(new, old, wanted):

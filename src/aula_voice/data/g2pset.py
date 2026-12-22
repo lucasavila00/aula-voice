@@ -49,9 +49,11 @@ _VOWEL = f"(?:eɪ|aɪ|aʊ|ɔɪ|əʊ|ɪə|ɛə|ʊə|[iuɑɔɜ]ː|[æɒəɛɪiʊu�
 _SHAPE = re.compile(f"(?:[{CONSONANTS}]*[{STRESS}]?{_VOWEL})+[{CONSONANTS}]*")
 
 
-def convert(word: str) -> str | None:
-    """A word of misaki's phonemes in the symbols of the G2P, or None when it has a sound that they do not have."""
-    return normalize_ipa("/" + "".join(MISAKI.get(c, c) for c in word) + "/")
+def convert(word: str) -> str:
+    """A word of misaki's phonemes in the symbols of the G2P. A word that the dictionary's rules refuse (a weak
+    form with only /ə/) changes its letters only."""
+    letters = "".join(MISAKI.get(c, c) for c in word)
+    return normalize_ipa(f"/{letters}/") or letters
 
 
 def well_formed(word: str) -> bool:
@@ -75,7 +77,7 @@ def differences(new: str, old: str) -> list[tuple[int, int, str]]:
     misaki's sound in the G2P's symbols) in the words of `new`. A word that the G2P writes with no stress is a weak
     form."""
     ours, theirs = _WORD.findall(new), _WORD.findall(old)
-    plain = [convert(w) or w for w in theirs]
+    plain = [convert(w) for w in theirs]
     # Words that sound alike get one key, so the two lists line up.
     key = lambda w: re.sub("[" + VOWELS + STRESS + "ː]+", "ə", w)  # noqa: E731
     out = []
