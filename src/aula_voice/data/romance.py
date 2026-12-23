@@ -30,7 +30,21 @@ from ..text import tokenize
 from . import build
 from .build import atomic_write, labels_sha256, npy_bytes, read_rows, sha256
 from .phonevoice import _link
+from .screen import edit_distance
 from .testset import TestSet, normalize
+
+
+# Two spellings of one sound. Whisper hears "Por que o jogo parou?" as "Porque o jogo parou?", and the screen must not refuse
+# each such question.
+_ONE_SOUND = (("por quê", "porque"), ("por que", "porque"), ("por qué", "porque"), ("porquê", "porque"), ("quê", "que"), ("qué", "que"))
+
+
+def one_sound(text: str) -> list[str]:
+    """The words of `text`, with one spelling for the words of `_ONE_SOUND`."""
+    words = " ".join(re.findall(r"\w+", text.lower()))
+    for spelled, same in _ONE_SOUND:
+        words = re.sub(rf"\b{spelled}\b", same, words)
+    return words.split()
 
 
 class PhonemeTools(build.Tools):
@@ -42,6 +56,14 @@ class PhonemeTools(build.Tools):
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
         return [[{"phonemes": self.teacher[t], "ids": tokenize(self.teacher[t])}] for t in texts]
+
+    def screen(self, waves: list[np.ndarray], texts: list[str]) -> list[tuple[str, dict]]:
+        out = []
+        for text, (heard, compared) in zip(texts, super().screen(waves, texts), strict=True):
+            words = one_sound(text)
+            errors = edit_distance(words, one_sound(heard))
+            out.append((heard, {**compared, "errors": errors, "words": len(words)} if errors < compared["errors"] else compared))
+        return out
 
 
 def _tools(rows: list[dict], kokoro: Path, language: str) -> PhonemeTools:
