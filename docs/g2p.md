@@ -35,6 +35,28 @@ Both columns have the list of pronunciations. For v0.0.1 it was added after its 
 
 Of 106 dictionary words that it never saw, 59 are right. Of 38 names, 23 are right.
 
+### Run 56, not released
+
+Run 56 starts from run 45: 10,000 more steps with the [letters](#letters) and the corrected words. The symbols are the same. The labels of the tests are the corrected ones, so the first column differs from the table above.
+
+| Test | Run 45 | Run 56 |
+| --- | ---: | ---: |
+| Letters | 495 of 785 | 779 |
+| Corrected words and rules | 3 of 31 | 31 |
+| Sentences | 2,916 of 3,000 | 2,967 |
+| Two or three sentences in one text | 463 of 500 | 482 |
+| Sentences with a word of two pronunciations | 4,458 of 4,828 | 4,537 |
+| Readings of these words | 4,830 of 5,049 | 4,834 |
+| Technical sentences | 182 of 200 | 186 |
+| Hard sentences | 68 of 70 | 68 |
+| Cues of aula's narration | 87 of 98 | 90 |
+| Words that it never saw | 59 of 106 | 61 |
+| Names that it never saw | 23 of 38 | 22 |
+
+Known faults: the letter "I" in the middle of a sentence can lose its stress ("on shelf I are"), and the pronoun can get one after some nouns ("the gate I opened").
+
+To make the set of such a run, give `words.py` and `data.py` the new folder, and `data.py` also `--before <the train.jsonl of the last run>`. The [Portuguese part](#the-numbers) has the training command.
+
 ## The model
 
 - The input is the characters of a sentence. The output is one string of phonemes, spaces and punctuation.
@@ -176,6 +198,9 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | The Spanish data of run 51, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-51.tar.zst` | `0f78ad6dbc6ef73be9ed07ee688c96b75c409c3bc58bb97d497f7c559fc169d2` |
 | Spanish run 46 at 40,000 | `r2:aula-voice/runs/46-g2p-es/milestone-00040000.pt` | `26c390122e90fb182bcb64591ed82732b63f8ea5755fade0debb5796424df780` |
 | Spanish run 51 at 10,000, the release v0.0.1-aula-nn-g2p-es-419. The folder also has the released model file | `r2:aula-voice/runs/51-g2p-es/milestone-00010000.pt` | `b5eb8e8994774b8c24160e0e236c73c9063359b3a721d947252890ecc2fec8ad` |
+| The data of run 56 (`en-GB/`, the word list, the tests) | `r2:aula-voice/sets/g2p-en-56.tar.zst` | `227557ed67dd268bf95779cc51aecb4e48c2e22d73d061448b4c2a5412a14d80` |
+| The accepted labels of run 56 (`en-GB/label/`) | `r2:aula-voice/sets/g2p-en-56-labels.tar.zst` | `c8481debabf2f97193895e166109baebe458a48fdc86702dc57e68ad9fc28b40` |
+| Run 56 at 10,000, not released. The folder also has the model file with its lists | `r2:aula-voice/runs/56-g2p-en/milestone-00010000.pt` | `61dfe6454eb82c839aae6fcfb5f64ebd2d1f9a757f2d88d025a4bcef53911b08` |
 | The Portuguese data of run 54 (`pt-BR/`, the word list, the tests) | `r2:aula-voice/sets/g2p-pt-54.tar.zst` | `f992022de9f0b5c2c663e6a5095518c79bba8840cf913a592ca3d77fed4f8270` |
 | Portuguese run 54 at 10,000, not released. The folder also has the model file with its lists | `r2:aula-voice/runs/54-g2p-pt/milestone-00010000.pt` | `b4f7270eadd1c96f93cc823c61da1ae268078414b3ed2a1543741a261a1668b5` |
 | The Spanish data of run 55, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-55.tar.zst` | `5315c3961888ee6310ee5e4cb1cb23c8a704dd864f8ace0c0f57cb63378cf171` |
