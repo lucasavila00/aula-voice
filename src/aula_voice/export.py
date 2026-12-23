@@ -21,7 +21,7 @@ with the start phases as 226 stored numbers; there is no noise.
 
 With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators). With `Config.unvoiced_noise`, the graph
-has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` more of a breath (model.noise_limit).
+has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.

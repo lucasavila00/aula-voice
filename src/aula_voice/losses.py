@@ -42,7 +42,7 @@ def mel_filterbank(sample_rate, fft, n_mels):
 @dataclass
 class NoiseRegion:
     """Where the student's audio is noise (Config.unvoiced_noise, Config.breath_noise): in each frame, the bins above
-    its `limit` [B, T] in Hz (model.noise_limit; infinite in a voiced frame). Noise never matches the exact bins of the target, so there the losses compare levels.
+    its `limit` [B, T] in Hz (model.noise_limit; infinite in a voiced frame, below 0 in a breath). Noise never matches the exact bins of the target, so there the losses compare levels.
     An STFT frame has the limit of the frame that holds its centre."""
 
     limit: torch.Tensor

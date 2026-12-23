@@ -364,12 +364,13 @@ BREATH_BELOW = 1.75
 
 def noise_limit(c, condition, mask=None):
     """The rule of Config.unvoiced_noise and Config.breath_noise: for each frame [B, T], the frequency (Hz) above which
-    the output is the noise in time only. It is infinite in a voiced frame."""
+    the output is the noise in time only. It is infinite in a voiced frame, and below 0 in a breath: all its bins, that
+    of 0 Hz too, are the noise."""
     unvoiced, energy = condition[..., 1] < 0.5, condition[..., 2]
     limit = torch.where(unvoiced, c.unvoiced_noise, math.inf)
     if c.breath_noise:
         loudest = (energy if mask is None else energy.masked_fill(~mask, -math.inf)).amax(1, keepdim=True)
-        limit = torch.where(unvoiced & (energy < loudest - BREATH_BELOW), c.breath_noise, limit)
+        limit = torch.where(unvoiced & (energy < loudest - BREATH_BELOW), -1.0, limit)
     return limit
 
 
@@ -421,7 +422,7 @@ class ConvNeXtSourceHead(SourcedHead):
     (time_noise_spectrum, issue #146), as the noise branch of NSF and DDSP.
 
     With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
-    level of the two parts together. With Config.breath_noise, a breath has this from a lower frequency
+    level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
     (noise_limit).
     """
 

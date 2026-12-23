@@ -1028,9 +1028,8 @@ def parser():
                    help="With --source-aperiodic: in unvoiced frames, the bins above this frequency (Hz) are noise only "
                         "(Config.unvoiced_noise). There the phase loss does not count, and the STFT and mel losses "
                         "compare smoothed levels (losses.NoiseRegion). 0: off")
-    p.add_argument("--breath-noise", type=float, default=0.0,
-                   help="With --unvoiced-noise: in a breath, the noise starts at this lower frequency (Hz; "
-                        "Config.breath_noise, issue #201). 0: off")
+    p.add_argument("--breath-noise", action="store_true",
+                   help="With --unvoiced-noise: all the bins of a breath are noise only (Config.breath_noise, issue #201)")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
                         "0: n_fft, 1,200). The hop stays 300")
