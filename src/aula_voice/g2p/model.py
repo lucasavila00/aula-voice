@@ -40,14 +40,14 @@ def slots(character: str) -> int:
 
 
 def fits(text: str, ipa: str) -> bool:
-    """CTC needs one slot for each symbol, and one between two equal ones."""
+    """CTC needs one slot for each symbol, and one between two equal ones. This counts characters, so it is on the safe side."""
     return len(ipa) + sum(a == b for a, b in zip(ipa, ipa[1:], strict=False)) <= sum(map(slots, text))
 
 
 @dataclass(frozen=True)
 class Config:
     characters: str
-    symbols: str | list[str]  # what a slot can give: characters, or parts of more than one character
+    symbols: list[str]  # what a slot can give; a whole vowel is one symbol
     channels: int = 192
     heads: int = 4
     feedforward: int = 768

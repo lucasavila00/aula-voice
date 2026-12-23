@@ -1,6 +1,5 @@
 """The G2P: the labels, the data, the model and the trainer (docs/g2p.md)."""
 
-import dataclasses
 import json
 import random
 import re
@@ -19,7 +18,7 @@ from aula_voice.g2p.data import capitals, correct, family, hard_cases, in_digits
 from aula_voice.g2p.frames import Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import clean, label
-from aula_voice.g2p.symbols import SYMBOLS, UNITS, normalize_ipa, one_main_stress, right_shape
+from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -314,8 +313,8 @@ def test_a_held_out_sentence_keeps_its_label_but_for_a_corrected_word():
     assert new["heteronyms"] == [["bass", "bˈæs", 1, ["bˈeɪs", "bˈæs"]]]
 
 
-def test_whole_vowels_are_the_same_phonemes():
-    codec = Codec(dataclasses.replace(SMALL, symbols=UNITS))
+def test_a_whole_vowel_is_one_symbol():
+    codec = Codec(SMALL)
     ipa = "ðə bˈəʊt, ənd ˌɛnʤˈiː kˈɑːm."
     ids = codec.encode_symbols(ipa)
     assert len(ids) < len(ipa) and codec.decode(ids) == ipa

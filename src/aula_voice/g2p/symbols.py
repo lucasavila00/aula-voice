@@ -1,8 +1,9 @@
 """The symbols of the English (en-GB) G2P, and the way of a dictionary's IPA to them.
 
-One symbol is one Unicode character. A nasal vowel is the vowel and U+0303. `ˈ` and `ˌ` stand directly
-before the vowel of their syllable, as in aula's text code today, because the sources do not agree on
-where a syllable starts. Spaces and punctuation are symbols too: each has a duration in the voice.
+A phoneme string has one Unicode character for a consonant and one or two for a vowel. A nasal vowel is the
+vowel and U+0303. `ˈ` and `ˌ` stand directly before the vowel of their syllable, as in aula's text code today,
+because the sources do not agree on where a syllable starts. Spaces and punctuation are symbols too: each has a
+duration in the voice.
 
 The model does not read this file: its symbols are in its configuration, from the manifest of its data.
 """
@@ -16,7 +17,6 @@ CONSONANTS = "bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ"
 STRESS = "ˈˌ"
 PUNCTUATION = ";:,.!?—…\"()“”"
 SOUNDS = STRESS + "ː" + NASAL + VOWELS + CONSONANTS
-SYMBOLS = " " + PUNCTUATION + SOUNDS
 
 _COMMON = [("g", "ɡ"), ("ʦ", "ts"), ("ʣ", "dz"), ("ɫ", "l"), ("ˑ", ""), ("'", "ˈ"), ("ʼ", "")]
 # Marks of narrow transcription that do not tell English words apart.
@@ -50,10 +50,10 @@ def one_main_stress(ipa: str) -> str:
     return re.sub(f"ˈ(?=[{SOUNDS}]*ˈ)", "ˌ", ipa)
 
 
-# The same phonemes in larger parts, for a model whose slots give a whole vowel with its stress: no slot can then give a
-# half of a vowel ("ɜə"). It is the `symbols` of the manifest in place of SYMBOLS.
+# What a slot of the model can give: a space, a mark, a consonant, or a whole vowel with its stress. If a vowel was two
+# symbols, two slots could disagree and give a half of two vowels ("ɜə").
 _WHOLE = "eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ ɒ ə ɛ ɪ i ʊ u ʌ".split() + [f"{v}{NASAL}{length}" for v in "æɑɒɔɛ" for length in ("", "ː")]
-UNITS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE)]
+SYMBOLS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE)]
 
 
 def syllables(ipa: str) -> int:

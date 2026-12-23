@@ -23,6 +23,7 @@ The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses
 
 - The input is the characters of a sentence. The output is one string of phonemes, spaces and punctuation.
 - A transformer reads the characters. Then each character gives a few slots, and each slot gives one symbol or nothing (CTC). There is no loop over the output.
+- A symbol is a space, a mark, a consonant, or a whole vowel with its stress (`ˈəʊ`). So no slot can give a half of a vowel. The header has the list of symbols (`symbols`).
 - The model file (`g2p.safetensors`, fp16) has the characters, the symbols and the sizes in its header.
 - A new language is the same model and trainer with the data of that language. It needs its own rules in `symbols.py`, `words.py` and `sentences.py`.
 
@@ -51,14 +52,14 @@ The model gives phonemes for each word, also for a word that it never saw. About
 | none | No sign of an error. The phonemes can still be wrong. |
 
 - **A known word is a word in the text of a training row**: the word list, the sentences and the made rows. "Cat", "cat" and "cat's" are one word. A word in capitals ("NATO") is another word than the same word in small letters. The held-out test words are not known.
-- The known words are a filter (Bloom) in the model file: about 220 KB, with no text. It knows each word of the training. It also takes about 1 in 100 other words for a known one.
+- The known words are a filter (Bloom) in the model file: about 260 KB, with no text. It knows each word of the training. It also takes about 1 in 100 other words for a known one.
 - The bits of a word: the 64-bit FNV-1a hash of its UTF-8 bytes has a low and a high half of 32 bits. Bit `n` (0 to 6) is at `(low + n × high) mod size`. The lowest bit of a byte is the first.
 - The chance is the CTC score of the whole word in its slots. It is a much better sign than the slot with the lowest chance.
 - A model file from the trainer has no filter. Then no word is `new`.
 
 ## The phonemes
 
-- One symbol is one character. `ʧ` and `ʤ` are one symbol. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
+- `ʧ` and `ʤ` are one character. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
 - `ˈ` and `ˌ` are directly before the vowel, not before the syllable: `əbˈaʊt`.
 - The accent has no r after a vowel (`kˈɑː`), and no linking r.
 - A number with a point is read digit by digit ("3.14", "Python 3.12"). A version is read in whole numbers: it has two points or more ("0.48.0"), a "v" ("v1.12"), or the word "version" or "release" before it.
