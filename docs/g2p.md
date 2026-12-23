@@ -359,6 +359,72 @@ DATA=$D/$C OUT=<new run> STEPS=10000 bash scripts/g2p_train.sh --start <run>/mil
 
 A sentence with a word that has no certain sound stays in `unsure.jsonl` and is not in the training. Most of these words are names and foreign words. The rules do not decide "desse" and "deste" as forms of "dar" ("se ele me desse"), and always read them as "of this".
 
+### The voices that read it
+
+Arm 48 (Portuguese) and arm 49 (Spanish) are fine-tunes of the Dora voices on the symbols of this G2P. `student_config.g2p` is `"aula-pt"` or `"aula-es"`. The steps for Portuguese:
+
+```bash
+R=/home/lucas/fluff/aula-voice; S=$R/data/sets
+# 1. New texts, and the teacher's recordings of them. On the CPU.
+.venv/bin/python scripts/intonation_romance.py --language pt-BR --set $S/pt-br-001-kokoro-f0-phonevoice-durfix \
+  --g2p-data $R/data/g2p-pt --aula <aula clone> --out $R/data/texts/intonation-pt-br.jsonl
+.venv/bin/python -m aula_voice.data phonemes --language pt-BR --texts $R/data/texts/intonation-pt-br.jsonl \
+  --aula <aula clone> --kokoro $R/data/kokoro --out $S/intonation-pt-br-kokoro-f0
+.venv/bin/python -m aula_voice.data phonevoice --set $S/intonation-pt-br-kokoro-f0 --out $S/intonation-pt-br-kokoro-f0-phonevoice
+.venv/bin/python -m aula_voice.data durfix --set $S/intonation-pt-br-kokoro-f0-phonevoice \
+  --out $S/intonation-pt-br-kokoro-f0-phonevoice-durfix
+# 2. The labels of the old and the new recordings in the symbols of the G2P, then one set.
+.venv/bin/python -m aula_voice.data symbols --set $S/pt-br-001-kokoro-f0-phonevoice-durfix --out $S/pt-br-002-kokoro-g2p-base
+.venv/bin/python -m aula_voice.data symbols --set $S/intonation-pt-br-kokoro-f0-phonevoice-durfix --out $S/pt-br-002-kokoro-g2p-new
+.venv/bin/python -m aula_voice.data merge --set $S/pt-br-002-kokoro-g2p-base --part $S/pt-br-002-kokoro-g2p-new --out $S/pt-br-002-kokoro-g2p
+# 3. Train, or go on with a stopped run. On the RTX 2070.
+SHORT_CRITIC=$R/runs/41-george-unvoiced-noise/milestone-00050000.pt bash scripts/arm48.sh $S/pt-br-002-kokoro-g2p \
+  $R/runs/pt-br-smoke/milestone-00070000.pt $R/runs/48-dora-pt $R/runs/48-dora-pt.log
+```
+
+- **The label is the sound that the teacher said.** The teacher (Kokoro) read the phonemes of eSpeak NG. A table (`espeak.py`) changes these letters to our symbols. No G2P runs, so where eSpeak NG was wrong, the label has the wrong sound too. The voice learns the true sound of each symbol.
+- **Sounds with no symbol.** A clip with such a sound is left out (`θ` in "Python", `h` in "hardware").
+- **The new texts.** The old recordings have few questions, short replies and exclamations. They also never have the marks `— … ( )`, or the Portuguese "muito" as the G2P writes it (`mˈũj̃tʊ`). For the new texts, the rules and the dictionary of the G2P give the phonemes, and `espeak.teacher` writes them for Kokoro.
+- **The second stress.** eSpeak NG writes `ˌ` on the first syllables of almost each long word. The G2P does not, so the label does not have it, and the voice learns the rhythm from the place in the word.
+
+#### Portuguese: v0.0.2-pt-br is step 10,000
+
+The recipe is `scripts/arm48.sh`: arm 44 of George, with a learning rate that halves every 10,000 steps. The run was planned for 20,000 steps. The owner listened to step 10,000 and chose it, so the run stopped at step 18,351.
+
+Each cell has two numbers: 96 validation clips of the old recordings / validation clips of the new texts. The numbers compare the voice with the teacher. The voice of today reads the phonemes of eSpeak NG.
+
+| Voice | Spectrum (mel) | STFT | Pitch error (semitones) | Pitch steps (teacher = 1) | Length error |
+| --- | --- | --- | --- | --- | --- |
+| v0.0.1-pt-br | 0.208 / 0.223 | 0.640 / 0.675 | 0.70 / 0.80 | 0.71 / 0.87 | 0.016 / 0.033 |
+| Step 5,000 | 0.198 / 0.198 | 0.579 / 0.590 | 0.63 / 0.56 | 0.86 / 1.07 | 0.017 / 0.022 |
+| **Step 10,000** | 0.195 / 0.194 | 0.572 / 0.580 | 0.89 / 0.90 | 0.89 / 1.03 | 0.015 / 0.022 |
+
+- **The pitch error at step 10,000 is higher** than at step 5,000 and than that of v0.0.1-pt-br. On the 13 texts of the listening page, the mean pitch is 0.5 semitones higher than at step 5,000 and 0.2 higher than in v0.0.1-pt-br.
+- On all 597 validation clips, the pitch error is 0.86 at step 10,000. It is 0.64 to 0.69 at the steps 4,000, 6,000, 8,000, 12,000, 14,000, 16,000 and 18,000.
+
+| File on R2 | SHA-256 |
+| --- | --- |
+| `r2:aula-voice/sets/pt-br-002-kokoro-g2p.tar.zst` | `310d6fceb066aac91be96729b5d905a7520ed03dc101750be3878f78c27e7376` |
+| `r2:aula-voice/runs/48-dora-pt/milestone-00010000.pt` | `3015a3bc5d32f385fcb22330b819f05eb520b013f72383c5d662cbc7b8fe073a` |
+
+#### Spanish: v0.0.3-es-419 is step 10,000
+
+The recipe is the same script, `scripts/arm48.sh`. It starts from step 90,000 of `es-419-smoke` (v0.0.2-es-419) and reads the set `es-419-002-kokoro-g2p`. In the steps for Portuguese, use `--language es-419`, `$R/data/g2p-es` and the `es-419` names. The owner listened to step 10,000 and chose it, so the run stopped at step 10,475.
+
+| Voice | Spectrum (mel) | STFT | Pitch error (semitones) | Pitch steps (teacher = 1) | Length error |
+| --- | --- | --- | --- | --- | --- |
+| v0.0.2-es-419 | 0.200 / 0.213 | 0.611 / 0.640 | 0.62 / 0.72 | 0.86 / 0.87 | 0.014 / 0.029 |
+| Step 5,000 | 0.195 / 0.193 | 0.563 / 0.574 | 0.57 / 0.51 | 0.92 / 0.79 | 0.018 / 0.018 |
+| **Step 10,000** | 0.191 / 0.187 | 0.556 / 0.561 | 0.64 / 0.51 | 0.98 / 0.82 | 0.019 / 0.019 |
+
+- **Worse than v0.0.2-es-419:** the length error and the pitch error on the old recordings, and the pitch steps on the new texts.
+- On all 712 validation clips, the pitch error is 0.61 at step 10,000. It is 0.56 to 0.58 at the steps 4,000, 6,000 and 8,000.
+
+| File on R2 | SHA-256 |
+| --- | --- |
+| `r2:aula-voice/sets/es-419-002-kokoro-g2p.tar.zst` | `9f1e0ec965e54cd953fce00d9857b6d0fe8c35dccaacd03d21ffc73a5c91718f` |
+| `r2:aula-voice/runs/49-dora-es/milestone-00010000.pt` | `0dbc0269ae88c89f4511b6e88f62197db16c0d994a404d64fa8626714a8bca77` |
+
 ## What it cannot learn yet
 
 - Many names. Two equal answers of Claude are right for 96.6% of the known names (912 of 944), and the limit is 97%. So a name is in the data only when a second source has the same sounds.

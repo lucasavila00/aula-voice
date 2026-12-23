@@ -152,6 +152,16 @@ def main():
     tar = commands.add_parser("pack", help="write one plain tar of a finished set, and its SHA-256")
     tar.add_argument("--set", type=Path, required=True, help="the set folder (it must have manifest.json)")
     tar.add_argument("--out", type=Path, required=True, help="the tar file; its SHA-256 goes to <out>.sha256")
+    said = commands.add_parser("phonemes", help="make a set from texts with their phonemes, on the CPU (issue #199)")
+    said.add_argument("--texts", type=Path, required=True, help="a text list of scripts/intonation_romance.py")
+    said.add_argument("--aula", type=Path, required=True, help="a clone of aula: its projects/ are the test set")
+    said.add_argument("--kokoro", type=Path, default=Path("data/kokoro"))
+    said.add_argument("--language", choices=("pt-BR", "es-419"), required=True)
+    said.add_argument("--out", type=Path, required=True)
+    said.add_argument("--workers", type=int, default=4)
+    symbols = commands.add_parser("symbols", help="copy a Portuguese or Spanish set with the symbols of our G2P (issue #199)")
+    symbols.add_argument("--set", type=Path, required=True, help="a finished set with own-sound durations (durfix)")
+    symbols.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
     args = parser.parse_args()
     if args.command == "phonevoice":
         from .phonevoice import relabel as phone_relabel
@@ -169,6 +179,15 @@ def main():
 
         manifest = g2p_relabel(args.set, args.g2p, load_words(args.dictionary), args.out, args.device, shards=args.shards)
         print(json.dumps({k: manifest[k] for k in ("hours", "shards", "made_now", "clips", "refused")}))
+    elif args.command == "phonemes":
+        from .romance import render
+
+        render(args.texts, args.aula, args.kokoro, args.out, args.language, args.workers)
+    elif args.command == "symbols":
+        from .romance import relabel as symbols_relabel
+
+        manifest = symbols_relabel(args.set, args.out)
+        print(json.dumps({k: manifest[k] for k in ("hours", "shards", "clips", "refused")}))
     elif args.command == "merge":
         from .merge import merge
 

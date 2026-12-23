@@ -49,7 +49,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
-from .config import AULA_EN, HEADS, LANGUAGE_EN, MISAKI, PARTS, SOURCE_PHASES, Config
+from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
@@ -374,8 +374,10 @@ def duration_labels(data) -> str:
 
 
 def set_g2p(of_set: dict) -> str:
-    """The phonemes of a set (Config.g2p): those of our G2P when `aula_voice.data g2p` made it."""
-    return AULA_EN if "g2p" in (of_set.get("text") or {}) else MISAKI
+    """The phonemes of a set (Config.g2p): those of our G2P when `aula_voice.data g2p` or `symbols` made it."""
+    if "g2p" not in (of_set.get("text") or {}):
+        return MISAKI
+    return {LANGUAGE_EN: AULA_EN, LANGUAGE_PT: AULA_PT, LANGUAGE_ES: AULA_ES}[of_set.get("language", LANGUAGE_EN)]
 
 
 def refuse_other_language(data, state) -> None:
@@ -526,8 +528,10 @@ class Trainer:
                 self.system.mel_head.load_state_dict({k.removeprefix("mel_head."): v for k, v in state["system"].items()
                                                       if k.startswith("mel_head.")})
                 self.critics.load_state_dict(state["critics"])
-                if self.prosody_critic is not None:
+                if self.prosody_critic is not None and "prosody_critic" in state:
                     self.prosody_critic.load_state_dict(state["prosody_critic"])
+                elif self.prosody_critic is not None:   # a voice that trained without it: it starts new
+                    self.log(json.dumps({"init_critics": "the critic of pitch contours is new"}))
 
     # --- checkpoints ---------------------------------------------------------------------------
 

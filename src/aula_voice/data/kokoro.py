@@ -64,6 +64,7 @@ class Kokoro:
             providers = [("CUDAExecutionProvider", {"cudnn_conv_algo_search": "DEFAULT"}), "CPUExecutionProvider"]
         else:
             providers = ["CPUExecutionProvider"]
+            options.enable_cpu_mem_arena = False  # the arena keeps memory for each new length: 6 GB after 100 clips
         graph = with_f0_output(files["model.onnx"]) if f0 else str(files["model.onnx"])
         self.session = ort.InferenceSession(graph, options, providers=providers)
         self.f0 = f0

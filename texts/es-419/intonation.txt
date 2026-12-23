@@ -1,0 +1,253 @@
+# Spanish texts for intonation (issue #192), written for this repository by an LLM (Claude).
+# One text per line, under a "## <kind>" heading. scripts/intonation_romance.py adds seeded template texts to
+# reach the counts of each kind.
+## yes/no question
+¿El servidor está listo?
+¿Se puede confiar en este número?
+¿La historia termina aquí?
+¿Estás seguro de eso?
+¿Ya habías visto este error?
+¿Esto funciona en el teléfono?
+¿Es el mismo gráfico de antes?
+¿Quieres intentarlo tú?
+¿La fila ya está vacía?
+¿Necesitamos un segundo servidor?
+¿El puente aguanta el peso del tren?
+¿Cambió el precio desde el lunes?
+¿Va a llover antes del partido?
+¿Todavía queda café?
+¿Puedes repetirlo, más despacio?
+¿El banco tiene suficiente dinero?
+¿Se cruzan las dos curvas?
+¿Es más rápido que antes?
+¿Era obvia la respuesta desde el principio?
+¿Son iguales estos dos triángulos?
+¿Hace mucho tiempo?
+¿Cuesta mucho?
+¿Me escuchas bien?
+¿La luz también es una onda?
+¿Hay mucha gente en la sala?
+¿De verdad dijo eso?
+¿Podemos empezar?
+¿Falta mucho para llegar?
+## wh- question
+¿Adónde va la energía?
+¿Por qué se dobla la curva aquí?
+¿Qué pasa cuando la fila está llena?
+¿Cómo sabe qué guardar?
+¿Cuál de estas dos líneas es más larga?
+¿Cuándo salió el primer tren?
+¿Quién escribió esa regla?
+¿Cuánto cuesta un error así?
+¿Cuántas personas caben aquí?
+¿Dónde está el comienzo de la línea?
+¿Qué cambia si sube la tasa?
+¿Por qué tarda tanto?
+¿Cómo se mide algo tan pequeño?
+¿De dónde sale este número?
+¿Quién paga la cuenta al final?
+¿Qué harías tú en su lugar?
+¿Por qué nadie lo notó antes?
+¿Cómo se llama este río?
+¿Cuándo empieza el juego?
+¿Cómo lo sabemos?
+¿Quién quiere hablar primero?
+¿Dónde pusiste la llave?
+## short question
+¿Qué?
+¿En serio?
+¿Por qué?
+¿Por qué no?
+¿Estás seguro?
+¿Cómo así?
+¿Y ahora?
+¿Quién?
+¿Cuándo?
+¿Dónde?
+¿Cuánto?
+¿Cuál?
+¿Cuál de ellas?
+¿Otra vez?
+¿Ya?
+¿Ahora?
+¿Mañana?
+¿Aquí?
+¿Solo eso?
+¿Uno más?
+¿Listo?
+¿Y tú?
+¿Y después?
+¿Y entonces?
+¿Todo bien?
+¿Todo claro?
+¿Mucho?
+¿Ninguno?
+¿Todos?
+¿Nunca?
+¿Hoy?
+¿Quién lo dijo?
+¿Quién sabe?
+¿Para quién?
+¿Para qué?
+¿Desde cuándo?
+¿Hasta cuándo?
+¿Con quién?
+¿Está listo?
+¿Está claro?
+¿Tiene sentido?
+¿Funciona?
+¿Funcionó?
+¿Entendiste?
+¿Puedo?
+¿Podemos?
+¿Vamos?
+¿Es verdad?
+¿De verdad?
+¿Es eso?
+¿Alguien más?
+¿Más rápido?
+¿Nadie?
+¿Los dos?
+¿Las dos?
+¿Sí?
+¿No?
+¿Seguro?
+¿Ah, sí?
+¿El juego?
+¿Un error?
+¿Qué juego?
+¿Qué hora es?
+¿Qué día?
+¿Cuántos?
+¿Cuántas?
+¿Cuántos años?
+¿Cómo?
+## tag question
+Funciona, ¿no?
+Fue rápido, ¿verdad?
+Tú también lo viste, ¿no?
+La respuesta es siete, ¿cierto?
+Se puede mejorar, ¿no crees?
+Todavía no termina, ¿o sí?
+Esto es nuevo, ¿verdad?
+Vienes, ¿no?
+Parece fácil, ¿verdad?
+Ella lo sabe, ¿no es así?
+Perdieron el tren, ¿no es cierto?
+Hace mucho frío, ¿no?
+La cuenta cierra, ¿verdad?
+Quedó bien, ¿no?
+Es mucho dinero, ¿no te parece?
+Empezamos ya, ¿sí?
+Es una buena idea, ¿no crees?
+## exclamation
+¡Ahí está!
+¡Qué maravilla!
+¡Qué desorden!
+¡Mira esa curva!
+¡Funciona!
+¡Para ahora mismo!
+¡Qué día tan lindo!
+¡Muy bien!
+¡Muchas gracias!
+¡No lo puedo creer!
+¡Por fin!
+¡Claro que no!
+¡Cuidado con el escalón!
+¡Qué susto!
+¡Es enorme!
+¡Esto lo cambia todo!
+¡Lo logramos!
+¡Qué partido!
+¡Va a salir bien!
+¡Qué buena idea!
+¡Felicitaciones!
+¡Vaya, qué rápido!
+¡No toques eso!
+¡Mira la hora!
+¡Esto está muy bueno!
+¡Cuánta gente!
+¡Corre!
+¡Basta!
+¡Gané el juego!
+¡Ni pensarlo!
+## short statement
+Todavía no.
+Eso es.
+Exactamente.
+Casi.
+Claro.
+Por supuesto.
+No siempre.
+Tal vez.
+Muy bien.
+Todo en orden.
+No mucho.
+Muy poco.
+Sí.
+No.
+Ahora sí.
+Hasta mañana.
+Yo también.
+Solo un poco.
+Nada más.
+Depende.
+De nada.
+Así es.
+No tanto.
+Por ahora.
+## question and answer
+¿Por qué se dobla la curva aquí? Porque el ritmo baja.
+¿Está listo? Todavía no.
+¿Qué pasa cuando la fila está llena? El siguiente espera.
+¿El banco guarda todo el dinero? No, presta casi todo.
+¿Adónde va la energía? Casi toda se vuelve calor.
+¿Podemos saltar este paso? Solo si los datos están limpios.
+¿Es muy caro? No tanto.
+¿Juegas al ajedrez? Sí, pero muy mal.
+¿Quién ganó el partido? Nadie.
+## question inside
+La pregunta es, ¿qué guarda la memoria?
+Si la fila está llena, ¿adónde va el siguiente?
+Antes de empezar, ¿guardaste el archivo?
+Ahora bien, ¿por qué bajaría tan rápido el precio?
+Pero entonces, ¿quién revisa al inspector?
+En ese caso, ¿de verdad hace falta el segundo paso?
+Con tantas cosas por hacer, ¿vale la pena esperar?
+## list
+Toma papel, lápiz, regla y tijeras.
+Necesitamos tiempo, dinero y mucha calma.
+Abrió la puerta, miró alrededor y salió.
+Lunes, martes, miércoles, jueves y viernes.
+El barco sube, baja, gira y sigue.
+Primero medimos, después cortamos y al final pegamos.
+Hay peces, aves, serpientes y muchos insectos.
+Rojo, verde, azul y amarillo.
+## marks and rare sounds
+El resultado es claro — y muy simple.
+Se detuvo — por un momento — y siguió.
+La respuesta, amigo mío — es no.
+Un paso — luego otro — y llegamos.
+Solo había un problema — nadie sabía nadar.
+Y entonces… silencio.
+No lo sé… tal vez mañana.
+Pues sí… muy extraño.
+Bueno… vamos a ver.
+Quién lo diría…
+El valor medio (la suma dividida por el total) casi no cambia.
+El agua (muy fría) baja por la montaña.
+El segundo paso (el más difícil) toma una hora.
+Vive en Quito (en el centro) y trabaja cerca.
+Su nombre (si es que existe) no importa.
+“Sí”, dijo ella.
+El cartel decía “no entrar”.
+Él lo llama “muy simple”.
+“¿Quién está ahí?” preguntó el niño.
+“Muchas gracias”, dijo el viejo.
+Normalmente llega muy temprano.
+Simplemente no funciona.
+Finalmente entendió el juego.
+Probablemente va a llover mucho.
+Totalmente nuevo, e igualmente útil.
+Según él, el otoño es la mejor época.
+Un niño pequeño sueña con España.

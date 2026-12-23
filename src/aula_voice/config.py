@@ -8,7 +8,9 @@ from .text import VOCAB_SIZE
 
 MISAKI = "misaki"
 AULA_EN = "aula-en"
-G2PS = (MISAKI, AULA_EN)
+AULA_PT = "aula-pt"
+AULA_ES = "aula-es"
+G2PS = (MISAKI, AULA_EN, AULA_PT, AULA_ES)
 
 
 @dataclass(frozen=True)
@@ -90,8 +92,8 @@ class Config:
     # each window holds its own token's sound, issue #81; aula_voice.data.durfix). The model learns
     # the durations of its set, so this says how to read the durations that it gives.
     duration_labels: str = "kokoro"
-    # The phonemes that the voice reads: "misaki", or "aula-en" (the symbols and the conventions of docs/g2p.md, "The
-    # phonemes"). It is not a version of the G2P: each version writes these phonemes. aula's engine refuses a name that it does not know.
+    # The phonemes that the voice reads: "misaki" (and eSpeak NG's for Portuguese and Spanish), or "aula-en", "aula-pt" and
+    # "aula-es" (the symbols and the conventions of docs/g2p.md). It is not a version of the G2P: each version writes these phonemes. aula's engine refuses a name that it does not know.
     g2p: str = MISAKI
     max_tokens: int = 512
     max_frames: int = 6000
