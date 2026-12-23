@@ -324,6 +324,34 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 
 A sentence with a word that has no certain sound stays in `unsure.jsonl` and is not in the training. Most of these words are names and foreign words. The rules do not decide "desse" and "deste" as forms of "dar" ("se ele me desse"), and always read them as "of this".
 
+### The voices that read it
+
+Arm 48 (Portuguese) and arm 49 (Spanish) are fine-tunes of the Dora voices on the symbols of this G2P. `student_config.g2p` is `"aula-pt"` or `"aula-es"`. The steps for Portuguese:
+
+```bash
+R=/home/lucas/fluff/aula-voice; S=$R/data/sets
+# 1. New texts, and the teacher's recordings of them. On the CPU.
+.venv/bin/python scripts/intonation_romance.py --language pt-BR --set $S/pt-br-001-kokoro-f0-phonevoice-durfix \
+  --g2p-data $R/data/g2p-pt --aula <aula clone> --out $R/data/texts/intonation-pt-br.jsonl
+.venv/bin/python -m aula_voice.data phonemes --language pt-BR --texts $R/data/texts/intonation-pt-br.jsonl \
+  --aula <aula clone> --kokoro $R/data/kokoro --out $S/intonation-pt-br-kokoro-f0
+.venv/bin/python -m aula_voice.data phonevoice --set $S/intonation-pt-br-kokoro-f0 --out $S/intonation-pt-br-kokoro-f0-phonevoice
+.venv/bin/python -m aula_voice.data durfix --set $S/intonation-pt-br-kokoro-f0-phonevoice \
+  --out $S/intonation-pt-br-kokoro-f0-phonevoice-durfix
+# 2. The labels of the old and the new recordings in the symbols of the G2P, then one set.
+.venv/bin/python -m aula_voice.data symbols --set $S/pt-br-001-kokoro-f0-phonevoice-durfix --out $S/pt-br-002-kokoro-g2p-base
+.venv/bin/python -m aula_voice.data symbols --set $S/intonation-pt-br-kokoro-f0-phonevoice-durfix --out $S/pt-br-002-kokoro-g2p-new
+.venv/bin/python -m aula_voice.data merge --set $S/pt-br-002-kokoro-g2p-base --part $S/pt-br-002-kokoro-g2p-new --out $S/pt-br-002-kokoro-g2p
+# 3. Train, or go on with a stopped run. On the RTX 2070.
+SHORT_CRITIC=$R/runs/41-george-unvoiced-noise/milestone-00050000.pt bash scripts/arm48.sh $S/pt-br-002-kokoro-g2p \
+  $R/runs/pt-br-smoke/milestone-00070000.pt $R/runs/48-dora-pt $R/runs/48-dora-pt.log
+```
+
+- **The label is the sound that the teacher said.** The teacher (Kokoro) read the phonemes of eSpeak NG. A table (`espeak.py`) changes these letters to our symbols. No G2P runs, so where eSpeak NG was wrong, the label has the wrong sound too. The voice learns the true sound of each symbol.
+- **Sounds with no symbol.** A clip with such a sound is left out (`θ` in "Python", `h` in "hardware").
+- **The new texts.** The old recordings have few questions, short replies and exclamations. They also never have the marks `— … ( )`, or the Portuguese "muito" as the G2P writes it (`mˈũj̃tʊ`). For the new texts, the rules and the dictionary of the G2P give the phonemes, and `espeak.teacher` writes them for Kokoro.
+- **The second stress.** eSpeak NG writes `ˌ` on the first syllables of almost each long word. The G2P does not, so the label does not have it, and the voice learns the rhythm from the place in the word.
+
 ## What it cannot learn yet
 
 - Many names. Two equal answers of Claude are right for 96.6% of the known names (912 of 944), and the limit is 97%. So a name is in the data only when a second source has the same sounds.
