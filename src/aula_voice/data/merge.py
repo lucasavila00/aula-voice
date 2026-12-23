@@ -40,7 +40,7 @@ def _check(base: dict, part: dict, name: str):
     differ = sorted(k for k in keys if base["settings"].get(k) != part["settings"].get(k))
     if differ:
         raise ValueError(f"{name} has other settings than the base: {differ}")
-    if base["testset"] != part["testset"]:
+    if base["testset"]["sha256"] != part["testset"]["sha256"]:  # the sentences: another commit of aula can have the same
         raise ValueError(f"{name} was made with another test set")
     if not part.get("complete"):
         raise ValueError(f"{name} is not finished")
