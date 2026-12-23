@@ -154,6 +154,9 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | The Portuguese data of run 52 (`dictionary.jsonl`, `frequency.json`, `tests/`, `sources/`, `pt-BR/`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-pt-52.tar.zst` | `845ab7b3b2002fc2f089b0a52ed5a29cd8c97638cfcc6dea8a909faf69cc176e` |
 | Portuguese run 47 at 40,000 | `r2:aula-voice/runs/47-g2p-pt/milestone-00040000.pt` | `ff8f5a7ff1f85ec4f93afea74925406a681d5b809e9eeec24fd9ab9cc28eab7b` |
 | Portuguese run 52 at 10,000, the release v0.0.1-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/52-g2p-pt/milestone-00010000.pt` | `187f87b7e5bb01c12ae11b67da4601a773660aad0a676ff5a6963dc927ebae7b` |
+| The Spanish data of run 51, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-51.tar.zst` | `0f78ad6dbc6ef73be9ed07ee688c96b75c409c3bc58bb97d497f7c559fc169d2` |
+| Spanish run 46 at 40,000 | `r2:aula-voice/runs/46-g2p-es/milestone-00040000.pt` | `26c390122e90fb182bcb64591ed82732b63f8ea5755fade0debb5796424df780` |
+| Spanish run 51 at 10,000, the release v0.0.1-aula-nn-g2p-es-419. The folder also has the released model file | `r2:aula-voice/runs/51-g2p-es/milestone-00010000.pt` | `b5eb8e8994774b8c24160e0e236c73c9063359b3a721d947252890ecc2fec8ad` |
 
 Unpack the sets of run 43 and the source files into `$D/g2p/`. The sets of runs 44 and 45 have their own folder: `$D/g2p-fixes/` and `$D/g2p-45/`. The second needs links to `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/` and `en-GB/label/` of the first. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
@@ -237,11 +240,13 @@ DATA=$D/$C OUT=<run> bash scripts/g2p_train.sh
 
 `evaluate` also prints the doubts: the words that are `new` and `unsure`, and how many of the wrong words and of the broken words have a doubt.
 
-### The release
+### The releases
 
-[v0.0.1-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-pt-br) is Portuguese run 52 at step 10,000. It starts from run 47 at step 40,000. Its model card has the known faults. The model file has the license CC BY-SA 4.0. The Portuguese voice v0.0.2-pt-br reads its phonemes. Spanish has no release.
+[v0.0.1-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-pt-br) is Portuguese run 52 at step 10,000. It starts from run 47 at step 40,000. The voice v0.0.2-pt-br reads its phonemes.
 
-All rows are sentences or words that are all right. Spanish run 51 starts from run 46.
+[v0.0.1-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-es-419) is Spanish run 51 at step 10,000. It starts from run 46 at step 40,000.
+
+The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the sentences and words that are all right.
 
 | Test | pt, run 47 | pt, run 52 | es, run 46 | es, run 51 |
 | --- | ---: | ---: | ---: | ---: |
