@@ -130,6 +130,16 @@ def test_the_word_before_decides_a_heteronym_or_nothing_does(text, wanted):
     assert readings == [wanted] if wanted else [kind for kind, *_ in found.reasons] == ["reading"]
 
 
+@both
+def test_letters_with_spaces_are_letters_where_that_is_certain(module):
+    known = language(module, "casa:f casas:f")
+    spelled = lists.spell("API", module)
+    assert label("A P I", known).ipa == spelled and label("A P I.", known).ipa == spelled + "."
+    assert label("Casa A P I casa.", known).ipa.split()[1] == spelled
+    assert [kind for kind, *_ in label("A P I casa.", known).reasons] == ["letter"]
+    assert label("W A V E", known).ipa == lists.spell("WAVE", module) and known.read("Casa W A V E") == "Casa W A V E"
+
+
 def test_a_final_s_takes_the_voice_of_the_next_word_in_portuguese():
     known = language(portuguese, "casas amigas todas")
     assert label("As casas todas.", known).ipa == "as kˈazɐs tˈodɐs."
