@@ -58,6 +58,15 @@ THINGS = {"it", "this", "that", "so", "something", "anything", "nothing", "every
 LETTER_WORDS = {"A", "I"}  # the letters that are also a word
 # After "A" these show that it is the letter ("A is true", "A to Z").
 _AFTER_A = {"is", "was", "are", "has", "and", "or", "to", "of"}
+# After these, "A" can start a quotation with no marks.
+_QUOTING = {"read", "reads", "say", "says", "said", "saying", "sayings", "write", "writes", "wrote", "written", "called"}
+# The word before the noun "update", and before the verb. All other neighbours leave it open.
+_THE_UPDATE = set("""software firmware security driver browser system programme content market status traffic state key safety allergy radar bios windows
+latest new newest recent last final next future minor major single slight quick tiny small large big biggest regular daily weekly monthly periodic constant automatic
+manual remote dynamic faulty fake urgent third second rolling fuller written patch critical essential important complete multiple more any some no this that these
+those unsigned unlimited background encryption wireless atomic cascading check checks install installing download downloads downloading since after before during
+includes needs need receive receives scheduled schedule review""".split()) | (PREPOSITIONS - {"to"})
+_TO_UPDATE = set("please never not always also automatically then now just and or really must who users people members nobody everyone".split()) | PRONOUNS
 _AUXILIARY = {"have": "həv", "has": "həz", "had": "həd", "do": "du", "does": "dəz", "did": "dɪd"}
 
 _HAND = sorted((w for w in read_hand() if not w.isalpha()), key=len, reverse=True)
@@ -151,6 +160,22 @@ def readings(word: str, dictionary: dict) -> list[str]:
     return known
 
 
+def _update(word: str, before: str, after: str, opens: bool) -> str:
+    """The part of speech of "update" and "updates", or "" when the words next to it leave it open."""
+    object_follows = after in DETERMINERS - {"every", "each"} | OBJECTS | {"this", "these", "both", "itself"} and not (word == "updates" and after in ("a", "an"))
+    if before in DETERMINERS or before.endswith("'s"):
+        return "noun"
+    if before == "to":
+        return "verb" if word == "update" else "noun"
+    if before in MODALS or object_follows and before not in PREPOSITIONS | {"this"}:
+        return "verb"
+    if before in _THE_UPDATE:
+        return "" if after == "automatically" else "noun"
+    if before in _TO_UPDATE:
+        return "verb" if after not in ("", "of", "are") and (word == "update" or before not in ("and", "or")) else ""
+    return "verb" if opens and word == "update" and after and after not in PREPOSITIONS | {"after", "before", "is", "was"} else ""
+
+
 def _by_context(readings: list[dict], before: str, after: str) -> list[dict]:
     """The readings that the words next to a heteronym allow."""
     if any(r["ipa"] is None for r in readings):
@@ -220,6 +245,8 @@ def _capital_a(tokens: list[Token], n: int, starts: bool, before: str, after: st
     words next to it in its phrase."""
     joined, following = (tokens[k].text if 0 <= k < len(tokens) else "" for k in (n - 1, n + 1))
     if joined == following == "-" and len(before) > 1:  # "Rock-A-Bye"
+        return None
+    if before.lower() in _QUOTING and len(after) > 1 and after.lower() not in _AFTER_A:  # "The note reads A good start"
         return None
     if not after or following in ("-", '"', "”") or after.lower() in _AFTER_A:
         return LETTERS["A"]
@@ -311,6 +338,8 @@ def label(text: str, dictionary: dict) -> Label:
             reasons.append(("word", n, []))
         else:
             fitting = _by_context(readings, before, after)
+            if word in ("update", "updates"):
+                fitting = [r for r in readings if _update(word, before, after, opens) in r["pos"]] or readings
             if word == "used" and after == "to":
                 reasons.append(("reading", n, ["jˈuːzd", "jˈuːst"]))
             elif len(fitting) == 1:

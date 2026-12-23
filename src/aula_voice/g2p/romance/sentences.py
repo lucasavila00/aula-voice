@@ -55,12 +55,19 @@ class Language:
         said = numbers.spoken(text, self.module, self.genders)
         return said and re.sub("[\ue000-\uf8ff]", lambda m: kept[ord(m[0]) - 0xE000], said)
 
-    def find(self, word: str, starts: bool) -> list[dict]:
-        """The readings of `word`. The first word of a sentence has a capital for its place."""
+    def _hand(self, word: str) -> bool:
+        return bool(self.words.get(word, {}).get("hand"))
+
+    def _name(self, word: str) -> bool:
+        return self.words.get(word, {}).get("group") == "name"
+
+    def find(self, word: str, starts: bool, named: bool = False) -> list[dict]:
+        """The readings of `word`. The first word of a sentence has a capital for its place, or it starts a name ("Sean Kelly":
+        `named` says that the next word has a capital too)."""
         small = word.lower()
         if word.isupper() and len(word) > 1:
             entry = self.words.get(word)
-        elif word != small and starts:
+        elif word != small and starts and not (self._name(word) and (named and word not in self.module.IMPERATIVES or self._hand(small))):
             entry = self.words.get(small) or self.words.get(word)
         else:
             entry = self.words.get(word) or self.words.get(small)
@@ -95,7 +102,7 @@ def _by_context(readings: list[dict], words: list[str], module) -> list[dict]:
     if len(nouns) == 1 and before in module.DETERMINERS and not (before in ("o", "a", "os", "as") and module.pronoun(second)) \
             and not (before in ("a", "para", "de", "em", "por", "sem") and any("harvest" in r["gloss"] for r in readings)):
         return nouns
-    if len(verbs) == 1 and before == "eu":
+    if len(verbs) == 1 and before in module.BEFORE_VERB:
         return verbs
     return readings
 
@@ -133,9 +140,11 @@ def label(text: str, language: Language) -> Label:
                 reasons.append(("word", n, []))
         elif (small in module.WEAK or small in module.HALF) and not (token.text.isupper() and len(small) > 1) and not (
                 token.text.istitle() and not starts and language.words.get(token.text, {}).get("hand")):
-            token.ipa = _small(small, closes and not (n and tokens[n - 1].kind == "hyphen"), language)  # "ajudá-los" has one stress
+            ends = following is None or any(tokens[m].text in ".?!…;" for m in range(n + 1, following))
+            joins = small in module.JOINED and not ends and phrase[-1:] != ["por"]  # "por que," has its stress
+            token.ipa = _small(small, closes and not joins and not (n and tokens[n - 1].kind == "hyphen"), language)  # "ajudá-los" has one stress
         else:
-            readings = language.find(token.text, starts)
+            readings = language.find(token.text, starts, following is not None and following == n + 2 and tokens[following].text.istitle() and len(tokens[following].text) > 1)
             if not readings:
                 reasons.append(("spoken" if token.text.isupper() else "word", n, []))
             elif len(readings) == 1:

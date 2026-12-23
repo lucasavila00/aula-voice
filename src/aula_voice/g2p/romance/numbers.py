@@ -22,7 +22,7 @@ def _pattern(module) -> re.Pattern:
     months = "|".join(module.MONTHS)
     return re.compile(rf"""
         (?P<address>(?<![\w@.])(?:https?://)?[\w.+-]*\w(?:@[\w-]+)?(?:\.[a-z][\w-]*)+(?:/[\w./-]*\w|/)?(?!\w))
-      | (?P<short>(?<!\w)(?:{short}))
+      | (?P<short>(?<!\w)(?:{short}){"|" + module.NUMBER_SIGN if module.NUMBER_SIGN else ""})
       | (?P<date>(?<![\d/])(?:\d{{1,2}}/\d{{1,2}}/\d{{4}}|\d{{4}}-\d\d-\d\d)(?![\d/]))
       | (?P<day>(?<![\d.,])1(?=\ {module.TERMS['of']}\ (?:{months})\b))
       | (?P<time>(?<![\d:])(?:[01]?\d|2[0-4]):[0-5]\d(?![\d:])(?:\ ?(?:h|hs)\b)?|(?<![\d.,])(?:[01]?\d|2[0-4])\ ?h(?:[0-5]\d)?(?!\w))
@@ -122,13 +122,23 @@ def roman(text: str) -> int | None:
     return total if digits == text else None
 
 
-def _gender(text: str, start: int, end: int, genders: dict[str, str]) -> str | None:
+def _scales(module) -> set[str]:
+    return {"mil", *(word for pair in module.SCALES for word in pair.split())}
+
+
+def _gender(text: str, start: int, end: int, genders: dict[str, str], module) -> str | None:
     """The gender of the noun that a number at `text[start:end]` counts, "" with no noun, or None when it is not sure."""
     after = re.match(r" ([^\W\d_]+)(?: ([^\W\d_]+))?", text[end:])
     if after is None:
         return ""
-    first, second = (genders.get(word.lower()) if word else None for word in after.groups())
-    return first if first is not None else second or None
+    many = re.fullmatch(r"[-−]?\d[\d.,–-]*", text[start:end]) and not re.fullmatch("[01](,.*)?", text[start:end])
+    for word in filter(None, after.groups()):
+        small = word.lower()
+        if small in module.NOT_COUNTED or many and small[-1] != "s" and small not in _scales(module):  # "443 es", "2021 no": the noun is a plural
+            return ""
+        if (gender := genders.get(small)) is not None:
+            return gender
+    return None
 
 
 def spoken(text: str, module, genders: dict[str, str]) -> str | None:
@@ -140,12 +150,12 @@ def spoken(text: str, module, genders: dict[str, str]) -> str | None:
                                       "mixed", "roman", "power", "sign2", "bad") if match[name] is not None)
         raw, start, end = match[0], match.start(), match.end()
         said: str | None
-        gender = _gender(text, start, end, genders)
+        gender = _gender(text, start, end, genders, module)
         if kind == "address":
             said = address(raw, module)
         elif kind == "short":
             key = next((k for k in module.SHORT if k.replace(" ", "") == re.sub(r"\s", "", raw)), raw)
-            said = module.SHORT[key]
+            said = module.SHORT.get(key) or module.TERMS["number"]
             if raw[-1] == "." and not text[end:].strip(" \"”)"):  # the point ends the sentence too
                 said += "."
             elif raw == "etc" and text[end : end + 1] == "." and text[end + 1 :].strip():

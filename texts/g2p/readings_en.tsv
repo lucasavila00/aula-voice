@@ -139,3 +139,15 @@ G	ʤˈiː	Press G to go to the end of {file}.
 v	vˈiː	Let v be the speed of the car.
 c	sˈiː	Here c is the speed of light.
 g	ʤˈiː	The force is m times g.
+update	ʌpdˈeɪt	Update {file}, then restart {tool}.
+update	ʌpdˈeɪt	Update {tool} to version {version} first.
+update	ʌpdˈeɪt	The workers update {file} every {duration}.
+update	ʌpdˈeɪt	How do I update {tool} without a restart?
+update	ʌpdˈeɪt	Stop the server, update {tool} and start it again.
+update	ˈʌpdˌeɪt	The update is ready.
+update	ˈʌpdˌeɪt	A small update fixes the bug in {file}.
+update	ˈʌpdˌeɪt	Each batch gives one weight update.
+updates	ʌpdˈeɪts	{tool} updates {file} on each save.
+updates	ʌpdˈeɪts	The screen updates every {duration}.
+updates	ˈʌpdˌeɪts	Updates arrive every {duration}.
+updates	ˈʌpdˌeɪts	Two updates to {file} got lost.

@@ -33,7 +33,7 @@ from .choice import Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
-EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "numbers", "letters", "aula", "hard", "heteronyms")
+EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "numbers", "letters", "corrections", "aula", "hard", "heteronyms")
 FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_every", "evaluate_every", "evaluate_rows",
         "milestone_every", "reserve_gb"}
 

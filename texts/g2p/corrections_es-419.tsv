@@ -1,0 +1,25 @@
+# A test: words and rules whose old label was wrong. The columns are the text and its phonemes, which a person chose.
+# The training has none of these texts.
+# Un número antes de un verbo o de "no"
+El puerto 443 es seguro.	el pwˈeɾto kwatɾosjˈentos kwaɾˈenta i tɾˈes ˈes seɡˈuɾo.
+El puerto 8081 no responde.	el pwˈeɾto ˈoʧo mˈil oʧˈenta i ˈuno nˈo respˈonde.
+El error 500 es del servidor.	el erˈoɾ kinjˈentos ˈes del seɾbidˈoɾ.
+En 1921 no había radio.	en mˈil nobesjˈentos bejntjˈuno nˈo abˈia rˈadjo.
+El código 201 muestra que todo salió bien.	el kˈodiɡo dosjˈentos ˈuno mwˈestɾa ke tˈodo saljˈo bjˈen.
+# "No." antes de un número
+Mira la figura No. 5 con calma.	mˈiɾa la fiɡˈuɾa nˈumeɾo sˈinko kon kˈalma.
+La Ley No. 27 cambió el plazo.	la lˈej nˈumeɾo bejntisjˈete kambjˈo el plˈaso.
+La regla No. 1 es dormir bien.	la rˈeɡla nˈumeɾo ˈuno ˈes doɾmˈiɾ bjˈen.
+Te lo repito: no.	te lo repˈito: nˈo.
+Ella dijo que no.	ˈeʝa dˈixo ke nˈo.
+# Nombres
+Vimos una película de Bruce Lee.	bˈimos ˈuna pelˈikula de bɾˈus lˈi.
+Sean Parker invirtió en la empresa.	ʃˈon pˈaɾkeɾ inbiɾtjˈo en la empɾˈesa.
+El disco es de Miles Davis.	el dˈisko ˈes de mˈajls dˈejbis.
+Hablamos con Cole ayer.	ablˈamos kon kˈol aʝˈeɾ.
+# Palabras sueltas
+El laser corta el metal.	el lˈaseɾ kˈoɾta el metˈal.
+Kevin Holmes resolvió el caso.	kˈebin xˈolms resolbjˈo el kˈaso.
+El video dura poco.	el bidˈeo dˈuɾa pˈoko.
+Esto reduce el ruido.	ˈesto redˈuse el rwˈido.
+Pucallpa está junto al río.	pukˈaʝpa estˈa xˈunto al rˈio.

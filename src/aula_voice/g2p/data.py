@@ -20,6 +20,7 @@ The output in `<data>/en-GB/`:
 | `heteronyms.jsonl` | held-out labelled sentences with a heteronym, each with its place and all its readings |
 | `hard.jsonl` | the hard sentences of `texts/g2p/hard_en.tsv` |
 | `letters.jsonl` | the texts of `texts/g2p/letters_en.tsv`: letters that are read by name, and the article |
+| `corrections.jsonl` | the texts of `texts/g2p/corrections_en.tsv`: words and rules whose old label was wrong |
 | `unsure.jsonl` | sentences that need a label, with the reasons |
 | `manifest.json` | the symbols, the characters, the counts, the sources and the settings |
 
@@ -207,10 +208,10 @@ def letter_rows(alphabet: str, words: Collection[str], spell: Callable[[str], st
     return [{"text": text + "." * (n % 2), "ipa": ipa + "." * (n % 2), "source": "letters"} for n, (text, ipa) in enumerate(found.items())]
 
 
-def letter_tests(language: str) -> list[dict]:
-    """The texts of `texts/g2p/letters_<language>.tsv`, each with the phonemes that a person chose."""
-    lines = (ROOT / "texts" / "g2p" / f"letters_{language}.tsv").read_text(encoding="utf-8").splitlines()
-    return [dict(zip(("text", "ipa"), line.split("\t"), strict=True)) | {"source": "letters"} for line in lines if line and line[0] != "#"]
+def phoneme_tests(name: str, language: str) -> list[dict]:
+    """The texts of `texts/g2p/<name>_<language>.tsv`, each with the phonemes that a person chose."""
+    lines = (ROOT / "texts" / "g2p" / f"{name}_{language}.tsv").read_text(encoding="utf-8").splitlines()
+    return [dict(zip(("text", "ipa"), line.split("\t"), strict=True)) | {"source": name} for line in lines if line and line[0] != "#"]
 
 
 def mark_corrected(rows: list[dict], before: Path | None) -> int:
@@ -224,6 +225,14 @@ def mark_corrected(rows: list[dict], before: Path | None) -> int:
     for row in changed:
         row["source"] = "corrected"
     return len(changed)
+
+
+def alphabet(rows: list[dict], before: Path | None) -> set[str]:
+    """The characters of the model: those of the set `before`, because a training from its checkpoint needs the same ones, or
+    those that `rows` have often enough."""
+    if before is not None:
+        return set(json.loads(before.with_name("manifest.json").read_text(encoding="utf-8"))["characters"])
+    return {c for c, n in Counter(c for row in rows for c in row["text"]).items() if n >= RARE}
 
 
 # In capitals these are another word, or can be one.
@@ -326,7 +335,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     cues = aula_narration(aula)
     hard = hard_cases(ROOT / "texts" / "g2p" / "hard_en.tsv", dictionary)
     technical = hard_cases(ROOT / "texts" / "g2p" / "technical_en.tsv", dictionary)
-    letters = letter_tests("en")
+    letters, corrections = phoneme_tests("letters", "en"), phoneme_tests("corrections", "en")
     first = {name: [json.loads(line) for line in (data / "tests" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()]
              for name in ("sentences", "heteronyms")}
     tests = {name: [correct(row, dictionary) for row in rows] for name, rows in first.items()}
@@ -334,7 +343,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
                  for old, new in zip(rows, tests[name], strict=True) if old["ipa"] != new["ipa"]]
     testset = TestSet(cues + [row["text"] for row in technical])
     counts: Counter = Counter()
-    never = {normalize(row["text"]) for row in hard + technical + letters + tests["sentences"] + tests["heteronyms"]}
+    never = {normalize(row["text"]) for row in hard + technical + letters + corrections + tests["sentences"] + tests["heteronyms"]}
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
     for source, raw in read_sentences(data, texts):
         text = clean(raw)
@@ -446,11 +455,10 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     rows += joined(rows, round(len(rows) * JOINED), rng)
     train += rows + single_rows + groups
     counts["train: another label than before"] = mark_corrected(train, before)
-    characters = Counter(c for row in train for c in row["text"])
-    alphabet = {c for c, n in characters.items() if n >= RARE}
+    characters = alphabet(train, before)
     counts["train: malformed"] = sum(not right_shape(row["ipa"]) for row in train)
     train = [row for row in train if right_shape(row["ipa"])]
-    possible = [row for row in train if alphabet.issuperset(row["text"])]
+    possible = [row for row in train if characters.issuperset(row["text"])]
     counts["train: rare character"] = len(train) - len(possible)
     train = [row for row in possible if fits(row["text"], row["ipa"])]
     counts["train: more symbols than slots"] = len(possible) - len(train)
@@ -463,7 +471,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     out.mkdir(exist_ok=True)
     files = {
         "train": train, "words": test_words, "names": test_names, **tests, "joined": joined(tests["sentences"], 500, rng),
-        "technical": technical, "hard": hard, "letters": letters, "corrected": corrected,
+        "technical": technical, "hard": hard, "letters": letters, "corrections": corrections, "corrected": corrected,
         "aula": [{"text": n.text, "ipa": ipa, "source": "aula"} for n in narration if (ipa := n.ipa or reviewed.get(n.text))],
         "unsure": [{"text": t, "source": s, "reasons": r} for s, t, r in unsure],
     }
@@ -473,7 +481,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
             stream.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in content)
     manifest = {
         "language": LANGUAGE, "symbols": SYMBOLS,
-        "characters": "".join(sorted(alphabet)),
+        "characters": "".join(sorted(characters)),
         "counts": dict(sorted(counts.items())),
         "sources": {name: {"url": url, "sha256": sha, "license": terms} for name, (url, sha, terms) in words.SOURCES.items()},
         "files": {name: words.file_sha256(out / f"{name}.jsonl") for name in files},
@@ -487,7 +495,7 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--texts", type=Path, required=True, help="the sources folder of scripts/training_texts.py")
     parser.add_argument("--aula", type=Path, required=True)
-    parser.add_argument("--before", type=Path, help="the train.jsonl of the last model: rows with another label get the source `corrected`")
+    parser.add_argument("--before", type=Path, help="the train.jsonl of the last model: rows with another label get the source `corrected`, and the characters are the same")
     args = parser.parse_args(argv)
     print(json.dumps(build(args.data, args.texts, args.aula, args.before), indent=1, ensure_ascii=False))
 

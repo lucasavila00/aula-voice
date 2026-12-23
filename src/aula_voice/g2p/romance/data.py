@@ -19,8 +19,8 @@ from pathlib import Path
 from ...data.pins import file_sha256
 from ...data.testset import TestSet, chapter_cues, normalize
 from ..choice import STRESS, WORD, Shape
-from ..data import (CAPITAL_WORDS, CAPITALS, COMMON, HELD_OUT_WORDS, JOINED, MAX_CHARACTERS, RARE, SEED, TRAIN_SENTENCES, bucket, capitals,
-                    joined, letter_rows, letter_tests, mark_corrected)
+from ..data import (CAPITAL_WORDS, CAPITALS, COMMON, HELD_OUT_WORDS, JOINED, MAX_CHARACTERS, SEED, TRAIN_SENTENCES, alphabet, bucket, capitals,
+                    joined, letter_rows, phoneme_tests, mark_corrected)
 from ..model import fits
 from . import corpora, dictionary, lists, numbers
 from .frames import RARER, SLOT, SLOTS, Values, fill
@@ -186,7 +186,7 @@ def build(data: Path, code: str, aula: Path, before: Path | None = None, process
     module, words = language.module, language.words
     shape = Shape(symbols(module))
     cues = narration(aula, code)
-    sets = {name: reviewed(name, language) for name in ("hard", "technical", "numbers")} | {"letters": letter_tests(code)}
+    sets = {name: reviewed(name, language) for name in ("hard", "technical", "numbers")} | {name: phoneme_tests(name, code) for name in ("letters", "corrections")}
     testset = TestSet(cues + [row["text"] for name in ("technical", "numbers") for row in sets[name]])
     counts: Counter = Counter()
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
@@ -280,10 +280,10 @@ def build(data: Path, code: str, aula: Path, before: Path | None = None, process
     counts["letters alone: train"] = len(groups)
     train += rows + groups
     counts["train: another label than before"] = mark_corrected(train, before)
-    alphabet = {c for c, n in Counter(c for row in train for c in row["text"]).items() if n >= RARE}
+    characters = alphabet(train, before)
     good = [row for row in train if shape.right(row["ipa"])]
     counts["train: malformed"] = len(train) - len(good)
-    possible = [row for row in good if alphabet.issuperset(row["text"])]
+    possible = [row for row in good if characters.issuperset(row["text"])]
     counts["train: rare character"] = len(good) - len(possible)
     train = [row for row in possible if fits(row["text"], row["ipa"])]
     counts["train: more symbols than slots"] = len(possible) - len(train)
@@ -301,7 +301,7 @@ def build(data: Path, code: str, aula: Path, before: Path | None = None, process
     for name, content in files.items():
         write_rows(out / f"{name}.jsonl", content)
     manifest = {
-        "language": code, "symbols": symbols(module), "characters": "".join(sorted(alphabet)), "counts": dict(sorted(counts.items())),
+        "language": code, "symbols": symbols(module), "characters": "".join(sorted(characters)), "counts": dict(sorted(counts.items())),
         "sources": {name: {"url": url, "sha256": sha, "license": terms} for name, (url, sha, terms) in corpora.SOURCES[code].items()},
         "files": {name: file_sha256(out / f"{name}.jsonl") for name in files},
     }
@@ -314,7 +314,7 @@ def main(argv=None):
     parser.add_argument("--language", choices=dictionary.MODULES, required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--aula", type=Path, required=True)
-    parser.add_argument("--before", type=Path, help="the train.jsonl of the last model: rows with another label get the source `corrected`")
+    parser.add_argument("--before", type=Path, help="the train.jsonl of the last model: rows with another label get the source `corrected`, and the characters are the same")
     args = parser.parse_args(argv)
     print(json.dumps(build(args.data, args.language, args.aula, args.before), indent=1, ensure_ascii=False))
 

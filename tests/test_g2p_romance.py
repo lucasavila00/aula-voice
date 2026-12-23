@@ -33,7 +33,7 @@ def language(module, more: str = "") -> Language:
 
 @pytest.mark.parametrize(("word", "wanted"), [
     ("tia", "ʧˈiɐ"), ("cidade", "sidˈaʤɪ"), ("casa", "kˈazɐ"), ("carro", "kˈaxʊ"), ("porta", "pˈɔrtɐ"), ("Brasil", "bɾazˈiw"), ("mão", "mˈɐ̃w̃"),
-    ("campo", "kˈɐ̃pʊ"), ("ninho", "nˈiɲʊ"), ("coração", "koɾasˈɐ̃w̃"), ("também", "tɐ̃bˈẽj̃"), ("queijo", "kˈejʒʊ"), ("exame", "ezˈɐ̃mɪ"), ("triunfo", "tɾiˈũfʊ")])
+    ("campo", "kˈɐ̃pʊ"), ("ninho", "nˈiɲʊ"), ("coração", "koɾasˈɐ̃w̃"), ("também", "tɐ̃bˈẽj̃"), ("queijo", "kˈejʒʊ"), ("exame", "ezˈɐ̃mɪ"), ("tcheco", "ʧˈɛkʊ"), ("triunfo", "tɾiˈũfʊ")])
 def test_portuguese_spelling_gives_the_sounds(word, wanted):
     options = portuguese.read(word)
     assert portuguese._nfd(wanted) in options, options
@@ -77,6 +77,32 @@ def test_the_shape_refuses_a_broken_word(module):
 def test_a_number_is_read_with_the_gender_of_its_noun(module, text, wanted):
     known = language(module, "casas:f livros:m libros:m casa:f livro:m libro:m metros:m")
     assert known.read(text) == wanted
+
+
+@pytest.mark.parametrize(("text", "wanted"), [
+    ("El puerto 443 es seguro.", "El puerto cuatrocientos cuarenta y tres es seguro."), ("Desde 2021 no hay casas.", "Desde dos mil veintiuno no hay casas."),
+    ("El 500 casa.", "El quinientos casa."), ("Hay 500 casas.", "Hay quinientas casas."), ("La figura No. 5.", "La figura número cinco."),
+    ("Decreto No.", "Decreto número."), ("Dijo que no.", "Dijo que no."), ("¿Vino? No.", "¿Vino? No.")])
+def test_a_number_that_counts_nothing_has_no_gender_and_no_is_a_sign_or_a_word(text, wanted):
+    assert language(spanish, "casas:f casa:f es:f no:m").read(text) == wanted
+
+
+@pytest.mark.parametrize(("text", "wanted"), [
+    ("Que, sim.", "kɪ, sˈĩ."), ("Que: sim.", "kɪ: sˈĩ."), ("O quê?", "ʊ kˈe?"), ("Por que, sim.", "por kˈe, sˈĩ."), ("Ela se case.", "ˌelɐ sɪ kˈazɪ."),
+    ("O case.", "ʊ kˈejzɪ."), ("Nice é sim.", "nˈisɪ ɛ sˈĩ."), ("O nice.", "ʊ nˈajsɪ.")])
+def test_the_words_near_a_portuguese_word_give_its_sound(text, wanted):
+    assert label(text, language(portuguese, "sim quê")).ipa == portuguese._nfd(wanted)
+
+
+@pytest.mark.parametrize(("text", "wanted"), [("Lee la casa.", "lˈee la kˈasa."), ("La casa de Lee.", "la kˈasa de lˈi."), ("Miles Davis.", "mˈajls dˈabis."), ("Miles de casa.", "mˈiles de kˈasa.")])
+def test_a_name_is_not_the_spanish_word_with_its_letters(text, wanted):
+    assert label(text, language(spanish, "lee miles casa Davis")).ipa == wanted
+
+
+def test_a_plural_has_the_sounds_of_its_singular():
+    more = {module: lists.plurals(lists.words(module), module) for module in MODULES}
+    assert [more[portuguese][w]["readings"][0]["ipa"] for w in ("caches", "logins", "firewalls")] == [portuguese._nfd(i) for i in ("kˈɛʃɪs", "lˈɔɡĩs", "fˌajerwˈɔws")]
+    assert more[spanish]["logins"]["readings"][0]["ipa"] == "lˈoɡins" and "compostos" not in more[portuguese]
 
 
 @both

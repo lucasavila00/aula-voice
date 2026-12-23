@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..data.pins import file_sha256
-from .inflect import add_s, derive, inflect
+from .inflect import add_s, derive, inflect, regular_forms
 from .symbols import STRESS, normalize_ipa, one_main_stress, well_formed
 
 # (address, SHA-256, license). kaikki.org and Tatoeba replace their files, so the copy on disk is the pin.
@@ -170,8 +170,9 @@ def read_entries(path: Path):
             forms = [(form["word"], frozenset(sense.get("tags", []))) for sense in senses
                      for form in sense.get("form_of", [])]
             if not forms:
-                forms = [(form["word"], ALTERNATIVE) for sense in senses for form in sense.get("alt_of", [])
-                         if "alternative" in sense.get("tags", []) and " " not in form["word"]]
+                # Only the first word: "Ridgeway" is an alternative of "Ridgway, Colorado". A plural has other sounds ("Prairies").
+                forms = [(form["word"], ALTERNATIVE) for sense in senses for form in sense.get("alt_of", [])[:1]
+                         if "alternative" in sense.get("tags", []) and " " not in form["word"] and form["word"] != word + "s"]
             gloss = next((g for sense in senses for g in sense.get("glosses", [])[-1:]), "")
             rare = all(set(sense.get("tags", [])) & _RARE_SENSES for sense in senses)
             yield word, entry["pos"], entry.get("sounds", []), forms, gloss, rare
@@ -321,16 +322,20 @@ def build(path: Path, britfone: dict[str, list[str]]) -> tuple[dict[str, dict], 
         readings, sure, inflected = [], True, False
         common = [e for e in entries if not e[4]] or entries
         for pos, found, forms, gloss, _, has_ipa in common:
-            derived = []
+            derived, regular = [], []
             for base, tags in forms:
                 bases = {variants[0]: None for variants in own.get((base, pos), [])}
-                derived += [d for b in bases if (d := b if tags == ALTERNATIVE else inflect(base, b, word, set(tags)))]
+                made = [d for b in bases if (d := b if tags == ALTERNATIVE else inflect(base, b, word, set(tags)))]
+                derived += made
+                regular += made if tags != ALTERNATIVE else []
             derived = list(dict.fromkeys(derived))
             if found and derived:
                 counts["rule agrees" if any(same_but_stress(d, f) for d in derived for f in found)
                        else "rule differs"] += 1
             if found:
-                readings.append((pos, found, gloss))
+                # "lanterns" with /s/: the last sound of a regular form follows the rule.
+                ends = {d[:-1]: d for d in regular if d[-1] in "sz" and not d.endswith("ɪz")}
+                readings.append((pos, [ends.get(f[:-1], f) if f[-1] in "sz" else f for f in found], gloss))
             elif derived:
                 readings += [(pos, [d], gloss) for d in derived]
                 inflected = True
@@ -371,6 +376,23 @@ def read_hand() -> dict[str, list[tuple[str, str]]]:
     return dict(out)
 
 
+_FORMS = {"s": ({"plural"}, {"noun", "verb", "name"}), "ed": ({"past"}, {"verb", "adj"}), "ing": ({"gerund"}, {"verb"})}
+
+
+def _forms(word: str, readings: list[dict], dictionary: dict) -> dict[str, list[dict]]:
+    """The regular forms of `word` in the dictionary (-s, -ed, -ing), with the sounds that follow from `readings`."""
+    out = {}
+    for ending, spellings in regular_forms(word).items():
+        tags, parts = _FORMS[ending]
+        bases = [r for r in readings if len(readings) == 1 or set(r["pos"]) & (parts - {"adj"})]
+        for form in dictionary.keys() & set(spellings):
+            old = dictionary[form]["readings"]
+            new = [{**(old[0] if len(bases) == 1 else r), "ipa": ipa} for r in bases if (ipa := inflect(word, r["ipa"], form, tags))]
+            if new and len(old) <= len(new) and all(set(r["pos"]) & parts for r in old):
+                out[form] = new
+    return out
+
+
 def load(data: Path) -> dict[str, dict]:
     """The dictionary, with the words of `texts/g2p/` in place of its own."""
     with (data / "dictionary.jsonl").open(encoding="utf-8") as stream:
@@ -385,8 +407,8 @@ def load(data: Path) -> dict[str, dict]:
             out[word] = {**entry, "readings": readings}
         else:
             del out[word]
-    known = set(out)
-    for word, chosen in read_hand().items():
+    known, hand = set(out), read_hand()
+    for word, chosen in hand.items():
         old = {r["ipa"]: r for r in out[word]["readings"]} if word in out else {}
         if len(chosen) > 1:
             readings = [{"ipa": ipa, "pos": kind.split(), "gloss": ""} for ipa, kind in chosen]
@@ -401,6 +423,11 @@ def load(data: Path) -> dict[str, dict]:
                 out[form] = {**entry, "word": form}
         if kind == "letters":
             out[word + "s"] = {**entry, "word": word + "s", "readings": [{"ipa": add_s(readings[0]["ipa"]), "pos": ["noun"], "gloss": ""}]}
+        elif {kind for _, kind in chosen} & {"reading", "noun", "verb", "one"}:
+            for form, sounds in _forms(word, readings, out).items():
+                # A word of one_reading_en.tsv can have another form of the same spelling ("addict", "addicted").
+                if form in known and form not in hand and (kind != "one" or sounds[0]["gloss"] == f"plural of {word}"):
+                    out[form] = {**out[form], "readings": sounds, "sure": True, "hand": True}
     return out
 
 

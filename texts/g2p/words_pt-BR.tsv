@@ -6,7 +6,7 @@ Android	andróidi	tool
 Anthropic	antrópiqui	tool
 app	épi	tool
 app.js	épi jóta éssi	tool
-Apple	époul	tool
+Apple	épou	tool
 apps	épis	tool
 Arduino	arduíno	tool
 array	arrêi	tool
@@ -122,9 +122,9 @@ freezer	frízer	tool
 front	frônti	tool
 frontend	frônti êndi	tool
 full	fˈuw	tool
-game	gêimi	tool
-gamer	gêimer	tool
-games	gêimis	tool
+game	guêimi	tool
+gamer	guêimer	tool
+games	guêimis	tool
 gateway	guêiti uêi	tool
 GIF	guífi	tool
 gif	guífi	tool
@@ -375,8 +375,8 @@ URL	u érri éli	tool
 URLs	u érri élis	tool
 USP	úspi	tool
 Vercel	vercél	tool
-videogame	vídeo gêimi	tool
-videogames	vídeo gêimis	tool
+videogame	vídeo guêimi	tool
+videogames	vídeo guêimis	tool
 Vim	vín	tool
 Vitest	vitésti	tool
 volt	vôuti	tool
@@ -1177,8 +1177,6 @@ Ziri	zíri	name
 Ângela	ângela	name
 termos	têrmos	word
 secas	sêcas	word
-case	kêizi	tool
-cases	kêizis	tool
 travessa	travéssa	word
 temperos	tempêros	word
 reembolso	reembôlso	word
@@ -1806,7 +1804,6 @@ girl	guérou	tool
 house	ráusi	tool
 home	rôumi	tool
 HOME	rôumi	tool
-time	táimi	tool
 BPM	*	letters
 IBGE	*	letters
 FGTS	*	letters
@@ -1852,3 +1849,9 @@ OMS	*	letters
 example	egzêmpou	tool
 com	com	word
 proterozoico	proterozóico	word
+co	có	word
+Delhi	déli	name
+royalty	róialti	word
+royalties	róialtis	word
+Nice	níci	name
+cases	kêizis	tool

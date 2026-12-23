@@ -146,6 +146,8 @@ le=le o=o u=u sin=sin mi=mi te=te si=si e=e tu=tu tras=tɾas nos=nos les=les mis
 HALF = set("""para como pero entre sobre desde cuando hasta donde bajo aunque hacia mientras porque nuestra nuestro nuestras nuestros ante contra según quien
 quienes sino cual""".split())
 STRONG = {"y": "ˈi", "o": "ˈo"}
+JOINED: frozenset[str] = frozenset()
+OPEN_PLURAL: frozenset[str] = frozenset()
 # In capitals these are another word, or can be one ("IA", "PE").
 OTHER_IN_CAPITALS = frozenset({"ok", "ia", "ex", "si", "ti", "uu", "ee", "ai", "ir", "es", "mi", "os", "tu", "su"})
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("ˈa bˈe sˈe dˈe ˈe ˈefe xˈe ˈaʧe ˈi xˈota kˈa ˈele ˈeme ˈene ˈo pˈe kˈu ˈere ˈese tˈe ˈu bˈe dˌoblebˈe "
@@ -153,6 +155,9 @@ LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("ˈa bˈe sˈe dˈe ˈe ˈefe 
 LETTERS["Ñ"] = "ˈeɲe"
 ARTICLES = {"m": "el", "f": "la"}
 DETERMINERS: set[str] = set()
+BEFORE_VERB: frozenset[str] = frozenset()
+# At the start of a sentence this is the verb: "Lee GitHub Actions".
+IMPERATIVES = frozenset({"Lee"})
 
 
 def join(sounds: str, following: str) -> str:
@@ -200,6 +205,11 @@ SHORT = {"Sr.": "señor", "Sra.": "señora", "Sres.": "señores", "Srta.": "señ
          "Gral.": "general", "min.": "minutos", "vs.": "versus", "Jr.": "yúnior", "St.": "san", "etc": "etcétera", "Sto.": "santo", "Sta.": "santa",
          "a. m.": "A M", "p. m.": "P M", "a.m.": "A M", "p.m.": "P M", "art.": "artículo", "fig.": "figura", "cap.": "capítulo", "Fco.": "Francisco", "Mons.": "monseñor",
          "Mª": "María", "Dto.": "departamento"}
+
+# "Decreto No. 5", also where the number is cut off ("Decreto No."). The answer "No." after a mark stays.
+NUMBER_SIGN = r"(?<!\w)No\.(?=\ ?\d)|(?<=[\w,\"”]\ )No\."
+# These end in s as a plural does, but no number counts them.
+NOT_COUNTED = frozenset("es más menos después antes entonces además tres seis esas esos estas estos nos les".split())
 
 
 def cardinal(value: int, gender: str = "", noun: bool = True) -> str:

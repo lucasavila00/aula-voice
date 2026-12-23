@@ -15,12 +15,12 @@ import torch
 
 from aula_voice.g2p import evaluate, numbers, train
 from aula_voice.g2p.choice import Known, Shape, chance, choose, find
-from aula_voice.g2p.data import capitals, correct, family, hard_cases, in_digits, letter_rows, mark_corrected, readings_frames
+from aula_voice.g2p.data import alphabet, capitals, correct, family, hard_cases, in_digits, letter_rows, mark_corrected, readings_frames
 from aula_voice.g2p.frames import Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import clean, label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
-from aula_voice.g2p.words import spell
+from aula_voice.g2p.words import _forms, spell
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,7 +32,7 @@ def entry(*readings, sure=True):
 DICTIONARY = {
     "cat": entry(("kˈæt", "noun")), "apple": entry(("ˈæpəl", "noun")), "sat": entry(("sˈæt", "verb")),
     "twenty": entry(("twˈɛnti", "num")), "cats": entry(("kˈæts", "noun")), "gone": entry(("ɡˈɒn", "verb")),
-    "bass": entry(("bˈeɪs", "noun"), ("bˈæs", "noun")),
+    "bass": entry(("bˈeɪs", "noun"), ("bˈæs", "noun")), "said": entry(("sˈɛd", "verb")),
 }
 
 
@@ -43,6 +43,7 @@ DICTIONARY = {
     ("/ˈlɑt/", False, None),  # the American LOT vowel does not give the British one
     ("/əˈbaʊt/", True, "əbˈaʊt"),
     ("/-ɪŋ/", True, None),
+    ("/dɪˈkəʊdɪŋ(ɡ)/", True, "dɪkˈəʊdɪŋ"), ("/ˈbeɪˌðɪŋ(ɡ)/", True, "bˈeɪðɪŋ"), ("/ˈtɹaɪflɪŋ/", True, "tɹˈaɪflɪŋ"),
 ])
 def test_dictionary_ipa_gets_one_form(source, british, wanted):
     assert normalize_ipa(source, british) == wanted
@@ -65,7 +66,7 @@ def test_a_sentence_with_an_uncertain_word_has_no_label():
     ("Cat A sat.", "kˈæt ˈeɪ sˈæt."), ("Cat A", "kˈæt ˈeɪ"), ("The cat, A, sat.", "ðə kˈæt, ˈeɪ, sˈæt."),
     ("A and cat A sat.", "ˈeɪ ənd kˈæt ˈeɪ sˈæt."), ("A is twenty.", "ˈeɪ ɪz twˈɛnti."), ("The A-cat sat.", "ði ˈeɪ kˈæt sˈæt."),
     ('The "A" sat.', 'ði "ˈeɪ" sˈæt.'),
-    ("The A Cat sat.", None), ("Cat — A cat sat.", None), ("Cat-A-cat sat.", None),
+    ("The A Cat sat.", None), ("Cat — A cat sat.", None), ("Cat-A-cat sat.", None), ("The cat said A cat sat.", None),
     ("G A M", "ʤˌiːˌeɪˈɛm"), ("A P I.", "ˌeɪpˌiːˈaɪ."), ("The A P I sat.", "ði ˌeɪpˌiːˈaɪ sˈæt."), ("A P I cats sat.", None), ("C P A cats sat.", "sˌiːpˌiːˈeɪ kˈæts sˈæt."),
 ])
 def test_a_capital_a_is_the_letter_the_article_or_not_certain(text, wanted):
@@ -102,6 +103,29 @@ def test_a_row_with_a_new_label_is_marked(tmp_path):
     rows = [{"text": text, "ipa": ipa, "source": "x"} for text, ipa in (("Cat A", "kˈæt ˈeɪ"), ("cat", "kˈæt"), ("A P I", "ˌeɪpˌiːˈaɪ"))]
     assert mark_corrected(rows, tmp_path / "train.jsonl") == 1
     assert [row["source"] for row in rows] == ["corrected", "x", "x"]
+
+
+def test_a_set_for_a_short_training_keeps_the_characters(tmp_path):
+    (tmp_path / "manifest.json").write_text('{"characters": "abπ"}', encoding="utf-8")
+    rows = [{"text": "abc"}] * 20 + [{"text": "x"}]
+    assert alphabet(rows, tmp_path / "train.jsonl") == set("abπ")
+    assert alphabet(rows, None) == set("abc")
+
+
+@pytest.mark.parametrize(("text", "verb"), [
+    ("Update the cat.", True), ("Please update cat.", True), ("The cat, update it.", True), ("The latest update sat.", False), ("The update sat.", False),
+    ("Security updates sat.", False), ("The cat updates the cat.", True), ("Checks for updates.", False), ("Update.", None)])
+def test_the_words_next_to_update_say_if_it_is_a_verb(text, verb):
+    dictionary = {w: {"readings": [{"ipa": "kˈæt", "pos": ["noun"], "gloss": ""}], "sure": True} for w in ("cat", "please", "it", "latest", "sat", "security", "checks")}
+    dictionary |= {w: {"readings": [{"ipa": i, "pos": [p], "gloss": ""} for i, p in (("ˈʌpdˌeɪt" + s, "noun"), ("ʌpdˈeɪt" + s, "verb"))], "sure": True} for w, s in (("update", ""), ("updates", "s"))}
+    found = label(text, dictionary)
+    assert ("ʌpdˈeɪt" in found.ipa if found.ipa else None) == verb
+
+
+def test_the_forms_of_a_corrected_word_have_its_sounds():
+    old = {"samples": entry(("sˈæmpəlz", "noun")), "sampled": entry(("sˈæmpəld", "verb")), "sampler": entry(("sˈæmplə", "noun"))}
+    new = _forms("sample", entry(("sˈɑːmpəl", "noun", "verb"))["readings"], old)
+    assert {w: [r["ipa"] for r in rs] for w, rs in new.items()} == {"samples": ["sˈɑːmpəlz"], "sampled": ["sˈɑːmpəld"]}
 
 
 def test_an_answer_completes_the_label():

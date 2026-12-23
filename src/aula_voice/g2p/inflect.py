@@ -22,6 +22,15 @@ def _ending(base: str, form: str, endings: tuple[str, ...]) -> bool:
     return any(form == stem + ending for stem in stems for ending in endings)
 
 
+def regular_forms(base: str) -> dict[str, tuple[str, ...]]:
+    """The regular spellings of `base` with -s, -ed and -ing: {"s": ("samples",), "ed": ("sampled",), "ing": ("sampling",)}."""
+    if re.search("[^aeiou]y$", base):
+        return {"s": (base[:-1] + "ies",), "ed": (base[:-1] + "ied",), "ing": (base + "ing",)}
+    short = base[:-1] if re.search("[^eoy]e$", base) else base
+    return {"s": (base + ("es" if re.search("(?:s|x|z|ch|sh)$", base) else "s"), *([base + "es"] if base.endswith("o") else [])),
+            "ed": (short + "ed", base + base[-1] + "ed"), "ing": (short + "ing", base + base[-1] + "ing")}
+
+
 def add_s(sounds: str) -> str:
     """The plural, the third person or the possessive of `sounds`."""
     return sounds + ("ɪz" if sounds[-1] in _SIBILANT else "s" if sounds[-1] in _DULL else "z")

@@ -1,0 +1,41 @@
+# A test: words and rules whose old label was wrong. The columns are the text and its phonemes, which a person chose.
+# The training has none of these texts.
+# "time" é a equipe
+O time de segurança revisou o código.	ʊ ʧˈimɪ ʤɪ seɡuɾˈɐ̃sɐ xevizˈow ʊ kˈɔʤiɡʊ.
+Nosso time ganhou o prêmio.	nˌɔsʊ ʧˈimɪ ɡɐ̃ɲˈow ʊ pɾˈemjʊ.
+Cada time cuida de um serviço.	kˈadɐ ʧˈimɪ kˈujdɐ ʤɪ ũ servˈisʊ.
+Avise o time antes do deploy.	avˈizɪ ʊ ʧˈimɪ ˈɐ̃ʧɪz dʊ deplˈɔj.
+# "game" com g duro
+O game loop atualiza a tela.	ʊ ɡˈejmɪ lˈupɪ atualˈizɐ a tˈɛlɐ.
+Ela joga videogame todo sábado.	ˌɛlɐ ʒˈɔɡɐ vˌiʤjʊɡˈejmɪ tˈodʊ sˈabadʊ.
+Um gamer testou os games novos.	ũ ɡˈejmer testˈow ʊz ɡˈejmɪz nˈɔvʊs.
+# "que" antes de uma pausa
+Isso significa que, na prática, nada muda.	ˈisʊ siɡnifˈikɐ kɪ, na pɾˈaʧikɐ, nˈadɐ mˈudɐ.
+O teste mostra que, sem cache, tudo fica lento.	ʊ tˈɛsʧɪ mˈɔstɾɐ kɪ, sẽj̃ kˈɛʃɪ, tˈudʊ fˈikɐ lˈẽtʊ.
+Ela disse que: primeiro, salve o arquivo.	ˌɛlɐ ʤˈisɪ kɪ: pɾimˈejɾʊ, sˈawvɪ ʊ arkˈivʊ.
+Não funciona porque, no fundo, falta memória.	nˌɐ̃w̃ fũsiˈonɐ porkˌe, nʊ fˈũdʊ, fˈawtɐ memˈɔɾjɐ.
+Você fez o quê?	vosˌe fˈez ʊ kˈe?
+Ela saiu por quê?	ˌɛlɐ saˈiw por kˈe?
+# O plural de uma palavra da lista
+Os caches e os logins ficam no servidor.	ʊs kˈɛʃɪz i ʊz lˈɔɡĩs fˈikɐ̃w̃ nʊ servidˈor.
+Os uploads passam por dois firewalls.	ʊz aplˈowʤɪs pˈasɐ̃w̃ por dˈojs fˌajerwˈɔws.
+Os designs ficaram ótimos nos desktops.	ʊz ʤizˈaj̃s fikˈaɾɐ̃w̃ ˈɔʧimʊz nʊz dˌɛskɪtˈɔpɪs.
+Os chats e os feedbacks ajudam muito.	ʊs ʧˈaʧɪz i ʊs fˌiʤɪbˈɛkɪz aʒˈudɐ̃w̃ mˈũj̃tʊ.
+# ".co"
+Acesse o site exemplo.co amanhã.	asˈɛsɪ ʊ sˈajʧɪ ezˈẽplʊ pˈõtʊ kˈɔ ɐmɐ̃ɲˈɐ̃.
+O endereço é loja.co mesmo.	ʊ ẽdeɾˈesʊ ɛ lˈɔʒɐ pˈõtʊ kˈɔ mˈezmʊ.
+O arquivo está em docs.padaria.co desde ontem.	ʊ arkˈivʊ estˌa ẽj̃ dˈɔks pˈõtʊ padaɾˈiɐ pˈõtʊ kˈɔ dˌejzʤɪ ˈõtẽj̃.
+# "case"
+Ela não quer que ele se case.	ˌɛlɐ nˌɐ̃w̃ kˈɛr kɪ ˌelɪ sɪ kˈazɪ.
+Talvez eu me case na praia.	tawvˈez ew mɪ kˈazɪ na pɾˈajɐ.
+O case do celular quebrou.	ʊ kˈejzɪ dʊ selulˈar kebɾˈow.
+Um case de sucesso inspira a equipe.	ũ kˈejzɪ ʤɪ susˈɛsʊ ĩspˈiɾɐ a ekˈipɪ.
+# "tch"
+Os tchecos chegaram cedo.	ʊs ʧˈɛkʊs ʃeɡˈaɾɐ̃w̃ sˈedʊ.
+As cidades tchecas são lindas.	as sidˈaʤɪs ʧˈɛkɐs sɐ̃w̃ lˈĩdɐs.
+Comprei dois ketchups.	kõpɾˈej dˈojs keʧˈups.
+# Palavras soltas
+A Apple lançou um relógio.	a ˈɛpow lɐ̃sˈow ũ xelˈɔʒjʊ.
+Os zooms ficaram tremidos.	ʊz zˈũs fikˈaɾɐ̃w̃ tɾemˈidʊs.
+Nice fica no sul da França.	nˈisɪ fˈikɐ nʊ sˈuw da fɾˈɐ̃sɐ.
+Nova Delhi é enorme.	nˈɔvɐ dˈɛlɪ ɛ enˈɔrmɪ.
