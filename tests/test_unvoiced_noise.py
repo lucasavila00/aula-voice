@@ -70,7 +70,7 @@ def noises(level=0.1):
         spectrum = torch.fft.rfft(torch.randn(1, size, generator=torch.Generator().manual_seed(seed)))
         spectrum[:, :int((ABOVE + 500) * size / TIME.sample_rate)] = 0
         waves.append(level * torch.fft.irfft(spectrum))
-    region = NoiseRegion(torch.ones(1, 200, dtype=torch.bool), ABOVE, TIME.hop, TIME.sample_rate)
+    region = NoiseRegion(torch.full((1, 200), ABOVE), TIME.hop, TIME.sample_rate)
     return waves[0], waves[1], torch.tensor([size]), region
 
 
@@ -83,7 +83,7 @@ def test_the_phase_loss_ignores_the_region(resolutions):
     ignored = sum(loss(predicted, target, lengths, region))
     assert float(ignored) < 0.02   # only the bins just below the limit
     # No unvoiced frame: the loss is as without the region.
-    voiced = replace(region, unvoiced=~region.unvoiced)
+    voiced = replace(region, limit=torch.full_like(region.limit, math.inf))
     for x, y in zip(loss(predicted, target, lengths, voiced), loss(predicted, target, lengths)):
         assert float(x) == float(y)
 
@@ -100,7 +100,7 @@ def test_the_spectral_losses_compare_levels_in_the_region():
     _, louder = loss(gain * predicted, target, lengths, region)
     louder.backward()
     assert float(louder) > 3 * float(level_mel) and float(gain.grad) > 0 and math.isfinite(float(gain.grad))
-    voiced = replace(region, unvoiced=~region.unvoiced)
+    voiced = replace(region, limit=torch.full_like(region.limit, math.inf))
     assert [float(x) for x in loss(predicted, target, lengths, voiced)] == [float(exact), float(exact_mel)]
 
 

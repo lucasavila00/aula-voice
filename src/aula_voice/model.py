@@ -356,6 +356,24 @@ def source_band(c, octaves=0.0):
     return frequency > c.harmonic_limit * 2.0 ** octaves * c.sample_rate + 2 * c.sample_rate / c.istft_fft
 
 
+# A breath is this far below the loudest frame, in the units of the energy of the condition: 1.75 is 30 dB
+# (Config.energy_scale is 2 nepers a unit). In the validation texts of full-015-george (issue #201), the pauses are 1.9
+# or more below it, and 95% of the frames of /s/, /ʃ/, /f/, /h/ and /t/ are less than 1.75 below it.
+BREATH_BELOW = 1.75
+
+
+def noise_limit(c, condition, mask=None):
+    """The rule of Config.unvoiced_noise and Config.breath_noise: for each frame [B, T], the frequency (Hz) above which
+    the output is the noise in time only. It is infinite in a voiced frame, and below 0 in a breath: all its bins, that
+    of 0 Hz too, are the noise."""
+    unvoiced, energy = condition[..., 1] < 0.5, condition[..., 2]
+    limit = torch.where(unvoiced, c.unvoiced_noise, math.inf)
+    if c.breath_noise:
+        loudest = (energy if mask is None else energy.masked_fill(~mask, -math.inf)).amax(1, keepdim=True)
+        limit = torch.where(unvoiced & (energy < loudest - BREATH_BELOW), -1.0, limit)
+    return limit
+
+
 class SourcedHead(Head):
     """A head with a harmonic source at the F0 of the condition: the source and its STFT."""
 
@@ -404,7 +422,8 @@ class ConvNeXtSourceHead(SourcedHead):
     (time_noise_spectrum, issue #146), as the noise branch of NSF and DDSP.
 
     With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
-    level of the two parts together.
+    level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
+    (noise_limit).
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -459,12 +478,11 @@ class ConvNeXtSourceHead(SourcedHead):
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])
             total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * noise
-            above = self.config.unvoiced_noise
-            if above:
+            if self.config.unvoiced_noise:
                 # The level of the two parts together: the root of the sum of their powers.
                 level = torch.exp(torch.logaddexp(2 * log_magnitude.clamp(max=6.0), 2 * aperiodic[0].clamp(max=6.0)) / 2)
                 frequency = torch.arange(self.bins, device=total.device) * self.config.sample_rate / self.config.istft_fft
-                total = torch.where((condition[..., 1:2] < 0.5) & (frequency > above), level * noise, total)
+                total = torch.where(frequency > noise_limit(self.config, condition, mask)[..., None], level * noise, total)
         if mask is not None:
             total = total * mask[..., None]   # no sound from the padded frames: their overlap would reach the row
         return total.real, total.imag

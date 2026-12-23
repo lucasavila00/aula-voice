@@ -21,7 +21,7 @@ with the start phases as 226 stored numbers; there is no noise.
 
 With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators). With `Config.unvoiced_noise`, the graph
-has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only.
+has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.
@@ -38,7 +38,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
@@ -235,12 +235,11 @@ def head_spectrum(head, source, hidden, condition, zero, noise=None):
         level = torch.exp(aperiodic[0].clamp(max=6.0))
         noise_real, noise_imaginary = noise(frame, zero)   # the STFT of the noise in time, made in the graph
         both_real, both_imaginary = real + level * noise_real, imaginary + level * noise_imaginary
-        above = head.config.unvoiced_noise
-        if not above:
+        if not head.config.unvoiced_noise:
             return both_real, both_imaginary
-        # The bins above this frequency in an unvoiced frame: the noise only, at the level of the two parts together.
+        # The bins above the limit of the frame: the noise only, at the level of the two parts together.
         frequency = torch.arange(head.bins) * head.config.sample_rate / head.config.istft_fft
-        region = (condition[..., 1:2] < 0.5) & (frequency > above)
+        region = frequency > noise_limit(head.config, condition)[..., None]
         level = torch.sqrt(magnitude.square() + level.square())
         real = torch.where(region, level * noise_real, both_real)
         imaginary = torch.where(region, level * noise_imaginary, both_imaginary)
