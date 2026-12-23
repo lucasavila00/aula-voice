@@ -1,0 +1,1854 @@
+# The words of pt-BR that a person chose: word, sound, group. src/aula_voice/g2p/romance/lists.py has the format.
+AIDS	áidis	tool
+Alexa	alécsa	tool
+Amazon	amazôn	tool
+Android	andróidi	tool
+Anthropic	antrópiqui	tool
+app	épi	tool
+app.js	épi jóta éssi	tool
+Apple	époul	tool
+apps	épis	tool
+Arduino	arduíno	tool
+array	arrêi	tool
+arrays	arrêis	tool
+baby	bêibi	tool
+back	béqui	tool
+backend	béqui êndi	tool
+backup	becápi	tool
+backups	becápis	tool
+Bash	béchi	tool
+bash	béchi	tool
+benchmark	béntchi márqui	tool
+benchmarks	béntchi márquis	tool
+big	bígui	tool
+bit	bíti	tool
+bits	bítis	tool
+blog	blógui	tool
+blogs	blóguis	tool
+blogue	blógui	tool
+Bluetooth	blutúfi	tool
+bot	bóti	tool
+bots	bótis	tool
+branch	bréntchi	tool
+branches	bréntchis	tool
+browser	bráuzer	tool
+browsers	bráuzers	tool
+buffer	báfer	tool
+buffers	báfers	tool
+bug	bágui	tool
+bugs	báguis	tool
+build	bíudi	tool
+builds	bíudis	tool
+byte	báiti	tool
+bytes	báitis	tool
+cache	quéchi	tool
+callback	cól béqui	tool
+callbacks	cól béquis	tool
+Celsius	sˈɛwsjʊs	tool
+chat	tcháti	tool
+chatbot	tcháti bóti	tool
+ChatGPT	tchéti gê pê tê	tool
+checklist	tchéqui lísti	tool
+chip	chípi	tool
+chips	chípis	tool
+Chrome	crôumi	tool
+Claude	clódi	tool
+clip	clípi	tool
+clips	clípis	tool
+clock	clóqui	tool
+cloud	cláudi	tool
+Cloudflare	cláudi flér	tool
+cluster	cláster	tool
+clusters	clásters	tool
+Code	côudi	tool
+commit	comíti	tool
+commits	comítis	tool
+compiler	compáiler	tool
+config	confígui	tool
+cookie	cúqui	tool
+cookies	cúquis	tool
+Covid	côvidi	tool
+COVID	côvidi	tool
+covid	côvidi	tool
+dashboard	déchi bórdi	tool
+dataset	dêita séti	tool
+datasets	dêita sétis	tool
+debug	dibágui	tool
+debugger	dibáguer	tool
+decibel	decibél	tool
+deep	dípi	tool
+default	defáuti	tool
+delay	dilêi	tool
+Dell	déu	tool
+deploy	deplói	tool
+design	ʤizˈaj̃	tool
+designer	dizáiner	tool
+designers	dizáiners	tool
+desktop	désqui tópi	tool
+dev	dévi	tool
+diff	dífi	tool
+diffs	dífis	tool
+Docker	dóquer	tool
+download	dɐ̃w̃lˈowʤɪ	tool
+downloads	dɐ̃w̃lˈowʤɪs	tool
+drive	dráivi	tool
+driver	dráiver	tool
+drivers	dráivers	tool
+email	imˈejʊ	tool
+emails	imˈejʊs	tool
+end	êndi	tool
+endpoint	ˌẽʤɪpˈõj̃ʧɪ	tool
+endpoints	ˌẽʤɪpˈõj̃ʧɪs	tool
+Excel	ecsél	tool
+Express	esprés	tool
+Facebook	fêici búqui	tool
+fade	fêidi	tool
+Fahrenheit	farenráiti	tool
+fashion	féchion	tool
+feature	fítcher	tool
+features	fítchers	tool
+feedback	fídi béqui	tool
+Figma	fígma	tool
+Firefox	fáier fócs	tool
+firewall	fáier wól	tool
+flag	flégui	tool
+flags	fléguis	tool
+fork	fórqui	tool
+frame	frêimi	tool
+frames	frêimis	tool
+framework	frêimi wórqui	tool
+frameworks	frêimi wórquis	tool
+freezer	frízer	tool
+front	frônti	tool
+frontend	frônti êndi	tool
+full	fˈuw	tool
+game	gêimi	tool
+gamer	gêimer	tool
+games	gêimis	tool
+gateway	guêiti uêi	tool
+GIF	guífi	tool
+gif	guífi	tool
+gigabit	jíga bíti	tool
+gigabits	jíga bítis	tool
+gigabyte	jíga báiti	tool
+gigabytes	jíga báitis	tool
+gigahertz	jíga rértis	tool
+Git	guíti	tool
+git	guíti	tool
+GitHub	guíti rábi	tool
+GitLab	guíti lébi	tool
+Gmail	ʤˌimˈejʊ	tool
+Google	gúgou	tool
+hacker	ráquer	tool
+hackers	ráquers	tool
+hardware	rárdi wér	tool
+hertz	rértis	tool
+hip	rípi	tool
+hobby	róbi	tool
+hop	rópi	tool
+host	rôsti	tool
+hosting	rôstin	tool
+hub	rábi	tool
+index	índecs	tool
+input	ínputi	tool
+inputs	ínputis	tool
+Instagram	ínstagran	tool
+Intel	intél	tool
+internet	internéti	tool
+iOS	ái ó éssi	tool
+issue	íchu	tool
+issues	íchus	tool
+Java	jáva	tool
+JavaScript	jáva iscrípti	tool
+jazz	djéz	tool
+JPEG	jóta pégui	tool
+JSON	djêizon	tool
+kilobyte	quílo báiti	tool
+kit	quíti	tool
+kits	quítis	tool
+Kubernetes	cubernétis	tool
+label	lêibou	tool
+labels	lêibous	tool
+laptop	lépi tópi	tool
+laptops	lépi tópis	tool
+layout	lêi áuti	tool
+layouts	lêi áutis	tool
+learning	lârnin	tool
+link	línqui	tool
+links	línquis	tool
+linter	línter	tool
+Linux	línucs	tool
+loading	lôudin	tool
+localhost	locál rôsti	tool
+lock	lóqui	tool
+log	lógui	tool
+login	lóguin	tool
+logout	logáuti	tool
+logs	lóguis	tool
+loop	lúpi	tool
+loops	lúpis	tool
+Mac	méqui	tool
+machine	machín	tool
+macOS	méqui ó éssi	tool
+mail	mˈejʊ	tool
+mails	mˈejʊs	tool
+main	mˈẽj̃	tool
+Markdown	mˌarkɪdˈɐ̃w̃	tool
+markdown	mˌarkɪdˈɐ̃w̃	tool
+marketing	márquetin	tool
+megabit	méga bíti	tool
+megabits	méga bítis	tool
+megabyte	méga báiti	tool
+megabytes	méga báitis	tool
+megahertz	méga rértis	tool
+merge	mérdji	tool
+Microsoft	máicro sófti	tool
+middleware	mídou wér	tool
+mix	mícsi	tool
+mixer	mícser	tool
+MongoDB	môngo dê bê	tool
+mouse	máuzi	tool
+MySQL	mái ésse quê éli	tool
+NASA	nása	tool
+Netflix	nétiflics	tool
+Next	nécsti	tool
+Next.js	nécsti jóta éssi	tool
+Nginx	êndjin écs	tool
+Node	nôudi	tool
+Node.js	nôudi jóta éssi	tool
+Nokia	nóquia	tool
+notebook	nôuti búqui	tool
+notebooks	nôuti búquis	tool
+npm	ene pê êmi	tool
+Nvidia	envídia	tool
+NVIDIA	envídia	tool
+offline	ofiláini	tool
+OK	ôu quêi	tool
+ok	ôu quêi	tool
+Ok	ôu quêi	tool
+online	onláini	tool
+ONU	ônu	tool
+open	ôupen	tool
+OpenAI	ôupen êi ái	tool
+OTAN	otân	tool
+output	áutputi	tool
+outputs	áutputis	tool
+package	péquedji	tool
+parser	párser	tool
+Photoshop	fóto chópi	tool
+PIN	pín	tool
+ping	pínqui	tool
+pipeline	páipi láini	tool
+pipelines	páipi láinis	tool
+pixel	pícsel	tool
+pixels	pícsels	tool
+pizza	pítsa	tool
+pizzas	pítsas	tool
+playback	plêi béqui	tool
+player	plêier	tool
+players	plêiers	tool
+Playwright	plêi ráiti	tool
+plugin	plúguin	tool
+plugins	plúguins	tool
+pnpm	pê ene pê êmi	tool
+podcast	pódi quésti	tool
+podcasts	pódi quéstis	tool
+pop	pópi	tool
+post	pôusti	tool
+Postgres	pôsti gués	tool
+PostgreSQL	pôsti gués quê éli	tool
+posts	pôustis	tool
+PowerPoint	pˌawerpˈõj̃ʧɪ	tool
+prompt	prômpti	tool
+prompts	prômptis	tool
+proxy	prócsi	tool
+push	púchi	tool
+Python	páiton	tool
+quilobit	quílo bíti	tool
+quilobits	quílo bítis	tool
+quilobyte	quílo báiti	tool
+quilobytes	quílo báitis	tool
+quilohertz	quílo rértis	tool
+quilowatt	kˌilowˈɔʧɪ	tool
+quilowatts	kˌilowˈɔʧɪs	tool
+RAM	rân	tool
+ranking	rânquin	tool
+rap	répi	tool
+Raspberry	réspi béri	tool
+React	riécti	tool
+readme	rídi mí	tool
+README	rídi mí	tool
+Redis	rédis	tool
+release	rilízi	tool
+releases	rilízis	tool
+reset	rissét	tool
+robot	rôu bóti	tool
+rock	róqui	tool
+ROM	rôn	tool
+roteador	roteadôr	tool
+router	ráuter	tool
+runtime	rân táimi	tool
+Rust	rásti	tool
+Safari	safári	tool
+Samsung	sansúngui	tool
+scanner	iscâner	tool
+scanners	iscâners	tool
+script	iscrípti	tool
+scripts	iscríptis	tool
+server	sérver	tool
+set	séti	tool
+setup	setápi	tool
+shell	chéu	tool
+shopping	chópin	tool
+show	chôu	tool
+shows	chôus	tool
+SIM	sín	tool
+Siri	síri	tool
+site	sáiti	tool
+sites	sáitis	tool
+skate	isquêiti	tool
+skatista	isqueitísta	tool
+Skype	iscáipi	tool
+Slack	isléqui	tool
+slide	isláidi	tool
+slides	isláidis	tool
+smartphone	ismárti fôuni	tool
+smartphones	ismárti fôunis	tool
+software	sófti wér	tool
+softwares	sófti wérs	tool
+Sony	sôni	tool
+source	sórci	tool
+spam	ispâmi	tool
+sport	ispórti	tool
+Spotify	ispótifai	tool
+SQLite	ésse quê láiti	tool
+stack	istéqui	tool
+star	istár	tool
+start	istárti	tool
+startup	istárti ápi	tool
+startups	istárti ápis	tool
+status	istátus	tool
+storyboard	istóri bórdi	tool
+stream	istrími	tool
+streaming	istrímin	tool
+streams	istrímis	tool
+stress	istrés	tool
+stresse	istréssi	tool
+string	istrín	tool
+strings	istríns	tool
+surf	súrfi	tool
+Svelte	isvélti	tool
+tablet	tábleti	tool
+tablets	tábletis	tool
+tag	tégui	tool
+tags	téguis	tool
+Tailwind	tˌejwˈĩʤɪ	tool
+take	têiqui	tool
+takes	têiquis	tool
+teaser	tízer	tool
+Telegram	telegrã	tool
+template	templêiti	tool
+templates	templêitis	tool
+terabyte	téra báiti	tool
+terabytes	téra báitis	tool
+terminal	terminál	tool
+Tesla	tésla	tool
+test	tésti	tool
+thread	trédi	tool
+threads	trédis	tool
+timeline	táimi láini	tool
+timer	táimer	tool
+token	tôquen	tool
+tokens	tôquens	tool
+toml	tômel	tool
+trailer	trêiler	tool
+Twitter	tuíter	tool
+TypeScript	táipi iscrípti	tool
+Uber	úber	tool
+Ubuntu	ubúntu	tool
+UNESCO	unésco	tool
+update	apidêiti	tool
+updates	apidêitis	tool
+upgrade	apigrêidi	tool
+upload	aplôudi	tool
+URL	u érri éli	tool
+URLs	u érri élis	tool
+USP	úspi	tool
+Vercel	vercél	tool
+videogame	vídeo gêimi	tool
+videogames	vídeo gêimis	tool
+Vim	vín	tool
+Vitest	vitésti	tool
+volt	vôuti	tool
+volts	vôutis	tool
+Vue	viú	tool
+watt	wóti	tool
+watts	wótis	tool
+web	wébi	tool
+WebAssembly	wébi assêmbli	tool
+WebGL	wébi gê éli	tool
+WebGPU	wébi gê pê u	tool
+WebM	wébi êmi	tool
+website	wébi sáiti	tool
+websites	wébi sáitis	tool
+WhatsApp	wóti zápi	tool
+whatsapp	wóti zápi	tool
+Wi-Fi	wái fái	tool
+widget	wídjeti	tool
+WiFi	wái fái	tool
+wifi	wái fái	tool
+Wikipedia	wiquipédia	tool
+Wikipédia	wiquipédia	tool
+Windows	wíndous	tool
+Word	wórdi	tool
+worker	wórquer	tool
+workers	wórquers	tool
+workflow	wórqui flôu	tool
+yaml	iâmel	tool
+YAML	iâmel	tool
+yarn	iárn	tool
+YouTube	iutúbi	tool
+zip	zípi	tool
+zoom	zún	tool
+AAC	*	letters
+AC	*	letters
+AI	*	letters
+AM	*	letters
+API	*	letters
+APIs	*	letters
+AVC	*	letters
+AWS	*	letters
+B2B	bˌedˌojzbˈe	letters
+BBC	*	letters
+BMW	*	letters
+CD	*	letters
+CDN	*	letters
+CDNs	*	letters
+CDs	*	letters
+CEO	*	letters
+CEOs	*	letters
+CI	*	letters
+CIA	cía	letters
+CLI	*	letters
+CMS	*	letters
+CNPJ	*	letters
+CPF	*	letters
+CPU	*	letters
+CPUs	*	letters
+CSS	*	letters
+CSV	*	letters
+CV	*	letters
+DC	*	letters
+DDD	*	letters
+DJ	*	letters
+DNA	*	letters
+DNS	*	letters
+DVD	*	letters
+DVDs	*	letters
+EU	*	letters
+EUA	*	letters
+FAQ	*	letters
+FBI	*	letters
+FM	*	letters
+FMI	*	letters
+FPS	*	letters
+FTP	*	letters
+G2P	ʒˌedˌojspˈe	letters
+GCP	*	letters
+GPS	*	letters
+GPT	*	letters
+GPU	*	letters
+GPUs	*	letters
+HD	*	letters
+HDs	*	letters
+HIV	*	letters
+HP	*	letters
+HTML	*	letters
+HTTP	*	letters
+HTTPS	*	letters
+IA	*	letters
+IBM	*	letters
+ID	*	letters
+IDE	*	letters
+IDEs	*	letters
+IDs	*	letters
+IMC	*	letters
+IP	*	letters
+JS	*	letters
+JWT	*	letters
+LG	*	letters
+LLM	*	letters
+LLMs	*	letters
+MCP	*	letters
+MDX	*	letters
+MIT	*	letters
+MP	*	letters
+MPB	*	letters
+MVP	*	letters
+NBA	*	letters
+NFT	*	letters
+NPM	*	letters
+OAB	*	letters
+ONG	ôngui	letters
+ONGs	ônguis	letters
+ORM	*	letters
+OS	*	letters
+PC	*	letters
+PCs	*	letters
+PDF	*	letters
+PDFs	*	letters
+PHP	*	letters
+PIB	píbi	letters
+PM	*	letters
+PNG	*	letters
+PRs	*	letters
+PT	*	letters
+QA	*	letters
+QR	*	letters
+RG	*	letters
+RGB	*	letters
+RH	*	letters
+RNA	*	letters
+SDK	*	letters
+SDKs	*	letters
+SMS	*	letters
+SQL	*	letters
+SSD	*	letters
+SSH	*	letters
+STF	*	letters
+SVG	*	letters
+TCC	*	letters
+TCP	*	letters
+TI	*	letters
+TS	*	letters
+TTS	*	letters
+TV	*	letters
+TVs	*	letters
+UDP	*	letters
+UFC	*	letters
+UI	*	letters
+UK	*	letters
+URI	*	letters
+USB	*	letters
+UTI	*	letters
+UX	*	letters
+VM	*	letters
+VMs	*	letters
+VPN	*	letters
+XML	*	letters
+alfabeto	alfabéto	word
+alfinete	alfinête	word
+alfinetes	alfinêtes	word
+amores	amôres	word
+anexo	anécso	word
+aquele	aquêle	word
+aqueles	aquêles	word
+arquiteto	arquitéto	word
+arroz	arrôz	word
+atroz	atróz	word
+auxiliar	aussiliár	word
+auxílio	aussílio	word
+avó	avó	word
+avós	avós	word
+avô	avô	word
+azeda	azêda	word
+azedo	azêdo	word
+beijo	bêijo	word
+besta	bêsta	word
+bestas	bêstas	word
+boa	bôa	word
+boas	bôas	word
+boca	bôca	word
+bocas	bôcas	word
+bola	bóla	word
+bolas	bólas	word
+bolo	bôlo	word
+bolos	bôlos	word
+bolsa	bôlsa	word
+bolsas	bôlsas	word
+bolso	bôlso	word
+bolsos	bôlsos	word
+bordo	bórdo	word
+bota	bóta	word
+botas	bótas	word
+cabelo	cabêlo	word
+cabelos	cabêlos	word
+camelo	camêlo	word
+canoa	canôa	word
+capitais	capitáis	word
+caroços	caróços	word
+catorze	catôrze	word
+cera	cêra	word
+cerca	cêrca	word
+cercas	cêrcas	word
+cerro	cêrro	word
+cesto	cêsto	word
+cestos	cêstos	word
+cinquenta	sĩkwˈẽtɐ	word
+coco	côco	word
+cocos	côcos	word
+coleta	coléta	word
+coletas	colétas	word
+colete	colête	word
+coletes	colêtes	word
+colheres	colhéres	word
+comboio	combôio	word
+complexa	complécsa	word
+complexas	complécsas	word
+complexo	complécso	word
+complexos	complécsos	word
+composta	compósta	word
+composto	compôsto	word
+concerto	concêrto	word
+concertos	concêrtos	word
+conexão	conecsão	word
+conexões	conecsões	word
+consequência	kõsekwˈẽsjɐ	word
+contexto	kõtˈestʊ	word
+cor	côr	word
+cores	côres	word
+coro	côro	word
+coroa	corôa	word
+corpo	côrpo	word
+corpos	córpos	word
+cotovelo	cotovêlo	word
+cotovelos	cotovêlos	word
+creem	crêem	word
+degelo	degêlo	word
+dele	dêle	word
+deles	dêles	word
+desacordo	desacôrdo	word
+desejo	desêjo	word
+desejos	desêjos	word
+desemprego	desemprêgo	word
+desgosto	desgôsto	word
+deveras	devéras	word
+dez	déz	word
+dezenove	dezenóve	word
+dezesseis	dezessêis	word
+dezessete	dezesséte	word
+dezoito	dezôito	word
+disposta	dispósta	word
+dispostas	dispóstas	word
+dispostos	dispóstos	word
+doem	dôem	word
+doze	dôze	word
+editora	editôra	word
+editoras	editôras	word
+editores	editôres	word
+ele	êle	word
+eles	êles	word
+elo	élo	word
+elos	élos	word
+empresa	emprêsa	word
+empresas	emprêsas	word
+endereços	enderêços	word
+enjoo	enjôo	word
+enxada	enxáda	word
+enxerga	enxérga	word
+equipe	equípe	word
+esforços	esfórços	word
+esgoto	esgôto	word
+esgotos	esgôtos	word
+esposa	espôsa	word
+esposas	espôsas	word
+esposo	espôso	word
+esposos	espôsos	word
+esse	êsse	word
+esses	êsses	word
+este	êste	word
+estes	êstes	word
+estojo	estôjo	word
+estreia	estréia	word
+estrela	estrêla	word
+estrelas	estrêlas	word
+etcétera	etsˈɛteɾɐ	word
+etiqueta	etiquêta	word
+etiquetas	etiquêtas	word
+exame	ezâme	word
+existir	existír	word
+fatores	fatôres	word
+feroz	feróz	word
+fezes	fézes	word
+fixa	fícsa	word
+fixo	fícso	word
+fofo	fôfo	word
+fogos	fógos	word
+folha	fôlha	word
+folhas	fôlhas	word
+for	fôr	word
+fora	fóra	word
+forças	fôrças	word
+fosse	fôsse	word
+fossem	fôssem	word
+fosses	fôsses	word
+fosso	fôsso	word
+foz	fóz	word
+francesa	francêsa	word
+francesas	francêsas	word
+franceses	francêses	word
+frequente	fɾekwˈẽʧɪ	word
+frequência	fɾekwˈẽsjɐ	word
+fresca	frêsca	word
+frescas	frêscas	word
+fresco	frêsco	word
+frescos	frêscos	word
+galego	galêgo	word
+garota	garôta	word
+garotas	garôtas	word
+garoto	garôto	word
+garotos	garôtos	word
+globo	glôbo	word
+globos	glôbos	word
+Goiás	goiás	word
+gole	góle	word
+goles	góles	word
+gostos	gôstos	word
+gostosa	gostósa	word
+gota	gôta	word
+gotas	gôtas	word
+grega	grêga	word
+gregas	grêgas	word
+grego	grêgo	word
+gregos	grêgos	word
+hoje	ôje	word
+imposto	impôsto	word
+impostos	impóstos	word
+inglesa	inglêsa	word
+inglesas	inglêsas	word
+ingleses	inglêses	word
+jogador	jogadôr	word
+jogos	jógos	word
+lagoa	lagôa	word
+leem	lêem	word
+lesma	lêsma	word
+leste	léste	word
+letra	lêtra	word
+letras	lêtras	word
+linguiça	lĩɡwˈisɐ	word
+lobo	lôbo	word
+lobos	lôbos	word
+locais	locáis	word
+líquido	líquido	word
+maxilar	macsilár	word
+medo	mêdo	word
+menos	mênos	word
+mestre	méstre	word
+mestres	méstres	word
+meta	méta	word
+metas	métas	word
+modelos	modêlos	word
+mofo	môfo	word
+mor	mór	word
+morcego	morcêgo	word
+morcegos	morcêgos	word
+mortos	mórtos	word
+mosca	môsca	word
+moscas	môscas	word
+moça	môça	word
+moças	môças	word
+moço	môço	word
+moços	môços	word
+muita	mˈũj̃tɐ	word
+muitas	mˈũj̃tɐs	word
+muito	mˈũj̃tʊ	word
+muitos	mˈũj̃tʊs	word
+máxima	mássima	word
+máximo	mássimo	word
+mês	mês	word
+nega	néga	word
+nego	négo	word
+nele	nêle	word
+neles	nêles	word
+novas	nóvas	word
+nove	nóve	word
+noz	nóz	word
+nós	nós	word
+objeto	objéto	word
+objetos	objétos	word
+oh	ó	word
+oito	ôito	word
+olha	ólha	word
+olhos	ólhos	word
+onze	ônze	word
+opa	ôpa	word
+Oscar	oscár	word
+ossos	óssos	word
+ovo	ôvo	word
+ovos	óvos	word
+oxigénio	ocsigênio	word
+oxigênio	ocsigênio	word
+pega	péga	word
+pegos	pêgos	word
+pera	pêra	word
+peras	pêras	word
+perca	pêrca	word
+percebe	percébe	word
+pessoa	pessôa	word
+pessoas	pessôas	word
+pilotos	pilôtos	word
+polo	pólo	word
+polos	pólos	word
+porcos	pórcos	word
+porto	pôrto	word
+portos	pórtos	word
+portuguesa	portuguêsa	word
+portuguesas	portuguêsas	word
+portugueses	portuguêses	word
+postos	póstos	word
+povos	póvos	word
+poços	póços	word
+presa	prêsa	word
+presas	prêsas	word
+preso	prêso	word
+presos	prêsos	word
+pressas	préssas	word
+proximidade	prossimidáde	word
+próxima	próssima	word
+próximas	próssimas	word
+próximo	próssimo	word
+próximos	próssimos	word
+quatorze	catôrze	word
+questão	questão	word
+quilo	quílo	word
+quilograma	quilogrâma	word
+quilômetro	quilômetro	word
+quilômetros	quilômetros	word
+quinhentas	kiɲˈẽtɐs	word
+quinhentos	kiɲˈẽtʊs	word
+raposa	rapôsa	word
+raposas	rapôsas	word
+rede	rêde	word
+redes	rêdes	word
+reflexo	reflécso	word
+represa	reprêsa	word
+revolta	revólta	word
+roleta	rolêta	word
+rota	róta	word
+rotas	rótas	word
+ruim	ruím	word
+saxofone	sacsofône	word
+seda	sêda	word
+sedas	sêdas	word
+segredo	segrêdo	word
+segredos	segrêdos	word
+seguida	seguída	word
+seis	sêis	word
+selos	sêlos	word
+sequência	sekwˈẽsjɐ	word
+sete	séte	word
+sexo	sécso	word
+sexto	sêisto	word
+sintaxe	sintásse	word
+sobre	sôbre	word
+sogro	sôgro	word
+sogros	sógros	word
+soro	sôro	word
+surpresa	surprêsa	word
+surpresas	surprêsas	word
+surpreso	surprêso	word
+surpresos	surprêsos	word
+sóis	sóis	word
+talvez	talvêz	word
+termo	têrmo	word
+teto	této	word
+tetos	tétos	word
+texto	têisto	word
+tijolo	tijôlo	word
+tijolos	tijólos	word
+toda	tôda	word
+todas	tôdas	word
+topa	tópa	word
+topos	tôpos	word
+torre	tôrre	word
+torres	tôrres	word
+tranquilo	tɾɐ̃kwˈilʊ	word
+treze	trêze	word
+trouxa	trôuxa	word
+trouxe	trôusse	word
+trouxer	troussér	word
+trouxeram	trousséram	word
+trouxesse	trousséssi	word
+três	três	word
+táxi	tácsi	word
+táxis	tácsis	word
+tóxico	tócsico	word
+veem	vêem	word
+veia	vêia	word
+veias	vêias	word
+veio	vêio	word
+veios	vêios	word
+veja	vêja	word
+veloz	velóz	word
+vez	vêz	word
+vezes	vêzes	word
+voo	vôo	word
+voos	vôos	word
+voz	vóz	word
+vozes	vózes	word
+xadrez	xadrêz	word
+zebra	zêbra	word
+zebras	zêbras	word
+álcool	áwkoow	word
+êxito	êzito	word
+Adam	ádan	name
+Aires	áires	name
+Ajax	ájacs	name
+Alan	álan	name
+Albert	álberti	name
+Alex	álecs	name
+Alexander	alecsânder	name
+Alexandre	alechândri	name
+Ali	alí	name
+Alice	alíci	name
+Allan	álan	name
+Allen	álen	name
+American	américan	name
+Amy	êimi	name
+Anderson	ânderson	name
+Andrew	êndriu	name
+Andy	éndi	name
+Angela	ândjela	name
+Angeles	ângelis	name
+Anhanguera	anhangüéra	name
+Ann	én	name
+Anna	âna	name
+Anne	éni	name
+Antoine	antuân	name
+Armstrong	ármistron	name
+Arthur	artúr	name
+Bach	báqui	name
+Baker	bêiquer	name
+Bang	bén	name
+Bangladesh	bangladéchi	name
+Bangu	bangú	name
+Barack	baráqui	name
+Batman	bétiman	name
+Beatles	bítous	name
+Beethoven	bitôven	name
+Ben	bén	name
+Benjamin	bêndjamin	name
+Betty	béti	name
+Biden	báiden	name
+Bill	bíu	name
+Billy	bíli	name
+Bob	bóbi	name
+Bobby	bóbi	name
+Bohr	bór	name
+Boris	bóris	name
+Boston	bóston	name
+Brenda	brênda	name
+Brian	bráian	name
+Broadway	bródi uêi	name
+Brown	bɾˈɐ̃w̃	name
+Bryan	bráian	name
+Buenos	buênos	name
+Bush	búchi	name
+Cambridge	quêmbridji	name
+Camilo	camílo	name
+Carlsen	cárlsen	name
+Carol	cárol	name
+Cesar	cézar	name
+Charlie	tchárli	name
+Chicago	chicágo	name
+Chopin	ʃopˈẽ	name
+Chris	crís	name
+City	cíti	name
+Clark	clárqui	name
+Daisy	dêizi	name
+Dan	dén	name
+Daniel	daniél	name
+Darwin	dáruin	name
+David	dêividi	name
+Dick	díqui	name
+Dido	dído	name
+Disney	dísnei	name
+Donald	dônaldi	name
+Edison	édisson	name
+Edson	édsson	name
+Eiffel	eifél	name
+Einstein	ˈajnstajn	name
+Elizabeth	elízabeti	name
+Elvis	élvis	name
+Emily	êmili	name
+Emma	êma	name
+Esther	estér	name
+Eve	ívi	name
+Everest	éveresti	name
+Ezequiel	ezequiél	name
+Fadil	fadíu	name
+Felix	félics	name
+Ferrari	ferrári	name
+FIFA	fífa	name
+Ford	fórdi	name
+Fred	frédi	name
+Freud	fróidi	name
+Fuji	fúji	name
+Gabriel	gabriél	name
+George	djórdji	name
+Grace	grêici	name
+Hannah	râna	name
+Hans	râns	name
+Harry	rári	name
+Harvard	rárvardi	name
+Havaí	ravaí	name
+Hawaii	ravaí	name
+Helen	rélen	name
+Henry	rênri	name
+Hilton	rílton	name
+Hitler	rítler	name
+Hokkaido	rocáido	name
+Hollywood	xˌɔlɪwˈuʤɪ	name
+Holmes	rôumis	name
+Hong	rôn	name
+Hugo	úgo	name
+Isaac	isáqui	name
+Isabella	isabéla	name
+Ivan	ivân	name
+Jack	djéqui	name
+Jackson	djéquisson	name
+James	djêimes	name
+Jane	djêini	name
+Jeff	djéfi	name
+Jefferson	djéferson	name
+Jennifer	djênifer	name
+Jesus	jesús	name
+Jim	djín	name
+Joan	djoân	name
+Joe	djôu	name
+John	djôn	name
+Johnny	djôni	name
+Johnson	djônsson	name
+Jonathan	jônatan	name
+Jones	djôunis	name
+Juan	xwˈɐ̃	name
+Judy	djúdi	name
+Julia	júlia	name
+Junior	júnior	name
+Karen	cáren	name
+Karl	cárl	name
+Karla	cárla	name
+Kate	quêiti	name
+Kauã	cauã	name
+Kelly	quéli	name
+Ken	quén	name
+Kennedy	quênedi	name
+Kevin	quévin	name
+Kobe	côbi	name
+Kong	côn	name
+Kosovo	cossôvo	name
+Kyoto	quióto	name
+Kátia	cátia	name
+Las	lás	name
+Laurie	lóri	name
+Lavoisier	lavuaziê	name
+Layla	láila	name
+Lee	lí	name
+Lenin	lênin	name
+Lennon	lênon	name
+Leo	léo	name
+Lily	líli	name
+Linda	línda	name
+Liverpool	líverpul	name
+Louis	lúis	name
+Lucy	lúci	name
+Luis	luís	name
+Luiz	luís	name
+Madonna	madôna	name
+Madri	madrí	name
+Madrid	madrí	name
+Magnus	mágnus	name
+Manchester	mântchester	name
+Manoel	manoél	name
+Marie	marí	name
+Mario	mário	name
+Mark	márqui	name
+Martin	mártin	name
+Marx	márcs	name
+Mary	méri	name
+Matheus	matêus	name
+Max	mécs	name
+McDonald	méqui dônaldi	name
+Miami	maiâmi	name
+Michael	máicou	name
+Michelle	michéli	name
+Mickey	míqui	name
+Miguel	miguél	name
+Mike	máiqui	name
+Mohamed	morramédi	name
+Mohammed	morramédi	name
+Molly	móli	name
+Monroe	monrôu	name
+Mozart	mózarti	name
+Nancy	nênci	name
+Nelson	nélson	name
+New	nˈiw	name
+Newton	nˈiwtõ	name
+Nicole	nicóli	name
+Nikolai	nicolái	name
+Noel	noél	name
+Obama	obâma	name
+Okinawa	oquináua	name
+Oleg	olégui	name
+Oliver	óliver	name
+Orlando	orlândo	name
+Osaka	osáca	name
+Oxford	ócsfordi	name
+Park	párqui	name
+Paul	pól	name
+Pequim	pequín	name
+Peter	píter	name
+Petersburgo	petersbúrgo	name
+Picasso	picásso	name
+Pokémon	poquemôn	name
+Potter	póter	name
+Presley	présli	name
+Putin	pútin	name
+Queiroz	queirós	name
+Rachel	rêitchel	name
+Rafael	rafaél	name
+Raquel	raquél	name
+Ray	rêi	name
+Rex	récs	name
+Richard	rítchardi	name
+Rio	río	name
+Robert	róberti	name
+Roger	róger	name
+Roosevelt	rúzevelti	name
+Rose	rôuzi	name
+Roy	rói	name
+Ruth	rúti	name
+Ryan	ráian	name
+Sally	séli	name
+Sam	sén	name
+Samuel	samuél	name
+San	sân	name
+Sarah	sára	name
+Scott	iscóti	name
+Seattle	siétou	name
+Sergey	serguêi	name
+Seul	seúl	name
+Shakespeare	chêiquispir	name
+Smith	ismífi	name
+Sofia	sofía	name
+Sophia	sofía	name
+Souza	sôuza	name
+Stalin	istálin	name
+Stephen	istíven	name
+Steve	istívi	name
+Street	istríti	name
+Superman	súperman	name
+Susan	súzan	name
+Suzuki	suzúqui	name
+Swift	suífti	name
+Tanaka	tanáca	name
+Tatoeba	tatoéba	name
+Taylor	têilor	name
+Ted	tédi	name
+Texas	técsas	name
+Thiago	tiágo	name
+Thomas	tômas	name
+Tim	tín	name
+Toki	tóqui	name
+Tom	tôn	name
+Tony	tôni	name
+Trump	trâmpi	name
+Turing	túrin	name
+Vegas	vêgas	name
+Victor	vítor	name
+Vinci	víntchi	name
+Vladimir	vladimír	name
+Wagner	vágner	name
+Walter	váuter	name
+Washington	wóchinton	name
+Wellington	wélinton	name
+White	wáiti	name
+William	wílian	name
+Williams	wíliams	name
+Wilson	wílsson	name
+Yamada	iamáda	name
+Yanni	iâni	name
+Yasmin	iasmín	name
+Yokohama	iocoâma	name
+York	iórqui	name
+Yuri	iúri	name
+Zamenhof	zâmen rófi	name
+Ziri	zíri	name
+Ângela	ângela	name
+termos	têrmos	word
+secas	sêcas	word
+case	kêizi	tool
+cases	kêizis	tool
+travessa	travéssa	word
+temperos	tempêros	word
+reembolso	reembôlso	word
+carrego	carrégo	word
+manejo	manêjo	word
+acervo	acêrvo	word
+desinteresse	desinterêsse	word
+monitores	monitôres	word
+assessores	assessôres	word
+forca	fôrca	word
+esterco	estêrco	word
+novelo	novêlo	word
+alcateia	alcatéia	word
+traqueia	traquéia	word
+iPhone	ái fôuni	tool
+iPhones	ái fôunis	tool
+iPad	ái pédi	tool
+cowboy	cáu bói	tool
+troll	trôu	tool
+kernel	quérnel	tool
+Brooklyn	brúclin	word
+baseball	bêizi bóu	tool
+golf	gôufi	tool
+autocontrole	autocontrôle	word
+quilómetro	quilômetro	word
+quilómetros	quilômetros	word
+quietude	quietúde	word
+Otto	óto	word
+alef	álefi	word
+assembly	assêmbli	tool
+banner	bâner	tool
+Unicode	iúni côudi	tool
+CEP	sépi	tool
+SUS	sús	tool
+LED	lédi	tool
+LEDs	lédis	tool
+DOM	dôn	tool
+CRUD	crúdi	tool
+WAV	wévi	tool
+uma	úma	word
+umas	úmas	word
+request	xikwˈɛsʧɪ	tool
+requests	xikwˈɛsʧɪs	tool
+hash	réchi	tool
+hashes	réchis	tool
+dot	dóti	tool
+dash	déchi	tool
+slash	isléchi	tool
+heap	rípi	tool
+header	réder	tool
+headers	réders	tool
+batch	bétchi	tool
+batches	bétchis	tool
+patch	pétchi	tool
+patches	pétchis	tool
+key	quí	tool
+keys	quís	tool
+join	djóini	tool
+sort	sórti	tool
+json	djêizon	tool
+read	rídi	tool
+write	ráiti	tool
+attention	aténchon	tool
+shader	chêider	tool
+shaders	chêiders	tool
+gzip	dji zípi	tool
+bytecode	báiti côudi	tool
+state	istêiti	tool
+list	lísti	tool
+Parquet	parquê	tool
+Unix	iúnics	tool
+checkpoint	tchéqui pˈõj̃ʧɪ	tool
+checkpoints	tchéqui pˈõj̃ʧɪs	tool
+handshake	rêndi chêiqui	tool
+rebase	ribêizi	tool
+null	nˈuw	tool
+await	auêiti	tool
+async	assínqui	tool
+sync	sínqui	tool
+hook	rúqui	tool
+hooks	rúquis	tool
+Wasm	wázmi	tool
+WebP	wébi pí	tool
+snapshot	isnépi chóti	tool
+snapshots	isnépi chótis	tool
+float	flôuti	tool
+floats	flôutis	tool
+head	rédi	tool
+type	táipi	tool
+map	mépi	tool
+crate	crêiti	tool
+crates	crêitis	tool
+NumPy	nâmi pái	tool
+Kokoro	cocóro	tool
+bin	bín	tool
+bins	bíns	tool
+out	áuti	tool
+import	impórti	tool
+localStorage	lôcou istóridji	tool
+run	rân	tool
+free	frí	tool
+softmax	sófti mécs	tool
+ease	ízi	tool
+docker	dóquer	tool
+true	trú	tool
+info	ínfo	tool
+error	érror	tool
+vocoder	vocôuder	tool
+vocoders	vocôuders	tool
+Leibniz	láibinits	tool
+Promise	prômis	tool
+promise	prômis	tool
+promises	prômisses	tool
+fetch	fétchi	tool
+Fetch	fétchi	tool
+query	quéri	tool
+queries	quéris	tool
+export	ecspórti	tool
+exports	ecspórtis	tool
+torch	tórtchi	tool
+PyTorch	pái tórtchi	tool
+model	módel	tool
+bundler	bândler	tool
+bundle	bândou	tool
+padding	pédin	tool
+width	wífi	tool
+event	ivênti	tool
+service	sérvici	tool
+props	própis	tool
+trait	trêiti	tool
+traits	trêitis	tool
+transformer	transfórmer	tool
+Transformer	transfórmer	tool
+forward	fóruardi	tool
+Lottie	lóti	tool
+inode	ái nôudi	tool
+Ethernet	iternéti	tool
+quicksort	cuíqui sórti	tool
+Lovelace	lâviléissi	tool
+Babbage	bébidji	tool
+python	páiton	tool
+src	éssi érri cê	tool
+listener	lísner	tool
+listeners	lísners	tool
+strict	istrícti	tool
+memory	mémori	tool
+layer	lêier	tool
+layers	lêiers	tool
+value	véliu	tool
+values	vélius	tool
+page	pêidji	tool
+line	láini	tool
+pool	pú	tool
+socket	sóqueti	tool
+sockets	sóquetis	tool
+WebSocket	wébi sóqueti	tool
+WebSockets	wébi sóquetis	tool
+tail	têiou	tool
+Bloom	blún	tool
+changelog	tchêindji lógui	tool
+double	dâbou	tool
+workflows	wórqui flôus	tool
+content	contênti	tool
+sandbox	sêndi bócs	tool
+target	tárgueti	tool
+mode	môudi	tool
+filter	fílter	tool
+response	respônsi	tool
+timeout	táimi áuti	tool
+Network	néti wórqui	tool
+network	néti wórqui	tool
+payload	pêi lôudi	tool
+button	bâton	tool
+Mutex	miutécs	tool
+mutex	miutécs	tool
+goroutine	gorrutíni	tool
+chunk	tchânqui	tool
+chunks	tchânquis	tool
+node	nôudi	tool
+Prettier	prítier	tool
+overfitting	ôver fítin	tool
+kernels	quérnels	tool
+pooling	púlin	tool
+Fibonacci	fibonátchi	tool
+Euler	óiler	tool
+Gauss	gáus	tool
+deadlock	dédi lóqui	tool
+stash	istéchi	tool
+checkout	tchéqui áuti	tool
+rollback	rôu béqui	tool
+dump	dâmpi	tool
+Moore	múr	tool
+audio	áudio	tool
+name	nêimi	tool
+Faraday	féradei	tool
+Gutenberg	gútenberg	tool
+scroll	iscrôu	tool
+grid	grídi	tool
+flex	flécs	tool
+viewport	viú pórti	tool
+Sheets	chítis	tool
+style	istáiou	tool
+change	tchêindji	tool
+window	wíndou	tool
+this	dís	tool
+reduce	ridúci	tool
+spread	isprédi	tool
+undefined	andifáinedi	tool
+method	métodi	tool
+install	instóu	tool
+storage	istóridji	tool
+command	comêndi	tool
+Command	comêndi	tool
+preset	prissét	tool
+runtimes	rân táimis	tool
+stable	istêibou	tool
+monorepo	monorépo	tool
+channel	tchênel	tool
+channels	tchênels	tool
+fixture	fícstcher	tool
+WaveNet	wêivi néti	tool
+loss	lós	tool
+batchnorm	bétchi nórmi	tool
+dropout	drópi áuti	tool
+Dropout	drópi áuti	tool
+ReLU	rélu	tool
+embeddings	embédins	tool
+embedding	embédin	tool
+onnx	óncs	tool
+ONNX	óncs	tool
+CUDA	cúda	tool
+sudo	sudú	tool
+shells	chéus	tool
+PowerShell	páuer chéu	tool
+Debian	débian	tool
+garbage	gárbidji	tool
+bucket	bâqueti	tool
+buckets	bâquetis	tool
+webhook	wébi rúqui	tool
+webhooks	wébi rúquis	tool
+overhead	ôver rédi	tool
+Terraform	terrafórm	tool
+Dockerfile	dóquer fáiou	tool
+latest	lêitesti	tool
+Compose	compôuzi	tool
+append	apêndi	tool
+Office	ófici	tool
+Latin	létin	tool
+report	ripórti	tool
+file	fáiou	tool
+files	fáious	tool
+folder	fôulder	tool
+path	péfi	tool
+root	rúti	tool
+user	iúzer	tool
+users	iúzers	tool
+password	pássi wórdi	tool
+the	dê	english
+of	óvi	english
+and	êndi	english
+in	ín	english
+with	wídi	english
+you	iú	english
+is	ís	english
+it	íti	english
+all	óu	english
+my	mái	english
+World	wôrldi	tool
+world	wôrldi	tool
+College	cóledji	tool
+School	iskˈuw	tool
+Music	miúzic	tool
+University	iunivérsiti	tool
+Company	cômpani	tool
+Mr	míster	word
+Mrs	míssis	word
+Group	grúpi	tool
+North	nórfi	tool
+South	sáufi	tool
+East	ísti	tool
+High	rái	tool
+Saint	sêinti	tool
+Football	fúti bóu	tool
+League	lígui	tool
+Love	lóvi	tool
+Black	bléqui	tool
+Blue	blú	tool
+Red	rédi	tool
+Star	istár	tool
+Life	láifi	tool
+Night	náiti	tool
+Day	dêi	tool
+Club	clúbi	tool
+United	iunáitedi	tool
+Best	bésti	tool
+Good	gúdi	tool
+Show	chôu	tool
+Studio	istúdio	tool
+Studios	istúdios	tool
+ZIP	zípi	tool
+Transformers	transfórmers	tool
+Whisper	wísper	tool
+TikTok	tíqui tóqui	tool
+eBay	i bêi	tool
+Starbucks	istár bâquis	tool
+FFmpeg	éfi éfi êmi pégui	tool
+eSpeak	i ispíqui	tool
+kHz	quílo rértis	tool
+Go	gôu	tool
+pip	pípi	tool
+Ruff	râfi	tool
+pytest	pái tésti	tool
+SHA	*	letters
+TLS	*	letters
+RTX	*	letters
+WER	*	letters
+UTF	*	letters
+FFT	*	letters
+TTL	*	letters
+PID	*	letters
+GPL	*	letters
+UTC	*	letters
+STFT	*	letters
+CRF	*	letters
+LLVM	*	letters
+IR	*	letters
+DFT	*	letters
+RMS	*	letters
+LUFS	*	letters
+WSL	*	letters
+HMAC	*	letters
+RSA	*	letters
+XSS	*	letters
+IIR	*	letters
+HSL	*	letters
+HDR	*	letters
+GOP	*	letters
+OOM	*	letters
+HDD	*	letters
+BGP	*	letters
+ATP	*	letters
+CFS	*	letters
+DHCP	*	letters
+ICMP	*	letters
+SSE	*	letters
+RTT	*	letters
+SLO	*	letters
+MVCC	*	letters
+LSM	*	letters
+GDPR	*	letters
+PCM	*	letters
+CTC	*	letters
+IPA	*	letters
+JSX	*	letters
+OIT	*	letters
+AES	*	letters
+HEVC	*	letters
+GLSL	*	letters
+MSL	*	letters
+WGSL	*	letters
+HLSL	*	letters
+ICC	*	letters
+MKV	*	letters
+CSC	*	letters
+CSR	*	letters
+deste	dêste	word
+destes	dêstes	word
+desse	dêsse	word
+desses	dêsses	word
+neste	nêste	word
+nestes	nêstes	word
+nesse	nêsse	word
+nesses	nêsses	word
+daquele	daquêle	word
+daqueles	daquêles	word
+naquele	naquêle	word
+naqueles	naquêles	word
+numa	núma	word
+numas	númas	word
+porque	porquê	word
+prefere	prefére	word
+preferem	preférem	word
+prefira	prefíra	word
+pela	pêla	word
+pelas	pêlas	word
+senhora	senhóra	word
+senhoras	senhóras	word
+google	gúgou	word
+cervo	cérvo	word
+cervos	cérvos	word
+devesse	devêsse	word
+devessem	devêssem	word
+invejo	invéjo	word
+antepassado	antepassádo	word
+antepassados	antepassádos	word
+paul	páu	word
+quiser	quizér	word
+Serra	sérra	word
+Quénia	quênia	word
+novecentos	nóve cêntos	word
+novecentas	nóve cêntas	word
+uv	u vê	tool
+Uv	u vê	name
+minor	máinor	tool
+Protocol	prôutocol	name
+Buffers	bâfers	name
+colon	côulon	tool
+union	iúnion	tool
+norm	nórmi	tool
+than	dén	tool
+NULL	nˈuw	tool
+pyproject	pái pródjecti	tool
+squash	iscuóchi	tool
+Enter	ênter	name
+cross	crós	tool
+Cross	crós	name
+id	i dê	tool
+defer	difér	tool
+POST	pôusti	tool
+CORS	córs	tool
+IndexedDB	índecsti dê bê	tool
+if	ífi	tool
+dict	dícti	tool
+stride	istráidi	tool
+max	mécs	tool
+min	mín	tool
+amps	âmpis	tool
+PATH	péfi	tool
+HEAD	rédi	tool
+kubectl	cúbi contrôu	tool
+WHERE	wér	tool
+BY	bái	tool
+FROM	frôm	tool
+SELECT	seléct	tool
+bisect	baissécti	tool
+get	guéti	tool
+GET	guéti	tool
+PUT	púti	tool
+DELETE	dilíti	tool
+REST	résti	tool
+document	dóquiumenti	tool
+flash	fléchi	tool
+border	bórder	tool
+swap	suópi	tool
+timers	táimers	tool
+handler	rêndler	tool
+handlers	rêndlers	tool
+requestAnimationFrame	ricuésti animêichon frêimi	tool
+stringify	istríndjifai	tool
+origin	óridjin	tool
+Origin	óridjin	name
+message	méssidji	tool
+object	óbdjecti	tool
+Object	óbdjecti	name
+System	sístem	name
+system	sístem	tool
+step	istépi	tool
+setter	séter	tool
+getter	guéter	tool
+sum	sâm	tool
+SUM	sâm	tool
+unsafe	ansêifi	tool
+tab	tébi	tool
+tabs	tébis	tool
+tree	trí	tool
+Tree	trí	name
+Brotli	brótli	name
+hard	rárdi	tool
+underscore	ânder iscór	tool
+SIGTERM	sígui térm	tool
+SIGINT	sígui ínti	tool
+SIGKILL	sígui quíu	tool
+SIGHUP	sígui râpi	tool
+lease	lís	tool
+endian	êndian	tool
+DEFLATE	difléiti	tool
+FLAC	fléqui	tool
+docs	dócs	tool
+number	nâmber	tool
+bubbling	bâblin	tool
+preventDefault	privênti difóuti	tool
+catch	quétchi	tool
+race	rêici	tool
+parse	párse	tool
+option	ópchon	tool
+Option	ópchon	name
+none	nân	tool
+None	nân	name
+left	léfti	tool
+right	ráiti	tool
+CommonJS	cómon djêi éssi	tool
+imports	impórtis	tool
+CPython	cê páiton	tool
+mypy	mái pái	tool
+init	ínit	tool
+assert	assérti	tool
+fix	fícs	tool
+lexer	lécser	tool
+np	êni pê	tool
+decay	dequêi	tool
+NaN	nân	tool
+BERT	bérti	tool
+amp	âmpi	tool
+gamut	gâmuti	tool
+exec	ezéqui	tool
+pipe	páipi	tool
+pipes	páipis	tool
+backslash	béqui isléchi	tool
+umask	iú másqui	tool
+one	uân	tool
+two	tú	tool
+three	frí	tool
+env	ênvi	tool
+dollar	dólar	tool
+apt	épi tê	tool
+nice	náici	tool
+check	tchéqui	tool
+fsync	éfi sínqui	tool
+polling	pôulin	tool
+public	pâblic	tool
+Public	pâblic	name
+deployment	diplóimenti	tool
+Deployment	diplóimenti	name
+probe	prôubi	tool
+place	plêici	tool
+low	lôu	tool
+zstd	zê istândardi	tool
+html	agá tê êmi éli	tool
+github	guíti râbi	tool
+warning	wórnin	tool
+traceback	trêici béqui	tool
+csv	cê éssi vê	tool
+scripting	iscríptin	tool
+flexbox	flécs bócs	tool
+Flexbox	flécs bócs	name
+absolute	absolúti	tool
+sticky	istíqui	tool
+opacity	opéciti	tool
+div	dívi	tool
+submit	sabmíti	tool
+component	compôunenti	tool
+reflow	riflôu	tool
+transform	transfórmi	tool
+setTimeout	séti táimi áuti	tool
+useState	iúzi istêiti	tool
+useEffect	iúzi ifécti	tool
+bubble	bâbou	tool
+debounce	ʤibˈaw̃sɪ	tool
+Debounce	ʤibˈaw̃sɪ	name
+throttle	frótou	tool
+closures	clôujers	tool
+closure	clôujer	tool
+find	fˈaj̃ʤɪ	tool
+pending	pêndin	tool
+then	dén	tool
+try	trái	tool
+match	métchi	tool
+preflight	príflaiti	tool
+structured	istrâctcheredi	tool
+sessionStorage	séchon istóridji	tool
+Private	práiveti	name
+Edge	édji	name
+Elements	élementis	name
+Sources	sórcis	name
+over	ôver	tool
+chart	tchárti	tool
+charts	tchártis	tool
+off	ófi	tool
+borrow	bórou	tool
+checker	tchéquer	tool
+lifetime	láifi táimi	tool
+Clippy	clípi	name
+nil	níu	tool
+esbuild	i éssi bíudi	tool
+Rollup	rôu lâpi	name
+ESLint	i éssi línti	tool
+rename	rinêimi	tool
+language	lénguidji	tool
+interpreter	intérpreter	tool
+tuple	tâpou	tool
+venv	vi ênvi	tool
+fixtures	fícstchers	tool
+Maven	mêiven	name
+Inline	inláini	name
+inline	inláini	tool
+OCaml	ôu quémeu	tool
+clipping	clípin	tool
+librosa	librôsa	tool
+Vocos	vôucous	name
+Watson	wótson	name
+Crick	críqui	name
+Franklin	frénclin	name
+Mercator	mercátor	name
+Greenwich	grínuitchi	name
+Edward	éduardi	name
+Rosalind	rózalindi	name
+Simpson	símpson	name
+Shannon	chênon	name
+Dijkstra	dáiquistra	name
+Nike	náiqui	name
+Manhattan	manrétan	name
+Charles	tchárlis	name
+Bruce	brúci	name
+Miller	míler	name
+London	lôndon	name
+Toronto	torônto	name
+Sydney	sídnei	name
+Titanic	titânic	name
+fitness	fítines	tool
+delivery	delíveri	tool
+happy	répi	tool
+hour	áuer	tool
+business	bíznes	tool
+gay	guêi	tool
+sexy	sécsi	tool
+sorry	sóri	tool
+okay	ôu quêi	tool
+bye	bái	tool
+hello	relôu	tool
+hi	rái	tool
+man	mên	tool
+woman	wˈumɐ̃	tool
+boy	bói	tool
+girl	guérou	tool
+house	ráusi	tool
+home	rôumi	tool
+HOME	rôumi	tool
+time	táimi	tool
+BPM	*	letters
+IBGE	*	letters
+FGTS	*	letters
+INSS	*	letters
+BNDES	*	letters
+FC	*	letters
+VOA	*	letters
+GM	*	letters
+DF	*	letters
+RFC	*	letters
+NFL	*	letters
+DDT	*	letters
+VHS	*	letters
+LCD	*	letters
+LGBT	*	letters
+CNN	*	letters
+MTV	*	letters
+LP	*	letters
+ADN	*	letters
+ARN	*	letters
+EPA	*	letters
+ABC	*	letters
+XYZ	*	letters
+HBO	*	letters
+PSG	*	letters
+ATM	*	letters
+ETF	*	letters
+PF	*	letters
+PJ	*	letters
+KGB	*	letters
+NHK	*	letters
+SOS	*	letters
+UV	*	letters
+say	sêi	tool
+says	sêis	tool
+preview	priviú	tool
+previews	priviús	tool
+vite	víti	tool
+Vite	víti	tool
+org	órgui	tool
+pull	pˈuw	tool
+OMS	*	letters
+example	egzêmpou	tool
+com	com	word
+proterozoico	proterozóico	word

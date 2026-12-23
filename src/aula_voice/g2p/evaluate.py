@@ -4,7 +4,7 @@
 
 A set with heteronyms (`heteronyms.jsonl`) also gives the accuracy of each heteronym, and the mixes: the words whose output
 is none of their readings ("router" as /ɹˈauːtə/). `malformed` is the part of all words that no word can sound like: a
-vowel or a consonant is lost or doubled.
+vowel or a consonant is lost or doubled. `doubts` says how many wrong words the model marks as `new` or `unsure` (choice.py).
 
 The phoneme error is the edits between the output and the label, divided by the symbols of the label (stress,
 spaces and punctuation are symbols). The word error is the same with whole words, so a wrong stress is a wrong word.
@@ -19,9 +19,8 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .choice import Answer
+from .choice import Answer, Shape
 from .model import Codec, answer, load_model
-from .symbols import SOUNDS, well_formed
 
 
 def edits(a, b) -> int:
@@ -40,7 +39,7 @@ def edits(a, b) -> int:
     return int(row[-1])
 
 
-def errors(pairs: list[tuple[str, str]]) -> dict[str, float]:
+def errors(pairs: list[tuple[str, str]], shape: Shape) -> dict[str, float]:
     """The errors of (output, label) pairs."""
     symbols = sum(len(label) for _, label in pairs)
     words = sum(len(label.split()) for _, label in pairs)
@@ -48,16 +47,16 @@ def errors(pairs: list[tuple[str, str]]) -> dict[str, float]:
         "phoneme_error": sum(edits(out, label) for out, label in pairs) / symbols,
         "word_error": sum(edits(out.split(), label.split()) for out, label in pairs) / words,
         "sentence_error": sum(out != label for out, label in pairs) / len(pairs),
-        "malformed": sum(not well_formed(w) for out, _ in pairs for w in sounds(out)) / words,
+        "malformed": sum(not shape.well_formed(w) for out, _ in pairs for w in sounds(out, shape)) / words,
     }
 
 
-def sounds(ipa: str) -> list[str]:
+def sounds(ipa: str, shape: Shape) -> list[str]:
     """The words of `ipa` with no punctuation."""
-    return [word for part in ipa.split() if (word := "".join(c for c in part if c in SOUNDS))]
+    return [word for part in ipa.split() if (word := "".join(c for c in part if c in shape.sounds))]
 
 
-def mixes(rows: list[dict], found: list[str]) -> int:
+def mixes(rows: list[dict], found: list[str], shape: Shape) -> int:
     """How many heteronyms have an output that is none of their readings."""
     count = 0
     for row, out in zip(rows, found, strict=True):
@@ -67,7 +66,7 @@ def mixes(rows: list[dict], found: list[str]) -> int:
             for tag, a, b, c, d in blocks:
                 if a <= place < b and tag != "equal":
                     word = words[c + place - a] if b - a == d - c else ""
-                    count += "".join(s for s in word if s in SOUNDS) not in options
+                    count += "".join(s for s in word if s in shape.sounds) not in options
     return count
 
 
@@ -81,6 +80,20 @@ def heteronyms(rows: list[dict], found: list[str]) -> dict[str, tuple[int, int]]
             total[f"{word} {reading}"] += 1
             right[f"{word} {reading}"] += any(b.a <= place < b.a + b.size for b in blocks)
     return {name: (right[name], total[name]) for name in sorted(total)}
+
+
+def doubts(rows: list[dict], found: list[Answer], shape: Shape) -> dict[str, int]:
+    """How well the doubts of the words find the errors: the words, the ones with a doubt, the wrong words and the broken
+    ones, and how many of these two have a doubt."""
+    count = Counter()
+    for row, one in zip(rows, found, strict=True):
+        blocks = SequenceMatcher(None, sounds(row["ipa"], shape), [w.ipa for w in one.words], autojunk=False).get_matching_blocks()
+        right = {n for b in blocks for n in range(b.b, b.b + b.size)}
+        for n, word in enumerate(one.words):
+            broken, wrong = not shape.right(word.ipa), n not in right
+            count.update({"words": 1, "new": word.doubt == "new", "unsure": word.doubt == "unsure", "wrong": wrong, "broken": broken,
+                          "wrong with a doubt": wrong and word.doubt is not None, "broken with a doubt": broken and word.doubt is not None})
+    return dict(count)
 
 
 @torch.inference_mode()
@@ -116,7 +129,10 @@ def main(argv=None):
     parser.add_argument("--show", type=int, default=0, help="print this many wrong outputs")
     args = parser.parse_args(argv)
     rows = read(args.set)
-    found = outputs(load_model(args.model), [row["text"] for row in rows])
+    model = load_model(args.model)
+    shape = Shape(model.config.symbols)
+    full = answers(model, [row["text"] for row in rows])
+    found = [one.ipa for one in full]
     wrong = [(row, out) for row, out in zip(rows, found, strict=True) if row["ipa"] != out]
     for row, out in wrong[: args.show]:
         print(f"{row['text']}\n  label  {row['ipa']}\n  model  {out}")
@@ -125,8 +141,9 @@ def main(argv=None):
         print(f"{name}  {right}/{total}")
     if places:
         right, total = map(sum, zip(*places.values(), strict=True))
-        print(f"all heteronyms  {right}/{total} = {right / total:.4f}, mixes {mixes(rows, found)}")
-    print(json.dumps({"rows": len(rows), **errors([(out, row["ipa"]) for row, out in zip(rows, found, strict=True)])}))
+        print(f"all heteronyms  {right}/{total} = {right / total:.4f}, mixes {mixes(rows, found, shape)}")
+    print(json.dumps({"rows": len(rows), **errors([(out, row["ipa"]) for row, out in zip(rows, found, strict=True)], shape),
+                      "doubts": doubts(rows, full, shape)}))
 
 
 if __name__ == "__main__":

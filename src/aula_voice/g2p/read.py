@@ -11,7 +11,8 @@ from .sentences import clean
 
 def cut(text: str) -> list[str]:
     """The sentences of `clean` text. A mark with a small letter after it does not end a sentence ("e.g. the")."""
-    return re.split(r"(?<=[.!?…])\s+(?=[^\Wa-z]|[^\w\s])", text)
+    ends = [m for m in re.finditer(r"(?<=[.!?…])\s+(?=\S)", text) if not text[m.end()].islower()]
+    return [text[a:b] for a, b in zip([0, *(m.end() for m in ends)], [*(m.start() for m in ends), len(text)], strict=True)]
 
 
 def read_texts(model, texts: list[str]) -> list[str]:

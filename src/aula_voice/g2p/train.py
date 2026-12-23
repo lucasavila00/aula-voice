@@ -7,6 +7,8 @@
 - The loss is CTC. It is in 32-bit numbers, the rest is in fp16 on a GPU.
 - The run saves at SIGTERM, every `--save-minutes` and at the end. It goes on by itself from the last save in `--out`.
   The last two saves stay, and a milestone stays every `--milestone-every` steps.
+- `--start <checkpoint>` gives a new run the weights of another run, for example to learn a few new rows with a lower
+  `--learning-rate`. The set must have the same characters and symbols. The steps count from 0.
 - A loss that is not a finite number stops the run.
 - `metrics.jsonl` has the errors on the held-out words and on the held-out sentences: they are two different things.
   Unseen words show how well the model spells out a new word. Unseen sentences show how well it knows the
@@ -27,10 +29,11 @@ import torch
 from torch.nn import functional as F
 
 from ..train import atomic_save, checkpoints, learning_rate, pick_precision
+from .choice import Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
-EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "aula", "hard", "heteronyms")
+EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "numbers", "aula", "hard", "heteronyms")
 FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_every", "evaluate_every", "evaluate_rows",
         "milestone_every", "reserve_gb"}
 
@@ -38,14 +41,14 @@ FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_ever
 class Rows:
     """The training set as one array of bytes for the texts and one for the phonemes, on the device."""
 
-    def __init__(self, rows: list[dict], config: Config, device: torch.device, word_repeats: int = 3):
+    def __init__(self, rows: list[dict], config: Config, device: torch.device, repeats: dict[str, int]):
         codec = Codec(config)
         texts = [codec.encode(row["text"]) for row in rows]
         labels = [codec.encode_symbols(row["ipa"]) for row in rows]
         slot_counts = np.array([1, *map(slots, config.characters)])
         self.slots = np.array([slot_counts[text].sum() for text in texts])
         self.device = device
-        self.repeats = np.array([word_repeats if row["source"] == "word" else 1 for row in rows])
+        self.repeats = np.array([repeats.get(row["source"], 1) for row in rows])
         self.text, self.text_start, self.text_length = self._pack(texts)
         self.label, self.label_start, self.label_length = self._pack(labels)
 
@@ -96,16 +99,23 @@ class Trainer:
             torch.cuda.set_per_process_memory_fraction(1 - args.reserve_gb * 2**30 / total)  # of the current device
             torch.backends.cuda.matmul.allow_tf32 = True
         torch.manual_seed(args.seed)
-        self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device, args.word_repeats)
+        self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device,
+                         {"word": args.word_repeats, "number": args.number_repeats})
         self.sets = {name: read(path)[: args.evaluate_rows] for name in EVALUATION_SETS
                      if (path := args.data / f"{name}.jsonl").exists()}
         self.model = G2P(self.config).to(self.device)
+        if args.start:
+            state = torch.load(args.start, map_location="cpu", weights_only=True)
+            if state["config"] != dataclasses.asdict(self.config):
+                raise SystemExit(f"{args.start} has other characters, symbols or sizes than the set in {args.data}")
+            self.model.load_state_dict(state["model"])
         self.optimizer = torch.optim.AdamW(self.model.parameters(), lr=args.learning_rate, betas=(0.9, 0.98),
                                            weight_decay=0.01)
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(
             self.optimizer, lambda step: learning_rate(step, args.warmup, args.half_life))
         self.scaler = torch.amp.GradScaler(self.device.type, enabled=self.precision == "fp16")
         self.recipe = {k: v for k, v in vars(args).items() if k not in FREE}
+        self.recipe["start"] = args.start and args.start.name
         self.recipe["data"] = manifest["files"]["train"]
         self.step, self.epoch, self.place, self.batches = 0, 0, 0, None
         self.resumed_from, self.saved = None, None
@@ -185,15 +195,15 @@ class Trainer:
 
     def evaluate(self) -> dict:
         self.model.eval()
-        found = {}
+        found, shape = {}, Shape(self.model.config.symbols)
         for name, rows in self.sets.items():
             with self.autocast():
                 out = outputs(self.model, [row["text"] for row in rows])
             found[name] = {k: round(v, 5) for k, v in
-                           errors([(o, row["ipa"]) for o, row in zip(out, rows, strict=True)]).items()}
+                           errors([(o, row["ipa"]) for o, row in zip(out, rows, strict=True)], shape).items()}
             if places := heteronyms(rows, out).values():
                 found[name]["reading_error"] = round(1 - sum(r for r, _ in places) / sum(n for _, n in places), 5)
-                found[name]["mixes"] = mixes(rows, out)
+                found[name]["mixes"] = mixes(rows, out, shape)
         self.model.train()
         return found
 
@@ -269,6 +279,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--batch-slots", type=int, default=50_000)
     p.add_argument("--word-repeats", type=int, default=3, help="a word alone is short: it is in an epoch this many times")
+    p.add_argument("--number-repeats", type=int, default=1, help="the same for the rows of rare numbers (source `number`)")
+    p.add_argument("--start", type=Path, help="a checkpoint of another run: this run starts from its weights")
     p.add_argument("--learning-rate", type=float, default=1e-3)
     p.add_argument("--warmup", type=int, default=1_000)
     p.add_argument("--half-life", type=float, default=7_000)

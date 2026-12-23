@@ -22,7 +22,7 @@ import torch
 from torch import nn
 
 from ..model import Stack, length_mask
-from .choice import Answer, Known, choose
+from .choice import Answer, Known, Shape, choose
 
 BLANK = 0  # the output "nothing"; the input "a character that the training data does not have" and the padding
 
@@ -97,6 +97,7 @@ class Codec:
 
     def __init__(self, config: Config):
         self.symbols = config.symbols
+        self.shape = Shape(config.symbols)
         self.table = np.zeros(0x110000, dtype=np.uint8)
         for n, character in enumerate(config.characters, 1):
             self.table[ord(character)] = n

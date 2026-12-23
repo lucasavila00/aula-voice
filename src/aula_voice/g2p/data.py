@@ -196,12 +196,13 @@ def joined(rows: list[dict], count: int, rng: random.Random) -> list[dict]:
 _OTHER_IN_CAPITALS = {"us", "it", "who", "am", "pm", "ad", "bc", "la", "dc", "id", "ok", "aids", "or", "mr", "mrs", "ms", "dr"}
 
 
-def capitals(rows: list[dict], dictionary: dict, common: set[str], count: int, rng: random.Random) -> list[dict]:
+def capitals(rows: list[dict], dictionary: dict, common: set[str], count: int, rng: random.Random,
+             other=frozenset(_OTHER_IN_CAPITALS), letters=str.isascii) -> list[dict]:
     """The sentences with a word in capitals, or all of them: it is the same word ("THE END", "a NULL value"). The words
-    with the fewest rows come first, so each common word is there."""
+    with the fewest rows come first, so each common word is there. `other` has the words that are another word in capitals."""
     def can(word: str) -> bool:
         small = word.lower()
-        return (len(word) > 1 and word.isascii() and small in common and small not in _OTHER_IN_CAPITALS
+        return (len(word) > 1 and letters(word) and small in common and small not in other
                 and word.upper() not in dictionary)
 
     out, used = [], Counter()
