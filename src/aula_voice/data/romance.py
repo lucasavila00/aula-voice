@@ -139,7 +139,7 @@ def relabel(source: Path, out: Path, log=print) -> dict:
         raise ValueError(f"{source} must have the phonemes of eSpeak NG and own-sound durations")
     # `aula tokens` made the phonemes of the old recordings, and the text list those of the new ones. The labels of both
     # now come from the table, so the settings name only the table.
-    made = {**old, "text": {"aula": old["text"]["aula"], "g2p": table_sha256()}}
+    made = {**old, "text": {"g2p": table_sha256()}}
     began, clips, hours, reasons, shard_sha = time.time(), Counter(), Counter(), Counter(), {}
     excluded = set(manifest["excluded_ids"])
     for name in manifest["shard_dirs"]:
