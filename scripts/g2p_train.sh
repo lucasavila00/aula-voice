@@ -1,5 +1,5 @@
 #!/bin/bash
-# The full training of the English G2P (docs/g2p.md) on the local RTX 2070.
+# The full training of a G2P (docs/g2p.md) on the local RTX 2070. DATA and OUT choose the language.
 #   bash scripts/g2p_train.sh
 # It does not start while another training uses the GPU. The run resumes from its own checkpoints: run the same
 # command again after a stop. To stop it: kill -TERM <pid> (it saves first).

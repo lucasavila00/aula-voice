@@ -24,8 +24,8 @@ from typing import NamedTuple
 import numpy as np
 
 from .inflect import add_s
-from .symbols import SOUNDS, right_shape
 
+STRESS = "ˈˌ"
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*'?")
 HALF = float(np.log(0.5))
 
@@ -38,6 +38,26 @@ def find(word: str, readings: dict[str, list[str]]) -> list[str]:
     if word.endswith("'s"):
         return [add_s(ipa) for ipa in find(word[:-2], readings)]
     return find(word[:-1], readings) if word.endswith("'") else []
+
+
+class Shape:
+    """The words that the symbols of a model can make: consonants and whole vowels, each stress mark before a vowel, and one
+    main stress at most. The vowels are the symbols that also exist with a stress. So each language has its own rule."""
+
+    def __init__(self, symbols: list[str]):
+        vowels = [symbol[1:] for symbol in symbols if symbol[0] == STRESS[0]]
+        consonants = [symbol for symbol in symbols if symbol[0] not in STRESS and symbol[0].isalpha() and symbol not in vowels]
+        self.sounds = STRESS + "".join(dict.fromkeys("".join(vowels + consonants)))
+        vowel, consonant = ("|".join(sorted(map(re.escape, part), key=len, reverse=True)) for part in (vowels, consonants))
+        self._word = re.compile(f"(?:(?:{consonant})*[{STRESS}]?(?:{vowel}))+(?:{consonant})*")
+
+    def well_formed(self, word: str) -> bool:
+        return bool(self._word.fullmatch(word)) and word.count(STRESS[0]) < 2
+
+    def right(self, ipa: str) -> bool:
+        """Each word of `ipa` is well formed, and there is one or more."""
+        words = re.findall(f"[{re.escape(self.sounds)}]+", ipa)
+        return bool(words) and all(map(self.well_formed, words))
 
 
 class Known:
@@ -124,7 +144,7 @@ def choose(text: str, scores: np.ndarray, slots: np.ndarray, codec, readings: di
                 start, end = first, last
             start, end = max(start, done), max(end, done)
         old = codec.decode(best[start:end])
-        sounds = [k for k, symbol in enumerate(old) if symbol in SOUNDS]
+        sounds = [k for k, symbol in enumerate(old) if symbol in codec.shape.sounds]
         left, right = (old[: sounds[0]], old[sounds[-1] + 1 :]) if sounds else (old, "")  # punctuation
         ipa = old[len(left) : len(old) - len(right)]
         if options:
@@ -134,7 +154,7 @@ def choose(text: str, scores: np.ndarray, slots: np.ndarray, codec, readings: di
             done = end
         new = left + ipa + right
         # The best symbol of each slot is one of the ways to `old`. When that way alone has over a half, `chance` is not needed.
-        sure = right_shape(ipa) and (new == old and top[start:end].sum() > HALF
+        sure = codec.shape.right(ipa) and (new == old and top[start:end].sum() > HALF
                                      or chance(scores[start:end], codec.encode_symbols(new)) > HALF)
         words.append(Word(match.group(), match.start(), ipa, "new" if match.group() not in known else None if sure else "unsure"))
     return Answer(out + codec.decode(best[done:]), words)
@@ -166,21 +186,24 @@ def make(data: Path) -> dict[str, list[str]]:
     return found
 
 
-def trained(data: Path) -> Known:
+def trained(folder: Path) -> Known:
     """The words of each row of the training set."""
-    with (data / "en-GB" / "train.jsonl").open(encoding="utf-8") as stream:
+    with (folder / "train.jsonl").open(encoding="utf-8") as stream:
         return Known.of({word for line in stream for word in WORD.findall(json.loads(line)["text"])})
 
 
 def main(argv=None):
     from .model import load_model, save_model
+    from .romance.data import pronunciations
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model", type=Path)
     parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument("--language", choices=("en-GB", "pt-BR", "es-419"), default="en-GB")
     args = parser.parse_args(argv)
     model = load_model(args.model)
-    model.readings, model.known = make(args.data), trained(args.data)
+    model.readings = make(args.data) if args.language == "en-GB" else pronunciations(args.data, args.language)
+    model.known = trained(args.data / args.language)
     save_model(model, args.model)
     print(json.dumps({"words": len(model.readings), "bytes of the list": len(json.dumps(model.readings, ensure_ascii=False).encode()),
                       "bytes of the known words": len(model.known.table), "bytes of the model file": args.model.stat().st_size}))

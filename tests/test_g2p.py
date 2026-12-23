@@ -13,7 +13,7 @@ import pytest
 import torch
 
 from aula_voice.g2p import evaluate, numbers, train
-from aula_voice.g2p.choice import Known, chance, choose, find
+from aula_voice.g2p.choice import Known, Shape, chance, choose, find
 from aula_voice.g2p.data import capitals, correct, family, hard_cases, in_digits, readings_frames
 from aula_voice.g2p.frames import Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
@@ -279,7 +279,7 @@ def test_another_number_can_always_be_read():
 def test_the_accuracy_of_a_heteronym_is_its_place_only():
     rows = [{"ipa": "ðə bˈæs swˈæm.", "heteronyms": [["bass", "bˈæs", 1, ["bˈæs", "bˈeɪs"]]]}] * 2
     assert evaluate.heteronyms(rows, ["ðə bˈæs swˈʌm.", "ðə bˈeɪs swˈæm."]) == {"bass bˈæs": (1, 2)}
-    assert evaluate.mixes(rows, ["ðə bˈeɪs swˈæm.", "ðə bˈæɪs swˈæm."]) == 1
+    assert evaluate.mixes(rows, ["ðə bˈeɪs swˈæm.", "ðə bˈæɪs swˈæm."], Shape(SYMBOLS)) == 1
 
 
 @pytest.mark.parametrize(("text", "wanted"), [

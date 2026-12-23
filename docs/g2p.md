@@ -1,6 +1,8 @@
 # The neural G2P
 
-The G2P turns a sentence into the phonemes that a voice reads. It is one small model for each language. English (en-GB) is the only one now. The code is `src/aula_voice/g2p/`.
+The G2P turns a sentence into the phonemes that a voice reads. It is one small model for each language: English (en-GB), Portuguese (pt-BR) and Spanish (es-419). The code is `src/aula_voice/g2p/`.
+
+The model, the trainer, the list of pronunciations, the filter of known words and the file format are the same for the three. Each language has its own symbols, rules and data. The sections about data and labels below are for English. [Portuguese and Spanish](#portuguese-and-spanish) has what is different.
 
 ## Use
 
@@ -39,7 +41,6 @@ Of 106 dictionary words that it never saw, 59 are right. Of 38 names, 23 are rig
 - A transformer reads the characters. Then each character gives a few slots, and each slot gives one symbol or nothing (CTC). There is no loop over the output.
 - A symbol is a space, a mark, a consonant, or a whole vowel with its stress (`ˈəʊ`). So no slot can give a half of a vowel. The header has the list of symbols (`symbols`).
 - The model file (`g2p.safetensors`, fp16) has the characters, the symbols and the sizes in its header.
-- A new language is the same model and trainer with the data of that language. It needs its own rules in `symbols.py`, `words.py` and `sentences.py`.
 
 ## The list of pronunciations
 
@@ -69,9 +70,10 @@ The model gives phonemes for each word, also for a word that it never saw. About
 - The known words are a filter (Bloom) in the model file: about 260 KB, with no text. It knows each word of the training. It also takes about 1 in 100 other words for a known one.
 - The bits of a word: the 64-bit FNV-1a hash of its UTF-8 bytes has a low and a high half of 32 bits. Bit `n` (0 to 6) is at `(low + n × high) mod size`. The lowest bit of a byte is the first.
 - The chance is the CTC score of the whole word in its slots. It is a much better sign than the slot with the lowest chance.
+- A word can be a word when it has consonants and whole vowels only, each stress mark is before a vowel, and it has one main stress at most. The vowels are the symbols of the header that also exist with a stress mark. So `Shape` (`choice.py`) makes this rule for each language from its symbols.
 - A model file from the trainer has no filter. Then no word is `new`.
 
-## The phonemes
+## The phonemes of English
 
 - `ʧ` and `ʤ` are one character. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
 - `ˈ` and `ˌ` are directly before the vowel, not before the syllable: `əbˈaʊt`.
@@ -97,7 +99,7 @@ The sources do not write the same sound in one way. `symbols.py` changes these:
 
 An American transcription is used only when it gives the British vowel. The vowel of "lot" does not, so that entry is dropped.
 
-## The data
+## The data of English
 
 | Part | Source | License |
 | --- | --- | --- |
@@ -152,7 +154,7 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 
 Unpack the sets of run 43 and the source files into `$D/g2p/`. The sets of runs 44 and 45 have their own folder: `$D/g2p-fixes/` and `$D/g2p-45/`. The second needs links to `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/` and `en-GB/label/` of the first. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
-## The labels from Claude
+## The labels from Claude for English
 
 The rules do not decide each word: "read" can be now or in the past, and "that" can be weak or strong. `scripts/g2p_label.py` asks Claude about these, with the Message Batches API. The model gets small questions, and the dictionary gives the phonemes.
 
@@ -190,9 +192,9 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 
 A voice reads the phonemes that it was trained on. [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george) reads the phonemes of this G2P: it is arm 44 at step 5,000, a fine-tune of v0.0.2-george. The other releases read misaki's phonemes.
 
-`student_config.g2p` in the `config.json` of a release says which phonemes the voice reads. `"aula-en"` is the symbols and the conventions of "The phonemes", and not a version of the G2P. A release without it reads misaki's. aula's engine refuses a name that it does not know.
+`student_config.g2p` in the `config.json` of a release says which phonemes the voice reads. `"aula-en"` is the symbols and the conventions of "The phonemes of English", and not a version of the G2P. A release without it reads misaki's. aula's engine refuses a name that it does not know.
 
-A voice depends on the symbols and the conventions of "The phonemes". A new version of the G2P can correct words, but it must keep these, or the voice needs a new training.
+A voice depends on the symbols and the conventions of "The phonemes of English". A new version of the G2P can correct words, but it must keep these, or the voice needs a new training.
 
 ```bash
 R=/home/lucas/fluff/aula-voice
@@ -216,6 +218,111 @@ CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george
 - **Weak forms are not compared.** "and" is always `ənd`, also where the voice says it strong.
 - **The start** (`src/aula_voice/g2p/start.py`). Each symbol starts from the learned row of the same sound. The symbol can be another one: misaki writes the vowel of "cat" as `a`, and here it is `æ`.
 - **Give the G2P one sentence at a time** (`src/aula_voice/g2p/read.py`). It also reads two or three together, with a few more errors: where the two ways differ, the audio of the George set agrees with the single sentences two times as often.
+
+## Portuguese and Spanish
+
+The code is `src/aula_voice/g2p/romance/`. `portuguese.py` and `spanish.py` have all rules of a language, and the other files are the same for both.
+
+```bash
+C=pt-BR; D=/home/lucas/fluff/aula-voice/data/g2p-pt         # or es-419 and g2p-es
+.venv/bin/python -m aula_voice.g2p.romance.dictionary --language $C --data $D      # the word list
+.venv/bin/python -m aula_voice.g2p.romance.data --language $C --data $D --aula /home/lucas/fluff/aula
+DATA=$D/$C OUT=<run> bash scripts/g2p_train.sh
+.venv/bin/python -m aula_voice.g2p.choice <run>/g2p.safetensors --data $D --language $C
+.venv/bin/python -m aula_voice.g2p.evaluate <run>/g2p.safetensors $D/$C/words.jsonl --show 40
+```
+
+`evaluate` also prints the doubts: the words that are `new` and `unsure`, and how many of the wrong words and of the broken words have a doubt.
+
+### The word list
+
+1. The spelling gives the possible pronunciations of a word. Spanish has one for almost each word. Portuguese has more, because the spelling does not show if a stressed e or o is open or closed.
+2. Wiktionary says which one is right. Its grammar gives the sounds of the forms: "comprou" is a past of "comprar".
+3. Two lists have the words that a person chose, and they take the place of the others: `texts/g2p/words_<language>.tsv` and `readings_<language>.tsv` (the words with two pronunciations). The sound is a spelling of the same language: "browser" is "bráuzer". To change how a word sounds, change its line and build again.
+
+| Part | Source | License |
+| --- | --- | --- |
+| Words, sounds, grammar | English Wiktionary (kaikki.org) | CC BY-SA 4.0 and GFDL |
+| Sentences | Tatoeba | CC BY 2.0 FR |
+| Sentences | Common Voice 17 | CC0 |
+| Sentences | `texts/` of this repository | ours |
+
+`corpora.py` has the addresses and the SHA-256 of the files. eSpeak NG is only for a comparison: no label comes from it.
+
+### The symbols
+
+The voices of today read the phonemes of eSpeak NG. These tables give our symbol for each of them. A phoneme that is not in a table is the same in both.
+
+**Portuguese.** Vowels: `a ɛ e i ɔ o u`, the weak final `ɐ ɪ ʊ`, and the nasal `ɐ̃ ẽ ĩ õ ũ`. Consonants: `b d f j k l m n p s t v w x z ɡ ɲ ɾ r ʃ ʎ ʒ ʤ ʧ j̃ w̃`.
+
+| eSpeak NG (pt-br) | Ours | Example |
+| --- | --- | --- |
+| `tʃ`, `dʒ` | `ʧ`, `ʤ` | tia `ʧˈiɐ`, dia `ʤˈiɐ` |
+| `æ` at the end | `ɐ` | casa `kˈazɐ` |
+| `y` at the end | `ɪ` | noite `nˈojʧɪ` |
+| `ʊ` at the end; after a vowel | `ʊ`; `w` | livro `lˈivɾʊ`; mau `mˈaw` |
+| `eɪ`, `aɪ`, `oɪ`, `ɔɪ`, `uɪ`, `ɛɪ` | `ej`, `aj`, `oj`, `ɔj`, `uj`, `ɛj` | lei `lˈej` |
+| `x` | `x` (the strong r) | carro `kˈaxʊ` |
+| `r` at the end of a word, `ɾə` before a consonant | `r` | amor `ɐmˈor`, porta `pˈɔrtɐ` |
+| `ɾ`, and `r` after a consonant | `ɾ` | caro `kˈaɾʊ`, prato `pɾˈatʊ` |
+| `ɐ̃ŋ`, `ɐ̃m`, `ɐ̃n` | `ɐ̃` | campo `kˈɐ̃pʊ` |
+| `eɪŋ` in a word; at its end | `ẽ`; `ẽj̃` | tempo `tˈẽpʊ`; bem `bˈẽj̃` |
+| `iŋ`, `oŋ`, `om`, `ũŋ` | `ĩ`, `õ`, `ũ` | fim `fˈĩ`, com `kõ`, um `ũ` |
+| `ɐ̃ʊ̃`, `ɐ̃y`, `õj` | `ɐ̃w̃`, `ɐ̃j̃`, `õj̃` | mão `mˈɐ̃w̃`, mãe `mˈɐ̃j̃`, põe `pˈõj̃` |
+| `lj` | `ʎ` | filho `fˈiʎʊ` |
+| `aː` | `a` | à `a` |
+
+**Spanish.** Vowels: `a e i o u`. Consonants: `b d f j k l m n p s t w x ɡ ɲ ɾ r ʃ ʝ ʧ`. The marks `¿` and `¡` are symbols too: a voice that does not know them drops them.
+
+| eSpeak NG (es-419) | Ours | Example |
+| --- | --- | --- |
+| `β`, `ð`, `ɣ` | `b`, `d`, `ɡ` | lado `lˈado` |
+| `ɛ`, `ɔ` | `e`, `o` | perro `pˈero` |
+| `ŋ` | `n` | banco `bˈanko` |
+| `tʃ` | `ʧ` | leche `lˈeʧe` |
+| `jj`, `ʎ`, `dʒ` | `ʝ` | calle `kˈaʝe` |
+| `eɪ`, `aɪ`, `oɪ`, `aʊ`, `eʊ` | `ej`, `aj`, `oj`, `aw`, `ew` | rey `rˈej` |
+| `i`, `u` before a vowel, with no accent | `j`, `w` | barrio `bˈarjo` |
+| `pː` | `p` | |
+
+### The accent
+
+**Portuguese** has the accent of São Paulo and of the national news.
+
+- "ti", "di", and "te", "de" at the end are `ʧ` and `ʤ`. So is a t or a d before a consonant, with no vowel in between: advogado `aʤvoɡˈadʊ`.
+- A final e is `ɪ`, and a final o is `ʊ`. A vowel before the stress keeps its letter: `menˈinʊ`, not `minˈinʊ`.
+- An r at the end of a syllable is `r`: the voice decides how it sounds. An l there is `w`: Brasil `bɾazˈiw`.
+- "ei" keeps its glide: dinheiro `ʤiɲˈejɾʊ`. "Faz", "mês" and "nós" get no glide.
+- A stressed a before m, n or nh is `ɐ̃`: cama `kˈɐ̃mɐ`.
+- A final s is `z` before a vowel or a voiced consonant, when there is no pause: as amigas `az ɐmˈiɡɐs`.
+
+**Spanish** has the accent of Latin America.
+
+- c, z and s are `s`. ll and y are `ʝ`. b and v are `b`. An r at the end of a syllable is `ɾ`.
+- `b`, `d` and `ɡ` have no soft variants: the voice makes them from the place in the word.
+- "hie-" is `ʝe`, and "hue-" is `we`. x is `ks`, but `x` in "México" and "Texas".
+
+**English words in a sentence** sound as people say them in that language: "commit" is `komˈiʧɪ` in Portuguese and `kˈomit` in Spanish. The word lists have each of them.
+
+### The numbers
+
+`numbers.py` reads a number as the text side of aula does. "1.024" has a point of thousands, and "3,5" has a comma. The gender comes from the next noun: "21 casas" is "vinte e uma casas". A version and a file name have "ponto" or "punto": "3.12" is "três ponto doze". "$" is dollars in Portuguese and pesos in Spanish.
+
+### The labels from Claude
+
+`scripts/g2p_label_romance.py` asks Claude, as for English. The groups are `pilot`, `reading`, `write`, `check` and `frame`, in this order.
+
+| | Portuguese | Spanish |
+| --- | --- | --- |
+| Sentences from the sources with a label | 5,672 | none: no word has two pronunciations |
+| New sentences, about 290 for each pronunciation | 54,501 | none |
+| Technical sentences with slots | 6,000 | 6,000 |
+| Right controls | 3,391 of 3,402 (99.7%) | |
+| Cost in USD | 16.93 | 1.39 |
+
+### What the rules leave out
+
+A sentence with a word that has no certain sound stays in `unsure.jsonl` and is not in the training. Most of these words are names and foreign words. The rules do not decide "desse" and "deste" as forms of "dar" ("se ele me desse"), and always read them as "of this".
 
 ## What it cannot learn yet
 

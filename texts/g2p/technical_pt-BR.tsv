@@ -1,0 +1,102 @@
+# Sentences for a test: a sentence, and the answer for each word that the rules do not decide (word=sound, as in the word lists).
+Instale o Node.js 20.11.1 antes de rodar o projeto.
+A versão 3.12 do Python saiu em outubro de 2023.
+Atualize para a v2.4.0 ainda hoje.
+O arquivo config.json fica na pasta raiz.
+Abra o index.html no navegador.
+Edite o arquivo vite.config.ts e salve.
+O site github.com guarda o código.
+Leia a documentação em docs.python.org.
+O bundle final tem 1,2 MB.
+A imagem ocupa 350 KB no disco.
+O servidor responde em 45 ms.
+O vídeo roda a 60 fps em 1080p.
+O áudio tem 44,1 kHz e 16 bits.
+A GPU tem 8 GB de memória.
+Os testes passaram em 12,5 s.
+Faça um git commit antes do push.
+O pull request precisa de duas aprovações.
+Rode npm install e depois npm run build.
+O comando pnpm install baixa tudo de novo.
+O deploy começou às 14:30.
+A reunião é às 9h.
+O backup roda todo dia às 3h15.
+O release saiu em 05/03/2024.
+A API devolve um JSON com três campos.
+O CSS e o HTML ficam separados.
+O TypeScript avisa sobre o erro de tipo.
+O React atualiza só o que mudou.
+O CI falhou de novo no último commit.
+A CPU chegou a 95% de uso.
+O preço subiu 3,5% no mês.
+O plano custa R$ 49,90 por mês.
+A licença custa US$ 20 por usuário.
+O curso tem 1.024 alunos.
+São 21 arquivos e 22 pastas.
+Foram 200 linhas em duas funções.
+A tabela tem 1.500.000 linhas.
+O SQL usa um SELECT para ler os dados.
+A porta 8080 já está em uso.
+O erro 404 diz que a página não existe.
+O servidor devolveu um erro 500.
+O PostgreSQL guarda os dados do usuário.
+O Redis funciona como cache.
+O Docker cria um contêiner para cada serviço.
+O Kubernetes reinicia o pod sozinho.
+O Linux abre o terminal com um atalho.
+O frontend chama o backend por HTTPS.
+O protocolo HTTP usa a porta 80.
+A chave SSH fica na sua máquina.
+O PDF tem 12 páginas.
+A foto está em PNG, não em JPEG.
+O modelo tem 7 bilhões de parâmetros.
+O Claude escreve o código, e você revisa.
+O ChatGPT respondeu em dois segundos.
+O Rust não tem coletor de lixo.
+O Java roda em uma máquina virtual.
+O JavaScript roda no navegador.
+O script lê o arquivo linha por linha.
+O hash muda quando um byte muda.
+O token expira em 24 horas.
+O login pede um código de seis dígitos.
+O cache fica vazio depois do reinício.
+O driver da placa de vídeo está antigo.
+O software é livre, mas o hardware não é.
+O mouse parou de funcionar.
+O link leva para outra página.
+O feedback do time foi bom.
+O dashboard mostra a média do dia.
+O framework cuida das rotas.
+O bug aparece só no celular.
+O debug mostrou um valor nulo.
+O layout quebra em telas pequenas.
+O design ficou mais simples.
+O app abre em menos de um segundo.
+O plugin não funciona na versão 2.0.
+O download terminou às 18:05.
+O upload falhou duas vezes.
+O Wi-Fi caiu durante a chamada.
+A taxa de quadros caiu para 24 fps.
+A distância é de 384.400 km.
+A luz viaja a 299.792 km por segundo.
+A água ferve a 100 °C.
+A temperatura caiu para -5 °C.
+O pacote pesa 2,5 kg.
+O pi vale 3,14159.
+O número 0,05 é pequeno.
+A nota foi 9,5.
+Isso custa cerca de 1/3 do total.
+O 1º passo é ler o erro.
+A 2ª etapa é corrigir o código.
+O século XXI começou em 2001.
+O evento vai de 10 a 15 de maio.
+A guerra durou de 1939 a 1945.
+O capítulo 3 explica o algoritmo.
+O merge entrou na branch main.
+O Firefox e o Chrome mostram a mesma página.
+O WebAssembly roda perto da velocidade nativa.
+O cursor pisca no fim da linha.
+O arquivo README.md explica a instalação.
+Copie o arquivo .env.example antes de começar.
+O pixel é o menor ponto da tela.
+O loop termina quando a lista acaba.
