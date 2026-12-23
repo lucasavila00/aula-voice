@@ -3,7 +3,8 @@
 The aligner is `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (Apache-2.0): a CTC model with eSpeak IPA
 labels, 50 frames a second. Each Kokoro token with a sound of its own gets one label (`LABEL`: the
 misaki letters of the diphthongs become their IPA pair, a vowel and its length mark ː become the long
-label). A Viterbi pass finds the best path through these labels (`viterbi`), so each sound gets a
+label). The G2P of aula_voice.g2p writes a diphthong as two tokens (`PAIR`): the two get the one label of the
+diphthong, and the second token shares its window as a length mark does. A Viterbi pass finds the best path through these labels (`viterbi`), so each sound gets a
 start. Then `durations` turns the starts into windows of student frames (300 samples at 24 kHz), with
 the rules of durfix.py for the edges and the marks:
 
@@ -71,6 +72,9 @@ LABEL = {"A": "eɪ", "I": "aɪ", "W": "aʊ", "Y": "ɔɪ", "Q": "oʊ", "O": "oʊ"
          "ʤ": "dʒ", "r": "ɹ", "ɝ": "ɜː"}
 # A vowel and the length mark after it -> one long label.
 LONG = {"i": "iː", "ɔ": "ɔː", "u": "uː", "ɑ": "ɑː", "ɜ": "ɜː", "ɛ": "ɛː", "ə": "ɜː", "e": "eː", "o": "oː", "a": "aː"}
+# The two tokens of a diphthong (aula_voice.g2p) -> one label, the one of its misaki letter. The parts of /ɪə/ and
+# /ʊə/ keep a label each, as in misaki's phonemes.
+PAIR = {"eɪ": "eɪ", "aɪ": "aɪ", "aʊ": "aʊ", "ɔɪ": "ɔɪ", "əʊ": "oʊ", "ɛə": "ɛː"}
 SYMBOL = {number: symbol for symbol, number in VOCAB.items()}
 LENGTH = VOCAB["ː"]
 
@@ -87,11 +91,15 @@ def sounds(ids, vocab: dict) -> tuple[list[int], list[int]]:
     """The positions of the tokens with a sound in `ids` (with the pads), and the aligner label of each."""
     ids = [int(i) for i in ids]
     positions, labels = [], []
+    second = -1  # the second token of a diphthong has no sound of its own
     for k, token in enumerate(ids):
-        if CLASS[token] not in (VOICED, UNV) or k in (0, len(ids) - 1):
+        if CLASS[token] not in (VOICED, UNV) or k in (0, second, len(ids) - 1):
             continue
         symbol = SYMBOL[token]
-        if k + 1 < len(ids) and ids[k + 1] == LENGTH and LONG.get(symbol) in vocab:
+        pair = PAIR.get(symbol + SYMBOL[ids[k + 1]])
+        if pair in vocab:
+            label, second = pair, k + 1
+        elif k + 1 < len(ids) and ids[k + 1] == LENGTH and LONG.get(symbol) in vocab:
             label = LONG[symbol]
         else:
             label = LABEL.get(symbol, symbol)
@@ -103,6 +111,12 @@ def sounds(ids, vocab: dict) -> tuple[list[int], list[int]]:
 def viterbi(log_probs: np.ndarray, labels: list[int], blank: int = 0) -> list[tuple[int, int]] | None:
     """The best CTC path of `labels` through `log_probs` (frames, classes): the first and last frame
     of each label. None when the labels do not fit in the frames."""
+    found = best_path(log_probs, labels, blank)
+    return found and found[1]
+
+
+def best_path(log_probs: np.ndarray, labels: list[int], blank: int = 0) -> tuple[float, list[tuple[int, int]]] | None:
+    """The log probability of the best CTC path of `labels`, and the spans of `viterbi`."""
     frames, n = len(log_probs), len(labels)
     states = 2 * n + 1
     ext = np.full(states, blank, np.int64)
@@ -125,6 +139,7 @@ def viterbi(log_probs: np.ndarray, labels: list[int], blank: int = 0) -> list[tu
     s = states - 1 if score[-1] >= score[-2] else states - 2
     if not np.isfinite(score[s]):
         return None
+    total = float(score[s])
     path = np.empty(frames, np.int64)
     for t in range(frames - 1, -1, -1):
         path[t] = s
@@ -135,7 +150,7 @@ def viterbi(log_probs: np.ndarray, labels: list[int], blank: int = 0) -> list[tu
             span = spans[s // 2]
             span[0] = t if span[0] < 0 else span[0]
             span[1] = t
-    return [tuple(s) for s in spans]
+    return total, [tuple(s) for s in spans]
 
 
 def greedy_distance(log_probs: np.ndarray, labels: list[int], blank: int = 0) -> float:
@@ -165,7 +180,7 @@ def _quiet_run(quiet: np.ndarray, start: int, end: int) -> tuple[int, int] | Non
 
 def _window(b, a: int, z: int, sound: int, prefix: list[int], suffix: list[int]):
     """Fill `b` for one sound's window [a, z): its stress marks first (a quarter each, at least 1
-    frame), then the sound, then its length marks (equal parts of the rest)."""
+    frame), then the sound, then its length marks or the second token of its diphthong (equal parts of the rest)."""
     share = max(1, (z - a) // 4)
     t = a
     for k in prefix:
@@ -318,15 +333,20 @@ class Aligner:
 
     def __call__(self, ids, audio: np.ndarray, sample_rate: int, log_rms: np.ndarray):
         """(durations, distance), or (None, distance) when the tokens do not fit the audio."""
-        positions, labels = sounds(ids, self.vocab)
-        if not positions:
+        if not sounds(ids, self.vocab)[0]:
             return None, 1.0
-        lp = self.log_probs(audio, sample_rate)
-        distance = greedy_distance(lp, labels, self.blank)
-        spans = viterbi(lp, labels, self.blank)
-        if spans is None:
-            return None, distance
-        try:
-            return durations(ids, spans, positions, log_rms, hiss_db(audio, len(log_rms), sample_rate)), distance
-        except ValueError:
-            return None, distance
+        return place(ids, self.vocab, self.log_probs(audio, sample_rate), audio, sample_rate, log_rms, self.blank)
+
+
+def place(ids, vocab: dict, log_probs: np.ndarray, audio: np.ndarray, sample_rate: int, log_rms: np.ndarray,
+          blank: int = 0):
+    """What `Aligner` gives, from its `log_probs`."""
+    positions, labels = sounds(ids, vocab)
+    distance = greedy_distance(log_probs, labels, blank)
+    spans = viterbi(log_probs, labels, blank)
+    if spans is None:
+        return None, distance
+    try:
+        return durations(ids, spans, positions, log_rms, hiss_db(audio, len(log_rms), sample_rate)), distance
+    except ValueError:
+        return None, distance
