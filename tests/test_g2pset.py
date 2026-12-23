@@ -39,6 +39,7 @@ def test_each_symbol_of_the_g2p_has_a_token():
 def test_a_text_is_read_one_sentence_at_a_time():
     assert read.cut("It works. Does it? “Yes,” e.g. the first.") == ["It works.", "Does it?", "“Yes,” e.g. the first."]
     assert read.cut("O art. é novo… ótimo! Ótimo. 2 vezes. ¿Qué?") == ["O art. é novo… ótimo!", "Ótimo.", "2 vezes.", "¿Qué?"]
+    assert read.cut("La figura No. 5. No. Sí.") == ["La figura No. 5.", "No.", "Sí."]
 
 
 def test_the_texts_keep_their_order_and_join_their_sentences():

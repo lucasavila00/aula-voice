@@ -10,8 +10,9 @@ from .sentences import clean
 
 
 def cut(text: str) -> list[str]:
-    """The sentences of `clean` text. A mark with a small letter after it does not end a sentence ("e.g. the")."""
-    ends = [m for m in re.finditer(r"(?<=[.!?…])\s+(?=\S)", text) if not text[m.end()].islower()]
+    """The sentences of `clean` text. A mark with a small letter after it does not end a sentence ("e.g. the"),
+    and "No." with a number after it does not ("la figura No. 5")."""
+    ends = [m for m in re.finditer(r"(?<=[.!?…])\s+(?=\S)", text) if not text[m.end()].islower() and not (text[m.end()].isdigit() and re.search(r"\bNo\.$", text[:m.start()]))]
     return [text[a:b] for a, b in zip([0, *(m.end() for m in ends)], [*(m.start() for m in ends), len(text)], strict=True)]
 
 

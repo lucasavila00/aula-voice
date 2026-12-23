@@ -16,7 +16,7 @@ import torch
 from aula_voice.g2p import evaluate, numbers, train
 from aula_voice.g2p.choice import Known, Shape, chance, choose, find
 from aula_voice.g2p.data import alphabet, capitals, correct, family, hard_cases, in_digits, letter_rows, mark_corrected, readings_frames
-from aula_voice.g2p.frames import Values, fill
+from aula_voice.g2p.frames import PLACES, Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import clean, label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
@@ -84,8 +84,8 @@ def test_made_letters_are_read_by_name_and_half_have_a_full_stop():
 
 def test_each_letter_frame_has_a_label_for_a_and_i():
     lines = (ROOT / "texts" / "g2p" / "frames_en.tsv").read_text(encoding="utf-8").splitlines()
-    frames = [line for line in lines if line[0] != "#"]
-    known = DICTIONARY | {w.lower(): entry(("kˈæt", "noun")) for frame in frames for w in re.findall(r"[A-Za-z]+", frame.replace("{letter}", ""))}
+    frames = [line for line in lines if line[0] != "#" and "{letter}" in line]
+    known = DICTIONARY | {w.lower(): entry(("kˈæt", "noun")) for frame in frames for w in re.findall(r"[A-Za-z]+", frame.replace("{letter}", "").replace("{place}", " ".join(PLACES)))}
     found = Counter()
     for frame in frames:
         assert not re.search(r"\b[AI]\b", frame)

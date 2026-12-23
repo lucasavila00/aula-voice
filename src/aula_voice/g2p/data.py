@@ -36,7 +36,7 @@ import json
 import multiprocessing
 import random
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Callable, Collection
 from pathlib import Path
 
@@ -64,7 +64,8 @@ CAPITALS = 40_000  # sentences with a word in capitals
 CAPITAL_WORDS = 15_000  # words in capitals alone
 TITLES = 6_000
 LETTERS = 6_000  # texts that are only letters ("G A M")
-LETTER_FILLS = 60  # the sentences of each frame of frames_en.tsv
+LETTER_FILLS = 90  # the sentences of each frame of frames_en.tsv
+PLACE_FILLS = 200  # of a frame with a slot for the noun too
 PROCESSES = 4
 RARE = 20  # a character with fewer rows than this is not in the set of the model
 # A word that is more frequent than this stays in the training set: without "house" too many sentences go.
@@ -215,15 +216,17 @@ def phoneme_tests(name: str, language: str) -> list[dict]:
 
 
 def mark_corrected(rows: list[dict], before: Path | None) -> int:
-    """Give the rows whose text has only other labels in the set `before` (its train.jsonl) the source `corrected`: the trainer
-    can take them more often."""
+    """Give the source `corrected` to the rows whose text lost each label that it has in the set `before` (its train.jsonl): the
+    trainer can take them more often."""
     if before is None:
         return 0
-    old: dict[str, set[str]] = {}
+    old, new = defaultdict(set), defaultdict(set)
     with before.open(encoding="utf-8") as stream:
         for row in map(json.loads, stream):
-            old.setdefault(row["text"], set()).add(row["ipa"])
-    changed = [row for row in rows if row["ipa"] not in old.get(row["text"], {row["ipa"]})]
+            old[row["text"]].add(row["ipa"])
+    for row in rows:
+        new[row["text"]].add(row["ipa"])
+    changed = [row for row in rows if row["text"] in old and not old[row["text"]] & new[row["text"]]]
     for row in changed:
         row["source"] = "corrected"
     return len(changed)
@@ -438,7 +441,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
                       and not any(held(w) for w in spoken_words(row["text"]))]
     counts["technical: train"] = len(technical_rows)
     lines = (ROOT / "texts" / "g2p" / "frames_en.tsv").read_text(encoding="utf-8").splitlines()
-    single = {row["text"]: row for frame in lines if frame and frame[0] != "#" for _ in range(LETTER_FILLS)
+    single = {row["text"]: row for frame in lines if frame and frame[0] != "#" for _ in range(PLACE_FILLS if "{place}" in frame else LETTER_FILLS)
               if (row := fill(frame, values, rng)) and normalize(row["text"]) not in never}
     single_rows = [{**row, "source": "letters"} for row in single.values()]
     groups = letter_rows("ABCDEFGHIJKLMNOPQRSTUVWXYZ", LETTER_WORDS, words.spell, lambda text: normalize(text) not in never, rng)
