@@ -245,6 +245,22 @@ def test_a_stopped_run_ends_with_the_weights_of_a_run_with_no_stop(tmp_path):
     assert all(torch.equal(whole["model"][k], parts["model"][k]) for k in whole["model"])
 
 
+def test_a_run_can_start_from_the_weights_of_another_run(tmp_path):
+    write_set(tmp_path / "set")
+    train.main(command(tmp_path / "set", tmp_path / "first", 3))
+    first = tmp_path / "first" / "checkpoint-00000003.pt"
+    train.main([*command(tmp_path / "set", tmp_path / "second", 1), "--start", str(first), "--learning-rate", "0"])
+    before, after = (torch.load(path, weights_only=True) for path in (first, tmp_path / "second" / "checkpoint-00000001.pt"))
+    assert after["step"] == 1
+    assert all(torch.equal(before["model"][k], after["model"][k]) for k in before["model"])
+
+
+def test_a_number_row_comes_more_often(tmp_path):
+    rows = [{"text": "cat", "ipa": "kˈæt", "source": source} for source in ("number", "sentence")]
+    batches = train.Rows(rows, SMALL, torch.device("cpu"), {"number": 4}).epoch(0, 0, 60)
+    assert sorted(n for batch in batches for n in batch) == [0, 0, 0, 0, 1]
+
+
 def test_sigterm_saves(tmp_path):
     write_set(tmp_path / "set")
     process = subprocess.Popen([sys.executable, "-m", "aula_voice.g2p.train",

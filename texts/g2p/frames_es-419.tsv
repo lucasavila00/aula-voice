@@ -1,0 +1,39 @@
+# Frames for the numbers that sentences seldom have. The slots are in romance/frames.py. {nth} has its article: "la 2ª etapa".
+Ahora empieza {nth} del proyecto.
+Hoy vamos a ver {nth} con calma.
+Esta es {nth} de la lista.
+Mira {nth} antes de seguir.
+El texto explica {nth} y después {nth}.
+Durante {nth}, nadie dijo nada.
+¿Ya terminaste {nth}?
+Después de todo eso, falta {nth}.
+Entre {nth} y {nth} hay una pausa.
+Ella quedó en 1º lugar y él en 2º.
+El 2º, el 4º y el 5º ganan un premio.
+La tabla tiene {things}.
+Encontramos {things} en el archivo.
+La empresa compró {things} este año.
+Son {things} en total.
+Faltan {things} para terminar.
+El sistema guarda {things} y {things}.
+El informe habla de {things}.
+Esa base de datos tiene {round} filas.
+Más de {round} personas usan el programa.
+La página recibió {round} visitas en un mes.
+La ciudad tiene {round} habitantes.
+El valor llegó a {round}.
+El resultado fue {negative}.
+La temperatura bajó a {negative}.
+El número {negative} es menor que cero.
+De {negative} a {negative}, la diferencia es pequeña.
+Si el saldo es {negative}, detén el proceso.
+Cerca de {fraction} del total ya está listo.
+Solo {fraction} de la clase respondió.
+Usa {fraction} del espacio para la imagen.
+El gráfico muestra {fraction} de los votos.
+Primero suma {fraction} con {fraction}.
+El programa necesita Python {release}.
+Instala la versión {release} hoy.
+La versión {release} corrige ese error.
+Cambia la {release} por la {release}.
+Funciona en Node {release} y en {release}.

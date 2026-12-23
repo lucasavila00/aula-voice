@@ -34,6 +34,9 @@ class Language:
         small = {w: "" for w in [*m.WEAK, *m.HALF]}
         self.genders = {w.lower(): e["gender"] for w, e in self.words.items() if e.get("gender") and w.islower()}
         self.genders |= {w: "" for w, e in self.words.items() if e["readings"] and all(r["pos"] == ["verb"] for r in e["readings"])} | small
+        for word, gender in self.genders.items():  # "visitas" has only its verb in Wiktionary, and "visita" is a noun
+            if not gender and word.endswith("s") and word not in small and "noun" in {p for r in self.words.get(word[:-1], {"readings": []})["readings"] for p in r["pos"]}:
+                self.genders[word] = self.words[word[:-1]]["gender"]
         names = "|".join(re.escape(w) for w in sorted((w for w in self.words if not w.isalpha()), key=len, reverse=True)) or "(?!)"
         self.names = re.compile(rf"(?<![\w.])(?:{names})(?!\w)")
         self.pattern = re.compile(rf"(?P<name>(?<![\w.])(?:{names})(?!\w))|(?P<spelled>(?<![\w.'])[A-ZÑ](?: [A-ZÑ])+(?![\w']))|(?P<word>[^\W\d_]+)"
@@ -75,7 +78,8 @@ def load(data: Path, code: str) -> Language:
 
 def clean(text: str) -> str:
     """`text` with one way to write each mark, as the model reads it."""
-    text = text.replace("«", '"').replace("»", '"').replace("„", '"').replace("−", "-").replace("º.", "º")
+    text = text.replace("«", '"').replace("»", '"').replace("„", '"').replace("−", "-")
+    text = re.sub(r"º\.(?= [a-zà-ÿ])", "º", text)  # "1º. de mayo"
     return re.sub(r"(?<=\w)'(?=\w)", "'", english.clean(text))
 
 

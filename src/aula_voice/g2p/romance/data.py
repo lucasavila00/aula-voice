@@ -23,13 +23,16 @@ from ..data import (CAPITAL_WORDS, CAPITALS, COMMON, HELD_OUT_WORDS, JOINED, MAX
                     joined)
 from ..model import fits
 from . import corpora, dictionary, lists, numbers
-from .frames import SLOT, SLOTS, Values, fill
+from .frames import RARER, SLOT, SLOTS, Values, fill
 from .sentences import Language, clean, label, load, settle
 
 ROOT = Path(__file__).resolve().parents[4]
 OWN_TEXTS = ("aula_style", "aula_examples_style", "headings", "short_headings")
 PROCESSES = 8
 FILLS = 12  # the sentences of each frame
+RARE_FILLS = 6  # the same for the numbers that sentences seldom have
+OWN_FILLS = 250  # each frame of `texts/g2p`
+ORDINALS = 1_000  # sentences for each ordinal or fraction ("2ª")
 TEST_SENTENCES = 3000
 HELD_OUT_NAMES = 25  # one name in this many
 HELD_OUT_READINGS = 12  # one labelled sentence in this many is a test of the heteronyms
@@ -153,13 +156,32 @@ def pronunciations(data: Path, code: str) -> dict[str, list[str]]:
     return out
 
 
-def build(data: Path, code: str, aula: Path) -> dict:
+def rare_numbers(certain: list, usable, frames: list[str], values: Values, language: Language) -> list[dict]:
+    """The rows of the numbers that sentences seldom have in digits: "a 2ª etapa", "-5", "1/3", "1 mesa", "101 linhas", "3.12". The
+    trainer can take them more often than the others (`--number-repeats`)."""
+    rng, count, out = random.Random(SEED), Counter(), []
+    for _, text, ipa, _ in certain:
+        digits = numbers.ordinals_in_digits(text, language.module, rng)
+        if digits != text and usable(text) and language.read(digits) == text:
+            form = re.search(r"\d+(?:[ºª]|/\d+)?", digits)[0]
+            count[form] += 1
+            if count[form] <= ORDINALS:
+                out.append({"text": digits, "ipa": ipa})
+    harder = [new for frame in frames if (new := SLOT.sub(lambda m: f"{{{RARER.get(m[1], m[1])}}}", frame)) != frame]
+    own = [line[0] for line in lists.rows("frames", language.module)]
+    for group, times in ((harder, RARE_FILLS), (own, OWN_FILLS)):
+        out += [row for frame in group for _ in range(times) if (row := fill(frame, values, rng)) and usable(row["text"])]
+    unique = {row["text"]: row["ipa"] for row in out}
+    return [{"text": text, "ipa": ipa, "source": "number"} for text, ipa in unique.items()]
+
+
+def build(data: Path, code: str, aula: Path, processes: int = PROCESSES) -> dict:
     language = load(data, code)
     module, words = language.module, language.words
     shape = Shape(symbols(module))
     cues = narration(aula, code)
-    sets = {name: reviewed(name, language) for name in ("hard", "technical")}
-    testset = TestSet(cues + [row["text"] for row in sets["technical"]])
+    sets = {name: reviewed(name, language) for name in ("hard", "technical", "numbers")}
+    testset = TestSet(cues + [row["text"] for name in ("technical", "numbers") for row in sets[name]])
     counts: Counter = Counter()
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
     for source, raw in [*own_texts(code), *corpora.read_sentences(data, code)]:
@@ -172,7 +194,7 @@ def build(data: Path, code: str, aula: Path) -> dict:
         seen.add(key)
         kept.append((source, text))
     _language[:] = [language]  # the workers are forks, so they have it already
-    with multiprocessing.get_context("fork").Pool(PROCESSES) as pool:
+    with multiprocessing.get_context("fork").Pool(processes) as pool:
         for (source, text), (ipa, more, reasons) in zip(kept, pool.imap(_label, (t for _, t in kept), 1_000), strict=True):
             frequency.update(w.lower() for w in WORD.findall(text))
             if ipa is None:
@@ -239,13 +261,15 @@ def build(data: Path, code: str, aula: Path) -> dict:
                      if (slots := set(SLOT.findall(line))) and slots <= SLOTS and line.count("{") == len(SLOT.findall(line))})
     made = [row for frame in frames for _ in range(FILLS) if (row := fill(frame, values, rng)) and usable(row["text"])]
     counts["technical: train"] = len(made)
+    rare = rare_numbers(certain, usable, frames, values, language)
+    counts["rare numbers: train"] = len(rare)
     upper = capitals(rows, words, common, CAPITALS, rng, module.OTHER_IN_CAPITALS, str.isalpha)
     can = [row for row in train if row["text"].isalpha() and len(row["text"]) > 3 and row["text"].islower() and frequency[row["text"]]
            and row["text"].upper() not in words]
     upper += [{**row, "text": row["text"].upper()} for row in rng.sample(can, min(CAPITAL_WORDS, len(can)))]
     counts["capitals: train"] = len(upper)
     rows += made + upper
-    rows += joined(rows, round(len(rows) * JOINED), rng)
+    rows += joined(rows, round(len(rows) * JOINED), rng) + rare
     train += rows
     alphabet = {c for c, n in Counter(c for row in train for c in row["text"]).items() if n >= RARE}
     good = [row for row in train if shape.right(row["ipa"])]

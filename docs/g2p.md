@@ -308,6 +308,15 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 
 `numbers.py` reads a number as the text side of aula does. "1.024" has a point of thousands, and "3,5" has a comma. The gender comes from the next noun: "21 casas" is "vinte e uma casas". A version and a file name have "ponto" or "punto": "3.12" is "três ponto doze". "$" is dollars in Portuguese and pesos in Spanish.
 
+Sentences seldom have some forms in digits: "a 2ª etapa", "-5 °C", "1/3", "1 mesa", "101 linhas", "1.500.000 linhas", "Python 3.12". The rows with the source `number` have them. They come from sentences with the number in words, from the frames of Claude, and from `texts/g2p/frames_<language>.tsv`. The test of these forms is `texts/g2p/numbers_<language>.tsv`.
+
+To teach new rows to a trained model, start a new run from its last checkpoint:
+
+```bash
+DATA=$D/$C OUT=<new run> STEPS=10000 bash scripts/g2p_train.sh --start <run>/milestone-00040000.pt \
+  --learning-rate 1e-4 --warmup 500 --half-life 3000 --number-repeats 5
+```
+
 ### The labels from Claude
 
 `scripts/g2p_label_romance.py` asks Claude, as for English. The groups are `pilot`, `reading`, `write`, `check` and `frame`, in this order.

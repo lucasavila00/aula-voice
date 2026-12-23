@@ -57,7 +57,7 @@ def read_entries(path: Path, brazil: bool):
             sounds = [s["ipa"] for s in entry.get("sounds", []) if "ipa" in s and not set(s.get("tags", [])) & _NOT_OURS
                       and (not brazil or set(s.get("tags", [])) & _BRAZIL or not s.get("tags") and not s.get("note"))]
             given = {str(v)[0] for h in entry.get("head_templates", []) for k, v in h.get("args", {}).items() if k in ("1", "g", "g2") and str(v)[:1] in ("m", "f")
-                     and str(v).split("-")[0] in ("m", "f")}
+                     and str(v).split("-")[0] in ("m", "f", "mf", "mfbysense", "mfequiv")}  # "habitante" is masculine when nothing says more
             tags = {t for sense in senses for t in sense.get("tags", [])} & {"masculine", "feminine"}
             both = given or {t[0] for t in tags}
             yield word, entry["pos"], sounds, forms, gloss, rare, both.pop() if len(both) == 1 and entry["pos"] in ("noun", "name") else ""

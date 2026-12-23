@@ -387,6 +387,7 @@ STRONG = dict(pair.split("=") for pair in "o=ˈo a=ˈa os=ˈos as=ˈas e=ˈi é=
 OTHER_IN_CAPITALS = frozenset({"us", "ou", "ok", "ex", "ai", "ia", "eu", "um", "ce", "si", "ei", "pe", "sp", "rs", "ti", "ir", "pt", "es", "ar", "uai"})
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("ˈa bˈe sˈe dˈe ˈe ˈɛfɪ ʒˈe aɡˈa ˈi ʒˈɔtɐ kˈa ˈɛlɪ ˈemɪ ˈenɪ ˈɔ pˈe kˈe ˈɛxɪ ˈɛsɪ tˈe ˈu vˈe dˈabljʊ "
                                                     "ʃˈis ˈipsilo" + NASAL + " zˈe").split(), strict=True))
+ARTICLES = {"m": "o", "f": "a"}
 DETERMINERS = set("""o os um uns do dos no nos ao aos num pelo pelos meu meus teu seu seus nosso nossos este esse aquele deste desse daquele neste nesse
 naquele estes esses aqueles cada outro outros algum alguns nenhum todo muito muitos pouco poucos tanto primeiro último próximo novo grande bom mau
 a as uma da das na nas à às pela pelas minha tua sua suas nossa esta essa aquela desta dessa nesta nessa outra alguma nenhuma muita pouca primeira última
@@ -434,7 +435,9 @@ UNITS = {"%": "por cento|por cento", "°C": "grau Celsius|graus Celsius", "ºC":
          "kW": "quilowatt|quilowatts", "kWh": "quilowatt-hora|quilowatts-hora", "V": "volt|volts", "x": "vez|vezes"}
 FEMININE = {"hora", "horas", "vez", "vezes", "libra", "libras"}
 POWERS = {"²": "ao quadrado", "³": "ao cubo"}
-FRACTIONS = {"1/2": "meio", "1/3": "um terço", "2/3": "dois terços", "1/4": "um quarto", "3/4": "três quartos"}
+HALF_WORD = "meio"
+PARTS = {3: "terço", 4: "quarto", 5: "quinto", 6: "sexto", 8: "oitavo", 10: "décimo"}
+HUNDREDTH = "centésimo"
 SYMBOLS = {"+": "mais", "=": "igual a", "×": "vezes", "÷": "dividido por", "&": "e", "<": "menor que", ">": "maior que", "≤": "menor ou igual a",
            "≥": "maior ou igual a", "≠": "diferente de", "->": "seta", "→": "seta"}
 # With the point: a short form is a word of the text only when it has one.

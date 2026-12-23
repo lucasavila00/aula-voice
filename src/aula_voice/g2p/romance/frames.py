@@ -1,9 +1,11 @@
 """Sentences with certain labels: a frame ("Abra {file} no editor.") with a value in each slot, as frames.py makes for English.
 
-Claude wrote the frames (scripts/g2p_label_romance.py, group `frame`). numbers.py and sentences.py give the phonemes of the
+Claude wrote the frames (scripts/g2p_label_romance.py, group `frame`), and `texts/g2p/frames_<language>.tsv` has some for the
+numbers that sentences seldom have: "a 2ª etapa", "-5", "1/3", "1.500.000 linhas". numbers.py and sentences.py give the phonemes of the
 full sentence, so one frame teaches many values.
 """
 
+import math
 import random
 import re
 
@@ -12,9 +14,21 @@ from .numbers import ENDINGS
 from .sentences import Language, clean, label
 
 SLOT = re.compile(r"\{(\w+)\}")
+# The slot of a rare number that can stand in the place of a slot.
+RARER = {"count": "round", "decimal": "negative", "version": "release"}
 SLOTS = frozenset("tool file site version decimal count size rate duration letters percent money time date year".split())
 _SITES = "com com com org net dev io ai app com.br com.mx com.ar gov".split()
 _UNITS = {"size": "KB MB MB GB GB TB".split(), "rate": "Hz kHz MHz GHz fps kbps Mbps".split(), "duration": "ms ms s min h".split()}
+
+
+def _nouns(names: list[str], language: Language) -> list[tuple[str, str, str]]:
+    """(noun, plural, gender) of the common words."""
+    def noun(word: str) -> bool:
+        entry = language.words.get(word)
+        return bool(entry) and len(entry["readings"]) == 1 and set(entry["readings"][0]["pos"]) == {"noun"}
+
+    return [(w, w + "s", language.genders[w]) for w in names if language.genders.get(w) and noun(w) and noun(w + "s") and language.genders.get(w + "s") == language.genders[w]
+            and not (language.module.CODE == "es-419" and re.match("h?a", w))]  # "el agua"
 
 
 class Values:
@@ -24,6 +38,7 @@ class Values:
         self.names, self.language, self.module = names, language, language.module
         hand = {w: e["group"] for w, e in language.words.items() if e.get("hand")}
         self.tools = [w for w, group in hand.items() if group == "tool"]
+        self.nouns = _nouns(names, language)
         self.letters = [w for w, group in hand.items() if group == "letters" and w.isupper()]
 
     def number(self, rng: random.Random, decimals: float) -> str:
@@ -60,7 +75,7 @@ class Values:
             return self.number(rng, 0.4) + "%", None
         if slot == "money":
             sign, whole = rng.choice([*module.MONEY]), rng.choice((rng.randint(2, 99), rng.randint(100, 5000)))
-            space = " " if sign == "R$" else ""
+            space = " " if sign == "R$" or rng.random() < 0.3 else ""
             return f"{sign}{space}{whole:,}".replace(",", ".") + (f",{rng.randint(1, 99):02d}" if rng.random() < 0.5 else ""), None
         if slot == "time":
             hour, minute = rng.randint(0, 23), rng.choice((0, 0, 15, 30, 45, rng.randint(1, 59)))
@@ -77,7 +92,31 @@ class Values:
             word = "".join(rng.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZ") for _ in range(rng.choice((2, 3, 3, 3, 4))))
             found = self.language.words.get(word) or self.language.words.get(word.lower())
             return (rng.choice(self.letters), None) if found or word.lower() in module.WEAK else (word, lists.spell(word, module))
+        if slot == "nth":  # with its article: "a 2ª etapa"
+            noun, _, gender = rng.choice(self.nouns)
+            place = rng.choice((1, 1, 2, 3, rng.randint(4, 10), rng.randint(4, 10), rng.randint(11, 40), rng.randint(11, 99), 100))
+            return f"{module.ARTICLES[gender]} {place}{'ª' if gender == 'f' else 'º'} {noun}", None
+        if slot == "things":
+            one, more, _ = rng.choice(self.nouns)
+            return f"1 {one}" if rng.random() < 0.3 else f"{self.round(rng)} {more}", None
+        if slot == "round":
+            return self.round(rng), None
+        if slot == "negative":
+            digits = rng.choice((rng.randint(1, 9), rng.randint(1, 60), rng.randint(10, 400)))
+            return f"-{digits}" + (f",{rng.randint(1, 99)}" if rng.random() < 0.25 else "") + rng.choice(("", "", "", " °C", " °C", "%", " dB")), None
+        if slot == "fraction":
+            below = rng.choice((2, 3, 3, 4, 4, 5, 6, 8, 10))
+            return rng.choice([f"{n}/{below}" for n in range(1, below) if math.gcd(n, below) == 1]), None
+        if slot == "release":  # "3.12"
+            return f"{rng.choice((1, 2, 3, 3, rng.randint(0, 30)))}.{rng.randint(10, 19)}" + (f".{rng.randint(0, 19)}" if rng.random() < 0.3 else ""), None
         raise ValueError(f"no slot {slot!r}")
+
+    def round(self, rng: random.Random) -> str:
+        """A number that ends in 1, or a large round one."""
+        value = rng.choice((rng.randint(2, 9) * 10 + 1, rng.randint(1, 9) * 100 + 1, 101, rng.randint(1, 9) * 100 + rng.randint(2, 9) * 10 + 1,
+                            rng.randint(1, 90) * 1000 + rng.choice((0, 0, 1)), rng.randint(1, 9) * 100_000, rng.randint(1, 9) * 10**6,
+                            rng.randint(1, 9) * 10**6 + rng.randint(1, 9) * 100_000, rng.randint(1, 9) * 10**6 + 500_000))
+        return f"{value:,}".replace(",", ".")
 
 
 def fill(frame: str, values: Values, rng: random.Random) -> dict | None:
