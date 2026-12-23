@@ -27,11 +27,10 @@ import torch
 from torch.nn import functional as F
 
 from ..train import atomic_save, checkpoints, learning_rate, pick_precision
-from .evaluate import errors, heteronyms, outputs, read
+from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
-EVALUATION_SETS = ("words", "sentences", "aula", "hard", "heteronyms")
-WORD_REPEATS = 3  # a word alone is short: each one is in an epoch this many times
+EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "aula", "hard", "heteronyms")
 FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_every", "evaluate_every", "evaluate_rows",
         "milestone_every", "reserve_gb"}
 
@@ -39,14 +38,14 @@ FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_ever
 class Rows:
     """The training set as one array of bytes for the texts and one for the phonemes, on the device."""
 
-    def __init__(self, rows: list[dict], config: Config, device: torch.device):
+    def __init__(self, rows: list[dict], config: Config, device: torch.device, word_repeats: int = 3):
         codec = Codec(config)
         texts = [codec.encode(row["text"]) for row in rows]
         labels = [codec.encode_symbols(row["ipa"]) for row in rows]
         slot_counts = np.array([1, *map(slots, config.characters)])
         self.slots = np.array([slot_counts[text].sum() for text in texts])
         self.device = device
-        self.repeats = np.array([WORD_REPEATS if row["source"] == "word" else 1 for row in rows])
+        self.repeats = np.array([word_repeats if row["source"] == "word" else 1 for row in rows])
         self.text, self.text_start, self.text_length = self._pack(texts)
         self.label, self.label_start, self.label_length = self._pack(labels)
 
@@ -97,7 +96,7 @@ class Trainer:
             torch.cuda.set_per_process_memory_fraction(1 - args.reserve_gb * 2**30 / total)  # of the current device
             torch.backends.cuda.matmul.allow_tf32 = True
         torch.manual_seed(args.seed)
-        self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device)
+        self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device, args.word_repeats)
         self.sets = {name: read(path)[: args.evaluate_rows] for name in EVALUATION_SETS
                      if (path := args.data / f"{name}.jsonl").exists()}
         self.model = G2P(self.config).to(self.device)
@@ -194,6 +193,7 @@ class Trainer:
                            errors([(o, row["ipa"]) for o, row in zip(out, rows, strict=True)]).items()}
             if places := heteronyms(rows, out).values():
                 found[name]["reading_error"] = round(1 - sum(r for r, _ in places) / sum(n for _, n in places), 5)
+                found[name]["mixes"] = mixes(rows, out)
         self.model.train()
         return found
 
@@ -268,6 +268,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--layers", type=int, default=5)
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--batch-slots", type=int, default=50_000)
+    p.add_argument("--word-repeats", type=int, default=3, help="a word alone is short: it is in an epoch this many times")
     p.add_argument("--learning-rate", type=float, default=1e-3)
     p.add_argument("--warmup", type=int, default=1_000)
     p.add_argument("--half-life", type=float, default=7_000)

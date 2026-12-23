@@ -1,0 +1,141 @@
+# Sentences that need one of the pronunciations of a word, with slots (frames.py). The sentence gives the reading, so the label is certain.
+# word <tab> phonemes <tab> sentence
+read	ɹˈiːd	A read from {file} costs less than a write.
+read	ɹˈiːd	Each read of {file} takes {duration}.
+read	ɹˈiːd	The second read hits the cache.
+read	ɹˈiːd	A dirty read can happen in {tool}.
+read	ɹˈiːd	First open {file}, then read the last line.
+read	ɹˈiːd	Then read {file} and check the size.
+read	ɹˈiːd	Now read the message again.
+read	ɹˈiːd	The flags are read, write and execute.
+read	ɹˈiːd	You can open {file} and read it line by line.
+read	ɹˈiːd	{tool} lets your script read the reply.
+read	ɹˈiːd	Many programs read {file} at the start.
+read	ɹˈiːd	Please read the notes for {tool} before you start.
+read	ɹˈɛd	{tool} has read the whole file already.
+read	ɹˈɛd	The file was read by {tool} last night.
+read	ɹˈɛd	Yesterday she read {file} and found the mistake.
+read	ɹˈɛd	It read {file} an hour ago.
+read	ɹˈɛd	The value is read once and then kept.
+read	ɹˈɛd	He read the letter twice yesterday.
+export	ˈɛkspˌɔːt	The export from {tool} takes {duration}.
+export	ˈɛkspˌɔːt	{file} has a default export.
+export	ˈɛkspˌɔːt	Each named export has its own line in {file}.
+export	ˈɛkspˌɔːt	The last step is the export.
+export	ˈɛkspˌɔːt	Start the export again, and {tool} shows its progress.
+export	ˈɛkspˌɔːt	An export of {size} is too large.
+export	ˈɛkspˌɔːt	The export of wheat fell last year.
+export	ɪkspˈɔːt	To send the video, export it with {tool}.
+export	ɪkspˈɔːt	Can you export your work to {file}?
+export	ɪkspˈɔːt	Some effects do not export well.
+export	ɪkspˈɔːt	We export {file} once a day.
+export	ɪkspˈɔːt	The government wants to export more grain.
+exports	ˈɛkspˌɔːts	The exports of {file} are at the end.
+exports	ˈɛkspˌɔːts	Named exports make a rename safer.
+exports	ˈɛkspˌɔːts	British exports look cheaper this year.
+exports	ˈɛkspˌɔːts	Total spending is investment plus exports.
+exports	ˈɛkspˌɔːts	{tool} reads the exports and the imports of each file.
+exports	ɪkspˈɔːts	{tool} exports the scene to {file}.
+exports	ɪkspˈɔːts	It exports one function and two types.
+exports	ɪkspˈɔːts	This module exports its settings.
+exports	ɪkspˈɔːts	The country exports oil and exports gas too.
+imports	ˈɪmpˌɔːts	The imports of {file} are at the top.
+imports	ˈɪmpˌɔːts	Cheap imports hurt the local farms.
+imports	ɪmpˈɔːts	{file} imports {tool} on the first line.
+imports	ɪmpˈɔːts	The country imports most of its steel.
+learned	lˈɜːnd	Each token maps to a learned vector.
+learned	lˈɜːnd	The model adds a learned part to {letters}.
+learned	lˈɜːnd	We learned {tool} in one week.
+learned	lˈɜːnd	The lesson is learned too late.
+learned	lˈɜːnd	She learned a lot from {file}.
+learned	lˈɜːnd	The weights are learned, not written by hand.
+learned	lˈɜːnɪd	The learned professor spoke for an hour.
+learned	lˈɜːnɪd	He was a wise and learned man.
+learned	lˈɜːnɪd	A learned judge will not make this mistake.
+winds	wˈɪndz	The trade winds meet near the equator.
+winds	wˈɪndz	Strong winds blew all night.
+winds	wˈɪndz	In the north, the winds curve to the right.
+winds	wˈɪndz	Winds of up to ninety miles an hour hit the coast.
+winds	wˈaɪndz	The road winds through the hills.
+winds	wˈaɪndz	She winds the clock each Sunday.
+winds	wˈaɪndz	The river winds slowly to the sea.
+wind	wˈɪnd	A cold wind blew from the sea.
+wind	wˈaɪnd	Remember to wind the old clock.
+minute	mˈɪnɪt	A minute after the push, {tool} starts a fresh machine.
+minute	mˈɪnɪt	Wait a minute before you open {file}.
+minute	mˈɪnɪt	At one minute and ten seconds, the graph ends.
+minute	mˈɪnɪt	{tool} checks {file} once a minute.
+minute	maɪnjˈuːt	The error was minute, so nobody saw it.
+minute	maɪnjˈuːt	The lens shows minute details of the wing.
+separate	sˈɛpəɹət	Keep the two stages separate.
+separate	sˈɛpəɹət	Put each part in a separate file, such as {file}.
+separate	sˈɛpəɹət	{tool} runs in a separate process.
+separate	sˈɛpəɹət	Two million separate parts are in this list.
+separate	sˈɛpəɹət	Her separate life was a secret.
+separate	sˈɛpəɹˌeɪt	You must separate the names with a comma.
+separate	sˈɛpəɹˌeɪt	Let us separate the code from {file}.
+lead	lˈiːd	They lead the project together.
+lead	lˈiːd	The pair lead the dancing at the party.
+lead	lˈiːd	The team lost its lead in the last hour.
+lead	lˈiːd	These steps lead to {file}.
+lead	lˈɛd	The old pipe is made of lead.
+lead	lˈɛd	A lead pipe is soft and heavy.
+lead	lˈɛd	Mix the lead with a little tin.
+leads	lˈiːdz	Small leads in many seats can win the vote.
+leads	lˈiːdz	Make these leads longer, so that they reach the battery.
+leads	lˈiːdz	This path leads to {site}.
+leads	lˈiːdz	{tool} leads the list this year.
+uses	jˈuːzɪz	{tool} uses {size} of memory.
+uses	jˈuːzɪz	The scale for sound uses base ten logs.
+uses	jˈuːzɪz	This thread uses too much memory.
+uses	jˈuːzɪz	Our build uses {tool} and {file}.
+uses	jˈuːsɪz	This plant has many uses.
+uses	jˈuːsɪz	There are three uses for {file}.
+tearing	tˈɛəɹɪŋ	He kept tearing the paper into strips.
+tearing	tˈɛəɹɪŋ	The screen shows tearing when the frames are late.
+close	klˈəʊz	Close {file} before you start {tool}.
+close	klˈəʊz	Please close the window.
+close	klˈəʊs	The two values are very close.
+close	klˈəʊs	Stand close to the wall.
+live	lˈɪv	The tests live in {file}.
+live	lˈɪv	They live near the river.
+live	lˈaɪv	The show is live on {site}.
+live	lˈaɪv	A live wire is dangerous.
+lives	lˈɪvz	The record lives in {file}.
+lives	lˈɪvz	She lives in a small town.
+lives	lˈaɪvz	Seat belts save lives.
+lives	lˈaɪvz	Their lives changed in one day.
+invalid	ɪnvˈælɪd	{file} has an invalid line.
+invalid	ɪnvˈælɪd	The token is invalid, so {tool} stops.
+invalid	ˈɪnvəlɪd	The old invalid stayed in bed all winter.
+attribute	ˈætɹɪbjˌuːt	Each attribute of the tag has a value.
+attribute	ətɹˈɪbjˌuːt	Critics attribute the painting to a student.
+NULL	nˈʌl	A NULL value is not zero.
+NULL	nˈʌl	The column cannot be NULL.
+NULL	nˈʌl	Write zero, not NULL.
+null	nˈʌl	{tool} gives null when {file} is empty.
+ZIP	zˈɪp	{tool} puts {file} in a ZIP file.
+ZIP	zˈɪp	Open the ZIP and take out {file}.
+NAT	nˈæt	The home network needs NAT for {duration}.
+NAT	nˈæt	Behind a NAT, {tool} cannot see the other machine.
+MAC	mˈæk	Each card has a MAC address.
+MAC	mˈæk	{tool} shows the MAC address of the printer.
+CORS	kˈɔːz	The browser blocks {site} because of CORS.
+CORS	kˈɔːz	A CORS error is not a bug in {tool}.
+GIL	ʤˌiːˌaɪˈɛl	Python has the GIL, so one thread runs at a time.
+GIL	ʤˌiːˌaɪˈɛl	{tool} lets go of the GIL for {duration}.
+PID	pˌiːˌaɪdˈiː	The PID of {tool} is in {file}.
+UUID	jˌuːjˌuːˌaɪdˈiː	Each line in {file} starts with a UUID.
+goroutine	ɡˈəʊɹuːtˌiːn	Each goroutine starts with {size} of memory.
+goroutine	ɡˈəʊɹuːtˌiːn	A goroutine is cheaper than a thread.
+goroutines	ɡˈəʊɹuːtˌiːnz	{tool} starts ten thousand goroutines.
+decibels	dˈɛsɪbˌɛlz	Take off six decibels, then save {file}.
+V	vˈiː	The letter V comes after U.
+V	vˈiː	Press V to paste into {file}.
+C	sˈiː	Press C to copy the line.
+C	sˈiː	{tool} has a part in C and a part in Rust.
+G	ʤˈiː	The song is in the key of G.
+G	ʤˈiː	Press G to go to the end of {file}.
+v	vˈiː	Let v be the speed of the car.
+c	sˈiː	Here c is the speed of light.
+g	ʤˈiː	The force is m times g.

@@ -1,0 +1,202 @@
+# 200 technical sentences: the evaluation set `technical` of aula_voice.g2p.data. They are never in a training set.
+# A tab between the columns: the sentence, and the answers that the rules do not give (hard_en.tsv has the format).
+Install Node.js before you open the project.
+The build needs Node.js 22.3 and pnpm 9.1.
+Next.js draws the page on the server.
+Three.js puts a globe in the corner of the slide.
+Vue.js and Svelte take another road.
+Our server is a small Express.js app.
+D3.js turns the table into bars.
+Pi starts with 3.14 and never ends.
+The loss fell from 0.52 to 0.09 in one night.	0.52=zero point five two 0.09=zero point zero nine
+A ratio of 1.618 looks calm to most people.
+The gain is 2.75 for the left channel.
+Set the speed to 1.25 for a quick review.
+The score rose from 91.9 to 93.6 percent.	91.9=ninety-one point nine
+This voice is 30.5 times faster than real time.
+The error is 0.001 at most.
+Multiply the width by 0.75 to get the height.	Multiply=mˈʌltɪplaɪ 0.75=zero point seven five
+The table lists 4.05 where the paper has 4.5.
+The answer is 42.0 and not 42.	42.0=forty-two point zero 42=forty-two
+Version 3.12 is faster than version 3.9.
+We tagged version 0.48.0 this morning.
+Python 3.12 changed the error messages.
+TypeScript 5.7 checks this file in a second.
+The patch is in v1.4.2 of the renderer.
+Update to 2.15.0 before you train again.
+Release 1.18 removed the old command.
+The lock file still has 10.4.1 of the linter.
+Go back to v0.9 when the test fails.
+React 19.2 ships with the compiler.
+CUDA 13.2 needs a new driver.
+Rust 1.92 is the version for this crate.
+The model of version 0.0.1 has eight layers.
+Between 1.18.2 and 1.19.0 the format changed.
+Open index.ts and look at the last line.
+The chapter lives in intro.ts.	lives=lˈɪvz
+Rename main.js to main.ts.
+The list of videos is in index.ts.
+Put the settings in config.json.
+Every repository has one aula.json at the top.
+Read package.json to find the scripts.	Read=ɹˈiːd
+Do not edit pnpm-lock.yaml by hand.
+Cargo.toml names each crate.
+Commit Cargo.lock with the change.
+The styles are in theme.css.
+Save the report as notes.md and close the window.	close=klˈəʊz
+The export wrote lesson.mp4 to the folder.
+The narrator reads from script.txt.
+Send me final.pdf by noon.
+The interface is in engine.wit, and the build makes engine.wasm.
+Run train.py on the small card.
+The test loads frame.png and compares each pixel.
+Drop logo.svg into the public folder.
+A wrong path in tsconfig.json breaks the build.
+The clip is in voice.wav, next to music.mp3.
+Type the types into index.d.ts.
+Vite reads vite.config.ts at the start.
+The secret is in local.env, not in Git.
+The rows are in train.jsonl, one on each line.
+Unpack photos.zip in a new folder.
+The error came from render.rs, near the end.
+Open scene-two.tsx in the editor.
+Visit example.com for the full guide.
+The docs are on github.com.
+You can find the package on npmjs.com.	npmjs=ˌɛnpˌiːˌɛmʤˌeɪˈɛs
+The tutorial is at nodejs.org.	nodejs=nˌəʊdʤˌeɪˈɛs
+Ask your question on stackoverflow.com.	stackoverflow=stˌækˈəʊvəflˌəʊ
+The demo runs at demo.example.dev.
+Write to the team at openai.com.	openai=ˌəʊpənˌeɪˈaɪ
+The page moved from example.org to example.net.
+Our mail comes from example.co.uk.
+Search wikipedia.org for the word.
+The API returns JSON to the browser.
+A CDN keeps a copy near each reader.
+An API key is a secret.
+A GPU does the same step on many numbers.
+The CPU waits while the GPU draws.
+Save the picture as a PNG or an SVG.
+A WebP file is smaller than a PNG.
+UV light is outside the range of the eye.
+The chip gets hot under UV light.
+The file is 12 KB on disk.
+The model takes 5.4 MB of memory.
+A clip at 44.1 kHz fills the disk faster.
+The voice plays at 24 kHz.
+The processor runs at 3.6 GHz.
+Each frame takes 16.7 ms to draw.
+The image is 1,920 pixels wide.	1,920=one thousand nine hundred and twenty
+Leave 8 GB free for the build.
+The call took 250 ms on the first run.
+A 2 TB disk holds the whole set.
+The hum sits at 50 Hz.	hum=hˈʌm
+The video plays at 60 fps.
+An SSD is faster than an HDD.
+Plug the USB cable into the left side.
+The PDF opens in a new tab.
+The CSS moves the box to the right.
+The HTML stays the same.
+The URL ends with a slash.
+A DNS error stops the request.
+The SDK talks to the server over HTTP.
+Use SSH to push the branch.	Use=jˈuːz
+The CLI prints one line for each error.
+Our CI runs the tests on each push.
+The TTS model speaks one cue at a time.
+An LLM wrote the first draft.
+The IDE shows the type of each value.
+A VPN hides the IP address.
+The OS closes the file for you.	closes=klˈəʊzɪz
+The UI has one button.
+An RGB value has three parts.
+The MIT license is short.
+The BBC and the NHS both use this font.	use=jˈuːz
+The router sends each packet to the next network.	router=ɹˈuːtə
+Restart the router when the lights stay red.	router=ɹˈuːtə
+Two routers share the same address here.	routers=ɹˈuːtəz
+The router in the workshop cuts a groove in the oak.	router=ɹˈaʊtə
+The code is written in TypeScript.
+JavaScript runs in every browser.
+WebAssembly runs the engine at full speed.
+The engine is Rust, built as a WebAssembly component.
+The jco tool turns the component into JavaScript.
+eSpeak NG reads the words that nobody knows.	that=ðət
+Kokoro is the teacher of this voice.
+Manim draws a circle in three lines of Python.
+The page bundles the chapter with esbuild.
+Vello paints the shapes on the graphics card.
+Playwright opens a page and clicks the button.
+Vitest runs only the changed files.
+WebKit on Linux is slower than Chromium.
+Cloudflare keeps the files in R2.
+Deploy the worker with Wrangler.
+GitHub shows the change next to the old line.
+Push to GitHub and wait for the green tick.
+Git keeps every version of the file.
+Docker starts the database in a box.
+Kubernetes moves the work to another machine.
+Postgres stores the rows, and Redis keeps the hot ones.
+SQLite is one file with a whole database in it.
+MySQL and PostgreSQL both speak SQL.
+GraphQL asks for the fields by name.
+PyTorch computes the gradients for us.
+NumPy adds the two arrays in one step.
+Linux and macOS use the same script.	use=jˈuːz
+The app runs on iOS and on the iPad.
+Nvidia makes the card in this machine.
+FFmpeg joins the sound and the picture.
+ESLint finds the unused name.
+Tailwind puts the style in the class.
+OAuth sends you back with a code.
+Turn off Bluetooth and Wi-Fi first.
+OpenAI and Anthropic both sell an API.
+WebGPU is newer than WebGL.
+Deno and Bun run TypeScript with no build.
+The WIT file lists what crosses the edge.
+The LaTeX source is longer than the page.
+Run npm install in the folder.
+Use pnpm to add the package.	Use=jˈuːz
+Start it with npx and wait.
+The uv tool makes the environment.
+The dev server restarts after each save.
+Read the config before you change it.	Read=ɹˈiːd
+The repo has two packages.
+The callback runs after the last frame.
+An async function returns at once.
+The regex matches a digit and a point.
+The renderer reads the scene in place.
+The storyboard says what each picture does.	does=dˈʌz
+The playhead stops at the end of the chapter.
+Each keyframe holds one position.
+A timestamp marks the start of each word.
+The linter found three problems.
+The codec makes the file smaller.
+The localhost page is blank.
+The webhook calls our server.
+The tokenizer cuts the text into pieces.
+The backend and the frontend share one type.
+Python has a dictionary for this.
+The data stays on your machine.
+Nobody reads the log until it breaks.
+Our data has two holes in it.
+The tilde points to your home folder.
+The rhythm of the voice follows the commas.
+Two threads read the same buffer.	read=ɹˈiːd
+The script read the wrong file last night.	read=ɹˈɛd
+The cache holds the last ten answers.
+A semaphore lets two workers in.	in=ˈɪn
+The daemon wakes up each minute.	minute=mˈɪnɪt
+The hash of the file is in the manifest.
+Emacs opens the same file with other colours.
+The Raspberry Pi in the kitchen runs Debian.
+Ubuntu ships a new kernel in April.
+The MP4 plays in every browser.
+Export it as an MP3 for the radio.	Export=ɪkspˈɔːt
+A 4K screen has four times the pixels.
+UTF-8 can write every letter.
+The S3 bucket is empty.
+Unicode has a number for each character.
+Merge the branch when the checks pass.
+The merge conflict is in one line.	conflict=kˈɒnflɪkt
+The changelog lists what is new in 3.0.0.
+Open localhost, then click the second tab.

@@ -25,8 +25,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from ..data.pins import file_sha256
-from .inflect import derive, inflect
-from .symbols import STRESS, normalize_ipa
+from .inflect import add_s, derive, inflect
+from .symbols import STRESS, normalize_ipa, one_main_stress, well_formed
 
 # (address, SHA-256, license). kaikki.org and Tatoeba replace their files, so the copy on disk is the pin.
 SOURCES = {
@@ -48,8 +48,17 @@ SOURCES = {
         "https://huggingface.co/datasets/fsicoli/common_voice_17_0/resolve/"
         "8262c16bf297c87a9cd88c51997c4758ed7a8ba2/transcript/en/validated_sentences.tsv",
         "822008f030ad0bb0a60b0a03a63ce57e65ef412783d7fa3bf0c88be521cb504c", "CC0 (Common Voice 17)"),
+    "gb_gold.json": (
+        "https://raw.githubusercontent.com/lucasavila00/aula/d92f88ffa8c57914c0214491932cf1aea970f0c4/"
+        "crates/aula-voice-g2p/data/gb_gold.json",
+        "29e62f4b60261c88f7f3c2c7811ca3825978948090b72d2b27d565b729282f71", "Apache 2.0 (misaki)"),
+    "gb_silver.json": (
+        "https://raw.githubusercontent.com/lucasavila00/aula/d92f88ffa8c57914c0214491932cf1aea970f0c4/"
+        "crates/aula-voice-g2p/data/gb_silver.json",
+        "48131e2d92ccc41655f4543e87e0f938e71463eb5a54be7f0693bb712ebb6bce", "Apache 2.0 (misaki)"),
 }
 
+HAND_LISTS = Path(__file__).resolve().parents[3] / "texts" / "g2p"
 RP, UK, GA = "Received-Pronunciation", "UK", "General-American"
 # Labels that name no accent.
 _NO_ACCENT = {"stressed", "standard", "common", "usually", "also", "often", "sometimes", "careful-style", "phoneme",
@@ -206,6 +215,51 @@ def read_britfone(path: Path) -> dict[str, list[str]]:
     return out
 
 
+# misaki's letters in the symbols here.
+_MISAKI = str.maketrans({"A": "eɪ", "I": "aɪ", "W": "aʊ", "Y": "ɔɪ", "Q": "əʊ", "O": "əʊ", "ᵊ": "ə", "a": "æ"})
+
+
+def read_misaki(data: Path) -> dict[str, str]:
+    """The words of misaki's two British lists that have one pronunciation. The list that a person checked is first."""
+    out = {}
+    for name in ("gb_silver.json", "gb_gold.json"):
+        for word, sounds in json.loads(source(data, name).read_text(encoding="utf-8")).items():
+            ipa = normalize_ipa(f"/{sounds.translate(_MISAKI)}/") if isinstance(sounds, str) else None
+            if ipa:
+                out[word] = ipa
+    return out
+
+
+# American spellings and the British ones.
+_AMERICAN_SPELLING = (("or(?=s?$|ed$|ing|hood|able|ful|ite)", "our"), ("er(?=s?$)", "re"), ("iz(?=e|ing|ation)", "is"), ("yz", "ys"),
+                      ("(?<=[ea])l(?=ed$|ing$|ers?$)", "ll"), ("ense(?=s?$)", "ence"), ("elry", "ellery"), ("mold", "mould"),
+                      ("plow", "plough"), ("is(?=ed$|es?$|ing$|ation)", "iz"))
+
+
+def other_spelling(word: str, dictionary: dict) -> str | None:
+    """The sounds of an American spelling ("kilometers") from the British one, or the other way."""
+    for old, new in _AMERICAN_SPELLING:
+        for match in re.finditer(old, word):
+            if ipa := one_reading(word[: match.start()] + new + word[match.end() :], dictionary):
+                return ipa
+    return None
+
+
+def joined(word: str, dictionary: dict) -> str | None:
+    """The sounds of a word that is two known words ("songwriter"). It needs a second source: "tri-cot" is wrong."""
+    parts = [(word[:n], word[n:]) for n in range(3, len(word) - 2)]
+    for first, last in sorted(parts, key=lambda pair: abs(len(pair[0]) - len(pair[1]))):
+        a, b = one_reading(first, dictionary), one_reading(last, dictionary)
+        if a and b and "ˈ" in b and not dictionary[last]["derived"]:
+            return a + b.replace("ˌ", "").replace("ˈ", "ˌ")
+    return None
+
+
+def one_reading(word: str, dictionary: dict) -> str | None:
+    entry = dictionary.get(word)
+    return entry["readings"][0]["ipa"] if entry and entry["sure"] and len(entry["readings"]) == 1 else None
+
+
 def alike(a: str, b: str) -> bool:
     """Two ways to write one pronunciation: they differ only in secondary stress and in unstressed vowels."""
     a, b = (re.sub("(?<!ˈ)[əɪiʊuɛæʌ]", "ə", re.sub("[ˌːj]", "", x)) for x in (a, b))
@@ -295,9 +349,59 @@ def build(path: Path, britfone: dict[str, list[str]]) -> tuple[dict[str, dict], 
     return dictionary, counts
 
 
+LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (
+    "ˈeɪ bˈiː sˈiː dˈiː ˈiː ˈɛf ʤˈiː ˈeɪʧ ˈaɪ ʤˈeɪ kˈeɪ ˈɛl ˈɛm ˈɛn ˈəʊ pˈiː kjˈuː ˈɑː ˈɛs tˈiː jˈuː vˈiː dˈʌbəljuː "
+    "ˈɛks wˈaɪ zˈɛd").split(), strict=True))
+
+
+def spell(letters: str) -> str:
+    """The names of the letters as one word, with the main stress on the last one."""
+    *first, last = (LETTERS[c] for c in letters.upper())
+    return "".join(first).replace("ˈ", "ˌ") + last
+
+
+def read_hand() -> dict[str, list[tuple[str, str]]]:
+    """The words of `texts/g2p/`, each with the pronunciations that a person chose: [(phonemes, kind)]."""
+    out = defaultdict(list)
+    for name in ("words_en", "one_reading_en"):
+        for line in (HAND_LISTS / f"{name}.tsv").read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#"):
+                word, ipa, kind = line.split("\t")[:3]
+                out[word].append((spell(word.strip(".")) if ipa == "letters" else ipa, kind))
+    return dict(out)
+
+
 def load(data: Path) -> dict[str, dict]:
+    """The dictionary, with the words of `texts/g2p/` in place of its own."""
     with (data / "dictionary.jsonl").open(encoding="utf-8") as stream:
-        return {row["word"]: row for row in map(json.loads, stream)}
+        out = {row["word"]: row for row in map(json.loads, stream)}
+    more = data / "names.jsonl"  # scripts/g2p_label.py makes it: the names and words where two sources agree
+    for row in map(json.loads, more.read_text(encoding="utf-8").splitlines() if more.exists() else ()):
+        out.setdefault(row["word"], {"word": row["word"], "readings": [{"ipa": row["ipa"], "pos": ["name"], "gloss": ""}],
+                                     "sure": True, "derived": False, "second": True})
+    for word, entry in list(out.items()):
+        readings = [{**r, "ipa": one_main_stress(r["ipa"])} for r in entry["readings"] if r["ipa"]]
+        if all(well_formed(part) for r in readings for part in r["ipa"].split()):
+            out[word] = {**entry, "readings": readings}
+        else:
+            del out[word]
+    known = set(out)
+    for word, chosen in read_hand().items():
+        old = {r["ipa"]: r for r in out[word]["readings"]} if word in out else {}
+        if len(chosen) > 1:
+            readings = [{"ipa": ipa, "pos": kind.split(), "gloss": ""} for ipa, kind in chosen]
+        else:
+            ipa, kind = chosen[0]
+            readings = [old.get(ipa) or {"ipa": ipa, "pos": next(iter(old.values()))["pos"] if old else [], "gloss": ""}]
+        entry = {"word": word, "readings": readings, "sure": True, "derived": False, "hand": True}
+        out[word] = entry
+        kind = chosen[0][1] if len(chosen) == 1 else ""
+        if kind in ("tool", "word", "letters"):  # "github" in a web address, "ssh" in a command
+            for form in {word.lower(), word.capitalize() if kind != "letters" else word.lower()} - known - {"it", "us"}:
+                out[form] = {**entry, "word": form}
+        if kind == "letters":
+            out[word + "s"] = {**entry, "word": word + "s", "readings": [{"ipa": add_s(readings[0]["ipa"]), "pos": ["noun"], "gloss": ""}]}
+    return out
 
 
 def compare_wikipron(path: Path, dictionary: dict[str, dict]) -> Counter:

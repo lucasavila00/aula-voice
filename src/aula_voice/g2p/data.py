@@ -3,17 +3,21 @@
     .venv/bin/python -m aula_voice.g2p.data --data <data folder> --texts <data/texts/sources> --aula <aula clone>
 
 Every label is certain (sentences.py): a sentence with one uncertain word is not in the training set, it is in
-`unsure.jsonl` with the reason. scripts/g2p_label.py labels those (`label/labelled.jsonl`). They come on top of the certain
-sentences, so the held-out words and sentences are the same with and without them.
+`unsure.jsonl` with the reason. scripts/g2p_label.py labels those (`label/labelled.jsonl`). They come on top of the
+certain sentences. The held-out sentences are in `<data>/tests/` and stay the same in each new set: only a label that a
+rule or a word list corrects changes. `corrected.jsonl` has each change.
 The output in `<data>/en-GB/`:
 
 | File | Content |
 | --- | --- |
 | `train.jsonl` | words and sentences: `{"text", "ipa", "source"}` |
 | `words.jsonl` | held-out words that no training word or sentence has, in any inflection |
+| `names.jsonl` | the same for the words of `names.jsonl` in the data folder: names, and words that the dictionary lacks |
 | `sentences.jsonl` | held-out sentences |
-| `aula.jsonl` | the narration of aula's `projects/en`, where the label is certain |
-| `heteronyms.jsonl` | held-out labelled sentences with a heteronym, each with its place |
+| `joined.jsonl` | the same sentences, two or three in one text |
+| `technical.jsonl` | the sentences of `texts/g2p/technical_en.tsv`: versions, file names, tools |
+| `aula.jsonl` | the narration of aula's `projects/en`, with the labels of `texts/g2p/aula_en_review.tsv` |
+| `heteronyms.jsonl` | held-out labelled sentences with a heteronym, each with its place and all its readings |
 | `hard.jsonl` | the hard sentences of `texts/g2p/hard_en.tsv` |
 | `unsure.jsonl` | sentences that need a label, with the reasons |
 | `manifest.json` | the symbols, the characters, the counts, the sources and the settings |
@@ -35,9 +39,11 @@ from pathlib import Path
 
 from ..data.testset import TestSet, chapter_cues, normalize
 from . import numbers, words
+from .choice import WORD
+from .frames import Values, fill
 from .model import fits
 from .sentences import Label, clean, label
-from .symbols import SYMBOLS
+from .symbols import SOUNDS, SYMBOLS, one_main_stress, right_shape
 
 LANGUAGE = "en-GB"
 SEED = 189
@@ -45,10 +51,15 @@ ROOT = Path(__file__).resolve().parents[3]
 OWN_TEXTS = ("aula_style", "aula_examples_style", "headings", "short_headings", "intonation")
 MAX_CHARACTERS = 240
 TRAIN_SENTENCES = 600_000
-HELD_OUT_WORDS = 50  # one family of words in 50
-HELD_OUT_HETERONYMS = 40
-HELD_OUT_SENTENCES = 200  # one sentence in 200
-EVALUATION = 3_000
+# A small test: one family of words in 1,500. The model learns all the other words of the dictionary.
+HELD_OUT_WORDS = 1500
+HELD_OUT_NAMES = 180
+FILLS = 14  # the sentences of each technical frame
+JOINED = 0.12  # texts of two or three sentences, for each sentence
+READING_FILLS = 40  # the sentences of each frame of readings_en.tsv
+CAPITALS = 40_000  # sentences with a word in capitals
+CAPITAL_WORDS = 15_000  # words in capitals alone
+TITLES = 6_000
 PROCESSES = 4
 RARE = 20  # a character with fewer rows than this is not in the set of the model
 # A word that is more frequent than this stays in the training set: without "house" too many sentences go.
@@ -123,14 +134,14 @@ def hard_cases(path: Path, dictionary: dict) -> list[dict]:
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("#") or not line:
             continue
-        text, given, _ = line.split("\t")
-        found = label(clean(text), dictionary)
+        text, given = (line.split("\t") + [""])[:2]
+        found = label(numbers.in_words(clean(text)) or clean(text), dictionary)
         parts = re.findall(r"(\S+?)=(.*?)(?= \S+=|$)", given)
-        answers = {part: ipa if "ˈ" in ipa else label(ipa, dictionary).ipa for part, ipa in parts}
+        answers = {part: ipa if not ipa.isascii() else label(ipa, dictionary).ipa for part, ipa in parts}
         places = {n: answers.get(found.tokens[n].text) for _, n, _ in found.reasons}
         if None in places.values():
             raise ValueError(f"{path}: {text!r} has no answer for {[found.tokens[n].text for n in places if not places[n]]}")
-        out.append({"text": found.text, "ipa": found.settle(places).ipa, "source": "hard"})
+        out.append({"text": clean(text), "ipa": found.settle(places).ipa, "source": path.stem})
     return out
 
 
@@ -139,6 +150,107 @@ def aula_narration(aula: Path) -> list[str]:
     if not files:
         raise SystemExit(f"no chapter modules in {aula / 'projects' / 'en'}")
     return [cue for path in files for cue in chapter_cues(path.read_text(encoding="utf-8"))]
+
+
+def correct(row: dict, dictionary: dict) -> dict:
+    """A held-out sentence with the label of today's rules and word lists. A place that needs a person or Claude keeps
+    its label, except a word that has one pronunciation now."""
+    found = label(numbers.in_words(row["text"]) or row["text"], dictionary)
+    ipa = found.ipa
+    if ipa is None:
+        places = [n for n, t in enumerate(found.tokens) if t.kind in ("word", "number", "other", "name", "spelled")]
+        parts = row["ipa"].split(" ")
+        spans = [n for n, part in enumerate(parts) if set(part) & set(SOUNDS)]
+        if len(places) == len(spans):
+            for n, place in zip(places, spans, strict=True):
+                token = found.tokens[n]
+                entry = dictionary.get(token.text) or dictionary.get(token.text.lower())
+                if token.kind == "word" and token.ipa and entry and entry.get("hand") and len(entry["readings"]) == 1:
+                    parts[place] = re.sub("[" + re.escape(SOUNDS) + "]+", token.ipa, parts[place], count=1)
+        ipa = one_main_stress(" ".join(parts))
+    out = {**row, "ipa": ipa}
+    if row.get("heteronyms"):
+        sounds = ["".join(c for c in w if c in SOUNDS) for w in ipa.split()]
+        kept = []
+        for word, reading, place in row["heteronyms"]:
+            options = [r["ipa"] for r in (dictionary.get(word) or dictionary.get(word.capitalize()) or {"readings": []})["readings"]]
+            now = sounds[place] if len(ipa.split()) == len(row["ipa"].split()) else reading
+            kept.append([word, now, place, options])
+        out["heteronyms"] = kept
+    return out
+
+
+def joined(rows: list[dict], count: int, rng: random.Random) -> list[dict]:
+    """Texts of two or three of the sentences: a caller may give more than one sentence."""
+    ends = [row for row in rows if row["text"][-1:] in ".!?" and len(row["text"]) < 120]
+    out = []
+    while len(out) < count:
+        part = rng.sample(ends, rng.choice((2, 2, 3)))
+        text = " ".join(row["text"] for row in part)
+        if len(text) <= MAX_CHARACTERS:
+            out.append({"text": text, "ipa": " ".join(row["ipa"] for row in part), "source": "joined"})
+    return out
+
+
+# In capitals these are another word, or can be one.
+_OTHER_IN_CAPITALS = {"us", "it", "who", "am", "pm", "ad", "bc", "la", "dc", "id", "ok", "aids", "or", "mr", "mrs", "ms", "dr"}
+
+
+def capitals(rows: list[dict], dictionary: dict, common: set[str], count: int, rng: random.Random) -> list[dict]:
+    """The sentences with a word in capitals, or all of them: it is the same word ("THE END", "a NULL value"). The words
+    with the fewest rows come first, so each common word is there."""
+    def can(word: str) -> bool:
+        small = word.lower()
+        return (len(word) > 1 and word.isascii() and small in common and small not in _OTHER_IN_CAPITALS
+                and word.upper() not in dictionary)
+
+    out, used = [], Counter()
+    for row in rng.sample(rows, len(rows)):
+        if len(out) == count:
+            break
+        found = [m for m in WORD.finditer(row["text"]) if not (m.group().isupper() and len(m.group()) > 1)]
+        good = [m for m in found if can(m.group())]
+        if not good:
+            continue
+        if rng.random() < 0.25:
+            if len(good) < sum(len(m.group()) > 1 for m in found) or len(row["text"]) > 90:
+                continue
+            chosen = good
+        else:
+            chosen = [min(good, key=lambda m: used[m.group().lower()])]
+            if used[chosen[0].group().lower()] > 12:
+                continue
+        text = row["text"]
+        for match in chosen:
+            used[match.group().lower()] += 1
+            text = text[: match.start()] + match.group().upper() + text[match.end() :]
+        out.append({"text": text, "ipa": row["ipa"], "source": "capitals"})
+    return out
+
+
+def titles(rows: list[dict], dictionary: dict, names: list[str], count: int, rng: random.Random) -> list[dict]:
+    """The sentences about Tom, with a title and a family name in his place ("Mr Jackson")."""
+    out = []
+    for row in rng.sample(rows, len(rows)):
+        if len(out) == count:
+            break
+        if re.search(r"\bTom\b(?!')", row["text"]):
+            title = rng.choice(("Mr", "Mr", "Mr", "mr", "Mrs", "Mrs", "mrs", "Ms", "Dr"))
+            text = re.sub(r"\bTom\b(?!')", f"{title} {rng.choice(names)}", row["text"])
+            if len(text) <= MAX_CHARACTERS and (ipa := label(text, dictionary).ipa):
+                out.append({"text": text, "ipa": ipa, "source": "titles"})
+    return out
+
+
+def readings_frames() -> list[tuple[str, str, str]]:
+    """(word, phonemes, frame) of `texts/g2p/readings_en.tsv`."""
+    lines = (ROOT / "texts" / "g2p" / "readings_en.tsv").read_text(encoding="utf-8").splitlines()
+    return [tuple(line.split("\t")) for line in lines if line and line[0] != "#"]
+
+
+def frames(data: Path) -> list[str]:
+    """The technical frames that Claude wrote."""
+    return sorted({line.strip() for row in read_labels(data, "frame.answers") for line in row["answer"].splitlines() if "{" in line})
 
 
 _dictionary: dict = {}
@@ -158,8 +270,8 @@ def _label(text: str) -> tuple[str, str | None, list[tuple[str, str]], list]:
         return text, found.ipa, [], found.reasons
     digits = in_digits(found)
     if digits is None:
-        return spelled, found.ipa, [], []
-    out = [digits]
+        return spelled, found.ipa, [(text, found.ipa)] if text != spelled else [], []
+    out = [digits] + ([(text, found.ipa)] if text not in (spelled, digits[0]) else [])
     new = numbers.other(digits[0], random.Random(text))
     new_words = numbers.in_words(new) if new else None
     if new_words:
@@ -178,9 +290,15 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
     dictionary = words.load(data)
     cues = aula_narration(aula)
     hard = hard_cases(ROOT / "texts" / "g2p" / "hard_en.tsv", dictionary)
-    testset = TestSet(cues)
+    technical = hard_cases(ROOT / "texts" / "g2p" / "technical_en.tsv", dictionary)
+    first = {name: [json.loads(line) for line in (data / "tests" / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()]
+             for name in ("sentences", "heteronyms")}
+    tests = {name: [correct(row, dictionary) for row in rows] for name, rows in first.items()}
+    corrected = [{"set": name, "text": old["text"], "old": old["ipa"], "new": new["ipa"]} for name, rows in first.items()
+                 for old, new in zip(rows, tests[name], strict=True) if old["ipa"] != new["ipa"]]
+    testset = TestSet(cues + [row["text"] for row in technical])
     counts: Counter = Counter()
-    never = {normalize(row["text"]) for row in hard}
+    never = {normalize(row["text"]) for row in hard + technical + tests["sentences"] + tests["heteronyms"]}
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
     for source, raw in read_sentences(data, texts):
         text = clean(raw)
@@ -203,12 +321,18 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
                 counts[f"{source}: certain"] += 1
                 certain.append((source, text, ipa, digits))
 
+    # A word is held out with all its forms, in small letters and capitals. A family with a common word stays in the training.
+    known = {family(word) for word, count in frequency.items() if count > COMMON}
+    known |= {family(word.lower()) for word, entry in dictionary.items() if entry.get("hand")}
+    held_out = {key for word, entry in dictionary.items() if (key := family(word.lower())) not in known
+                and bucket(key, HELD_OUT_NAMES if entry.get("second") else HELD_OUT_WORDS) == 0}
+
     @functools.cache
     def held(word: str) -> bool:
-        return frequency[word.lower()] <= COMMON and bucket(family(word), HELD_OUT_WORDS) == 0
+        return family(word.lower()) in held_out
 
     # Words: each one alone, when it has one reading. A word that only a suffix rule gives must be in a sentence.
-    train, test_words = [], []
+    train, test_words, test_names = [], [], []
     for word, entry in dictionary.items():
         if len(entry["readings"]) > 1 or not entry["sure"]:
             counts["words: more than one reading"] += 1
@@ -220,8 +344,8 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
             counts["words: hyphen, letters or function word"] += 1
             continue
         row = {"text": word, "ipa": found.ipa, "source": "word"}
-        (test_words if held(word) else train).append(row)
-    counts["words: train"], counts["words: held out"] = len(train), len(test_words)
+        (train if not held(word) else test_names if entry.get("second") else test_words).append(row)
+    counts["words: train"], counts["words: held out"], counts["names: held out"] = len(train), len(test_words), len(test_names)
 
     rng = random.Random(SEED)
     rng.shuffle(certain)
@@ -234,12 +358,10 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
             text.endswith("?") and len(text) < 25) or any(w in heteronyms for w in spoken_words(text)[1:])
 
     certain.sort(key=lambda row: not useful(row))
-    test_sentences, rows = [], []
+    rows = []
     for source, text, ipa, digits in certain:
         if any(held(w) for w in spoken_words(text)):
             counts["sentences: has a held-out word"] += 1
-        elif bucket(normalize(text), HELD_OUT_SENTENCES) == 0:
-            test_sentences.append({"text": text, "ipa": ipa, "source": source})
         elif len(rows) >= TRAIN_SENTENCES:
             counts["sentences: more than the limit"] += 1
         elif testset.match(text):
@@ -248,45 +370,67 @@ def build(data: Path, texts: Path, aula: Path) -> dict:
             rows.append({"text": text, "ipa": ipa, "source": source})
             rows += [{"text": t, "ipa": i, "source": "digits"} for t, i in digits]
             counts["sentences: in digits"] += len(digits)
-    counts["sentences: train"], counts["sentences: held out"] = len(rows), len(test_sentences)
-    rng.shuffle(test_sentences)
-    rng.shuffle(test_words)
+    counts["sentences: train"] = len(rows)
     labelled = read_labels(data, "labelled")
     wrong = {row["text"] for row in read_labels(data, "wrong")}
-    tests = [row for row in labelled if row["heteronyms"] and bucket(normalize(row["text"]), HELD_OUT_HETERONYMS) == 0]
-    rng.shuffle(tests)
-    closed = never | {normalize(row["text"]) for row in tests + test_sentences}
-    more = [row for row in labelled if normalize(row["text"]) not in closed and len(row["text"]) <= MAX_CHARACTERS
-            and bucket(normalize(row["text"]), HELD_OUT_SENTENCES) and not testset.match(row["text"])
-            and not any(held(w) for w in spoken_words(row["text"]))]
-    counts["labelled: train"], counts["labelled: not used"] = len(more), len(labelled) - len(more) - len(tests)
+    broken = {row["text"] for row in labelled
+              if any(label(said, dictionary).ipa not in row["ipa"] for said in numbers.points(row["text"]))}
+    counts["labelled: a number breaks the rule"] = len(broken)
+    more = [row for row in labelled if row["text"] not in broken and normalize(row["text"]) not in never and len(row["text"]) <= MAX_CHARACTERS
+            and not testset.match(row["text"]) and not any(held(w) for w in spoken_words(row["text"]))]
+    counts["labelled: train"], counts["labelled: not used"] = len(more), len(labelled) - len(more)
     counts["sentences: Claude does not agree"] = sum(row["text"] in wrong for row in rows)
-    rows = [row for row in rows if row["text"] not in wrong and normalize(row["text"]) not in closed]
-    train += rows + [{key: row[key] for key in ("text", "ipa", "source")} for row in more]
+    rows = [row for row in rows if row["text"] not in wrong and normalize(row["text"]) not in never]
+    rows += [{"text": row["text"], "ipa": one_main_stress(row["ipa"]), "source": row["source"]} for row in more]
+    values = Values(sorted(w for w, n in frequency.items() if n >= 50 and 3 <= len(w) <= 9 and w.isascii() and w.isalpha()
+                           and words.one_reading(w, dictionary) and not held(w)), dictionary)
+    wanted = [(frame, "", "", FILLS) for frame in frames(data)]
+    wanted += [(frame, word, reading, READING_FILLS) for word, reading, frame in readings_frames()]
+    technical_rows = [row for frame, word, reading, fills in wanted for _ in range(fills)
+                      if (row := fill(frame, values, rng, word, reading)) and not testset.match(row["text"]) and normalize(row["text"]) not in never
+                      and not any(held(w) for w in spoken_words(row["text"]))]
+    counts["technical: train"] = len(technical_rows)
+    common = {word for word, n in frequency.items() if n >= 20}
+    upper = capitals(rows, dictionary, common, CAPITALS, rng)
+    can = [row for row in train if row["text"].isascii() and row["text"].isalpha() and len(row["text"]) > 3
+           and row["text"].islower() and frequency[row["text"]] and row["text"].upper() not in dictionary]
+    upper += [{**row, "text": row["text"].upper()} for row in rng.sample(can, min(CAPITAL_WORDS, len(can)))]
+    surnames = sorted(w for w, entry in dictionary.items() if w.istitle() and w.isalpha() and frequency[w.lower()] >= 20
+                      and entry["readings"][0]["pos"] == ["name"] and not held(w))
+    titled = [row for row in titles(rows, dictionary, surnames, TITLES, rng) if not testset.match(row["text"])
+              and normalize(row["text"]) not in never]
+    counts["capitals: train"], counts["titles: train"] = len(upper), len(titled)
+    rows += technical_rows + upper + titled
+    rows += joined(rows, round(len(rows) * JOINED), rng)
+    train += rows
     characters = Counter(c for row in train for c in row["text"])
-    known = {c for c, n in characters.items() if n >= RARE}
-    possible = [row for row in train if known.issuperset(row["text"])]
+    alphabet = {c for c, n in characters.items() if n >= RARE}
+    counts["train: malformed"] = sum(not right_shape(row["ipa"]) for row in train)
+    train = [row for row in train if right_shape(row["ipa"])]
+    possible = [row for row in train if alphabet.issuperset(row["text"])]
     counts["train: rare character"] = len(train) - len(possible)
     train = [row for row in possible if fits(row["text"], row["ipa"])]
     counts["train: more symbols than slots"] = len(possible) - len(train)
     rng.shuffle(train)
 
     narration = [label(clean(cue), dictionary) for cue in cues]
+    reviewed = {line.split("\t")[0]: line.split("\t")[1] for line in
+                (ROOT / "texts" / "g2p" / "aula_en_review.tsv").read_text(encoding="utf-8").splitlines() if line[0] != "#"}
     out = data / LANGUAGE
     out.mkdir(exist_ok=True)
     files = {
-        "train": train, "words": test_words[:EVALUATION], "sentences": test_sentences[:EVALUATION],
-        "heteronyms": tests, "hard": hard,
-        "aula": [{"text": n.text, "ipa": n.ipa, "source": "aula"} for n in narration if n.ipa],
+        "train": train, "words": test_words, "names": test_names, **tests, "joined": joined(tests["sentences"], 500, rng),
+        "technical": technical, "hard": hard, "corrected": corrected,
+        "aula": [{"text": n.text, "ipa": ipa, "source": "aula"} for n in narration if (ipa := n.ipa or reviewed.get(n.text))],
         "unsure": [{"text": t, "source": s, "reasons": r} for s, t, r in unsure],
     }
-    counts["aula: cues"], counts["aula: certain"] = len(cues), len(files["aula"])
+    counts["aula: cues"], counts["aula: certain"] = len(cues), sum(n.ipa is not None for n in narration)
     for name, content in files.items():
         with (out / f"{name}.jsonl").open("w", encoding="utf-8") as stream:
             stream.writelines(json.dumps(row, ensure_ascii=False) + "\n" for row in content)
     manifest = {
         "language": LANGUAGE, "symbols": SYMBOLS,
-        "characters": "".join(sorted(known)),
+        "characters": "".join(sorted(alphabet)),
         "counts": dict(sorted(counts.items())),
         "sources": {name: {"url": url, "sha256": sha, "license": terms} for name, (url, sha, terms) in words.SOURCES.items()},
         "files": {name: words.file_sha256(out / f"{name}.jsonl") for name in files},

@@ -4,6 +4,10 @@
 sentence that can be in digits. `in_words` is the other way: it spells out the numbers of a sentence, only when the
 words around them give one British reading ("in 1984", "365 days", "5%"). `other` puts a different number of the
 same kind in a sentence, because people mostly write small numbers.
+
+A number with a point has one rule: the digits after the point are read one by one ("3.14", "Python 3.12"). A version
+is different: each part is a whole number. It has two points or more ("0.48.0"), a "v" ("v1.12"), or the word
+"version" or "release" before it. A time ("7.15 pm") and an amount of money are not certain.
 """
 
 import random
@@ -123,15 +127,82 @@ _OWNERS = {"the", "his", "her", "its", "my", "our", "your", "their"}
 _NOT_PLURAL = {"is", "was", "has", "as", "this", "its", "us", "his", "plus", "times", "yes", "thus", "does", "minus", "less"}
 
 
+# (one, more than one) for the units that stand after a number.
+AFTER = {
+    "KB": ("kilobyte", "kilobytes"), "kB": ("kilobyte", "kilobytes"), "MB": ("megabyte", "megabytes"),
+    "GB": ("gigabyte", "gigabytes"), "TB": ("terabyte", "terabytes"), "Hz": ("hertz", "hertz"),
+    "kHz": ("kilohertz", "kilohertz"), "MHz": ("megahertz", "megahertz"), "GHz": ("gigahertz", "gigahertz"),
+    "ms": ("millisecond", "milliseconds"), "px": ("pixel", "pixels"), "dB": ("decibel", "decibels"),
+    "V": ("volt", "volts"), "W": ("watt", "watts"), "mA": ("milliamp", "milliamps"), "mV": ("millivolt", "millivolts"),
+    **{unit: (unit, unit) for unit in ("fps", "kbps", "Mbps", "Gbps", "dBFS", "LUFS")},  # read letter by letter
+    "kg": ("kilogram", "kilograms"), "km": ("kilometre", "kilometres"), "cm": ("centimetre", "centimetres"),
+    "mm": ("millimetre", "millimetres"), "ml": ("millilitre", "millilitres"), "kW": ("kilowatt", "kilowatts"),
+}
+_AFTER = re.compile(r"(?<![\w.,:/-])(\d[\d,]*(?:\.\d+)?) ?(" + "|".join(AFTER) + r")(?!\w)")
+_VERSION = re.compile(r"(?<![\w.,:/£$€-])(v?)(\d{1,3}(?:\.\d{1,3}){0,2})(?![\w/:%-]|[.,]\d)")
+_VERSION_WORDS = {"version", "versions", "release", "releases"}
+
+
+def one_by_one(digits: str) -> str | None:
+    """A number with a point in words: "3.14" is "three point one four"."""
+    whole, _, rest = digits.partition(".")
+    first = SPELLED.get(whole)
+    return f"{first} point {' '.join(_UNITS[int(d)] for d in rest)}" if first and rest else None
+
+
+def version(digits: str) -> str:
+    """"0.48.0" is "zero point forty-eight point zero"."""
+    return " point ".join("zero " * (len(part) > 1 and part[0] == "0") + SPELLED[str(int(part))] for part in digits.split("."))
+
+
+def _versions(text: str) -> str:
+    """The sentence with its versions in words."""
+    def words(match: re.Match) -> str:
+        before = _before(text, match.start())
+        if match[1]:
+            return "version " * (before not in _VERSION_WORDS) + version(match[2])
+        return version(match[2]) if match[2].count(".") > 1 or before in _VERSION_WORDS else match[0]
+
+    return _VERSION.sub(words, text)
+
+
+def points(text: str) -> list[str]:
+    """The words of each number with a point in `text` whose reading is certain: a label must have them."""
+    versions = [version(m[2]) for m in _VERSION.finditer(text) if m[1] and "." in m[2] or m[2].count(".") > 1
+                or "." in m[2] and _before(text, m.start()) in _VERSION_WORDS]
+    decimals = [one_by_one(m[2]) for m in NUMBER.finditer(text) if "." in m[2] and not m[1] and _spelled(text, m)
+                and _before(text, m.start()) not in _VERSION_WORDS]
+    return versions + [words for words in decimals if words]
+
+
+def _before(text: str, at: int) -> str:
+    return re.search(r"([^\W\d_]*) ?$", text[:at]).group(1).lower()
+
+
+def _units(text: str) -> str | None:
+    """The sentence with the numbers that have a unit in words, or None when a number has no words here."""
+    known = True
+
+    def words(match: re.Match) -> str:
+        nonlocal known
+        number = one_by_one(match[1]) or SPELLED.get(match[1])
+        known = known and number is not None
+        one = match[1] == "1" or re.search(r"\b[Aa]n? $", text[: match.start()])  # "a 5 MB file"
+        return f"{number} {AFTER[match[2]][0 if one else 1]}"
+
+    out = _AFTER.sub(words, text)
+    return out if known else None
+
+
 def _spelled(text: str, match: re.Match) -> str | None:
     unit, digits, ending = match.groups()
-    before = re.search(r"([^\W\d_]*) ?$", text[: match.start()]).group(1).lower()
+    before = _before(text, match.start())
     after = re.match(r" ?([^\W\d_]*)", text[match.end() :]).group(1).lower()
     if text[match.end() :][:2].strip().isdigit():
         return None
     if ending and ending != "%":
         return SPELLED.get(digits + ending) if before in _OWNERS else None
-    words = SPELLED.get(digits)
+    words = SPELLED.get(digits) or one_by_one(digits)
     if words is None:
         return None
     if ending or unit:
@@ -140,12 +211,19 @@ def _spelled(text: str, match: re.Match) -> str | None:
         return f"{words} {'percent' if ending else _CURRENCY[unit]}"
     if re.fullmatch(r"\d{4}", digits):
         return words if _YEAR.fullmatch(digits) and before in _YEAR_BEFORE and after in _NEXT else None
+    if "." in digits:
+        rest = digits.partition(".")[2]
+        clock = after in ("am", "pm", "a", "p") or before in ("at", "by", "until", "till", "from", "before", "after") and len(rest) == 2
+        return None if clock else words
     plural = after.endswith("s") and len(after) > 3 and not after.endswith("ss") and after not in _NOT_PLURAL
     return words if plural and digits not in ("0", "1") else None
 
 
 def in_words(text: str) -> str | None:
     """The sentence with its numbers in words, or None when one of them can be read in two ways."""
+    text = _units(_versions(text))
+    if text is None:
+        return None
     out, at = "", 0
     for match in NUMBER.finditer(text):
         words = _spelled(text, match)
