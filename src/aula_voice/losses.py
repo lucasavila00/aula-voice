@@ -41,41 +41,37 @@ def mel_filterbank(sample_rate, fft, n_mels):
 
 @dataclass
 class NoiseRegion:
-    """Where the student's audio is noise (Config.unvoiced_noise): the bins above `above` Hz in the frames
-    `unvoiced` [B, T]. Noise never matches the exact bins of the target, so there the losses compare levels.
-    An STFT frame is in the region when its centre is in an unvoiced frame."""
+    """Where the student's audio is noise (Config.unvoiced_noise, Config.breath_noise): in each frame, the bins above
+    its `limit` [B, T] in Hz (model.noise_limit; infinite in a voiced frame). Noise never matches the exact bins of the target, so there the losses compare levels.
+    An STFT frame has the limit of the frame that holds its centre."""
 
-    unvoiced: torch.Tensor
-    above: float
+    limit: torch.Tensor
     hop: int
     sample_rate: int
     band: float = 1000.0   # Hz: the width of the mean of `levels`
 
-    def where(self, fft, hop, count):
-        """The first bin above the limit, and the STFT frames in the region [B, count]."""
-        frame = (torch.arange(count, device=self.unvoiced.device) * hop // self.hop).clamp(max=self.unvoiced.shape[1] - 1)
-        return math.floor(self.above * fft / self.sample_rate) + 1, self.unvoiced[:, frame]
+    def inside(self, value, fft, hop):
+        """True for the bins of `value` [B, bins, frames] in the region."""
+        bins, count = value.shape[1:]
+        frame = (torch.arange(count, device=self.limit.device) * hop // self.hop).clamp(max=self.limit.shape[1] - 1)
+        frequency = torch.arange(bins, device=self.limit.device) * self.sample_rate / fft
+        return frequency[None, :, None] > self.limit[:, None, frame]
 
     def levels(self, value, fft, hop):
         """Magnitudes [B, bins, frames] with each bin of the region replaced by its level: the root mean square
         over `band` Hz and one frame of the model (the head sets one level for each frame), from bins of the
         region only. All other bins stay as they are."""
-        first, inside = self.where(fft, hop, value.shape[-1])
-        inside = inside[:, None]
+        inside = self.inside(value, fft, hop)
         bins, frames = (2 * (int(size) // 2) for size in (self.band * fft / self.sample_rate, self.hop / hop))
-        high = value[:, first:]
-        power = F.avg_pool2d(high.square() * inside, (bins + 1, frames + 1), 1, (bins // 2, frames // 2),
-                             count_include_pad=False)
-        share = F.avg_pool1d(inside.to(power.dtype), frames + 1, 1, frames // 2, count_include_pad=False)
+        power, share = (F.avg_pool2d(x, (bins + 1, frames + 1), 1, (bins // 2, frames // 2), count_include_pad=False)
+                        for x in (value.square() * inside, inside.to(value.dtype)))
         # The small term: a finite gradient outside the region, where the power is 0.
         level = (power / share.clamp_min(1e-3) + 1e-12).sqrt()
-        return torch.cat((value[:, :first], torch.where(inside, level, high)), dim=1)
+        return torch.where(inside, level, value)
 
     def exact(self, value, fft, hop):
         """1 for the bins of `value` [B, bins, frames] outside the region, 0 inside."""
-        first, inside = self.where(fft, hop, value.shape[-1])
-        high = torch.arange(value.shape[1], device=value.device) >= first
-        return (~(high[None, :, None] & inside[:, None])).float()
+        return (~self.inside(value, fft, hop)).float()
 
 
 class SpectralLoss(nn.Module):

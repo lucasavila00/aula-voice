@@ -54,7 +54,7 @@ from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
                      generator_gan_loss, masked_mean)
-from .model import Student
+from .model import Student, noise_limit
 
 CHECKPOINT_FORMAT = 1
 WEIGHTS = {"duration": 1.0, "pitch": 2.0, "pitch_spread": 2.0, "voicing": 1.0, "energy": 1.0, "mel_head": 2.0,
@@ -67,9 +67,10 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "sample_every", "samples", "validation_size", "keep", "no_preload", "init_from", "export_check",
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
-        "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "init_critics", "switch_data")
-# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit`, `source_fade` and `unvoiced_noise` are
-# in the model configuration, which a resume also checks; out
+        "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise", "init_critics",
+        "switch_data")
+# `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit`, `source_fade`, `unvoiced_noise` and
+# `breath_noise` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
 # The options of removed experiments that the recipes of older checkpoints hold, at the value that the code
 # still trains: --head-only-mel (the fallback of the plan: the head alone on the mel spectrograms; never run).
@@ -77,7 +78,8 @@ REMOVED_RECIPE = {"head_only_mel": False}
 # Flags of the head and of the adversarial phase. --parts durations rejects them when they are not
 # the default: the user passed them. A default is the user not passing the flag.
 DURATION_FLAG_ERRORS = (
-    "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "head_fft", "init_critics",
+    "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise", "head_fft",
+    "init_critics",
     "gan_start", "gan_ratio", "gan_ramp", "feature_matching", "gan_scale_max",
     "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows",
 )
@@ -236,7 +238,7 @@ class TrainingSystem(nn.Module):
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
         head_condition = condition if self.stored_condition else target
         wave = m.head(acoustic, head_condition, frame_mask)
-        noise = (NoiseRegion(head_condition[..., 1] < 0.5, c.unvoiced_noise, c.hop, c.sample_rate)
+        noise = (NoiseRegion(noise_limit(c, head_condition, frame_mask), c.hop, c.sample_rate)
                  if c.unvoiced_noise else None)
 
         def compare(module):
@@ -439,6 +441,7 @@ class Trainer:
                                  harmonic_limit=args.harmonic_limit,
                                  source_fade=args.source_fade,
                                  unvoiced_noise=args.unvoiced_noise,
+                                 breath_noise=args.breath_noise,
                                  voiced_vowels=args.pitch_labels == "tracker",
                                  duration_labels=duration_labels(args.data),
                                  g2p=set_g2p(of_set),
@@ -1025,6 +1028,9 @@ def parser():
                    help="With --source-aperiodic: in unvoiced frames, the bins above this frequency (Hz) are noise only "
                         "(Config.unvoiced_noise). There the phase loss does not count, and the STFT and mel losses "
                         "compare smoothed levels (losses.NoiseRegion). 0: off")
+    p.add_argument("--breath-noise", type=float, default=0.0,
+                   help="With --unvoiced-noise: in a breath, the noise starts at this lower frequency (Hz; "
+                        "Config.breath_noise, issue #201). 0: off")
     p.add_argument("--head-fft", type=int, default=0,
                    help="The size of the head's inverse STFT, a whole number of hops (Config.head_fft, issue #90; "
                         "0: n_fft, 1,200). The hop stays 300")

@@ -78,6 +78,9 @@ class Config:
     # this frequency (Hz) are the noise in time only, at the level of the two parts together. A voiced frame
     # does not change. 0: off.
     unvoiced_noise: float = 0.0
+    # The same rule in a breath, from this lower frequency (Hz; issue #201). A breath is an unvoiced frame with an energy
+    # far below that of the loudest frame of the text (model.noise_limit). 0: a breath is as any unvoiced frame.
+    breath_noise: float = 0.0
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
     # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
@@ -114,6 +117,8 @@ class Config:
                              "a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
         if self.unvoiced_noise and not (self.source_aperiodic and 0 < self.unvoiced_noise < self.sample_rate / 2):
             raise ValueError("unvoiced_noise is a frequency in Hz below half the sample rate, and needs source_aperiodic")
+        if self.breath_noise and not 0 < self.breath_noise < self.unvoiced_noise:
+            raise ValueError("breath_noise is a frequency in Hz below unvoiced_noise, and needs it")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.g2p not in G2PS:
@@ -155,6 +160,8 @@ class Config:
             del value["source_fade"]
         if not self.unvoiced_noise:   # the same
             del value["unvoiced_noise"]
+        if not self.breath_noise:   # the same
+            del value["breath_noise"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
         if self.parts == "full":   # the same: old checkpoints and English config.json have no parts
