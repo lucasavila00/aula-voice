@@ -1,8 +1,9 @@
 """The symbols of the English (en-GB) G2P, and the way of a dictionary's IPA to them.
 
-One symbol is one Unicode character. A nasal vowel is the vowel and U+0303. `ˈ` and `ˌ` stand directly
-before the vowel of their syllable, as in aula's text code today, because the sources do not agree on
-where a syllable starts. Spaces and punctuation are symbols too: each has a duration in the voice.
+A phoneme string has one Unicode character for a consonant and one or two for a vowel. A nasal vowel is the
+vowel and U+0303. `ˈ` and `ˌ` stand directly before the vowel of their syllable, as in aula's text code today,
+because the sources do not agree on where a syllable starts. Spaces and punctuation are symbols too: each has a
+duration in the voice.
 
 The model does not read this file: its symbols are in its configuration, from the manifest of its data.
 """
@@ -16,7 +17,6 @@ CONSONANTS = "bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ"
 STRESS = "ˈˌ"
 PUNCTUATION = ";:,.!?—…\"()“”"
 SOUNDS = STRESS + "ː" + NASAL + VOWELS + CONSONANTS
-SYMBOLS = " " + PUNCTUATION + SOUNDS
 
 _COMMON = [("g", "ɡ"), ("ʦ", "ts"), ("ʣ", "dz"), ("ɫ", "l"), ("ˑ", ""), ("'", "ˈ"), ("ʼ", "")]
 # Marks of narrow transcription that do not tell English words apart.
@@ -37,6 +37,23 @@ _SHAPE = re.compile(f"(?:[{CONSONANTS}]*[{STRESS}]?{_VOWEL})+[{CONSONANTS}]*")
 def well_formed(word: str) -> bool:
     """Consonants and whole vowels, each stress mark before a vowel, and one main stress at most."""
     return bool(_SHAPE.fullmatch(word)) and word.count("ˈ") < 2
+
+
+def right_shape(ipa: str) -> bool:
+    """Each word of `ipa` is well formed, and there is one or more."""
+    words = re.findall(f"[{SOUNDS}]+", ipa)
+    return bool(words) and all(map(well_formed, words))
+
+
+def one_main_stress(ipa: str) -> str:
+    """A word with one main stress, the last one: /ˌɪntjˈuːˈɪtɪv/ is /ˌɪntjˌuːˈɪtɪv/. Each word of `ipa` is on its own."""
+    return re.sub(f"ˈ(?=[{SOUNDS}]*ˈ)", "ˌ", ipa)
+
+
+# What a slot of the model can give: a space, a mark, a consonant, or a whole vowel with its stress. If a vowel was two
+# symbols, two slots could disagree and give a half of two vowels ("ɜə").
+_WHOLE = "eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ ɒ ə ɛ ɪ i ʊ u ʌ".split() + [f"{v}{NASAL}{length}" for v in "æɑɒɔɛ" for length in ("", "ː")]
+SYMBOLS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE)]
 
 
 def syllables(ipa: str) -> int:

@@ -1,23 +1,33 @@
-"""The words with more than one pronunciation: the model file has a list of them, and the output is always one of the list.
+"""What the model file has besides the weights: the words with more than one pronunciation, and the words of the training.
 
     .venv/bin/python -m aula_voice.g2p.choice <run folder>/g2p.safetensors --data <data folder>
 
-This command makes the list and puts it in the model file. Each slot of the model chooses its symbol alone, so where the model
-hesitates between two pronunciations, a word can get a part of each ("router" as /ɹˈauːtə/). `choose` gives each
-pronunciation in the list a score: its chance (CTC) in the slots of that word. The best one replaces the word.
+This command makes both from the data and puts them in the model file.
+
+**The pronunciations.** The output of a listed word is always one of the list. Each slot of the model chooses its symbol
+alone, so where the model hesitates between two pronunciations, a word can get a part of each ("router" as /ɹˈauːtə/).
+`choose` gives each pronunciation in the list a score: its chance (CTC) in the slots of that word. The best one replaces the
+word.
+
+**The known words.** The model gives phonemes for each word, also for one that it never saw, and about half of these are
+wrong. `choose` marks each word that is not in the training, each word whose phonemes have less than half of the
+chance, and each word with impossible phonemes ("Run" as /ɹˈn/).
 """
 
 import argparse
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 from .inflect import add_s
-from .symbols import SOUNDS
+from .symbols import SOUNDS, right_shape
 
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*'?")
+HALF = float(np.log(0.5))
 
 
 def find(word: str, readings: dict[str, list[str]]) -> list[str]:
@@ -28,6 +38,40 @@ def find(word: str, readings: dict[str, list[str]]) -> list[str]:
     if word.endswith("'s"):
         return [add_s(ipa) for ipa in find(word[:-2], readings)]
     return find(word[:-1], readings) if word.endswith("'") else []
+
+
+class Known:
+    """The words of the training, as a Bloom filter: fingerprints with no text. It always knows a word of the training, and
+    it also takes about 1 in 100 other words for one."""
+
+    def __init__(self, table: np.ndarray):
+        self.table = table  # bytes, the lowest bit of each first
+
+    @classmethod
+    def of(cls, words: Iterable[str]) -> "Known":
+        names = {base(word) for word in words}
+        filled = cls(np.zeros(max(64, len(names) * 6 // 5), dtype=np.uint8))  # 9.6 bits for a word
+        for name in names:
+            for bit in filled.bits(name):
+                filled.table[bit // 8] |= 1 << bit % 8
+        return filled
+
+    def bits(self, name: str) -> list[int]:
+        """The seven bits of a word, from two halves of its 64-bit FNV-1a hash."""
+        mixed = 0xCBF29CE484222325
+        for byte in name.encode():
+            mixed = (mixed ^ byte) * 0x100000001B3 % 2**64
+        low, high = mixed % 2**32, mixed >> 32
+        return [(low + n * high) % (8 * len(self.table)) for n in range(7)]
+
+    def __contains__(self, word: str) -> bool:
+        return not len(self.table) or all(self.table[bit // 8] >> bit % 8 & 1 for bit in self.bits(base(word)))
+
+
+def base(word: str) -> str:
+    """The word that the filter has: with no "'s", in small letters. A word in capitals stays, as in `find`."""
+    word = word.removesuffix("'").removesuffix("'s")
+    return word if word.isupper() and len(word) > 1 else word.lower()
 
 
 def chance(scores: np.ndarray, symbols: np.ndarray) -> float:
@@ -44,32 +88,56 @@ def chance(scores: np.ndarray, symbols: np.ndarray) -> float:
     return float(np.logaddexp(row[-1], row[-2]))
 
 
-def choose(text: str, scores: np.ndarray, slots: np.ndarray, codec, readings: dict[str, list[str]]) -> str:
-    """The phonemes of `text`. `scores` [S, symbols + 1] has the log chances of each slot, and `slots` the slots of each
-    character."""
-    best = scores.argmax(-1)
+class Word(NamedTuple):
+    """A word of the text. `start` is its place in the text. `doubt` says why its phonemes can be wrong: "new" (it is not in
+    the training), "unsure" (the model gives them less than half of the
+    chance, or they are no possible word: "ɹˈn"), or None."""
+    text: str
+    start: int
+    ipa: str
+    doubt: str | None
+
+
+class Answer(NamedTuple):
+    ipa: str
+    words: list[Word]
+
+
+def choose(text: str, scores: np.ndarray, slots: np.ndarray, codec, readings: dict[str, list[str]], known: Known) -> Answer:
+    """The phonemes of `text`, and its words. `scores` [S, symbols + 1] has the log chances of each slot, and `slots` the
+    slots of each character."""
+    best, top = scores.argmax(-1), scores.max(-1)
     ends = np.cumsum(slots)
-    words = [(int(ends[m.start()] - slots[m.start()]), int(ends[m.end() - 1]), find(m.group(), readings))
-             for m in WORD.finditer(text)]
+    matches = list(WORD.finditer(text))
+    spans = [(int(ends[m.start()] - slots[m.start()]), int(ends[m.end() - 1])) for m in matches]
     spaces = [-1, *np.nonzero(best == codec.symbol_table[" "])[0].tolist(), len(best)]
-    out, done = "", 0
-    for n, (first, last, options) in enumerate(words):
-        if not options:
-            continue
+    out, done, words = "", 0, []
+    for n, (match, (first, last)) in enumerate(zip(matches, spans, strict=True)):
         # A sound can come out some slots early or late, so the word is the part between two spaces of the output that has
-        # most of its slots. Its own slots are the word when that part has another word too.
+        # most of its slots.
         place = max(range(len(spaces) - 1), key=lambda k: min(last, spaces[k + 1]) - max(first, spaces[k] + 1))
         start, end = spaces[place] + 1, spaces[place + 1]
-        if end <= start or any(start <= (a + b) // 2 < end for a, b, _ in words[:n] + words[n + 1 :]):
-            start, end = first, last
-        start, end = max(start, done), max(end, done)
+        options = find(match.group(), readings)
+        if options:
+            # Its own slots are the word when that part has another word too.
+            if end <= start or any(start <= (a + b) // 2 < end for a, b in spans[:n] + spans[n + 1 :]):
+                start, end = first, last
+            start, end = max(start, done), max(end, done)
         old = codec.decode(best[start:end])
         sounds = [k for k, symbol in enumerate(old) if symbol in SOUNDS]
         left, right = (old[: sounds[0]], old[sounds[-1] + 1 :]) if sounds else (old, "")  # punctuation
-        new = [left + ipa + right for ipa in options]
-        out += codec.decode(best[done:start]) + max(new, key=lambda ipa: chance(scores[start:end], codec.encode_symbols(ipa)))
-        done = end
-    return out + codec.decode(best[done:])
+        ipa = old[len(left) : len(old) - len(right)]
+        if options:
+            chances = [chance(scores[start:end], codec.encode_symbols(left + one + right)) for one in options]
+            ipa = options[int(np.argmax(chances))]
+            out += codec.decode(best[done:start]) + left + ipa + right
+            done = end
+        new = left + ipa + right
+        # The best symbol of each slot is one of the ways to `old`. When that way alone has over a half, `chance` is not needed.
+        sure = right_shape(ipa) and (new == old and top[start:end].sum() > HALF
+                                     or chance(scores[start:end], codec.encode_symbols(new)) > HALF)
+        words.append(Word(match.group(), match.start(), ipa, "new" if match.group() not in known else None if sure else "unsure"))
+    return Answer(out + codec.decode(best[done:]), words)
 
 
 def make(data: Path) -> dict[str, list[str]]:
@@ -98,6 +166,12 @@ def make(data: Path) -> dict[str, list[str]]:
     return found
 
 
+def trained(data: Path) -> Known:
+    """The words of each row of the training set."""
+    with (data / "en-GB" / "train.jsonl").open(encoding="utf-8") as stream:
+        return Known.of({word for line in stream for word in WORD.findall(json.loads(line)["text"])})
+
+
 def main(argv=None):
     from .model import load_model, save_model
 
@@ -106,10 +180,10 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, required=True)
     args = parser.parse_args(argv)
     model = load_model(args.model)
-    model.readings = make(args.data)
+    model.readings, model.known = make(args.data), trained(args.data)
     save_model(model, args.model)
     print(json.dumps({"words": len(model.readings), "bytes of the list": len(json.dumps(model.readings, ensure_ascii=False).encode()),
-                      "bytes of the model file": args.model.stat().st_size}))
+                      "bytes of the known words": len(model.known.table), "bytes of the model file": args.model.stat().st_size}))
 
 
 if __name__ == "__main__":

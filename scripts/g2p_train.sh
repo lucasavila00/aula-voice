@@ -9,8 +9,8 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 ROOT=${ROOT:-$HOME/fluff/aula-voice}
-DATA=${DATA:-$ROOT/data/g2p-fixes/en-GB}
-OUT=${OUT:-$ROOT/runs/44-g2p-en-fixes}
+DATA=${DATA:-$ROOT/data/g2p-45/en-GB}
+OUT=${OUT:-$ROOT/runs/45-g2p-en}
 LOG=${LOG:-$OUT.log}
 PY=$HERE/.venv/bin/python
 cd "$HERE"
@@ -33,4 +33,4 @@ mkdir -p "$OUT"
 echo "g2p_train: the log is $LOG, the errors are in $OUT/metrics.jsonl"
 # expandable_segments: less memory lost to fragments (8 GB card, shared with the desktop).
 PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aula_voice.g2p.train \
-  --data "$DATA" --out "$OUT" --steps "${STEPS:-40000}" --precision fp16 --device cuda >> "$LOG" 2>&1
+  --data "$DATA" --out "$OUT" --steps "${STEPS:-40000}" --precision fp16 --device cuda "$@" >> "$LOG" 2>&1

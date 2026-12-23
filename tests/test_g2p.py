@@ -2,6 +2,7 @@
 
 import json
 import random
+import re
 import signal
 import subprocess
 import sys
@@ -12,12 +13,12 @@ import pytest
 import torch
 
 from aula_voice.g2p import evaluate, numbers, train
-from aula_voice.g2p.choice import chance, choose, find
-from aula_voice.g2p.data import correct, family, hard_cases, in_digits
+from aula_voice.g2p.choice import Known, chance, choose, find
+from aula_voice.g2p.data import capitals, correct, family, hard_cases, in_digits, readings_frames
 from aula_voice.g2p.frames import Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import clean, label
-from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa
+from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -123,7 +124,7 @@ def test_padding_and_the_model_file_do_not_change_the_output(tmp_path):
     model = G2P(SMALL).eval()
     texts = ["The cat sat.", "a", "zebra zebra zebra zebra"]
     codec = Codec(SMALL)
-    one_by_one = [phonemes(model, codec, text) for text in texts]
+    one_by_one = [phonemes(model, codec, text).ipa for text in texts]
     assert evaluate.outputs(model, texts) == one_by_one
     save_model(model.half().float(), tmp_path / "g2p.safetensors")
     assert load_model(tmp_path / "g2p.safetensors").config == SMALL
@@ -175,11 +176,38 @@ def test_the_list_mends_a_mix_and_changes_no_other_word():
     codec = Codec(SMALL)
     for mix, wanted in (("ɹˈiɛd", {"ɹˈiːd", "ɹˈɛd"}), ("ɹˈiːd", {"ɹˈiːd"}), ("ɹˈɛd", {"ɹˈɛd"})):
         scores, counts = scores_of("zebra read.", ["zˈɛb", f"{mix}."], -9.0)
-        assert choose("zebra read.", scores, counts, codec, {}) == f"zˈɛb {mix}."
-        first, second = choose("zebra read.", scores, counts, codec, LIST).split(" ")
+        assert choose("zebra read.", scores, counts, codec, {}, KNOWN).ipa == f"zˈɛb {mix}."
+        found = choose("zebra read.", scores, counts, codec, LIST, KNOWN)
+        first, second = found.ipa.split(" ")
+        assert found.words[1].ipa == second[:-1]
         assert first == "zˈɛb"
         assert second[:-1] in wanted
         assert second[-1] == "."
+
+
+KNOWN = Known.of(["read", "cat"])
+
+
+def test_each_word_has_its_place_its_phonemes_and_its_doubt():
+    codec = Codec(SMALL)
+    text = "The zebra read."
+    scores, counts = scores_of(text, ["ðə", "zˈɛb", "ɹˈɛd."], -9.0)
+    words = choose(text, scores, counts, codec, {}, Known.of(["the", "read"])).words
+    assert words == [("The", 0, "ðə", None), ("zebra", 4, "zˈɛb", "new"), ("read", 10, "ɹˈɛd", None)]
+    scores, counts = scores_of(text, ["ðə", "zˈɛb", "ɹˈɛd."], 0.9)  # each slot likes its symbol only a little more
+    assert [w.doubt for w in choose(text, scores, counts, codec, {}, Known.of(["the", "zebra"])).words] == ["unsure", "unsure", "new"]
+
+
+def test_the_filter_knows_each_word_of_the_training_and_few_others(tmp_path):
+    words = [f"word{chr(97 + n % 26)}{n}" for n in range(20_000)]
+    known = Known.of(words)
+    assert all(word in known and f"{word}'s" in known and word.capitalize() in known for word in words)
+    assert sum(f"other{n}" in known for n in range(20_000)) < 400
+    assert "ZEBRA" not in Known.of(["zebra"])
+    model = G2P(SMALL)
+    model.known = known
+    save_model(model, tmp_path / "g2p.safetensors")
+    assert (load_model(tmp_path / "g2p.safetensors").known.table == known.table).all()
 
 
 def test_a_listed_word_is_found_in_its_other_forms():
@@ -270,8 +298,10 @@ def test_a_frame_gives_the_article_and_the_phonemes_of_its_value():
     values = Values(["cat"], known)
     for seed in range(50):
         row = fill("A/an {letters} sat.", values, random.Random(seed))
+        if row is None:  # "A T": the first letter can be a word or a part of the name
+            continue
         article, letters, _ = row["text"].split()
-        assert (article == "An") == (letters[0] in "AEFHILMNORSX")
+        assert (article == "An") == (letters[0].upper() in "AEFHILMNORSX")
         assert row["ipa"].startswith("ən " if article == "An" else "ə ")
 
 
@@ -281,3 +311,28 @@ def test_a_held_out_sentence_keeps_its_label_but_for_a_corrected_word():
     new = correct(row, known)
     assert new["ipa"] == "ðə bˈæs dˈeɪtə sˈæt."
     assert new["heteronyms"] == [["bass", "bˈæs", 1, ["bˈeɪs", "bˈæs"]]]
+
+
+def test_a_whole_vowel_is_one_symbol():
+    codec = Codec(SMALL)
+    ipa = "ðə bˈəʊt, ənd ˌɛnʤˈiː kˈɑːm."
+    ids = codec.encode_symbols(ipa)
+    assert len(ids) < len(ipa) and codec.decode(ids) == ipa
+
+
+def test_a_word_has_one_main_stress():
+    assert one_main_stress("ˌɪntjˈuːˈɪtɪv kˈæt—dˈɒɡ") == "ˌɪntjˌuːˈɪtɪv kˈæt—dˈɒɡ"
+
+
+def test_a_word_in_capitals_has_the_phonemes_of_its_sentence():
+    rows = [{"text": "The cat gave us tea.", "ipa": "ðə kˈæt ɡˈeɪv əs tˈiː.", "source": "tatoeba"}] * 40
+    out = capitals(rows, {"TEA": {}}, {"the", "cat", "gave", "us", "tea"}, 40, random.Random(1))
+    assert {row["ipa"] for row in out} == {rows[0]["ipa"]}
+    assert {word for row in out for word in row["text"].strip(".").split() if word.isupper()} == {"THE", "CAT", "GAVE"}
+
+
+def test_each_frame_of_a_reading_has_its_word():
+    for word, reading, frame in readings_frames():
+        assert re.search(rf"\b{word}\b", frame, re.I) and right_shape(reading)
+    row = fill("The cats read.", Values(["cat"], DICTIONARY), random.Random(1), "read", "ɹˈɛd")
+    assert row["ipa"].endswith("ɹˈɛd.")

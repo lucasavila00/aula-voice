@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from .inflect import add_s
 from .symbols import PUNCTUATION, STRESS, VOWELS
-from .words import read_hand
+from .words import read_hand, spell
 
 # The weak forms are those of the dictionary ("weak form", "unstressed"). A word with no entry here has stress.
 WEAK = {
@@ -63,10 +63,11 @@ _ENDINGS = "|".join(re.escape(w) + (r"(?=\.\w)" if w in _MIDDLE else "") for w i
 TOKEN = re.compile(rf"(?P<name>(?<![\w.])(?:{_NAMES})(?!\w))|(?P<ending>(?<=\w)(?:{_ENDINGS})(?!\w))"
                    # The other points of the same name: "demo.example.dev".
                    rf"|(?P<dot>(?<=\w)\.(?=[a-z][a-z0-9-]*(?:{_ENDINGS})(?!\w)))"
+                   r"|(?P<spelled>(?<![\w.'])[A-Z](?: [A-Z])+(?![\w']| [A-Z]s\b))"  # "C P U" is one word
                    r"|(?P<word>[^\W\d_]+(?:'[^\W\d_]+)*)|(?P<number>[£$€]?\d+(?:[.,:/]\d+)*(?:%|[a-z]+)?)|(?P<space>\s+)"
                    r"|(?P<hyphen>-)|(?P<mark>[" + re.escape(PUNCTUATION) + r"])|(?P<other>.)")
 _TITLES = re.compile(r"\b(Mr|Mrs|Ms)\.(?=\s)")
-WORDS = ("word", "number", "other", "name", "ending")
+WORDS = ("word", "number", "other", "name", "ending", "spelled")
 
 
 @dataclass
@@ -233,6 +234,9 @@ def label(text: str, dictionary: dict) -> Label:
         if token.kind in ("name", "ending"):
             sounds = dictionary[token.text]["readings"][0]["ipa"]
             token.ipa = sounds if token.kind == "name" else f" dˈɒt {sounds}"
+            continue
+        if token.kind == "spelled" and not {"A", "I"} & set(token.text):  # these two can be words
+            token.ipa = spell(token.text.replace(" ", ""))
             continue
         if token.kind != "word":
             reasons.append(("spoken", n, []))
