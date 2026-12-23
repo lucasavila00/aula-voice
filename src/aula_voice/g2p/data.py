@@ -215,13 +215,15 @@ def phoneme_tests(name: str, language: str) -> list[dict]:
 
 
 def mark_corrected(rows: list[dict], before: Path | None) -> int:
-    """Give the rows that have another label in the set `before` (its train.jsonl) the source `corrected`: the trainer can take
-    them more often."""
+    """Give the rows whose text has only other labels in the set `before` (its train.jsonl) the source `corrected`: the trainer
+    can take them more often."""
     if before is None:
         return 0
+    old: dict[str, set[str]] = {}
     with before.open(encoding="utf-8") as stream:
-        old = {row["text"]: row["ipa"] for row in map(json.loads, stream)}
-    changed = [row for row in rows if old.get(row["text"], row["ipa"]) != row["ipa"]]
+        for row in map(json.loads, stream):
+            old.setdefault(row["text"], set()).add(row["ipa"])
+    changed = [row for row in rows if row["ipa"] not in old.get(row["text"], {row["ipa"]})]
     for row in changed:
         row["source"] = "corrected"
     return len(changed)

@@ -89,9 +89,10 @@ def test_a_number_that_counts_nothing_has_no_gender_and_no_is_a_sign_or_a_word(t
 
 @pytest.mark.parametrize(("text", "wanted"), [
     ("Que, sim.", "kɪ, sˈĩ."), ("Que: sim.", "kɪ: sˈĩ."), ("O quê?", "ʊ kˈe?"), ("Por que, sim.", "por kˈe, sˈĩ."), ("Ela se case.", "ˌelɐ sɪ kˈazɪ."),
-    ("O case.", "ʊ kˈejzɪ."), ("Nice é sim.", "nˈisɪ ɛ sˈĩ."), ("O nice.", "ʊ nˈajsɪ.")])
+    ("O case.", "ʊ kˈejzɪ."), ("Nice é sim.", "nˈisɪ ɛ sˈĩ."), ("O nice.", "ʊ nˈajsɪ."),
+    ("Ela me gelo.", "ˌelɐ mɪ ʒˈɛlʊ."), ("Sim-me gelo.", None)])
 def test_the_words_near_a_portuguese_word_give_its_sound(text, wanted):
-    assert label(text, language(portuguese, "sim quê")).ipa == portuguese._nfd(wanted)
+    assert label(text, language(portuguese, "sim quê")).ipa == (wanted and portuguese._nfd(wanted))
 
 
 @pytest.mark.parametrize(("text", "wanted"), [("Lee la casa.", "lˈee la kˈasa."), ("La casa de Lee.", "la kˈasa de lˈi."), ("Miles Davis.", "mˈajls dˈabis."), ("Miles de casa.", "mˈiles de kˈasa.")])

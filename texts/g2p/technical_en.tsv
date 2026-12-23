@@ -23,7 +23,7 @@ We tagged version 0.48.0 this morning.
 Python 3.12 changed the error messages.
 TypeScript 5.7 checks this file in a second.
 The patch is in v1.4.2 of the renderer.
-Update to 2.15.0 before you train again.
+Update to 2.15.0 before you train again.	Update=ʌpdˈeɪt
 Release 1.18 removed the old command.
 The lock file still has 10.4.1 of the linter.
 Go back to v0.9 when the test fails.

@@ -155,7 +155,7 @@ def label(text: str, language: Language) -> Label:
                     token.ipa = fitting[0]["ipa"]
                 else:
                     reasons.append(("reading", n, [r["ipa"] for r in fitting]))
-        phrase.append(small)
+        phrase.append("-" * (n > 0 and tokens[n - 1].text == "-") + small)  # "torna-se gelo": this "se" says nothing about "gelo"
     _finish(tokens, module)
     return Label(tokens, reasons)
 

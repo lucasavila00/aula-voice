@@ -41,7 +41,7 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from aula_voice.g2p import words
+from aula_voice.g2p import numbers, words
 from aula_voice.g2p.inflect import add_s
 from aula_voice.g2p.sentences import WEAK, Label, Token, _join, _lookup, clean, label
 from aula_voice.g2p.symbols import SOUNDS, normalize_ipa
@@ -458,8 +458,8 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
         certain = {} if base == "check" else controls(folder, dictionary, rng)
         rows = read(out / "questions.jsonl")
         rng.shuffle(rows)
-        numbers = [{"text": row["text"]} for row in read(out / "numbers.jsonl")]
-        rng.shuffle(numbers)
+        open_numbers = [{"text": row["text"]} for row in read(out / "numbers.jsonl")]
+        rng.shuffle(open_numbers)
         unknown = [{"word": row["word"]} for row in read(out / "unknown.jsonl")]
         if base == "pilot":
             reading = by_key(rows, "reading")
@@ -467,7 +467,7 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             tail = rng.sample(sorted(k for _, k in reading if k not in common and len(reading["reading", k]) > 5), 20)
             questions = {("reading", k): reading["reading", k][: 20 if k in common else 5] for k in common + tail}
             questions |= {key: asked[:60] for key, asked in by_key(rows, "stress").items()}
-            questions |= {("written", ""): numbers[:150], ("word", ""): unknown[:100]}
+            questions |= {("written", ""): open_numbers[:150], ("word", ""): unknown[:100]}
             certain = {key: known[: 150 if key[0] in ("word", "written") else 3 if key[0] == "reading" else 20]
                        for key, known in certain.items()}
             requests = []
@@ -479,7 +479,7 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             for n, request in enumerate(requests):
                 request["id"] = f"{group}-{n:06d}"
         elif base == "written":
-            requests = pack(group, {("written", ""): numbers}, certain, dictionary, rng)
+            requests = pack(group, {("written", ""): open_numbers}, certain, dictionary, rng)
         elif base == "word":
             requests = pack(group, {("word", ""): unknown}, certain, dictionary, rng)
         else:
@@ -875,7 +875,8 @@ def accept(folder: Path, dictionary: dict) -> None:
                 result = analyse(form, dictionary, q["text"]) if form else None
                 if form and result is None:  # a word that the word list lost since: this says nothing about the answer
                     continue
-                agrees = result is not None and result[0].ipa == q["certain"]
+                today = label(numbers.in_words(q["text"]) or q["text"], dictionary).ipa  # a list or a rule can correct a word later
+                agrees = result is not None and result[0].ipa in (q["certain"], today)
                 total["written"] += 1
                 right["written"] += agrees
                 if not agrees:

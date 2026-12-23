@@ -976,7 +976,7 @@ double	dábel	tool
 workflows	wórkflous	tool
 content	kóntent	tool
 sandbox	sándboks	tool
-target	társhet	tool
+target	tárguet	tool
 mode	móud	tool
 filter	fílter	tool
 response	respóns	tool
@@ -1262,6 +1262,7 @@ parse	pars	tool
 option	ópshon	tool
 Option	ópshon	name
 none	nan	tool
+nones	nones	word
 None	nan	name
 left	left	tool
 right	ráit	tool
