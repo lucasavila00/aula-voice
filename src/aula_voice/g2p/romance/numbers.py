@@ -227,6 +227,8 @@ def spoken(text: str, module, genders: dict[str, str]) -> str | None:
             word = before[1] if before else ""
             if raw in _LETTERS or len(word) == 2 and word.lower() != terms["century"]:  # "O CI"
                 continue
+            if len(raw) == 1 and (re.search(r"(?<!\w)[A-ZÑ] $", text[:start]) or re.match(r" [A-ZÑ](?!\w)", text[end:])):  # "W A V E"
+                continue
             if word.lower().rstrip("s") == terms["century"] and value:
                 said = ordinal(value, False, module) if value <= 10 else module.cardinal(value)
             elif value and word.istitle() and (len(raw) > 1 or raw in "VX") and start:

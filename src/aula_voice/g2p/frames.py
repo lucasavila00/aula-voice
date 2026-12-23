@@ -2,7 +2,8 @@
 
 Claude wrote the frames (scripts/g2p_label.py, group `frame`). `fill` puts random values in: tool names, file names, web
 addresses, packages, versions, amounts and abbreviations. The rules of sentences.py and numbers.py then give the phonemes,
-so one frame teaches many values. The frames of `texts/g2p/readings_en.tsv` also give the pronunciation of one word.
+so one frame teaches many values. The frames of `texts/g2p/readings_en.tsv` also give the pronunciation of one word. Those of
+`texts/g2p/frames_en.tsv` have a slot for one letter: "Turn to page {letter}."
 """
 
 import random
@@ -83,6 +84,8 @@ class Values:
         if slot in ("size", "rate", "duration"):
             unit = rng.choice({"size": SMALL, "rate": ("Hz", "kHz", "kHz", "MHz", "GHz", "fps", "kbps", "Mbps"), "duration": ("ms",)}[slot])
             return f"{self.amount(rng)} {unit}"
+        if slot == "letter":  # A and I are also words
+            return rng.choice("A" * 12 + "I" * 5 + "".join(LETTERS))
         if slot in ("letters", "plural"):
             word = self.abbreviation(rng)
             return word + "s" * (slot == "plural" and len(word) > 1)
@@ -126,7 +129,12 @@ def fill(frame: str, values: Values, rng: random.Random, word: str = "", reading
     text = clean(SLOT.sub(put, frame))
     if "{" in text or "a/an" in text.lower():
         return None
-    ipa = label(_speak(text), dictionary).ipa
+    found = label(_speak(text), dictionary)
+    if "{letter}" in frame:
+        for token in found.tokens:
+            if token.text == "I":  # the letter, not the pronoun
+                token.ipa = LETTERS["I"]
+    ipa = found.ipa
     return {"text": text, "ipa": ipa, "source": "frame"} if ipa else None
 
 

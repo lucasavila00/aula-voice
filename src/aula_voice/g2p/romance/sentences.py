@@ -4,6 +4,7 @@
 `sentences.py`. Its text has no digits: `Language.read` puts the numbers in words first (numbers.py). These depend on the sentence:
 
 - A small word has no stress, or a second stress. Alone, or at the end of a phrase, it has a main stress.
+- Letters with spaces ("A P I") are one word, by the rule of the English `are_letters`.
 - A final s of Portuguese is /z/ before a vowel or a voiced consonant ("os olhos").
 - A word with two pronunciations ("o jogo", "eu jogo") takes the one of its part of speech, where the words before it leave only one.
 """
@@ -13,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import sentences as english
-from ..sentences import Label, Token
+from ..sentences import Label, Token, are_letters
 from . import dictionary, lists, numbers
 
 PAUSES = set(";:,.!?—…()¿¡")
@@ -99,6 +100,11 @@ def _by_context(readings: list[dict], words: list[str], module) -> list[dict]:
     return readings
 
 
+def letter_words(module) -> set[str]:
+    """The letters that are also a word."""
+    return {letter for letter in module.LETTERS if letter.lower() in module.WEAK}
+
+
 def label(text: str, language: Language) -> Label:
     """The phonemes of `text` (clean text in words), or why they are not certain."""
     module = language.module
@@ -116,6 +122,8 @@ def label(text: str, language: Language) -> Label:
         small = token.text.lower()
         if token.kind == "other":
             reasons.append(("spoken", n, []))
+        elif token.kind == "spelled" and not are_letters(token.text, starts, closes, letter_words(module)):
+            reasons.append(("letter", n, []))
         elif token.kind == "spelled" or small in module.WEAK and token.text in module.LETTERS and not starts:
             token.ipa = lists.spell(token.text.replace(" ", ""), module)
         elif len(token.text) == 1 and small not in module.WEAK:

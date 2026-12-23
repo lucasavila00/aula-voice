@@ -1,0 +1,105 @@
+# Sentences with one letter that is read by its name ("Turn to page A."). frames.py puts a letter in {letter}.
+# A frame has no other "A" or "I", and no capital letter after the slot. The nouns of letters_en.tsv are not here: they are its test.
+Turn to page {letter}.
+Turn to page {letter}
+Group {letter} finished first.
+Group {letter}
+We put the new players in group {letter}.
+Class {letter} starts at noon.
+Class {letter}
+The children of class {letter} sang two songs.
+Type {letter} is the most common.
+Type {letter}
+People with type {letter} blood can give to many others.
+Vitamin {letter} helps the body.
+Vitamin {letter}
+Oranges have more vitamin {letter} than bread.
+Section {letter} explains the rules.
+Section {letter}
+Look at section {letter} before the meeting.
+Step {letter} takes ten minutes.
+Step {letter}
+Step {letter} comes before step {letter}.
+Point {letter} moves to the left.
+Point {letter}
+Draw a line from point {letter} to point {letter}.
+In case {letter}, the loop ends early.
+Case {letter}
+Room {letter} holds forty people.
+Room {letter}
+Your bag is in room {letter}, next to the stairs.
+Gate {letter} closes in five minutes.
+Gate {letter}
+Seat {letter} is still free.
+Seat {letter}
+We were in seat {letter} near the stage.
+Column {letter} shows the price.
+Column {letter}
+Add column {letter} to column {letter}.
+Box {letter} was empty.
+Box {letter}
+Branch {letter} changed one function.
+Branch {letter}
+Server {letter} sends the answer to server {letter}.
+Server {letter}
+Node {letter} waits for node {letter}.
+File {letter} is larger than file {letter}.
+Model {letter} learns faster than model {letter}.
+Model {letter}
+Sample {letter} turned blue.
+Sample {letter}
+Study {letter} had more patients.
+Process {letter} writes to the disk while process {letter} reads.
+Process {letter}
+Task {letter} runs before task {letter}.
+Stage {letter}
+Level {letter} is too hard for me.
+Layer {letter} feeds layer {letter}.
+Figure {letter} shows the result.
+Figure {letter}
+Look at figure {letter} again.
+Graph {letter}
+Angle {letter} is twice as large as angle {letter}.
+Side {letter} of the record is better.
+Side {letter}
+Button {letter} opens the door.
+Button {letter}
+Press button {letter} and hold it.
+Pin {letter} carries the signal.
+Port {letter}
+Bridge {letter} closed last year.
+Building {letter} has no lift.
+Building {letter}
+City {letter} is far from city {letter}.
+Driver {letter} passed driver {letter} on the last lap.
+Player {letter} throws the ball to player {letter}.
+Answer {letter} is wrong.
+Answer {letter}
+The right answer is {letter}.
+Tank {letter} is full, but tank {letter} is empty.
+Suppose {letter} is larger than {letter}.
+If {letter} is false, stop here.
+When {letter} goes up, the price goes down.
+The path goes from {letter} to {letter}.
+How far is it from {letter} to {letter}?
+Is it {letter} or {letter}?
+She chose {letter} and he chose {letter}.
+Take {letter} away from {letter}.
+Multiply {letter} by two.
+The chance of {letter} given {letter} is small.
+We write the matrix as {letter}.
+The matrix {letter} has three columns.
+The letter {letter} comes next.
+The letter {letter}
+Her name starts with {letter}.
+She got a/an {letter} in the exam.
+He drew a/an {letter} on the wall.
+The song is in {letter} minor.
+The song is in {letter} major, not in {letter} minor.
+The {letter}-side of the record is short.
+The {letter}-shaped roof keeps the snow away.
+Press {letter} to jump.
+Press {letter}
+{letter} is the first letter of the code.
+{letter} is larger than {letter}.
+{letter} is on the left of the screen.

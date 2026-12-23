@@ -20,11 +20,11 @@ from ...data.pins import file_sha256
 from ...data.testset import TestSet, chapter_cues, normalize
 from ..choice import STRESS, WORD, Shape
 from ..data import (CAPITAL_WORDS, CAPITALS, COMMON, HELD_OUT_WORDS, JOINED, MAX_CHARACTERS, RARE, SEED, TRAIN_SENTENCES, bucket, capitals,
-                    joined)
+                    joined, letter_rows, letter_tests, mark_corrected)
 from ..model import fits
 from . import corpora, dictionary, lists, numbers
 from .frames import RARER, SLOT, SLOTS, Values, fill
-from .sentences import Language, clean, label, load, settle
+from .sentences import Language, clean, label, letter_words, load, settle
 
 ROOT = Path(__file__).resolve().parents[4]
 OWN_TEXTS = ("aula_style", "aula_examples_style", "headings", "short_headings")
@@ -181,12 +181,12 @@ def rare_numbers(certain: list, usable, frames: list[str], values: Values, langu
     return [{"text": text, "ipa": ipa, "source": "number"} for text, ipa in unique.items()]
 
 
-def build(data: Path, code: str, aula: Path, processes: int = PROCESSES) -> dict:
+def build(data: Path, code: str, aula: Path, before: Path | None = None, processes: int = PROCESSES) -> dict:
     language = load(data, code)
     module, words = language.module, language.words
     shape = Shape(symbols(module))
     cues = narration(aula, code)
-    sets = {name: reviewed(name, language) for name in ("hard", "technical", "numbers")}
+    sets = {name: reviewed(name, language) for name in ("hard", "technical", "numbers")} | {"letters": letter_tests(code)}
     testset = TestSet(cues + [row["text"] for name in ("technical", "numbers") for row in sets[name]])
     counts: Counter = Counter()
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
@@ -276,7 +276,10 @@ def build(data: Path, code: str, aula: Path, processes: int = PROCESSES) -> dict
     counts["capitals: train"] = len(upper)
     rows += made + upper
     rows += joined(rows, round(len(rows) * JOINED), rng) + rare
-    train += rows
+    groups = letter_rows("".join(module.LETTERS), letter_words(module), lambda letters: lists.spell(letters, module), usable, rng)
+    counts["letters alone: train"] = len(groups)
+    train += rows + groups
+    counts["train: another label than before"] = mark_corrected(train, before)
     alphabet = {c for c, n in Counter(c for row in train for c in row["text"]).items() if n >= RARE}
     good = [row for row in train if shape.right(row["ipa"])]
     counts["train: malformed"] = len(train) - len(good)
@@ -311,8 +314,9 @@ def main(argv=None):
     parser.add_argument("--language", choices=dictionary.MODULES, required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--aula", type=Path, required=True)
+    parser.add_argument("--before", type=Path, help="the train.jsonl of the last model: rows with another label get the source `corrected`")
     args = parser.parse_args(argv)
-    print(json.dumps(build(args.data, args.language, args.aula), indent=1, ensure_ascii=False))
+    print(json.dumps(build(args.data, args.language, args.aula, args.before), indent=1, ensure_ascii=False))
 
 
 if __name__ == "__main__":

@@ -8,17 +8,19 @@ word. Only these depend on the sentence:
 - "the" is /ðə/ before a consonant and /ði/ before a vowel. "to" is /tə/ and /tu/.
 - A point inside a name is "dot": "Node.js", "example.com". A list has the endings, so a missing space is no name.
 - A heteronym takes the reading of its part of speech, where the words next to it leave only one.
+- "A" is the article or the letter: `_capital_a`. Letters with spaces ("A P I") are one word: `are_letters`.
 
 A reason is `(kind, position, options)`. scripts/g2p_label.py gives the sentences with one to an LLM.
 """
 
 import re
 import unicodedata
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from .inflect import add_s
 from .symbols import PUNCTUATION, STRESS, VOWELS
-from .words import read_hand, spell
+from .words import LETTERS, read_hand, spell
 
 # The weak forms are those of the dictionary ("weak form", "unstressed"). A word with no entry here has stress.
 WEAK = {
@@ -53,6 +55,9 @@ PARTICIPLES = {"been", "become", "gone", "done", "got", "seen", "taken", "given"
 QUANTITIES = {"no", "some", "any", "many", "more", "few", "several", "enough", "plenty", "little", "only", "all", "both",
               "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "to", "this", "these"}
 THINGS = {"it", "this", "that", "so", "something", "anything", "nothing", "everything"}
+LETTER_WORDS = {"A", "I"}  # the letters that are also a word
+# After "A" these show that it is the letter ("A is true", "A to Z").
+_AFTER_A = {"is", "was", "are", "has", "and", "or", "to", "of"}
 _AUXILIARY = {"have": "həv", "has": "həz", "had": "həd", "do": "du", "does": "dəz", "did": "dɪd"}
 
 _HAND = sorted((w for w in read_hand() if not w.isalpha()), key=len, reverse=True)
@@ -204,6 +209,25 @@ def _function_word(word: str, before: str, after: str, question: bool, opens: bo
     return None
 
 
+def are_letters(group: str, starts: bool, closes: bool, words: Collection[str]) -> bool:
+    """True when `group` ("A P I") is certain to be letters. At the start of a sentence with words after it, a first letter
+    that is one of `words` can be a word: "A C P U fan"."""
+    return closes or not starts or group[0] not in words
+
+
+def _capital_a(tokens: list[Token], n: int, starts: bool, before: str, after: str) -> str | None:
+    """The sound of the token "A" at `n`: the letter, the article, or None when it is not certain. `before` and `after` are the
+    words next to it in its phrase."""
+    joined, following = (tokens[k].text if 0 <= k < len(tokens) else "" for k in (n - 1, n + 1))
+    if joined == following == "-" and len(before) > 1:  # "Rock-A-Bye"
+        return None
+    if not after or following in ("-", '"', "”") or after.lower() in _AFTER_A:
+        return LETTERS["A"]
+    if starts:
+        return WEAK["a"]
+    return LETTERS["A"] if before and not (len(after) > 1 and after[0].isupper()) else None  # a title: "He read A Good Life"
+
+
 def _only_past(word: str, dictionary: dict) -> bool:
     entry = dictionary.get(word)
     return entry is not None and all(r["pos"] == ["verb"] and "past participle" in r["gloss"] for r in entry["readings"])
@@ -235,22 +259,30 @@ def label(text: str, dictionary: dict) -> Label:
             sounds = dictionary[token.text]["readings"][0]["ipa"]
             token.ipa = sounds if token.kind == "name" else f" dˈɒt {sounds}"
             continue
-        if token.kind == "spelled" and not {"A", "I"} & set(token.text):  # these two can be words
-            token.ipa = spell(token.text.replace(" ", ""))
-            continue
-        if token.kind != "word":
+        if token.kind not in ("word", "spelled"):
             reasons.append(("spoken", n, []))
             continue
         word = token.text.lower()
         previous, following = words[place - 1] if place else None, words[place + 1] if place + 1 < len(words) else None
         opens = previous is None or any(m in marks for m in range(previous + 1, n))
         closes = following is None or any(m in marks for m in range(n + 1, following))
+        starts = previous is None or any(tokens[m].text in ".?!…:\"“" for m in range(previous + 1, n))
+        if token.kind == "spelled":
+            if are_letters(token.text, starts, closes, LETTER_WORDS):
+                token.ipa = spell(token.text.replace(" ", ""))
+            else:
+                reasons.append(("letter", n, []))
+            continue
         before = "" if opens else tokens[previous].text.lower()
         after = "" if closes else tokens[following].text.lower()
         if token.text.isupper() and (len(word) > 1 or word not in "ai") and token.text not in dictionary:
             reasons.append(("spoken", n, []))
             continue
-        starts = previous is None or any(tokens[m].text in ".?!…:\"“" for m in range(previous + 1, n))
+        if token.text == "A":
+            token.ipa = _capital_a(tokens, n, starts, before and tokens[previous].text, after and tokens[following].text)
+            if token.ipa is None:
+                reasons.append(("letter", n, []))
+            continue
         readings = _lookup(token.text, starts, dictionary)
         function = word in WEAK or word in _AUXILIARY or word in WH or word in ("the", "to", "that", "there", "there's")
         if token.text.isupper() and word == "us":

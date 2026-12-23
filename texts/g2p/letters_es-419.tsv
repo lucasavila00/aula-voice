@@ -1,0 +1,235 @@
+# A test: letters that are read by name, and the small words that look like them. The columns are the text and its phonemes.
+# A person chose what each letter is. The training has none of these texts, and no made row has a noun or a sentence of this file.
+# the texts of the fault, and texts that were right
+La opción A es más rápida.	la opsjˈon ˈa ˈes mˈas rˈapida.
+Opción A	opsjˈon ˈa
+La vitamina A es barata.	la bitamˈina ˈa ˈes baɾˈata.
+El plan A funciona.	el plˈan ˈa funsjˈona.
+El plan B funciona.	el plˈan bˈe funsjˈona.
+La casa es grande.	la kˈasa ˈes ɡɾˈande.
+El carro y la casa.	el kˈaro i la kˈasa.
+Él y ella llegaron.	ˈel i ˈeʝa ʝeɡˈaɾon.
+Uno u otro.	ˈuno u ˈotɾo.
+# a letter after a noun
+El pasillo A está vacío de noche.	el pasˈiʝo ˈa estˈa basˈio de nˈoʧe.
+El estante E tiene libros viejos.	el estˈante ˈe tjˈene lˈibɾos bjˈexos.
+El vagón O llegó temprano.	el baɡˈon ˈo ʝeɡˈo tempɾˈano.
+La caja B está llena.	la kˈaxa bˈe estˈa ʝˈena.
+Fuimos hasta la puerta A	fwˈimos ˌasta la pwˈeɾta ˈa
+La sala E	la sˈala ˈe
+El cuadro O	el kwˈadɾo ˈo
+El armario A no abre.	el aɾmˈaɾjo ˈa nˈo ˈabɾe.
+La mesa C está libre.	la mˈesa sˈe estˈa lˈibɾe.
+El motor A paró.	el motˈoɾ ˈa paɾˈo.
+La lista E es más larga.	la lˈista ˈe ˈes mˈas lˈaɾɡa.
+El poste O cayó ayer.	el pˈoste ˈo kaʝˈo aʝˈeɾ.
+Mira la página A ahora.	mˈiɾa la pˈaxina ˈa aˈoɾa.
+El equipo A ganó al equipo B.	el ekˈipo ˈa ɡanˈo al ekˈipo bˈe.
+El tubo U está frío.	el tˈubo ˈu estˈa fɾˈio.
+La llave A abre la puerta.	la ʝˈabe ˈa ˈabɾe la pwˈeɾta.
+Él eligió la silla O.	ˈel elixjˈo la sˈiʝa ˈo.
+El edificio A tiene diez pisos.	el edifˈisjo ˈa tjˈene djˈes pˈisos.
+El eje Y es vertical.	el ˈexe ʝˈe ˈes beɾtikˈal.
+El canal A	el kanˈal ˈa
+# groups of letters: the first letter is also a word (A, E, O, U, Y)
+A P I	ˌapˌeˈi
+A P I.	ˌapˌeˈi.
+E O	ˌeˈo
+E O.	ˌeˈo.
+A Y	ˌaʝˈe
+A Y.	ˌaʝˈe.
+O E A	ˌoˌeˈa
+O E A.	ˌoˌeˈa.
+A E	ˌaˈe
+A E.	ˌaˈe.
+O A B	ˌoˌabˈe
+O A B.	ˌoˌabˈe.
+E U A	ˌeˌuˈa
+E U A.	ˌeˌuˈa.
+O N U	ˌoˌeneˈu
+O N U.	ˌoˌeneˈu.
+A V C	ˌabˌesˈe
+A V C.	ˌabˌesˈe.
+O M S	ˌoˌemeˈese
+O M S.	ˌoˌemeˈese.
+E A D	ˌeˌadˈe
+E A D.	ˌeˌadˈe.
+A T M	ˌatˌeˈeme
+A T M.	ˌatˌeˈeme.
+A P P	ˌapˌepˈe
+A P P.	ˌapˌepˈe.
+A I	ˌaˈi
+A I.	ˌaˈi.
+E P I	ˌepˌeˈi
+E P I.	ˌepˌeˈi.
+O V N I	ˌobˌeˌeneˈi
+O V N I.	ˌobˌeˌeneˈi.
+U S B	ˌuˌesebˈe
+U S B.	ˌuˌesebˈe.
+Y A	ʝˌeˈa
+Y A.	ʝˌeˈa.
+U E	ˌuˈe
+U E.	ˌuˈe.
+U T C	ˌutˌesˈe
+U T C.	ˌutˌesˈe.
+E E X	ˌeˌeˈekis
+E E X.	ˌeˌeˈekis.
+A K I	ˌakˌaˈi
+A K I.	ˌakˌaˈi.
+A H Y	ˌaˌaʧeʝˈe
+A H Y.	ˌaˌaʧeʝˈe.
+Y Y L	ʝˌeʝˌeˈele
+Y Y L.	ʝˌeʝˌeˈele.
+U L X	ˌuˌeleˈekis
+U L X.	ˌuˌeleˈekis.
+O E K	ˌoˌekˈa
+O E K.	ˌoˌekˈa.
+Y C A	ʝˌesˌeˈa
+Y C A.	ʝˌesˌeˈa.
+Y Z	ʝˌesˈeta
+Y Z.	ʝˌesˈeta.
+Y V L	ʝˌebˌeˈele
+Y V L.	ʝˌebˌeˈele.
+O J U	ˌoxˌotaˈu
+O J U.	ˌoxˌotaˈu.
+E E K O	ˌeˌekˌaˈo
+E E K O.	ˌeˌekˌaˈo.
+U B A W M	ˌubˌeˌadˌoblebˌeˈeme
+U B A W M.	ˌubˌeˌadˌoblebˌeˈeme.
+Y O B L R	ʝˌeˌobˌeˌeleˈere
+Y O B L R.	ʝˌeˌobˌeˌeleˈere.
+O L E E	ˌoˌeleˌeˈe
+O L E E.	ˌoˌeleˌeˈe.
+O A Z E Q	ˌoˌasˌetaˌekˈu
+O A Z E Q.	ˌoˌasˌetaˌekˈu.
+A D G	ˌadˌexˈe
+A D G.	ˌadˌexˈe.
+O X K U	ˌoˌekiskˌaˈu
+O X K U.	ˌoˌekiskˌaˈu.
+A D O J	ˌadˌeˌoxˈota
+A D O J.	ˌadˌeˌoxˈota.
+O A Y	ˌoˌaʝˈe
+O A Y.	ˌoˌaʝˈe.
+O E	ˌoˈe
+O E.	ˌoˈe.
+A A	ˌaˈa
+A A.	ˌaˈa.
+E U K Q	ˌeˌukˌakˈu
+E U K Q.	ˌeˌukˌakˈu.
+U N A X	ˌuˌeneˌaˈekis
+U N A X.	ˌuˌeneˌaˈekis.
+A O	ˌaˈo
+A O.	ˌaˈo.
+E X E	ˌeˌekisˈe
+E X E.	ˌeˌekisˈe.
+O A A	ˌoˌaˈa
+O A A.	ˌoˌaˈa.
+O W H Y	ˌodˌoblebˌeˌaʧeʝˈe
+O W H Y.	ˌodˌoblebˌeˌaʧeʝˈe.
+A Y U U K	ˌaʝˌeˌuˌukˈa
+A Y U U K.	ˌaʝˌeˌuˌukˈa.
+U Q	ˌukˈu
+U Q.	ˌukˈu.
+E B F O	ˌebˌeˌefeˈo
+E B F O.	ˌebˌeˌefeˈo.
+# groups of letters: the first letter is not a word
+G A M	xˌeˌaˈeme
+G A M.	xˌeˌaˈeme.
+N A S	ˌeneˌaˈese
+N A S.	ˌeneˌaˈese.
+I M A	ˌiˌemeˈa
+I M A.	ˌiˌemeˈa.
+D N A	dˌeˌeneˈa
+D N A.	dˌeˌeneˈa.
+C P U	sˌepˌeˈu
+C P U.	sˌepˌeˈu.
+R A M	ˌereˌaˈeme
+R A M.	ˌereˌaˈeme.
+B A	bˌeˈa
+B A.	bˌeˈa.
+P D F	pˌedˌeˈefe
+P D F.	pˌedˌeˈefe.
+S Q L	ˌesekˌuˈele
+S Q L.	ˌesekˌuˈele.
+C E P	sˌeˌepˈe
+C E P.	sˌeˌepˈe.
+C P F	sˌepˌeˈefe
+C P F.	sˌepˌeˈefe.
+R G	ˌerexˈe
+R G.	ˌerexˈe.
+T V	tˌebˈe
+T V.	tˌebˈe.
+I A	ˌiˈa
+I A.	ˌiˈa.
+D P W Y	dˌepˌedˌoblebˌeʝˈe
+D P W Y.	dˌepˌedˌoblebˌeʝˈe.
+R D W	ˌeredˌedˌoblebˈe
+R D W.	ˌeredˌedˌoblebˈe.
+W A C	dˌoblebˌeˌasˈe
+W A C.	dˌoblebˌeˌasˈe.
+N Y K R	ˌeneʝˌekˌaˈere
+N Y K R.	ˌeneʝˌekˌaˈere.
+P C I O N	pˌesˌeˌiˌoˈene
+P C I O N.	pˌesˌeˌiˌoˈene.
+X K Y A Q	ˌekiskˌaʝˌeˌakˈu
+X K Y A Q.	ˌekiskˌaʝˌeˌakˈu.
+F Q F B H	ˌefekˌuˌefebˌeˈaʧe
+F Q F B H.	ˌefekˌuˌefebˌeˈaʧe.
+Q U	kˌuˈu
+Q U.	kˌuˈu.
+C E Y	sˌeˌeʝˈe
+C E Y.	sˌeˌeʝˈe.
+K F S	kˌaˌefeˈese
+K F S.	kˌaˌefeˈese.
+P E Y Y	pˌeˌeʝˌeʝˈe
+P E Y Y.	pˌeˌeʝˌeʝˈe.
+K X A E X	kˌaˌekisˌaˌeˈekis
+K X A E X.	kˌaˌekisˌaˌeˈekis.
+P O	pˌeˈo
+P O.	pˌeˈo.
+N Y U	ˌeneʝˌeˈu
+N Y U.	ˌeneʝˌeˈu.
+T H E	tˌeˌaʧeˈe
+T H E.	tˌeˌaʧeˈe.
+B C S	bˌesˌeˈese
+B C S.	bˌesˌeˈese.
+B Y Y	bˌeʝˌeʝˈe
+B Y Y.	bˌeʝˌeʝˈe.
+S U L	ˌeseˌuˈele
+S U L.	ˌeseˌuˈele.
+K O T S	kˌaˌotˌeˈese
+K O T S.	kˌaˌotˌeˈese.
+P U	pˌeˈu
+P U.	pˌeˈu.
+B R Y	bˌeˌereʝˈe
+B R Y.	bˌeˌereʝˈe.
+M T	ˌemetˈe
+M T.	ˌemetˈe.
+K K K U	kˌakˌakˌaˈu
+K K K U.	kˌakˌakˌaˈu.
+P C Y U	pˌesˌeʝˌeˈu
+P C Y U.	pˌesˌeʝˌeˈu.
+L I U E	ˌeleˌiˌuˈe
+L I U E.	ˌeleˌiˌuˈe.
+W U U	dˌoblebˌeˌuˈu
+W U U.	dˌoblebˌeˌuˈu.
+H Y E	ˌaʧeʝˌeˈe
+H Y E.	ˌaʧeʝˌeˈe.
+D R	dˌeˈere
+D R.	dˌeˈere.
+R O	ˌereˈo
+R O.	ˌereˈo.
+S F E	ˌeseˌefeˈe
+S F E.	ˌeseˌefeˈe.
+M Y	ˌemeʝˈe
+M Y.	ˌemeʝˈe.
+T H R K	tˌeˌaʧeˌerekˈa
+T H R K.	tˌeˌaʧeˌerekˈa.
+F T T U	ˌefetˌetˌeˈu
+F T T U.	ˌefetˌetˌeˈu.
+N V Y	ˌenebˌeʝˈe
+N V Y.	ˌenebˌeʝˈe.
+B A O A H	bˌeˌaˌoˌaˈaʧe
+B A O A H.	bˌeˌaˌoˌaˈaʧe.
+T E O	tˌeˌeˈo
+T E O.	tˌeˌeˈo.
