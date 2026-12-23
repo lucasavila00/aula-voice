@@ -1,0 +1,275 @@
+# Portuguese texts for intonation (issue #191), written for this repository by an LLM (Claude).
+# One text per line, under a "## <kind>" heading. scripts/intonation_romance.py adds seeded template texts to
+# reach the counts of each kind.
+## yes/no question
+O cache está quente?
+Dá para confiar nesse número?
+A história acaba aqui?
+A compilação terminou?
+Você tem certeza disso?
+Você já viu esse erro antes?
+Isso funciona no celular?
+É o mesmo gráfico de antes?
+Você quer tentar sozinho?
+A fila já está vazia?
+Precisamos de um segundo servidor?
+A ponte aguenta o peso do trem?
+O preço mudou desde segunda-feira?
+Vai chover antes do jogo?
+Ainda tem café?
+Você pode repetir, mais devagar?
+O banco tem dinheiro suficiente?
+As duas curvas se encontram?
+É muito mais rápido do que antes?
+A resposta era óbvia desde o começo?
+Esses dois triângulos são iguais?
+Faz muito tempo?
+Isso custa muito?
+Será que ele vem?
+Você me ouve bem?
+A luz também é uma onda?
+Eu jogo agora, ou é a sua vez?
+Tem muita gente na sala?
+Ela realmente disse isso?
+Podemos começar?
+## wh- question
+Para onde vai a energia?
+Por que a curva dobra aqui?
+O que acontece quando a fila está cheia?
+Como o cache sabe o que guardar?
+Qual dessas duas linhas é maior?
+Quando saiu o primeiro trem?
+Quem escreveu essa regra?
+Quanto custa um erro desses?
+Quantas pessoas cabem aqui?
+Onde fica o começo da linha?
+O que muda se a taxa subir?
+Por que isso demora tanto?
+Como se mede uma coisa tão pequena?
+De onde vem esse número?
+Quem paga a conta no final?
+O que você faria no lugar dela?
+Por que ninguém percebeu antes?
+Qual é o nome desse rio?
+Quando é que o jogo começa?
+Como é que a gente sabe disso?
+Quem quer falar primeiro?
+Onde você colocou a chave?
+Por que muitos preferem o outro caminho?
+O que muda muito de um ano para o outro?
+## short question
+O quê?
+Sério?
+Por quê?
+Por que não?
+Tem certeza?
+Como assim?
+E agora?
+Quem?
+Quando?
+Onde?
+Quanto?
+Qual delas?
+Qual deles?
+De novo?
+Já?
+Agora?
+Amanhã?
+Aqui?
+Só isso?
+Mais um?
+Pronto?
+E você?
+E depois?
+E daí?
+Tudo bem?
+Tudo certo?
+Muito?
+Muito mesmo?
+Nenhum?
+Todos?
+Nunca?
+Hoje?
+Quem disse?
+Quem sabe?
+Para quem?
+Para quê?
+Desde quando?
+Até quando?
+Com quem?
+Está pronto?
+Está claro?
+Faz sentido?
+Funciona?
+Funcionou?
+Entendeu?
+Posso?
+Podemos?
+Vamos?
+Viu só?
+É verdade?
+É mesmo?
+É isso?
+É muito?
+Verdade?
+Outra vez?
+Mais alguém?
+Mais rápido?
+Ninguém?
+Os dois?
+As duas?
+Sim?
+Não?
+Será?
+Certo?
+Ah, é?
+O jogo?
+Um erro?
+Qual jogo?
+Que horas?
+Que dia?
+Quantos?
+Quantas?
+Quantos anos?
+## tag question
+Funciona, não é?
+Foi rápido, não foi?
+Você também viu, não viu?
+A resposta é sete, certo?
+Dá para melhorar, não dá?
+Ainda não acabou, acabou?
+Isso é novo, não é?
+Você vem, não vem?
+Parece fácil, não parece?
+Ela sabe, não sabe?
+Eles perderam o trem, não perderam?
+Está muito frio, não está?
+A conta fecha, não fecha?
+Ficou bom, né?
+É muito dinheiro, não é?
+Vamos começar, tá?
+A ideia é boa, não acha?
+Eu jogo primeiro, combinado?
+## exclamation
+Aí está!
+Que maravilha!
+Que bagunça!
+Olha só essa curva!
+Funciona!
+Pare agora mesmo!
+Que dia lindo!
+Muito bem!
+Muito obrigado!
+Muito obrigada!
+Não acredito!
+Finalmente!
+Claro que não!
+Cuidado com o degrau!
+Que susto!
+É enorme!
+Isso muda tudo!
+Conseguimos!
+Que jogo!
+Vai dar certo!
+Que ideia boa!
+Parabéns!
+Nossa, que rápido!
+Não toque nisso!
+Olha a hora!
+Isso é muito bom!
+Quanta gente!
+Corre!
+Chega!
+Eu ganhei o jogo!
+Nem pensar!
+## short statement
+Ainda não.
+É isso.
+Exatamente.
+Quase.
+Claro.
+Com certeza.
+Nem sempre.
+Talvez.
+Muito bem.
+Tudo certo.
+Não muito.
+Muito pouco.
+Sim.
+Não.
+Agora sim.
+Até amanhã.
+Eu também.
+Só um pouco.
+Nada mais.
+Depende.
+De nada.
+Pois é.
+Nem tanto.
+Por enquanto.
+## question and answer
+Por que a curva dobra aqui? Porque o ritmo diminui.
+O cache está quente? Ainda não.
+O que acontece quando a fila está cheia? O próximo espera.
+O banco guarda todo o dinheiro? Não, ele empresta quase tudo.
+Para onde vai a energia? Muito dela vira calor.
+Dá para pular esse passo? Só se os dados estiverem limpos.
+É muito caro? Nem tanto.
+Você joga xadrez? Eu jogo, mas muito mal.
+Quem ganhou o jogo? Ninguém.
+## question inside
+A pergunta é, o que o cache guarda?
+Se a fila está cheia, para onde vai o próximo?
+Antes de começar, você salvou o arquivo?
+Agora, por que o preço cairia tão rápido?
+Mas então, quem confere o fiscal?
+Nesse caso, precisamos mesmo do segundo passo?
+Com tanta coisa para fazer, vale a pena esperar?
+## list
+Pegue papel, caneta, régua e tesoura.
+Precisamos de tempo, de dinheiro e de muita calma.
+Ele abriu a porta, olhou em volta e saiu.
+Segunda, terça, quarta, quinta e sexta.
+O barco sobe, desce, vira e segue.
+Primeiro medimos, depois cortamos e no fim colamos.
+Há peixes, aves, cobras e muitos insetos.
+Vermelho, verde, azul e amarelo.
+## marks and rare sounds
+O resultado é claro — e muito simples.
+Ele parou — por um momento — e continuou.
+A resposta, meu amigo — é não.
+Um passo — depois outro — e chegamos.
+Só havia um problema — ninguém sabia nadar.
+E então… silêncio.
+Eu não sei… talvez amanhã.
+Pois é… muito estranho.
+Bem… vamos ver.
+Quem diria…
+O valor médio (a soma dividida pelo total) quase não muda.
+A água (muito fria) desce pela montanha.
+O segundo passo (o mais difícil) leva uma hora.
+Ela mora em Recife (no centro) e trabalha em Olinda.
+O nome dele (se é que existe) não importa.
+“Sim”, disse ela.
+A placa dizia “não entre”.
+Ele chama isso de “muito simples”.
+“Quem está aí?” perguntou o menino.
+“Muito obrigado”, disse o velho.
+Isso é realmente muito simples.
+Ele normalmente chega muito cedo.
+Simplesmente não funciona.
+Ela finalmente entendeu o jogo.
+Eu jogo muito mal, mas gosto do jogo.
+O jogo é longo, e eu jogo devagar.
+Provavelmente vai chover muito.
+O cafezinho estava completamente frio.
+Ele fez tudo sozinho, e somente uma vez.
+Totalmente novo, e igualmente útil.
+Eu começo pelo começo.
+O gosto é forte, e eu gosto.
+Eu olho nos olhos dele.
+Muita gente acorda muito cedo.
+Muitas vezes, menos é mais.
+Muitos rios correm para o mar.
+Quem sabe muito fala pouco.
+Muitas pessoas têm muito medo de errar.

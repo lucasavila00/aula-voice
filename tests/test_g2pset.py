@@ -113,7 +113,7 @@ def test_the_start_changes_only_the_rows_of_the_new_sounds():
     table = torch.randn(VOCAB_SIZE, 8)
     rows = start_rows(table)
     changed = {n for n in range(VOCAB_SIZE) if not torch.equal(rows[n], table[n])}
-    assert changed == {VOCAB[s] for s in START}
+    assert changed == {VOCAB[s] for s in START["en-GB"]}
     assert torch.equal(rows[VOCAB["æ"]], table[VOCAB["a"]])
 
 
