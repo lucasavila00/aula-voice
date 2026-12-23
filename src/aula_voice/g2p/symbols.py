@@ -11,6 +11,8 @@ The model does not read this file: its symbols are in its configuration, from th
 import re
 import unicodedata
 
+from .choice import Shape
+
 NASAL = "\u0303"
 VOWELS = "aæɑɒɔəɛɜeiɪuʊʌ"
 CONSONANTS = "bdfhjklmnpstvwxzðŋɡɹʃʒθʤʧ"
@@ -30,21 +32,6 @@ _ENGLISH = [
 ]
 
 
-_VOWEL = f"(?:eɪ|aɪ|aʊ|ɔɪ|əʊ|ɪə|ɛə|ʊə|[iuɑɔɜ]ː|[æɒəɛɪiʊuʌ]|[{VOWELS}]{NASAL}ː?)"
-_SHAPE = re.compile(f"(?:[{CONSONANTS}]*[{STRESS}]?{_VOWEL})+[{CONSONANTS}]*")
-
-
-def well_formed(word: str) -> bool:
-    """Consonants and whole vowels, each stress mark before a vowel, and one main stress at most."""
-    return bool(_SHAPE.fullmatch(word)) and word.count("ˈ") < 2
-
-
-def right_shape(ipa: str) -> bool:
-    """Each word of `ipa` is well formed, and there is one or more."""
-    words = re.findall(f"[{SOUNDS}]+", ipa)
-    return bool(words) and all(map(well_formed, words))
-
-
 def one_main_stress(ipa: str) -> str:
     """A word with one main stress, the last one: /ˌɪntjˈuːˈɪtɪv/ is /ˌɪntjˌuːˈɪtɪv/. Each word of `ipa` is on its own."""
     return re.sub(f"ˈ(?=[{SOUNDS}]*ˈ)", "ˌ", ipa)
@@ -54,6 +41,10 @@ def one_main_stress(ipa: str) -> str:
 # symbols, two slots could disagree and give a half of two vowels ("ɜə").
 _WHOLE = "eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ ɒ ə ɛ ɪ i ʊ u ʌ".split() + [f"{v}{NASAL}{length}" for v in "æɑɒɔɛ" for length in ("", "ː")]
 SYMBOLS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE)]
+
+
+SHAPE = Shape(SYMBOLS)
+well_formed, right_shape = SHAPE.well_formed, SHAPE.right
 
 
 def syllables(ipa: str) -> int:

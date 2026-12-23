@@ -1,0 +1,132 @@
+"""The rules of the Portuguese and Spanish G2P: the sounds, the lists, the numbers, the labels and the doubts."""
+
+import importlib.util
+import random
+import re
+from pathlib import Path
+
+import pytest
+
+from aula_voice.g2p.choice import WORD, Known, Shape
+from aula_voice.g2p.romance import lists, numbers, portuguese, spanish
+from aula_voice.g2p.romance.data import symbols
+from aula_voice.g2p.romance.frames import SLOTS, Values, fill
+from aula_voice.g2p.romance.sentences import Language, label
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = (portuguese, spanish)
+both = pytest.mark.parametrize("module", MODULES, ids=lambda module: module.CODE)
+
+
+def language(module, more: str = "") -> Language:
+    """The word lists, the words of the numbers, and `more` words from their spelling: "casa:f livro"."""
+    words = dict(lists.words(module))
+    said = " ".join([*(module.cardinal(n, gender) for n in [*range(130), *range(200, 1001, 100)] for gender in "mf"), *module.UNITS.values(), *module.SCALES, *module.MONTHS,
+                     *module.TERMS.values(), *(word for names in module.MONEY.values() for word in names)])
+    for item in [*(w for w in WORD.findall(said) if w not in words and module.read(w)), *more.split()]:
+        word, _, gender = item.partition(":")
+        words[word] = {"word": word, "readings": [{"ipa": module.read(word)[0], "pos": ["noun"], "gloss": ""}], "sure": True, "gender": gender}
+    return Language(module, words)
+
+
+@pytest.mark.parametrize(("word", "wanted"), [
+    ("tia", "ʧˈiɐ"), ("cidade", "sidˈaʤɪ"), ("casa", "kˈazɐ"), ("carro", "kˈaxʊ"), ("porta", "pˈɔrtɐ"), ("Brasil", "bɾazˈiw"), ("mão", "mˈɐ̃w̃"),
+    ("campo", "kˈɐ̃pʊ"), ("ninho", "nˈiɲʊ"), ("coração", "koɾasˈɐ̃w̃"), ("também", "tɐ̃bˈẽj̃"), ("queijo", "kˈejʒʊ"), ("exame", "ezˈɐ̃mɪ"), ("triunfo", "tɾiˈũfʊ")])
+def test_portuguese_spelling_gives_the_sounds(word, wanted):
+    options = portuguese.read(word)
+    assert portuguese._nfd(wanted) in options, options
+
+
+@pytest.mark.parametrize(("word", "wanted"), [
+    ("cielo", "sjˈelo"), ("zapato", "sapˈato"), ("guitarra", "ɡitˈara"), ("pingüino", "pinɡwˈino"), ("calle", "kˈaʝe"), ("huevo", "wˈebo"), ("hierba", "ʝˈeɾba"),
+    ("país", "paˈis"), ("canción", "kansjˈon"), ("niño", "nˈiɲo"), ("deshacer", "desasˈeɾ"), ("reloj", "relˈox"), ("ciudad", "sjudˈad"), ("muy", "mˈuj")])
+def test_spanish_spelling_gives_the_sounds(word, wanted):
+    assert spanish.read(word) == [wanted]
+
+
+@both
+def test_each_word_of_the_lists_can_be_said(module):
+    shape = Shape(symbols(module))
+    for word, entry in lists.words(module).items():
+        for reading in entry["readings"]:
+            assert shape.right(reading["ipa"]) and reading["ipa"].count("ˈ") == 1, (word, reading["ipa"])
+
+
+@both
+def test_the_shape_refuses_a_broken_word(module):
+    shape = Shape(symbols(module))
+    word = next(iter(module.read("banana")))
+    assert shape.right(word)
+    for broken in (re.sub("ˈ\\w̃?", "ˈ", word) + "n", word + "ˈ", word + word, "ˈ", "bɡ", ""):
+        assert not shape.right(broken), broken
+
+
+@pytest.mark.parametrize(("module", "text", "wanted"), [
+    (portuguese, "São 21 casas.", "São vinte e uma casas."), (portuguese, "São 21 livros.", "São vinte e um livros."),
+    (portuguese, "Mede 3,5 metros.", "Mede três vírgula cinco metros."), (portuguese, "São 1.024 livros.", "São mil e vinte e quatro livros."),
+    (portuguese, "Custa R$ 2,50.", "Custa dois reais e cinquenta centavos."), (portuguese, "Subiu 5%.", "Subiu cinco por cento."),
+    (portuguese, "O 1º livro e a 2ª casa.", "O primeiro livro e a segunda casa."),
+    (spanish, "Son 21 casas.", "Son veintiuna casas."), (spanish, "Son 21 libros.", "Son veintiún libros."),
+    (spanish, "Mide 3,5 metros.", "Mide tres coma cinco metros."), (spanish, "Son 1.024 libros.", "Son mil veinticuatro libros."),
+    (spanish, "Subió 5%.", "Subió cinco por ciento."),
+])
+def test_a_number_is_read_with_the_gender_of_its_noun(module, text, wanted):
+    known = language(module, "casas:f livros:m libros:m casa:f livro:m metros:m")
+    assert known.read(text) == wanted
+
+
+@both
+def test_a_number_in_words_comes_back_from_its_digits(module):
+    noun = "casas"
+    known, rng = language(module, "casas:f"), random.Random(1)
+    for n in range(1000):
+        words = f"{module.cardinal(n, 'f')} {noun}."
+        digits = numbers.in_digits(words, module, rng)
+        if re.search(r"\d", digits):
+            assert known.read(digits) == words, (words, digits)
+
+
+@both
+def test_a_frame_has_a_label_for_each_slot(module):
+    known, rng = language(module, "casa:f tarde:f"), random.Random(2)
+    values = Values(["casa", "tarde"], known)
+    name = "casa"
+    for slot in sorted(SLOTS):
+        made = [fill(f"{name.capitalize()} {{{slot}}} {name}.", values, rng) for _ in range(30)]
+        good = [row for row in made if row]
+        assert len(good) > 15, slot
+        assert all("{" not in row["text"] and Shape(symbols(module)).right(row["ipa"]) for row in good)
+
+
+@pytest.mark.parametrize(("text", "wanted"), [("O jogo acabou.", "ʒˈoɡʊ"), ("Eu jogo.", "ʒˈɔɡʊ"), ("Jogo.", None), ("Uma colher.", "koʎˈɛr"), ("Depois os solto.", "sˈɔwtʊ")])
+def test_the_word_before_decides_a_heteronym_or_nothing_does(text, wanted):
+    found = label(text, language(portuguese, "acabou depois"))
+    readings = [t.ipa for t in found.tokens if t.text.lower() in ("jogo", "colher", "solto")]
+    assert readings == [wanted] if wanted else [kind for kind, *_ in found.reasons] == ["reading"]
+
+
+def test_a_final_s_takes_the_voice_of_the_next_word_in_portuguese():
+    known = language(portuguese, "casas amigas todas")
+    assert label("As casas todas.", known).ipa == "as kˈazɐs tˈodɐs."
+    assert label("As amigas.", known).ipa.startswith("az ")
+    assert label("Casas, amigas.", known).ipa.startswith("kˈazɐs,")
+
+
+@both
+def test_the_filter_knows_the_words_with_accents(module):
+    words = WORD.findall("Você já viu o avô? ÉPOCA, ação, índice, niño, pingüino, qué")
+    known = Known.of(words)
+    assert all(word in known for word in words) and "avó" not in known
+
+
+def test_a_wrong_answer_gives_no_label_and_our_texts_are_never_asked():
+    spec = importlib.util.spec_from_file_location("g2p_label_romance", ROOT / "scripts" / "g2p_label_romance.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    known = language(portuguese, "hoje")
+    reasons = [["reading", 0, []]]
+    asked = tool.questions([{"text": "Jogo hoje.", "source": source, "reasons": reasons} for source in ("tatoeba", tool.OWN)], known)
+    assert [q["marked"] for q in asked] == ["[Jogo] hoje."] and asked[0]["source"] == "tatoeba"
+    request = tool.reading_requests("reading", asked, known, random.Random(0))[0]
+    assert {tool.chosen(request, asked[0], letter) for letter in "AB"} == {"ʒˈoɡʊ", "ʒˈɔɡʊ"}
+    assert tool.chosen(request, asked[0], "X") is None and tool.chosen(request, asked[0], "C") is None

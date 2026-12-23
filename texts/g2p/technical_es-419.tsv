@@ -1,0 +1,99 @@
+# Sentences for a test: a sentence, and the answer for each word that the rules do not decide (word=sound, as in the word lists).
+Instala Node.js 20.11.1 antes de ejecutar el proyecto.
+La versión 3.12 de Python salió en octubre de 2023.
+Actualiza a la v2.4.0 hoy mismo.
+El archivo config.json está en la carpeta raíz.
+Abre index.html en el navegador.
+Edita el archivo vite.config.ts y guarda.
+El sitio github.com guarda el código.
+Lee la documentación en docs.python.org.
+El paquete final pesa 1,2 MB.
+La imagen ocupa 350 KB en el disco.
+El servidor responde en 45 ms.
+El video corre a 60 fps en 1080p.
+El audio tiene 44,1 kHz y 16 bits.
+La GPU tiene 8 GB de memoria.
+Las pruebas pasaron en 12,5 s.
+Haz un git commit antes del push.
+El pull request necesita dos aprobaciones.
+Ejecuta npm install y después npm run build.
+El comando pnpm install descarga todo de nuevo.
+El despliegue empezó a las 14:30.
+La reunión es a las 9:00.
+La copia de seguridad corre todos los días a las 3:15.
+La versión nueva salió el 05/03/2024.
+La API devuelve un JSON con tres campos.
+El CSS y el HTML están separados.
+TypeScript avisa del error de tipo.
+React actualiza solo lo que cambió.
+El CI falló otra vez en el último commit.
+La CPU llegó al 95% de uso.
+El precio subió 3,5% en el mes.
+El plan cuesta $49 al mes.
+La licencia cuesta US$ 20 por usuario.
+El curso tiene 1.024 alumnos.
+Son 21 archivos y 22 carpetas.
+Fueron 200 líneas en dos funciones.
+La tabla tiene 1.500.000 filas.
+SQL usa un SELECT para leer los datos.
+El puerto 8080 ya está en uso.
+El error 404 dice que la página no existe.
+El servidor devolvió un error 500.
+PostgreSQL guarda los datos del usuario.
+Redis funciona como caché.
+Docker crea un contenedor para cada servicio.
+Kubernetes reinicia el pod solo.
+Linux abre la terminal con un atajo.
+El frontend llama al backend por HTTPS.
+El protocolo HTTP usa el puerto 80.
+La clave SSH está en tu máquina.
+El PDF tiene 12 páginas.
+La foto está en PNG, no en JPEG.
+El modelo tiene 7 mil millones de parámetros.
+Claude escribe el código, y tú lo revisas.
+ChatGPT respondió en dos segundos.
+Rust no tiene recolector de basura.
+Java corre en una máquina virtual.
+JavaScript corre en el navegador.
+El script lee el archivo línea por línea.
+El hash cambia cuando cambia un byte.
+El token vence en 24 horas.
+El login pide un código de seis dígitos.
+El caché queda vacío después del reinicio.
+El driver de la tarjeta de video es viejo.
+El software es libre, pero el hardware no.
+El mouse dejó de funcionar.
+El link lleva a otra página.
+El feedback del equipo fue bueno.
+El dashboard muestra el promedio del día.
+El framework se encarga de las rutas.
+El bug aparece solo en el celular.
+El layout se rompe en pantallas pequeñas.
+El diseño quedó más simple.
+La app abre en menos de un segundo.
+El plugin no funciona en la versión 2.0.
+La descarga terminó a las 18:05.
+La subida falló dos veces.
+El wifi se cayó durante la llamada.
+La tasa de cuadros bajó a 24 fps.
+La distancia es de 384.400 km.
+El agua hierve a 100 °C.
+La temperatura bajó a -5 °C.
+El paquete pesa 2,5 kg.
+Pi vale 3,14159.
+El número 0,05 es pequeño.
+La nota fue 9,5.
+Eso cuesta cerca de 1/3 del total.
+El 1º paso es leer el error.
+La 2ª etapa es corregir el código.
+El siglo XXI empezó en 2001.
+El evento va del 10 al 15 de mayo.
+La guerra duró de 1939 a 1945.
+El capítulo 3 explica el algoritmo.
+El merge entró en la rama main.
+Firefox y Chrome muestran la misma página.
+WebAssembly corre cerca de la velocidad nativa.
+El cursor parpadea al final de la línea.
+El archivo README.md explica la instalación.
+El pixel es el punto más pequeño de la pantalla.
+El bucle termina cuando la lista se acaba.

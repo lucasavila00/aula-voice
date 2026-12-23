@@ -27,6 +27,7 @@ import torch
 from torch.nn import functional as F
 
 from ..train import atomic_save, checkpoints, learning_rate, pick_precision
+from .choice import Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
@@ -185,15 +186,15 @@ class Trainer:
 
     def evaluate(self) -> dict:
         self.model.eval()
-        found = {}
+        found, shape = {}, Shape(self.model.config.symbols)
         for name, rows in self.sets.items():
             with self.autocast():
                 out = outputs(self.model, [row["text"] for row in rows])
             found[name] = {k: round(v, 5) for k, v in
-                           errors([(o, row["ipa"]) for o, row in zip(out, rows, strict=True)]).items()}
+                           errors([(o, row["ipa"]) for o, row in zip(out, rows, strict=True)], shape).items()}
             if places := heteronyms(rows, out).values():
                 found[name]["reading_error"] = round(1 - sum(r for r, _ in places) / sum(n for _, n in places), 5)
-                found[name]["mixes"] = mixes(rows, out)
+                found[name]["mixes"] = mixes(rows, out, shape)
         self.model.train()
         return found
 

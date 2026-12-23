@@ -515,7 +515,7 @@ def spent(out: Path) -> float:
     return sum(usd(row) for path in out.glob("*.answers.jsonl") for row in read(path))
 
 
-def estimate(out: Path, requests: list[dict]) -> float:
+def estimate(out: Path, requests: list[dict], system: dict[str, str] = SYSTEM) -> float:
     """The cost of `requests` from the real use of each type until now."""
     known = {r["id"]: r for path in out.glob("*.requests.jsonl") for r in read(path)}
     sent, characters, asked, answered = Counter(), Counter(), Counter(), Counter()
@@ -523,14 +523,14 @@ def estimate(out: Path, requests: list[dict]) -> float:
         for row in read(path):
             request = known[row["id"]]
             sent[request["type"]] += row["in"]
-            characters[request["type"]] += len(request["prompt"]) + len(SYSTEM[request["type"]])
+            characters[request["type"]] += len(request["prompt"]) + len(system[request["type"]])
             asked[request["type"]] += max(len(request["questions"]), 1)
             answered[request["type"]] += row["out"]
     total = 0.0
     for r in requests:
         kind = r["type"]
         rate, tokens = (sent[kind] / characters[kind], answered[kind] / asked[kind]) if asked[kind] else (0.5, 80)
-        total += (len(r["prompt"]) + len(SYSTEM[kind])) * rate * USD_IN + max(len(r["questions"]), 1) * tokens * USD_OUT
+        total += (len(r["prompt"]) + len(system[kind])) * rate * USD_IN + max(len(r["questions"]), 1) * tokens * USD_OUT
     return total
 
 
@@ -540,8 +540,9 @@ def connect():
     return anthropic.Anthropic(api_key=KEY.read_text(encoding="utf-8").strip())
 
 
-def ask(folder: Path, group: str, client, wait=time.sleep) -> None:
+def ask(folder: Path, group: str, client, wait=time.sleep, system: dict[str, str] = SYSTEM, limit: float | None = None) -> None:
     """Send the requests of a group that have no answer, wait for the batch, and keep the answers."""
+    limit = LIMIT_USD if limit is None else limit
     out = folder / "label"
     ledger, path = out / "batches.jsonl", out / f"{group}.answers.jsonl"
     requests = read(out / f"{group}.requests.jsonl")
@@ -567,13 +568,13 @@ def ask(folder: Path, group: str, client, wait=time.sleep) -> None:
         if not todo:
             print(f"{group}: every request has an answer")
             return
-        cost = estimate(out, todo)
-        if spent(out) + cost > LIMIT_USD:
-            sys.exit(f"{group} costs about {cost:.2f} USD, {spent(out):.2f} USD are spent, and the limit is {LIMIT_USD} USD")
+        cost = estimate(out, todo, system)
+        if spent(out) + cost > limit:
+            sys.exit(f"{group} costs about {cost:.2f} USD, {spent(out):.2f} USD are spent, and the limit is {limit} USD")
         append(ledger, [{"group": group, "event": "intent", "requests": len(todo), "time": datetime.now(UTC).timestamp()}])
         batch = client.with_options(max_retries=0).messages.batches.create(requests=[
             {"custom_id": r["id"], "params": {
-                "model": MODEL, "max_tokens": 16_000, "output_config": {"effort": "low"}, "system": SYSTEM[r["type"]],
+                "model": MODEL, "max_tokens": 16_000, "output_config": {"effort": "low"}, "system": system[r["type"]],
                 "messages": [{"role": "user", "content": r["prompt"]}]}} for r in todo])
         batch_id = batch.id
         append(ledger, [{"group": group, "event": "sent", "id": batch_id}])
