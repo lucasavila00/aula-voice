@@ -10,6 +10,7 @@ import pytest
 from aula_voice.g2p.choice import WORD, Known, Shape
 from aula_voice.g2p.romance import lists, numbers, portuguese, spanish
 from aula_voice.g2p.romance.data import symbols
+from aula_voice.g2p.romance.data import with_of
 from aula_voice.g2p.romance.frames import RARER, SLOTS, Values, fill
 from aula_voice.g2p.romance.sentences import Language, label
 
@@ -97,6 +98,14 @@ def test_a_number_in_words_comes_back_from_its_digits(module):
         digits = numbers.in_digits(words, module, rng)
         if re.search(r"\d", digits):
             assert known.read(digits) == words, (words, digits)
+
+
+@both
+def test_a_round_number_of_millions_sounds_the_same_with_and_without_its_preposition(module):
+    known, of = language(module, "casas:f"), module.TERMS["of"]
+    made = {with_of(f"{n}.000.000 casas {n}.", known) for n in range(2, 10)}
+    assert {f" {of} " in text for text in made} == {True, False}
+    assert all(known.read(text).count(f" {of} ") == 1 for text in made)
 
 
 @both

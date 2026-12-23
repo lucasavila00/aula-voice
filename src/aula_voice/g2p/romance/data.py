@@ -156,6 +156,12 @@ def pronunciations(data: Path, code: str) -> dict[str, list[str]]:
     return out
 
 
+def with_of(text: str, language: Language) -> str:
+    """Half of the texts with a round number of millions get the word of the good spelling: "2.000.000 de linhas". It sounds the same."""
+    new = re.sub(r"(\d\.000\.000)(?= [^\W\d_])", rf"\1 {language.module.TERMS['of']}", text)
+    return new if new != text and random.Random(text).random() < 0.5 and language.read(new) == language.read(text) else text
+
+
 def rare_numbers(certain: list, usable, frames: list[str], values: Values, language: Language) -> list[dict]:
     """The rows of the numbers that sentences seldom have in digits: "a 2ª etapa", "-5", "1/3", "1 mesa", "101 linhas", "3.12". The
     trainer can take them more often than the others (`--number-repeats`)."""
@@ -171,7 +177,7 @@ def rare_numbers(certain: list, usable, frames: list[str], values: Values, langu
     own = [line[0] for line in lists.rows("frames", language.module)]
     for group, times in ((harder, RARE_FILLS), (own, OWN_FILLS)):
         out += [row for frame in group for _ in range(times) if (row := fill(frame, values, rng)) and usable(row["text"])]
-    unique = {row["text"]: row["ipa"] for row in out}
+    unique = {with_of(row["text"], language): row["ipa"] for row in out}
     return [{"text": text, "ipa": ipa, "source": "number"} for text, ipa in unique.items()]
 
 
