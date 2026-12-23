@@ -18,7 +18,7 @@ The listening page (`python -m aula_voice.listen site`) uses the same player pan
 
 ## The release files
 
-`uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR` writes the files of a release. A release has only the fp32 files: `model.safetensors` (the fp32 weights), `config.json` (the settings to run them) and `model.onnx` (the ONNX graph, for parity checks). It has no f16 files. aula uses the fp32 `model.safetensors`.
+`uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR` writes the files of a release. A release has only the fp32 files: `model.safetensors` (the fp32 weights), `config.json` (the settings to run them) and `model.onnx` (the ONNX graph, for parity checks). It has no f16 files. `config.json` says which phonemes the voice reads ([docs/g2p.md](g2p.md#a-voice-that-reads-it)). aula uses the fp32 `model.safetensors`.
 
 ## A voice for aula: one release
 

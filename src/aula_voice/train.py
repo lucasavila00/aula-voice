@@ -49,7 +49,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
-from .config import HEADS, LANGUAGE_EN, PARTS, SOURCE_PHASES, Config
+from .config import AULA_EN, HEADS, LANGUAGE_EN, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
 from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
@@ -371,6 +371,11 @@ def duration_labels(data) -> str:
     return "own-sound" if "durations" in manifest_settings(data) else "kokoro"
 
 
+def set_g2p(of_set: dict) -> str:
+    """The phonemes of a set (Config.g2p): those of our G2P when `aula_voice.data g2p` made it."""
+    return AULA_EN if "g2p" in (of_set.get("text") or {}) else MISAKI
+
+
 def refuse_other_language(data, state) -> None:
     """Stop when `--init-from` is another language than the set. A missing language is English.
     The same language is the fine-tune, and it is allowed."""
@@ -436,6 +441,7 @@ class Trainer:
                                  unvoiced_noise=args.unvoiced_noise,
                                  voiced_vowels=args.pitch_labels == "tracker",
                                  duration_labels=duration_labels(args.data),
+                                 g2p=set_g2p(of_set),
                                  speakers=(voice,),
                                  language=language,
                                  parts=args.parts)

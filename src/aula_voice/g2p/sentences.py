@@ -136,6 +136,16 @@ def _lookup(word: str, first: bool, dictionary: dict) -> list[dict] | None:
     return _lookup(word[:-1], first, dictionary) if word.endswith("s'") else None
 
 
+def readings(word: str, dictionary: dict) -> list[str]:
+    """Each sound that `word` can have in a sentence: its dictionary readings, and its weak and strong forms."""
+    small = word.lower()
+    entries = [entry for found in (True, False) for entry in _lookup(word, found, dictionary) or []]
+    known = [e["ipa"] for e in entries if e["ipa"]] + [t[small] for t in (WEAK, STRONG, _AUXILIARY) if small in t]
+    if small in {"the", "to", "that", "there"} | WH:
+        known += ["ðə", "ði", "tə", "tu", "ðət", *(w.replace("ˈ", "") for w in known)]
+    return known
+
+
 def _by_context(readings: list[dict], before: str, after: str) -> list[dict]:
     """The readings that the words next to a heteronym allow."""
     if any(r["ipa"] is None for r in readings):

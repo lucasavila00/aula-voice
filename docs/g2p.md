@@ -186,6 +186,37 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 - The labelled sentences come on top of the certain ones. A label that breaks the rule for numbers with a point goes out.
 - Our own texts are never sent.
 
+## A voice that reads it
+
+A voice reads the phonemes that it was trained on. [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george) reads the phonemes of this G2P: it is arm 44 at step 5,000, a fine-tune of v0.0.2-george. The other releases read misaki's phonemes.
+
+`student_config.g2p` in the `config.json` of a release says which phonemes the voice reads. `"aula-en"` is the symbols and the conventions of "The phonemes", and not a version of the G2P. A release without it reads misaki's. aula's engine refuses a name that it does not know.
+
+A voice depends on the symbols and the conventions of "The phonemes". A new version of the G2P can correct words, but it must keep these, or the voice needs a new training.
+
+```bash
+R=/home/lucas/fluff/aula-voice
+# 0. The model file with its list of pronunciations.
+cp $R/runs/44-g2p-en-fixes/g2p.safetensors $R/data/george/g2p-44.safetensors
+.venv/bin/python -m aula_voice.g2p.choice $R/data/george/g2p-44.safetensors --data $R/data/g2p-fixes
+# 1. The set with new phonemes and durations. On the RTX 2070.
+.venv/bin/python -m aula_voice.data g2p --set $R/data/george/full-015-george \
+  --g2p $R/data/george/g2p-44.safetensors --dictionary $R/data/g2p-fixes --out $R/data/george/full-016-george-g2p
+# 2. Train, or go on with a stopped run.
+bash scripts/arm44.sh $R/data/george/full-016-george-g2p $R/runs/41-george-unvoiced-noise/milestone-00050000.pt \
+  $R/runs/44-george-new-g2p $R/runs/44-george-new-g2p.log
+# 3. The listening texts of a checkpoint. Step 2 can run at the same time.
+CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george-new-g2p/milestone-00005000.pt \
+  $R/data/george/full-015-george $R/runs/44-listen/wav --name arm44-5000 --probes \
+  --g2p $R/data/george/full-016-george-g2p/g2p.safetensors
+```
+
+- **The set** (`src/aula_voice/data/g2pset.py`). The audio, the pitch labels and the split stay. A diphthong of two symbols shares the time that its one letter had.
+- **The audio decides between two sounds.** The G2P and misaki do not always give a word the same sound. The aligner scores the two on the audio. misaki's sound takes the place of the G2P's when it fits clearly better. When no dictionary entry has the G2P's sound, misaki's also wins a tie. When no sound fits, the clip is left out. So a wrong word of the G2P does not teach the voice a wrong sound.
+- **Weak forms are not compared.** "and" is always `ənd`, also where the voice says it strong.
+- **The start** (`src/aula_voice/g2p/start.py`). Each symbol starts from the learned row of the same sound. The symbol can be another one: misaki writes the vowel of "cat" as `a`, and here it is `æ`.
+- **Give the G2P one sentence at a time** (`src/aula_voice/g2p/read.py`). It also reads two or three together, with a few more errors: where the two ways differ, the audio of the George set agrees with the single sentences two times as often.
+
 ## What it cannot learn yet
 
 - Many names. Two equal answers of Claude are right for 96.6% of the known names (912 of 944), and the limit is 97%. So a name is in the data only when a second source has the same sounds.
