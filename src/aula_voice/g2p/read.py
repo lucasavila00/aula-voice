@@ -14,9 +14,9 @@ def cut(text: str) -> list[str]:
     return re.split(r"(?<=[.!?…])\s+(?=[^\Wa-z]|[^\w\s])", text)
 
 
-def read_texts(model, texts: list[str], batch: int = 64) -> list[str]:
+def read_texts(model, texts: list[str]) -> list[str]:
     """The phonemes of each text. Each different sentence is read once."""
     parts = [cut(clean(text)) for text in texts]
     different = sorted({part for sentences in parts for part in sentences})
-    found = dict(zip(different, outputs(model, different, batch), strict=True))
+    found = dict(zip(different, outputs(model, different), strict=True))
     return [" ".join(found[part] for part in sentences) for sentences in parts]

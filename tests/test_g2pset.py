@@ -12,6 +12,7 @@ from aula_voice.data import align, g2pset
 from aula_voice.data.build import ensure
 from aula_voice.data.testset import TestSet
 from aula_voice.dataset import Clips
+from aula_voice.g2p import model as g2p_model
 from aula_voice.g2p import read
 from aula_voice.g2p.start import START, start_rows
 from aula_voice.g2p.symbols import SYMBOLS
@@ -31,11 +32,21 @@ def spoken(phonemes, frames):
 
 
 def test_each_symbol_of_the_g2p_has_a_token():
-    assert len(tokenize(SYMBOLS)) == len(SYMBOLS)
+    letters = "".join(SYMBOLS)
+    assert len(tokenize(letters)) == len(letters)
 
 
 def test_a_text_is_read_one_sentence_at_a_time():
     assert read.cut("It works. Does it? “Yes,” e.g. the first.") == ["It works.", "Does it?", "“Yes,” e.g. the first."]
+
+
+def test_the_texts_keep_their_order_and_join_their_sentences():
+    torch.manual_seed(0)
+    config = g2p_model.Config(characters="abcdefghijklmnopqrstuvwxyzT .", symbols=SYMBOLS, channels=32, feedforward=64,
+                              layers=1, heads=2)
+    model = g2p_model.G2P(config).eval()
+    one, two = read.read_texts(model, ["The cat.", "The dog."])
+    assert read.read_texts(model, ["The dog. The cat.", "The cat."]) == [f"{two} {one}", one]
 
 
 def test_a_diphthong_of_two_tokens_has_the_window_of_its_one_letter():
