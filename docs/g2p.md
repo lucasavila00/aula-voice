@@ -17,7 +17,21 @@ The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses
 
 ## The release
 
-[v0.0.1-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-en) is run 43 at step 40,000. Its model card has the accuracy and the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary; the code stays Apache 2.0. [Issue #196](https://github.com/lucasavila00/aula-voice/issues/196) has the fixes for the next version.
+[v0.0.2-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-en) is run 45 at step 40,000, with the list of pronunciations and the known words. Its model card has the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+
+| Test | v0.0.1 | v0.0.2 |
+| --- | ---: | ---: |
+| Words with two pronunciations, right reading (5,049 in 4,828 new sentences) | 4,478 (88.7%) | 4,831 (95.7%) |
+| New sentences, all right (3,000) | 2,932 | 2,962 |
+| Two or three sentences in one text, all right (500) | 468 | 489 |
+| Technical sentences, all right (200) | 79 | 183 |
+| Cues of aula's narration, all right (98) | 73 | 89 |
+| Hard sentences, all right (70) | 64 | 68 |
+| Broken words ("Run" as /ɹˈn/) in the texts of George's clips (286,000 words) | 860 | 177 |
+
+Both columns have the list of pronunciations. For v0.0.1 it was added after its release. A few labels changed between the two columns: one technical sentence and seven words with two main stresses.
+
+Of 106 dictionary words that it never saw, 59 are right. Of 38 names, 23 are right.
 
 ## The model
 
@@ -130,10 +144,13 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | --- | --- | --- |
 | The data of run 43 (`en-GB/` and `dictionary.jsonl`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-en-43.tar.zst` | `99aaa3321bc2bdf6d54de3b3512bf32bba0d9072c72c5b4e5a0ad9cd762bb0eb` |
 | The source files (`sources/`), and the Portuguese and Spanish data (`later-pt-es/`) | `r2:aula-voice/sets/g2p-sources.tar.zst` | `bb20f78c92c4d3398447d030d6a2ab2d998ed0f50fb864893b3dbb43a19d9861` |
+| The data of run 44 (`en-GB/`, `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-en-44.tar.zst` | `a67f8c456f36fe0351e90b31f2dd023356a24cc754f248ff04d46b71d5f9222d` |
+| The data of run 45 (`en-GB/`). The word list, the tests, the sources and the labels are those of run 44 | `r2:aula-voice/sets/g2p-en-45.tar.zst` | `98dd1d358d3e6aceb2084061cf9c5361769e1dd72f9b90b3eef12c31f1efa7ff` |
 | Run 42 at 40,000, trained without the labels from Claude | `r2:aula-voice/runs/42-g2p-en/milestone-00040000.pt` | `67d4b0e30c8276147441e0c4243a9314fa8a2d980cd81090365eb476cc362f20` |
 | Run 43 at 40,000, trained with the labels from Claude | `r2:aula-voice/runs/43-g2p-en-labels/milestone-00040000.pt` | `c9fe5862ba71fe0a9d7fc1644ccca34395d494c46907a5f5f0aa9511f73932ca` |
+| Run 45 at 40,000, the release v0.0.2. The folder also has the released model file | `r2:aula-voice/runs/45-g2p-en/milestone-00040000.pt` | `ec91abfd5177aca1da66e0510ae6c13084b4969c2c51235d69892a94bf35dea7` |
 
-Unpack the two sets into `$D/g2p/`. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
+Unpack the sets of run 43 and the source files into `$D/g2p/`. The sets of runs 44 and 45 have their own folder: `$D/g2p-fixes/` and `$D/g2p-45/`. The second needs links to `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/` and `en-GB/label/` of the first. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
 ## The labels from Claude
 
