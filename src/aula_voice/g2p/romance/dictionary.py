@@ -153,8 +153,10 @@ def main(argv=None):
     parser.add_argument("--data", type=Path, required=True)
     args = parser.parse_args(argv)
     module = MODULES[args.language]
-    dictionary, counts = build(source(args.data, KAIKKI[args.language]), module, frequencies(args.data, args.language))
+    frequency = frequencies(args.data, args.language)
+    dictionary, counts = build(source(args.data, KAIKKI[args.language]), module, frequency)
     chosen = lists.words(module)
+    chosen = {word: entry for word, entry in lists.plurals(chosen, module).items() if word in dictionary or frequency[word]} | chosen
     for word, entry in chosen.items():
         entry["gender"] = dictionary.get(word, {}).get("gender", "")
     dictionary.update(chosen)

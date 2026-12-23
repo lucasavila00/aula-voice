@@ -167,6 +167,18 @@ def test_letters_are_one_word_with_the_stress_on_the_last():
     assert g2p_label.analyse("The G P Us sat.", DICTIONARY)[0].ipa == "ðə ʤˌiːpˌiːjˈuːz sˈæt."
 
 
+@pytest.mark.parametrize(("text", "spoken", "wanted"), [
+    ("A GPU sat.", "A G P U sat.", "ə ʤˌiːpˌiːjˈuː sˈæt."),
+    ("AGP cats sat.", "A G P cats sat.", "ˌeɪʤˌiːpˈiː kˈæts sˈæt."),
+    ("A U-cat sat.", "A U-cat sat.", "ə jˈuː kˈæt sˈæt."),
+    ("A4 cats sat.", "A twenty cats sat.", "ˈeɪ twˈɛnti kˈæts sˈæt."),
+    ("A V Cats sat.", "A V Cats sat.", None),
+])
+def test_the_written_form_parts_the_article_from_an_abbreviation(text, spoken, wanted):
+    result = g2p_label.analyse(spoken, DICTIONARY | {"cat": entry(("kˈæt", ""))}, text)
+    assert (result and result[0].ipa) == wanted
+
+
 def test_an_answer_in_another_form_is_dropped():
     assert g2p_label.parse("1. A\n2 B\n2 C\nThe answer is A\n9 A", 3) == {1: "A"}
 

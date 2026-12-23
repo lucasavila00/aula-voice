@@ -1,0 +1,791 @@
+# A test: letters that are read by name, and the small words that look like them. The columns are the text and its phonemes.
+# A person chose what each letter is. The training has none of these texts, and no made row has a noun or a sentence of this file.
+# the texts of the fault
+Option A is faster.	ˈɒpʃən ˈeɪ ɪz fˈɑːstə.
+Option A	ˈɒpʃən ˈeɪ
+Plan A works.	plˈæn ˈeɪ wˈɜːks.
+Thread A holds the lock.	θɹˈɛd ˈeɪ hˈəʊldz ðə lˈɒk.
+From A to B	fɹəm ˈeɪ tə bˈiː
+from A to B	fɹəm ˈeɪ tə bˈiː
+Move the value from A to B.	mˈuːv ðə vˈæljuː fɹəm ˈeɪ tə bˈiː.
+A and B	ˈeɪ ənd bˈiː
+We compare A and B.	wi kəmpˈɛə ˈeɪ ənd bˈiː.
+Print it on A4 paper.	pɹˈɪnt ɪt ɒn ˈeɪ fˈɔː pˈeɪpə.
+He passed his A-levels.	hi pˈɑːst hɪz ˈeɪ lˈɛvəlz.
+The team chose A, because it is faster.	ðə tˈiːm ʧˈəʊz ˈeɪ, bɪkˈɒz ɪt ɪz fˈɑːstə.
+Option B is faster.	ˈɒpʃən bˈiː ɪz fˈɑːstə.
+Option B	ˈɒpʃən bˈiː
+A USB fan is on the desk.	ə jˌuːˌɛsbˈiː fˈæn ɪz ɒn ðə dˈɛsk.
+A USB fan	ə jˌuːˌɛsbˈiː fˈæn
+# each letter after ten nouns that no frame has
+The books on shelf A are old.	ðə bˈʊks ɒn ʃˈɛlf ˈeɪ ɑː ˈəʊld.
+Shelf A	ʃˈɛlf ˈeɪ
+Put the cups on tray A now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪ nˈaʊ.
+Put the cups on tray A	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪ
+The train leaves from platform A at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈeɪ ət nˈuːn.
+Platform A	plˈætfˌɔːm ˈeɪ
+Lane A was slower today.	lˈeɪn ˈeɪ wəz slˈəʊə tədˈeɪ.
+We drove in lane A	wi dɹˈəʊv ɪn lˈeɪn ˈeɪ
+The patients in wing A sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈeɪ slˈiːp wˈɛl.
+Wing A	wˈɪŋ ˈeɪ
+Socket A does not work.	sˈɒkɪt ˈeɪ dəz nˈɒt wˈɜːk.
+Socket A	sˈɒkɪt ˈeɪ
+My coat is in locker A near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪ nˈɪə ðə dˈɔː.
+My coat is in locker A	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪ
+Barrel A holds more water.	bˈæɹəl ˈeɪ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel A	bˈæɹəl ˈeɪ
+Trail A goes through the forest.	tɹˈeɪl ˈeɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail A	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪ
+We met at kiosk A this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪ ðˈɪs mˈɔːnɪŋ.
+Kiosk A	kˈiːɒsk ˈeɪ
+The books on shelf B are old.	ðə bˈʊks ɒn ʃˈɛlf bˈiː ɑː ˈəʊld.
+Shelf B	ʃˈɛlf bˈiː
+Put the cups on tray B now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ bˈiː nˈaʊ.
+Put the cups on tray B	pˈʊt ðə kˈʌps ɒn tɹˈeɪ bˈiː
+The train leaves from platform B at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm bˈiː ət nˈuːn.
+Platform B	plˈætfˌɔːm bˈiː
+Lane B was slower today.	lˈeɪn bˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane B	wi dɹˈəʊv ɪn lˈeɪn bˈiː
+The patients in wing B sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ bˈiː slˈiːp wˈɛl.
+Wing B	wˈɪŋ bˈiː
+Socket B does not work.	sˈɒkɪt bˈiː dəz nˈɒt wˈɜːk.
+Socket B	sˈɒkɪt bˈiː
+My coat is in locker B near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə bˈiː nˈɪə ðə dˈɔː.
+My coat is in locker B	maɪ kˈəʊt ɪz ɪn lˈɒkə bˈiː
+Barrel B holds more water.	bˈæɹəl bˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel B	bˈæɹəl bˈiː
+Trail B goes through the forest.	tɹˈeɪl bˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail B	wi wˈɔːkt əlˈɒŋ tɹˈeɪl bˈiː
+We met at kiosk B this morning.	wi mˈɛt ət kˈiːɒsk bˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk B	kˈiːɒsk bˈiː
+The books on shelf C are old.	ðə bˈʊks ɒn ʃˈɛlf sˈiː ɑː ˈəʊld.
+Shelf C	ʃˈɛlf sˈiː
+Put the cups on tray C now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ sˈiː nˈaʊ.
+Put the cups on tray C	pˈʊt ðə kˈʌps ɒn tɹˈeɪ sˈiː
+The train leaves from platform C at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm sˈiː ət nˈuːn.
+Platform C	plˈætfˌɔːm sˈiː
+Lane C was slower today.	lˈeɪn sˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane C	wi dɹˈəʊv ɪn lˈeɪn sˈiː
+The patients in wing C sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ sˈiː slˈiːp wˈɛl.
+Wing C	wˈɪŋ sˈiː
+Socket C does not work.	sˈɒkɪt sˈiː dəz nˈɒt wˈɜːk.
+Socket C	sˈɒkɪt sˈiː
+My coat is in locker C near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə sˈiː nˈɪə ðə dˈɔː.
+My coat is in locker C	maɪ kˈəʊt ɪz ɪn lˈɒkə sˈiː
+Barrel C holds more water.	bˈæɹəl sˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel C	bˈæɹəl sˈiː
+Trail C goes through the forest.	tɹˈeɪl sˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail C	wi wˈɔːkt əlˈɒŋ tɹˈeɪl sˈiː
+We met at kiosk C this morning.	wi mˈɛt ət kˈiːɒsk sˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk C	kˈiːɒsk sˈiː
+The books on shelf D are old.	ðə bˈʊks ɒn ʃˈɛlf dˈiː ɑː ˈəʊld.
+Shelf D	ʃˈɛlf dˈiː
+Put the cups on tray D now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈiː nˈaʊ.
+Put the cups on tray D	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈiː
+The train leaves from platform D at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm dˈiː ət nˈuːn.
+Platform D	plˈætfˌɔːm dˈiː
+Lane D was slower today.	lˈeɪn dˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane D	wi dɹˈəʊv ɪn lˈeɪn dˈiː
+The patients in wing D sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ dˈiː slˈiːp wˈɛl.
+Wing D	wˈɪŋ dˈiː
+Socket D does not work.	sˈɒkɪt dˈiː dəz nˈɒt wˈɜːk.
+Socket D	sˈɒkɪt dˈiː
+My coat is in locker D near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈiː nˈɪə ðə dˈɔː.
+My coat is in locker D	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈiː
+Barrel D holds more water.	bˈæɹəl dˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel D	bˈæɹəl dˈiː
+Trail D goes through the forest.	tɹˈeɪl dˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail D	wi wˈɔːkt əlˈɒŋ tɹˈeɪl dˈiː
+We met at kiosk D this morning.	wi mˈɛt ət kˈiːɒsk dˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk D	kˈiːɒsk dˈiː
+The books on shelf E are old.	ðə bˈʊks ɒn ʃˈɛlf ˈiː ɑː ˈəʊld.
+Shelf E	ʃˈɛlf ˈiː
+Put the cups on tray E now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈiː nˈaʊ.
+Put the cups on tray E	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈiː
+The train leaves from platform E at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈiː ət nˈuːn.
+Platform E	plˈætfˌɔːm ˈiː
+Lane E was slower today.	lˈeɪn ˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane E	wi dɹˈəʊv ɪn lˈeɪn ˈiː
+The patients in wing E sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈiː slˈiːp wˈɛl.
+Wing E	wˈɪŋ ˈiː
+Socket E does not work.	sˈɒkɪt ˈiː dəz nˈɒt wˈɜːk.
+Socket E	sˈɒkɪt ˈiː
+My coat is in locker E near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈiː nˈɪə ðə dˈɔː.
+My coat is in locker E	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈiː
+Barrel E holds more water.	bˈæɹəl ˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel E	bˈæɹəl ˈiː
+Trail E goes through the forest.	tɹˈeɪl ˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail E	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈiː
+We met at kiosk E this morning.	wi mˈɛt ət kˈiːɒsk ˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk E	kˈiːɒsk ˈiː
+The books on shelf F are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛf ɑː ˈəʊld.
+Shelf F	ʃˈɛlf ˈɛf
+Put the cups on tray F now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛf nˈaʊ.
+Put the cups on tray F	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛf
+The train leaves from platform F at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛf ət nˈuːn.
+Platform F	plˈætfˌɔːm ˈɛf
+Lane F was slower today.	lˈeɪn ˈɛf wəz slˈəʊə tədˈeɪ.
+We drove in lane F	wi dɹˈəʊv ɪn lˈeɪn ˈɛf
+The patients in wing F sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛf slˈiːp wˈɛl.
+Wing F	wˈɪŋ ˈɛf
+Socket F does not work.	sˈɒkɪt ˈɛf dəz nˈɒt wˈɜːk.
+Socket F	sˈɒkɪt ˈɛf
+My coat is in locker F near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛf nˈɪə ðə dˈɔː.
+My coat is in locker F	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛf
+Barrel F holds more water.	bˈæɹəl ˈɛf hˈəʊldz mˈɔː wˈɔːtə.
+Barrel F	bˈæɹəl ˈɛf
+Trail F goes through the forest.	tɹˈeɪl ˈɛf ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail F	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛf
+We met at kiosk F this morning.	wi mˈɛt ət kˈiːɒsk ˈɛf ðˈɪs mˈɔːnɪŋ.
+Kiosk F	kˈiːɒsk ˈɛf
+The books on shelf G are old.	ðə bˈʊks ɒn ʃˈɛlf ʤˈiː ɑː ˈəʊld.
+Shelf G	ʃˈɛlf ʤˈiː
+Put the cups on tray G now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈiː nˈaʊ.
+Put the cups on tray G	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈiː
+The train leaves from platform G at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈiː ət nˈuːn.
+Platform G	plˈætfˌɔːm ʤˈiː
+Lane G was slower today.	lˈeɪn ʤˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane G	wi dɹˈəʊv ɪn lˈeɪn ʤˈiː
+The patients in wing G sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ʤˈiː slˈiːp wˈɛl.
+Wing G	wˈɪŋ ʤˈiː
+Socket G does not work.	sˈɒkɪt ʤˈiː dəz nˈɒt wˈɜːk.
+Socket G	sˈɒkɪt ʤˈiː
+My coat is in locker G near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈiː nˈɪə ðə dˈɔː.
+My coat is in locker G	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈiː
+Barrel G holds more water.	bˈæɹəl ʤˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel G	bˈæɹəl ʤˈiː
+Trail G goes through the forest.	tɹˈeɪl ʤˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail G	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ʤˈiː
+We met at kiosk G this morning.	wi mˈɛt ət kˈiːɒsk ʤˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk G	kˈiːɒsk ʤˈiː
+The books on shelf H are old.	ðə bˈʊks ɒn ʃˈɛlf ˈeɪʧ ɑː ˈəʊld.
+Shelf H	ʃˈɛlf ˈeɪʧ
+Put the cups on tray H now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪʧ nˈaʊ.
+Put the cups on tray H	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈeɪʧ
+The train leaves from platform H at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈeɪʧ ət nˈuːn.
+Platform H	plˈætfˌɔːm ˈeɪʧ
+Lane H was slower today.	lˈeɪn ˈeɪʧ wəz slˈəʊə tədˈeɪ.
+We drove in lane H	wi dɹˈəʊv ɪn lˈeɪn ˈeɪʧ
+The patients in wing H sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈeɪʧ slˈiːp wˈɛl.
+Wing H	wˈɪŋ ˈeɪʧ
+Socket H does not work.	sˈɒkɪt ˈeɪʧ dəz nˈɒt wˈɜːk.
+Socket H	sˈɒkɪt ˈeɪʧ
+My coat is in locker H near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪʧ nˈɪə ðə dˈɔː.
+My coat is in locker H	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈeɪʧ
+Barrel H holds more water.	bˈæɹəl ˈeɪʧ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel H	bˈæɹəl ˈeɪʧ
+Trail H goes through the forest.	tɹˈeɪl ˈeɪʧ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail H	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈeɪʧ
+We met at kiosk H this morning.	wi mˈɛt ət kˈiːɒsk ˈeɪʧ ðˈɪs mˈɔːnɪŋ.
+Kiosk H	kˈiːɒsk ˈeɪʧ
+The books on shelf I are old.	ðə bˈʊks ɒn ʃˈɛlf ˈaɪ ɑː ˈəʊld.
+Shelf I	ʃˈɛlf ˈaɪ
+Put the cups on tray I now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈaɪ nˈaʊ.
+Put the cups on tray I	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈaɪ
+The train leaves from platform I at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈaɪ ət nˈuːn.
+Platform I	plˈætfˌɔːm ˈaɪ
+Lane I was slower today.	lˈeɪn ˈaɪ wəz slˈəʊə tədˈeɪ.
+We drove in lane I	wi dɹˈəʊv ɪn lˈeɪn ˈaɪ
+The patients in wing I sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈaɪ slˈiːp wˈɛl.
+Wing I	wˈɪŋ ˈaɪ
+Socket I does not work.	sˈɒkɪt ˈaɪ dəz nˈɒt wˈɜːk.
+Socket I	sˈɒkɪt ˈaɪ
+My coat is in locker I near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ nˈɪə ðə dˈɔː.
+My coat is in locker I	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈaɪ
+Barrel I holds more water.	bˈæɹəl ˈaɪ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel I	bˈæɹəl ˈaɪ
+Trail I goes through the forest.	tɹˈeɪl ˈaɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail I	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈaɪ
+We met at kiosk I this morning.	wi mˈɛt ət kˈiːɒsk ˈaɪ ðˈɪs mˈɔːnɪŋ.
+Kiosk I	kˈiːɒsk ˈaɪ
+The books on shelf J are old.	ðə bˈʊks ɒn ʃˈɛlf ʤˈeɪ ɑː ˈəʊld.
+Shelf J	ʃˈɛlf ʤˈeɪ
+Put the cups on tray J now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ nˈaʊ.
+Put the cups on tray J	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ʤˈeɪ
+The train leaves from platform J at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ʤˈeɪ ət nˈuːn.
+Platform J	plˈætfˌɔːm ʤˈeɪ
+Lane J was slower today.	lˈeɪn ʤˈeɪ wəz slˈəʊə tədˈeɪ.
+We drove in lane J	wi dɹˈəʊv ɪn lˈeɪn ʤˈeɪ
+The patients in wing J sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ʤˈeɪ slˈiːp wˈɛl.
+Wing J	wˈɪŋ ʤˈeɪ
+Socket J does not work.	sˈɒkɪt ʤˈeɪ dəz nˈɒt wˈɜːk.
+Socket J	sˈɒkɪt ʤˈeɪ
+My coat is in locker J near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈeɪ nˈɪə ðə dˈɔː.
+My coat is in locker J	maɪ kˈəʊt ɪz ɪn lˈɒkə ʤˈeɪ
+Barrel J holds more water.	bˈæɹəl ʤˈeɪ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel J	bˈæɹəl ʤˈeɪ
+Trail J goes through the forest.	tɹˈeɪl ʤˈeɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail J	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ʤˈeɪ
+We met at kiosk J this morning.	wi mˈɛt ət kˈiːɒsk ʤˈeɪ ðˈɪs mˈɔːnɪŋ.
+Kiosk J	kˈiːɒsk ʤˈeɪ
+The books on shelf K are old.	ðə bˈʊks ɒn ʃˈɛlf kˈeɪ ɑː ˈəʊld.
+Shelf K	ʃˈɛlf kˈeɪ
+Put the cups on tray K now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kˈeɪ nˈaʊ.
+Put the cups on tray K	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kˈeɪ
+The train leaves from platform K at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm kˈeɪ ət nˈuːn.
+Platform K	plˈætfˌɔːm kˈeɪ
+Lane K was slower today.	lˈeɪn kˈeɪ wəz slˈəʊə tədˈeɪ.
+We drove in lane K	wi dɹˈəʊv ɪn lˈeɪn kˈeɪ
+The patients in wing K sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ kˈeɪ slˈiːp wˈɛl.
+Wing K	wˈɪŋ kˈeɪ
+Socket K does not work.	sˈɒkɪt kˈeɪ dəz nˈɒt wˈɜːk.
+Socket K	sˈɒkɪt kˈeɪ
+My coat is in locker K near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə kˈeɪ nˈɪə ðə dˈɔː.
+My coat is in locker K	maɪ kˈəʊt ɪz ɪn lˈɒkə kˈeɪ
+Barrel K holds more water.	bˈæɹəl kˈeɪ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel K	bˈæɹəl kˈeɪ
+Trail K goes through the forest.	tɹˈeɪl kˈeɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail K	wi wˈɔːkt əlˈɒŋ tɹˈeɪl kˈeɪ
+We met at kiosk K this morning.	wi mˈɛt ət kˈiːɒsk kˈeɪ ðˈɪs mˈɔːnɪŋ.
+Kiosk K	kˈiːɒsk kˈeɪ
+The books on shelf L are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛl ɑː ˈəʊld.
+Shelf L	ʃˈɛlf ˈɛl
+Put the cups on tray L now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛl nˈaʊ.
+Put the cups on tray L	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛl
+The train leaves from platform L at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛl ət nˈuːn.
+Platform L	plˈætfˌɔːm ˈɛl
+Lane L was slower today.	lˈeɪn ˈɛl wəz slˈəʊə tədˈeɪ.
+We drove in lane L	wi dɹˈəʊv ɪn lˈeɪn ˈɛl
+The patients in wing L sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛl slˈiːp wˈɛl.
+Wing L	wˈɪŋ ˈɛl
+Socket L does not work.	sˈɒkɪt ˈɛl dəz nˈɒt wˈɜːk.
+Socket L	sˈɒkɪt ˈɛl
+My coat is in locker L near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛl nˈɪə ðə dˈɔː.
+My coat is in locker L	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛl
+Barrel L holds more water.	bˈæɹəl ˈɛl hˈəʊldz mˈɔː wˈɔːtə.
+Barrel L	bˈæɹəl ˈɛl
+Trail L goes through the forest.	tɹˈeɪl ˈɛl ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail L	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛl
+We met at kiosk L this morning.	wi mˈɛt ət kˈiːɒsk ˈɛl ðˈɪs mˈɔːnɪŋ.
+Kiosk L	kˈiːɒsk ˈɛl
+The books on shelf M are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛm ɑː ˈəʊld.
+Shelf M	ʃˈɛlf ˈɛm
+Put the cups on tray M now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm nˈaʊ.
+Put the cups on tray M	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛm
+The train leaves from platform M at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛm ət nˈuːn.
+Platform M	plˈætfˌɔːm ˈɛm
+Lane M was slower today.	lˈeɪn ˈɛm wəz slˈəʊə tədˈeɪ.
+We drove in lane M	wi dɹˈəʊv ɪn lˈeɪn ˈɛm
+The patients in wing M sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛm slˈiːp wˈɛl.
+Wing M	wˈɪŋ ˈɛm
+Socket M does not work.	sˈɒkɪt ˈɛm dəz nˈɒt wˈɜːk.
+Socket M	sˈɒkɪt ˈɛm
+My coat is in locker M near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛm nˈɪə ðə dˈɔː.
+My coat is in locker M	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛm
+Barrel M holds more water.	bˈæɹəl ˈɛm hˈəʊldz mˈɔː wˈɔːtə.
+Barrel M	bˈæɹəl ˈɛm
+Trail M goes through the forest.	tɹˈeɪl ˈɛm ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail M	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛm
+We met at kiosk M this morning.	wi mˈɛt ət kˈiːɒsk ˈɛm ðˈɪs mˈɔːnɪŋ.
+Kiosk M	kˈiːɒsk ˈɛm
+The books on shelf N are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛn ɑː ˈəʊld.
+Shelf N	ʃˈɛlf ˈɛn
+Put the cups on tray N now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛn nˈaʊ.
+Put the cups on tray N	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛn
+The train leaves from platform N at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛn ət nˈuːn.
+Platform N	plˈætfˌɔːm ˈɛn
+Lane N was slower today.	lˈeɪn ˈɛn wəz slˈəʊə tədˈeɪ.
+We drove in lane N	wi dɹˈəʊv ɪn lˈeɪn ˈɛn
+The patients in wing N sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛn slˈiːp wˈɛl.
+Wing N	wˈɪŋ ˈɛn
+Socket N does not work.	sˈɒkɪt ˈɛn dəz nˈɒt wˈɜːk.
+Socket N	sˈɒkɪt ˈɛn
+My coat is in locker N near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn nˈɪə ðə dˈɔː.
+My coat is in locker N	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛn
+Barrel N holds more water.	bˈæɹəl ˈɛn hˈəʊldz mˈɔː wˈɔːtə.
+Barrel N	bˈæɹəl ˈɛn
+Trail N goes through the forest.	tɹˈeɪl ˈɛn ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail N	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛn
+We met at kiosk N this morning.	wi mˈɛt ət kˈiːɒsk ˈɛn ðˈɪs mˈɔːnɪŋ.
+Kiosk N	kˈiːɒsk ˈɛn
+The books on shelf O are old.	ðə bˈʊks ɒn ʃˈɛlf ˈəʊ ɑː ˈəʊld.
+Shelf O	ʃˈɛlf ˈəʊ
+Put the cups on tray O now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈəʊ nˈaʊ.
+Put the cups on tray O	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈəʊ
+The train leaves from platform O at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈəʊ ət nˈuːn.
+Platform O	plˈætfˌɔːm ˈəʊ
+Lane O was slower today.	lˈeɪn ˈəʊ wəz slˈəʊə tədˈeɪ.
+We drove in lane O	wi dɹˈəʊv ɪn lˈeɪn ˈəʊ
+The patients in wing O sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈəʊ slˈiːp wˈɛl.
+Wing O	wˈɪŋ ˈəʊ
+Socket O does not work.	sˈɒkɪt ˈəʊ dəz nˈɒt wˈɜːk.
+Socket O	sˈɒkɪt ˈəʊ
+My coat is in locker O near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈəʊ nˈɪə ðə dˈɔː.
+My coat is in locker O	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈəʊ
+Barrel O holds more water.	bˈæɹəl ˈəʊ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel O	bˈæɹəl ˈəʊ
+Trail O goes through the forest.	tɹˈeɪl ˈəʊ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail O	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈəʊ
+We met at kiosk O this morning.	wi mˈɛt ət kˈiːɒsk ˈəʊ ðˈɪs mˈɔːnɪŋ.
+Kiosk O	kˈiːɒsk ˈəʊ
+The books on shelf P are old.	ðə bˈʊks ɒn ʃˈɛlf pˈiː ɑː ˈəʊld.
+Shelf P	ʃˈɛlf pˈiː
+Put the cups on tray P now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ pˈiː nˈaʊ.
+Put the cups on tray P	pˈʊt ðə kˈʌps ɒn tɹˈeɪ pˈiː
+The train leaves from platform P at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm pˈiː ət nˈuːn.
+Platform P	plˈætfˌɔːm pˈiː
+Lane P was slower today.	lˈeɪn pˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane P	wi dɹˈəʊv ɪn lˈeɪn pˈiː
+The patients in wing P sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ pˈiː slˈiːp wˈɛl.
+Wing P	wˈɪŋ pˈiː
+Socket P does not work.	sˈɒkɪt pˈiː dəz nˈɒt wˈɜːk.
+Socket P	sˈɒkɪt pˈiː
+My coat is in locker P near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə pˈiː nˈɪə ðə dˈɔː.
+My coat is in locker P	maɪ kˈəʊt ɪz ɪn lˈɒkə pˈiː
+Barrel P holds more water.	bˈæɹəl pˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel P	bˈæɹəl pˈiː
+Trail P goes through the forest.	tɹˈeɪl pˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail P	wi wˈɔːkt əlˈɒŋ tɹˈeɪl pˈiː
+We met at kiosk P this morning.	wi mˈɛt ət kˈiːɒsk pˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk P	kˈiːɒsk pˈiː
+The books on shelf Q are old.	ðə bˈʊks ɒn ʃˈɛlf kjˈuː ɑː ˈəʊld.
+Shelf Q	ʃˈɛlf kjˈuː
+Put the cups on tray Q now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kjˈuː nˈaʊ.
+Put the cups on tray Q	pˈʊt ðə kˈʌps ɒn tɹˈeɪ kjˈuː
+The train leaves from platform Q at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm kjˈuː ət nˈuːn.
+Platform Q	plˈætfˌɔːm kjˈuː
+Lane Q was slower today.	lˈeɪn kjˈuː wəz slˈəʊə tədˈeɪ.
+We drove in lane Q	wi dɹˈəʊv ɪn lˈeɪn kjˈuː
+The patients in wing Q sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ kjˈuː slˈiːp wˈɛl.
+Wing Q	wˈɪŋ kjˈuː
+Socket Q does not work.	sˈɒkɪt kjˈuː dəz nˈɒt wˈɜːk.
+Socket Q	sˈɒkɪt kjˈuː
+My coat is in locker Q near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə kjˈuː nˈɪə ðə dˈɔː.
+My coat is in locker Q	maɪ kˈəʊt ɪz ɪn lˈɒkə kjˈuː
+Barrel Q holds more water.	bˈæɹəl kjˈuː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel Q	bˈæɹəl kjˈuː
+Trail Q goes through the forest.	tɹˈeɪl kjˈuː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail Q	wi wˈɔːkt əlˈɒŋ tɹˈeɪl kjˈuː
+We met at kiosk Q this morning.	wi mˈɛt ət kˈiːɒsk kjˈuː ðˈɪs mˈɔːnɪŋ.
+Kiosk Q	kˈiːɒsk kjˈuː
+The books on shelf R are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɑː ɑː ˈəʊld.
+Shelf R	ʃˈɛlf ˈɑː
+Put the cups on tray R now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɑː nˈaʊ.
+Put the cups on tray R	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɑː
+The train leaves from platform R at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɑː ət nˈuːn.
+Platform R	plˈætfˌɔːm ˈɑː
+Lane R was slower today.	lˈeɪn ˈɑː wəz slˈəʊə tədˈeɪ.
+We drove in lane R	wi dɹˈəʊv ɪn lˈeɪn ˈɑː
+The patients in wing R sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɑː slˈiːp wˈɛl.
+Wing R	wˈɪŋ ˈɑː
+Socket R does not work.	sˈɒkɪt ˈɑː dəz nˈɒt wˈɜːk.
+Socket R	sˈɒkɪt ˈɑː
+My coat is in locker R near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɑː nˈɪə ðə dˈɔː.
+My coat is in locker R	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɑː
+Barrel R holds more water.	bˈæɹəl ˈɑː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel R	bˈæɹəl ˈɑː
+Trail R goes through the forest.	tɹˈeɪl ˈɑː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail R	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɑː
+We met at kiosk R this morning.	wi mˈɛt ət kˈiːɒsk ˈɑː ðˈɪs mˈɔːnɪŋ.
+Kiosk R	kˈiːɒsk ˈɑː
+The books on shelf S are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛs ɑː ˈəʊld.
+Shelf S	ʃˈɛlf ˈɛs
+Put the cups on tray S now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛs nˈaʊ.
+Put the cups on tray S	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛs
+The train leaves from platform S at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛs ət nˈuːn.
+Platform S	plˈætfˌɔːm ˈɛs
+Lane S was slower today.	lˈeɪn ˈɛs wəz slˈəʊə tədˈeɪ.
+We drove in lane S	wi dɹˈəʊv ɪn lˈeɪn ˈɛs
+The patients in wing S sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛs slˈiːp wˈɛl.
+Wing S	wˈɪŋ ˈɛs
+Socket S does not work.	sˈɒkɪt ˈɛs dəz nˈɒt wˈɜːk.
+Socket S	sˈɒkɪt ˈɛs
+My coat is in locker S near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛs nˈɪə ðə dˈɔː.
+My coat is in locker S	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛs
+Barrel S holds more water.	bˈæɹəl ˈɛs hˈəʊldz mˈɔː wˈɔːtə.
+Barrel S	bˈæɹəl ˈɛs
+Trail S goes through the forest.	tɹˈeɪl ˈɛs ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail S	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛs
+We met at kiosk S this morning.	wi mˈɛt ət kˈiːɒsk ˈɛs ðˈɪs mˈɔːnɪŋ.
+Kiosk S	kˈiːɒsk ˈɛs
+The books on shelf T are old.	ðə bˈʊks ɒn ʃˈɛlf tˈiː ɑː ˈəʊld.
+Shelf T	ʃˈɛlf tˈiː
+Put the cups on tray T now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ tˈiː nˈaʊ.
+Put the cups on tray T	pˈʊt ðə kˈʌps ɒn tɹˈeɪ tˈiː
+The train leaves from platform T at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm tˈiː ət nˈuːn.
+Platform T	plˈætfˌɔːm tˈiː
+Lane T was slower today.	lˈeɪn tˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane T	wi dɹˈəʊv ɪn lˈeɪn tˈiː
+The patients in wing T sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ tˈiː slˈiːp wˈɛl.
+Wing T	wˈɪŋ tˈiː
+Socket T does not work.	sˈɒkɪt tˈiː dəz nˈɒt wˈɜːk.
+Socket T	sˈɒkɪt tˈiː
+My coat is in locker T near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə tˈiː nˈɪə ðə dˈɔː.
+My coat is in locker T	maɪ kˈəʊt ɪz ɪn lˈɒkə tˈiː
+Barrel T holds more water.	bˈæɹəl tˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel T	bˈæɹəl tˈiː
+Trail T goes through the forest.	tɹˈeɪl tˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail T	wi wˈɔːkt əlˈɒŋ tɹˈeɪl tˈiː
+We met at kiosk T this morning.	wi mˈɛt ət kˈiːɒsk tˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk T	kˈiːɒsk tˈiː
+The books on shelf U are old.	ðə bˈʊks ɒn ʃˈɛlf jˈuː ɑː ˈəʊld.
+Shelf U	ʃˈɛlf jˈuː
+Put the cups on tray U now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ jˈuː nˈaʊ.
+Put the cups on tray U	pˈʊt ðə kˈʌps ɒn tɹˈeɪ jˈuː
+The train leaves from platform U at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm jˈuː ət nˈuːn.
+Platform U	plˈætfˌɔːm jˈuː
+Lane U was slower today.	lˈeɪn jˈuː wəz slˈəʊə tədˈeɪ.
+We drove in lane U	wi dɹˈəʊv ɪn lˈeɪn jˈuː
+The patients in wing U sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ jˈuː slˈiːp wˈɛl.
+Wing U	wˈɪŋ jˈuː
+Socket U does not work.	sˈɒkɪt jˈuː dəz nˈɒt wˈɜːk.
+Socket U	sˈɒkɪt jˈuː
+My coat is in locker U near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə jˈuː nˈɪə ðə dˈɔː.
+My coat is in locker U	maɪ kˈəʊt ɪz ɪn lˈɒkə jˈuː
+Barrel U holds more water.	bˈæɹəl jˈuː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel U	bˈæɹəl jˈuː
+Trail U goes through the forest.	tɹˈeɪl jˈuː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail U	wi wˈɔːkt əlˈɒŋ tɹˈeɪl jˈuː
+We met at kiosk U this morning.	wi mˈɛt ət kˈiːɒsk jˈuː ðˈɪs mˈɔːnɪŋ.
+Kiosk U	kˈiːɒsk jˈuː
+The books on shelf V are old.	ðə bˈʊks ɒn ʃˈɛlf vˈiː ɑː ˈəʊld.
+Shelf V	ʃˈɛlf vˈiː
+Put the cups on tray V now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ vˈiː nˈaʊ.
+Put the cups on tray V	pˈʊt ðə kˈʌps ɒn tɹˈeɪ vˈiː
+The train leaves from platform V at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm vˈiː ət nˈuːn.
+Platform V	plˈætfˌɔːm vˈiː
+Lane V was slower today.	lˈeɪn vˈiː wəz slˈəʊə tədˈeɪ.
+We drove in lane V	wi dɹˈəʊv ɪn lˈeɪn vˈiː
+The patients in wing V sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ vˈiː slˈiːp wˈɛl.
+Wing V	wˈɪŋ vˈiː
+Socket V does not work.	sˈɒkɪt vˈiː dəz nˈɒt wˈɜːk.
+Socket V	sˈɒkɪt vˈiː
+My coat is in locker V near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə vˈiː nˈɪə ðə dˈɔː.
+My coat is in locker V	maɪ kˈəʊt ɪz ɪn lˈɒkə vˈiː
+Barrel V holds more water.	bˈæɹəl vˈiː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel V	bˈæɹəl vˈiː
+Trail V goes through the forest.	tɹˈeɪl vˈiː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail V	wi wˈɔːkt əlˈɒŋ tɹˈeɪl vˈiː
+We met at kiosk V this morning.	wi mˈɛt ət kˈiːɒsk vˈiː ðˈɪs mˈɔːnɪŋ.
+Kiosk V	kˈiːɒsk vˈiː
+The books on shelf W are old.	ðə bˈʊks ɒn ʃˈɛlf dˈʌbəljuː ɑː ˈəʊld.
+Shelf W	ʃˈɛlf dˈʌbəljuː
+Put the cups on tray W now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈʌbəljuː nˈaʊ.
+Put the cups on tray W	pˈʊt ðə kˈʌps ɒn tɹˈeɪ dˈʌbəljuː
+The train leaves from platform W at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm dˈʌbəljuː ət nˈuːn.
+Platform W	plˈætfˌɔːm dˈʌbəljuː
+Lane W was slower today.	lˈeɪn dˈʌbəljuː wəz slˈəʊə tədˈeɪ.
+We drove in lane W	wi dɹˈəʊv ɪn lˈeɪn dˈʌbəljuː
+The patients in wing W sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ dˈʌbəljuː slˈiːp wˈɛl.
+Wing W	wˈɪŋ dˈʌbəljuː
+Socket W does not work.	sˈɒkɪt dˈʌbəljuː dəz nˈɒt wˈɜːk.
+Socket W	sˈɒkɪt dˈʌbəljuː
+My coat is in locker W near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈʌbəljuː nˈɪə ðə dˈɔː.
+My coat is in locker W	maɪ kˈəʊt ɪz ɪn lˈɒkə dˈʌbəljuː
+Barrel W holds more water.	bˈæɹəl dˈʌbəljuː hˈəʊldz mˈɔː wˈɔːtə.
+Barrel W	bˈæɹəl dˈʌbəljuː
+Trail W goes through the forest.	tɹˈeɪl dˈʌbəljuː ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail W	wi wˈɔːkt əlˈɒŋ tɹˈeɪl dˈʌbəljuː
+We met at kiosk W this morning.	wi mˈɛt ət kˈiːɒsk dˈʌbəljuː ðˈɪs mˈɔːnɪŋ.
+Kiosk W	kˈiːɒsk dˈʌbəljuː
+The books on shelf X are old.	ðə bˈʊks ɒn ʃˈɛlf ˈɛks ɑː ˈəʊld.
+Shelf X	ʃˈɛlf ˈɛks
+Put the cups on tray X now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛks nˈaʊ.
+Put the cups on tray X	pˈʊt ðə kˈʌps ɒn tɹˈeɪ ˈɛks
+The train leaves from platform X at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm ˈɛks ət nˈuːn.
+Platform X	plˈætfˌɔːm ˈɛks
+Lane X was slower today.	lˈeɪn ˈɛks wəz slˈəʊə tədˈeɪ.
+We drove in lane X	wi dɹˈəʊv ɪn lˈeɪn ˈɛks
+The patients in wing X sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ ˈɛks slˈiːp wˈɛl.
+Wing X	wˈɪŋ ˈɛks
+Socket X does not work.	sˈɒkɪt ˈɛks dəz nˈɒt wˈɜːk.
+Socket X	sˈɒkɪt ˈɛks
+My coat is in locker X near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛks nˈɪə ðə dˈɔː.
+My coat is in locker X	maɪ kˈəʊt ɪz ɪn lˈɒkə ˈɛks
+Barrel X holds more water.	bˈæɹəl ˈɛks hˈəʊldz mˈɔː wˈɔːtə.
+Barrel X	bˈæɹəl ˈɛks
+Trail X goes through the forest.	tɹˈeɪl ˈɛks ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail X	wi wˈɔːkt əlˈɒŋ tɹˈeɪl ˈɛks
+We met at kiosk X this morning.	wi mˈɛt ət kˈiːɒsk ˈɛks ðˈɪs mˈɔːnɪŋ.
+Kiosk X	kˈiːɒsk ˈɛks
+The books on shelf Y are old.	ðə bˈʊks ɒn ʃˈɛlf wˈaɪ ɑː ˈəʊld.
+Shelf Y	ʃˈɛlf wˈaɪ
+Put the cups on tray Y now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ wˈaɪ nˈaʊ.
+Put the cups on tray Y	pˈʊt ðə kˈʌps ɒn tɹˈeɪ wˈaɪ
+The train leaves from platform Y at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm wˈaɪ ət nˈuːn.
+Platform Y	plˈætfˌɔːm wˈaɪ
+Lane Y was slower today.	lˈeɪn wˈaɪ wəz slˈəʊə tədˈeɪ.
+We drove in lane Y	wi dɹˈəʊv ɪn lˈeɪn wˈaɪ
+The patients in wing Y sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ wˈaɪ slˈiːp wˈɛl.
+Wing Y	wˈɪŋ wˈaɪ
+Socket Y does not work.	sˈɒkɪt wˈaɪ dəz nˈɒt wˈɜːk.
+Socket Y	sˈɒkɪt wˈaɪ
+My coat is in locker Y near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə wˈaɪ nˈɪə ðə dˈɔː.
+My coat is in locker Y	maɪ kˈəʊt ɪz ɪn lˈɒkə wˈaɪ
+Barrel Y holds more water.	bˈæɹəl wˈaɪ hˈəʊldz mˈɔː wˈɔːtə.
+Barrel Y	bˈæɹəl wˈaɪ
+Trail Y goes through the forest.	tɹˈeɪl wˈaɪ ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail Y	wi wˈɔːkt əlˈɒŋ tɹˈeɪl wˈaɪ
+We met at kiosk Y this morning.	wi mˈɛt ət kˈiːɒsk wˈaɪ ðˈɪs mˈɔːnɪŋ.
+Kiosk Y	kˈiːɒsk wˈaɪ
+The books on shelf Z are old.	ðə bˈʊks ɒn ʃˈɛlf zˈɛd ɑː ˈəʊld.
+Shelf Z	ʃˈɛlf zˈɛd
+Put the cups on tray Z now.	pˈʊt ðə kˈʌps ɒn tɹˈeɪ zˈɛd nˈaʊ.
+Put the cups on tray Z	pˈʊt ðə kˈʌps ɒn tɹˈeɪ zˈɛd
+The train leaves from platform Z at noon.	ðə tɹˈeɪn lˈiːvz fɹəm plˈætfˌɔːm zˈɛd ət nˈuːn.
+Platform Z	plˈætfˌɔːm zˈɛd
+Lane Z was slower today.	lˈeɪn zˈɛd wəz slˈəʊə tədˈeɪ.
+We drove in lane Z	wi dɹˈəʊv ɪn lˈeɪn zˈɛd
+The patients in wing Z sleep well.	ðə pˈeɪʃənts ɪn wˈɪŋ zˈɛd slˈiːp wˈɛl.
+Wing Z	wˈɪŋ zˈɛd
+Socket Z does not work.	sˈɒkɪt zˈɛd dəz nˈɒt wˈɜːk.
+Socket Z	sˈɒkɪt zˈɛd
+My coat is in locker Z near the door.	maɪ kˈəʊt ɪz ɪn lˈɒkə zˈɛd nˈɪə ðə dˈɔː.
+My coat is in locker Z	maɪ kˈəʊt ɪz ɪn lˈɒkə zˈɛd
+Barrel Z holds more water.	bˈæɹəl zˈɛd hˈəʊldz mˈɔː wˈɔːtə.
+Barrel Z	bˈæɹəl zˈɛd
+Trail Z goes through the forest.	tɹˈeɪl zˈɛd ɡˈəʊz θɹˈuː ðə fˈɒɹɪst.
+We walked along trail Z	wi wˈɔːkt əlˈɒŋ tɹˈeɪl zˈɛd
+We met at kiosk Z this morning.	wi mˈɛt ət kˈiːɒsk zˈɛd ðˈɪs mˈɔːnɪŋ.
+Kiosk Z	kˈiːɒsk zˈɛd
+# groups of letters with an "A" or an "I"
+G A M	ʤˌiːˌeɪˈɛm
+G A M.	ʤˌiːˌeɪˈɛm.
+N A S	ˌɛnˌeɪˈɛs
+N A S.	ˌɛnˌeɪˈɛs.
+I M A	ˌaɪˌɛmˈeɪ
+I M A.	ˌaɪˌɛmˈeɪ.
+A Y	ˌeɪwˈaɪ
+A Y.	ˌeɪwˈaɪ.
+A P I	ˌeɪpˌiːˈaɪ
+A P I.	ˌeɪpˌiːˈaɪ.
+D N A	dˌiːˌɛnˈeɪ
+D N A.	dˌiːˌɛnˈeɪ.
+U S A	jˌuːˌɛsˈeɪ
+U S A.	jˌuːˌɛsˈeɪ.
+C I A	sˌiːˌaɪˈeɪ
+C I A.	sˌiːˌaɪˈeɪ.
+A I	ˌeɪˈaɪ
+A I.	ˌeɪˈaɪ.
+I O	ˌaɪˈəʊ
+I O.	ˌaɪˈəʊ.
+R A M	ˌɑːˌeɪˈɛm
+R A M.	ˌɑːˌeɪˈɛm.
+A T M	ˌeɪtˌiːˈɛm
+A T M.	ˌeɪtˌiːˈɛm.
+B A	bˌiːˈeɪ
+B A.	bˌiːˈeɪ.
+I D	ˌaɪdˈiː
+I D.	ˌaɪdˈiː.
+P I N	pˌiːˌaɪˈɛn
+P I N.	pˌiːˌaɪˈɛn.
+V A T	vˌiːˌeɪtˈiː
+V A T.	vˌiːˌeɪtˈiː.
+A B C	ˌeɪbˌiːsˈiː
+A B C.	ˌeɪbˌiːsˈiː.
+F A Q	ˌɛfˌeɪkjˈuː
+F A Q.	ˌɛfˌeɪkjˈuː.
+I B M	ˌaɪbˌiːˈɛm
+I B M.	ˌaɪbˌiːˈɛm.
+I S O	ˌaɪˌɛsˈəʊ
+I S O.	ˌaɪˌɛsˈəʊ.
+M A C	ˌɛmˌeɪsˈiː
+M A C.	ˌɛmˌeɪsˈiː.
+L A N	ˌɛlˌeɪˈɛn
+L A N.	ˌɛlˌeɪˈɛn.
+W A N	dˌʌbəljuːˌeɪˈɛn
+W A N.	dˌʌbəljuːˌeɪˈɛn.
+G I F	ʤˌiːˌaɪˈɛf
+G I F.	ʤˌiːˌaɪˈɛf.
+S A T	ˌɛsˌeɪtˈiː
+S A T.	ˌɛsˌeɪtˈiː.
+A B	ˌeɪbˈiː
+A B.	ˌeɪbˈiː.
+A C	ˌeɪsˈiː
+A C.	ˌeɪsˈiː.
+A D	ˌeɪdˈiː
+A D.	ˌeɪdˈiː.
+I P	ˌaɪpˈiː
+I P.	ˌaɪpˈiː.
+I T	ˌaɪtˈiː
+I T.	ˌaɪtˈiː.
+I Q	ˌaɪkjˈuː
+I Q.	ˌaɪkjˈuː.
+I V F	ˌaɪvˌiːˈɛf
+I V F.	ˌaɪvˌiːˈɛf.
+A G M	ˌeɪʤˌiːˈɛm
+A G M.	ˌeɪʤˌiːˈɛm.
+N B A	ˌɛnbˌiːˈeɪ
+N B A.	ˌɛnbˌiːˈeɪ.
+N A S A	ˌɛnˌeɪˌɛsˈeɪ
+N A S A.	ˌɛnˌeɪˌɛsˈeɪ.
+M I T	ˌɛmˌaɪtˈiː
+M I T.	ˌɛmˌaɪtˈiː.
+R I P	ˌɑːˌaɪpˈiː
+R I P.	ˌɑːˌaɪpˈiː.
+V I P	vˌiːˌaɪpˈiː
+V I P.	vˌiːˌaɪpˈiː.
+L A	ˌɛlˈeɪ
+L A.	ˌɛlˈeɪ.
+D I Y	dˌiːˌaɪwˈaɪ
+D I Y.	dˌiːˌaɪwˈaɪ.
+I K	ˌaɪkˈeɪ
+I K.	ˌaɪkˈeɪ.
+A X	ˌeɪˈɛks
+A X.	ˌeɪˈɛks.
+Q A	kjˌuːˈeɪ
+Q A.	kjˌuːˈeɪ.
+Z I A	zˌɛdˌaɪˈeɪ
+Z I A.	zˌɛdˌaɪˈeɪ.
+O A K	ˌəʊˌeɪkˈeɪ
+O A K.	ˌəʊˌeɪkˈeɪ.
+T A B	tˌiːˌeɪbˈiː
+T A B.	tˌiːˌeɪbˈiː.
+H I J	ˌeɪʧˌaɪʤˈeɪ
+H I J.	ˌeɪʧˌaɪʤˈeɪ.
+L I V	ˌɛlˌaɪvˈiː
+L I V.	ˌɛlˌaɪvˈiː.
+Y A K	wˌaɪˌeɪkˈeɪ
+Y A K.	wˌaɪˌeɪkˈeɪ.
+W A V	dˌʌbəljuːˌeɪvˈiː
+W A V.	dˌʌbəljuːˌeɪvˈiː.
+J A R	ʤˌeɪˌeɪˈɑː
+J A R.	ʤˌeɪˌeɪˈɑː.
+K I P	kˌeɪˌaɪpˈiː
+K I P.	kˌeɪˌaɪpˈiː.
+E I N	ˌiːˌaɪˈɛn
+E I N.	ˌiːˌaɪˈɛn.
+U I O	jˌuːˌaɪˈəʊ
+U I O.	jˌuːˌaɪˈəʊ.
+S A G E	ˌɛsˌeɪʤˌiːˈiː
+S A G E.	ˌɛsˌeɪʤˌiːˈiː.
+B A I T	bˌiːˌeɪˌaɪtˈiː
+B A I T.	bˌiːˌeɪˌaɪtˈiː.
+M I A U	ˌɛmˌaɪˌeɪjˈuː
+M I A U.	ˌɛmˌaɪˌeɪjˈuː.
+P R A D	pˌiːˌɑːˌeɪdˈiː
+P R A D.	pˌiːˌɑːˌeɪdˈiː.
+Q U A I	kjˌuːjˌuːˌeɪˈaɪ
+Q U A I.	kjˌuːjˌuːˌeɪˈaɪ.
+X I V	ˌɛksˌaɪvˈiː
+X I V.	ˌɛksˌaɪvˈiː.
+A K B	ˌeɪkˌeɪbˈiː
+A K B.	ˌeɪkˌeɪbˈiː.
+A J T	ˌeɪʤˌeɪtˈiː
+A J T.	ˌeɪʤˌeɪtˈiː.
+A V W	ˌeɪvˌiːdˈʌbəljuː
+A V W.	ˌeɪvˌiːdˈʌbəljuː.
+I R Z	ˌaɪˌɑːzˈɛd
+I R Z.	ˌaɪˌɑːzˈɛd.
+I D N	ˌaɪdˌiːˈɛn
+I D N.	ˌaɪdˌiːˈɛn.
+I G P	ˌaɪʤˌiːpˈiː
+I G P.	ˌaɪʤˌiːpˈiː.
+I H C	ˌaɪˌeɪʧsˈiː
+I H C.	ˌaɪˌeɪʧsˈiː.
+A F L K	ˌeɪˌɛfˌɛlkˈeɪ
+A F L K.	ˌeɪˌɛfˌɛlkˈeɪ.
+A G H O	ˌeɪʤˌiːˌeɪʧˈəʊ
+A G H O.	ˌeɪʤˌiːˌeɪʧˈəʊ.
+A E I O U	ˌeɪˌiːˌaɪˌəʊjˈuː
+A E I O U.	ˌeɪˌiːˌaɪˌəʊjˈuː.
+I C P T	ˌaɪsˌiːpˌiːtˈiː
+I C P T.	ˌaɪsˌiːpˌiːtˈiː.
+I Z X Q	ˌaɪzˌɛdˌɛkskjˈuː
+I Z X Q.	ˌaɪzˌɛdˌɛkskjˈuː.
+H A Y	ˌeɪʧˌeɪwˈaɪ
+H A Y.	ˌeɪʧˌeɪwˈaɪ.
+R I A	ˌɑːˌaɪˈeɪ
+R I A.	ˌɑːˌaɪˈeɪ.
+P A I R	pˌiːˌeɪˌaɪˈɑː
+P A I R.	pˌiːˌeɪˌaɪˈɑː.
+V I A S	vˌiːˌaɪˌeɪˈɛs
+V I A S.	vˌiːˌaɪˌeɪˈɛs.
+N C A A	ˌɛnsˌiːˌeɪˈeɪ
+N C A A.	ˌɛnsˌiːˌeɪˈeɪ.
+A A A	ˌeɪˌeɪˈeɪ
+A A A.	ˌeɪˌeɪˈeɪ.
+I I I	ˌaɪˌaɪˈaɪ
+I I I.	ˌaɪˌaɪˈaɪ.
+C A F E	sˌiːˌeɪˌɛfˈiː
+C A F E.	sˌiːˌeɪˌɛfˈiː.
+T A X I	tˌiːˌeɪˌɛksˈaɪ
+T A X I.	tˌiːˌeɪˌɛksˈaɪ.
+D I A L	dˌiːˌaɪˌeɪˈɛl
+D I A L.	dˌiːˌaɪˌeɪˈɛl.
+Z A P S	zˌɛdˌeɪpˌiːˈɛs
+Z A P S.	zˌɛdˌeɪpˌiːˈɛs.
+W I K I	dˌʌbəljuːˌaɪkˌeɪˈaɪ
+W I K I.	dˌʌbəljuːˌaɪkˌeɪˈaɪ.
+B A K E D	bˌiːˌeɪkˌeɪˌiːdˈiː
+B A K E D.	bˌiːˌeɪkˌeɪˌiːdˈiː.
+N I M B Y	ˌɛnˌaɪˌɛmbˌiːwˈaɪ
+N I M B Y.	ˌɛnˌaɪˌɛmbˌiːwˈaɪ.
+S C U B A	ˌɛssˌiːjˌuːbˌiːˈeɪ
+S C U B A.	ˌɛssˌiːjˌuːbˌiːˈeɪ.
+Q A T A R	kjˌuːˌeɪtˌiːˌeɪˈɑː
+Q A T A R.	kjˌuːˌeɪtˌiːˌeɪˈɑː.
+L I M A X	ˌɛlˌaɪˌɛmˌeɪˈɛks
+L I M A X.	ˌɛlˌaɪˌɛmˌeɪˈɛks.
+P R I S M	pˌiːˌɑːˌaɪˌɛsˈɛm
+P R I S M.	pˌiːˌɑːˌaɪˌɛsˈɛm.
+A M P L E	ˌeɪˌɛmpˌiːˌɛlˈiː
+A M P L E.	ˌeɪˌɛmpˌiːˌɛlˈiː.
+I R O N Y	ˌaɪˌɑːˌəʊˌɛnwˈaɪ
+I R O N Y.	ˌaɪˌɑːˌəʊˌɛnwˈaɪ.
+A W S	ˌeɪdˌʌbəljuːˈɛs
+A W S.	ˌeɪdˌʌbəljuːˈɛs.
+I A M	ˌaɪˌeɪˈɛm
+I A M.	ˌaɪˌeɪˈɛm.
+I O U	ˌaɪˌəʊjˈuː
+I O U.	ˌaɪˌəʊjˈuː.
+A K A	ˌeɪkˌeɪˈeɪ
+A K A.	ˌeɪkˌeɪˈeɪ.
+A S A P	ˌeɪˌɛsˌeɪpˈiː
+A S A P.	ˌeɪˌɛsˌeɪpˈiː.
+A I D S	ˌeɪˌaɪdˌiːˈɛs
+A I D S.	ˌeɪˌaɪdˌiːˈɛs.
+I K E A	ˌaɪkˌeɪˌiːˈeɪ
+I K E A.	ˌaɪkˌeɪˌiːˈeɪ.
+A M D	ˌeɪˌɛmdˈiː
+A M D.	ˌeɪˌɛmdˈiː.
+# the article
+A dog is here.	ə dˈɒɡ ɪz hˈɪə.
+A cat sat on the wall.	ə kˈæt sˈæt ɒn ðə wˈɔːl.
+A small boat came back.	ə smˈɔːl bˈəʊt kˈeɪm bˈæk.
+A group of people waited outside.	ə ɡɹˈuːp əv pˈiːpəl wˈeɪtɪd aʊtsˈaɪd.
+A class of children visited us.	ə klˈɑːs əv ʧˈɪldɹən vˈɪzɪtɪd ʌs.
+A type of rock was found here.	ə tˈaɪp əv ɹˈɒk wəz fˈaʊnd hˈɪə.
+A plan was made.	ə plˈæn wəz mˈeɪd.
+A level floor is better.	ə lˈɛvəl flˈɔː ɪz bˈɛtə.
+A minor fault stopped the train.	ə mˈaɪnə fˈɔːlt stˈɒpt ðə tɹˈeɪn.
+A major road is closed.	ə mˈeɪʤə ɹˈəʊd ɪz klˈəʊzd.
+A vitamin helps the body.	ə vˈɪtəmɪn hˈɛlps ðə bˈɒdi.
+A step was missing.	ə stˈɛp wəz mˈɪsɪŋ.
+A letter came today.	ə lˈɛtə kˈeɪm tədˈeɪ.
+A matrix is a table of numbers.	ə mˈeɪtɹɪks ɪz ə tˈeɪbəl əv nˈʌmbəz.
+A thread waits for the lock.	ə θɹˈɛd wˈeɪts fə ðə lˈɒk.
+Give option a try.	ɡˈɪv ˈɒpʃən ə tɹˈaɪ.
+We gave the group a name.	wi ɡˈeɪv ðə ɡɹˈuːp ə nˈeɪm.
+She has a plan.	ʃi hˈæz ə plˈæn.
+He drew a line on the paper.	hi dɹˈuː ə lˈaɪn ɒn ðə pˈeɪpə.
+It is a type of fish.	ɪt ɪz ə tˈaɪp əv fˈɪʃ.
+They bought a house near the lake.	ðeɪ bˈɔːt ə hˈaʊs nˈɪə ðə lˈeɪk.
+The team needs a captain.	ðə tˈiːm nˈiːdz ə kˈæptɪn.
+This is a step in the right direction.	ðˈɪs ɪz ə stˈɛp ɪn ðə ɹˈaɪt dɪɹˈɛkʃən.
+We need a faster way.	wi nˈiːd ə fˈɑːstə wˈeɪ.
+He is a doctor.	hi ɪz ə dˈɒktə.
+It was a cold morning.	ɪt wəz ə kˈəʊld mˈɔːnɪŋ.
+The price fell by a third.	ðə pɹˈaɪs fˈɛl baɪ ə θˈɜːd.
+She sang a song.	ʃi sˈæŋ ə sˈɒŋ.
+Is it a bird?	ɪz ɪt ə bˈɜːd?
+What a day!	wˈɒt ə dˈeɪ!
+A PDF file is on the desk.	ə pˌiːdˌiːˈɛf fˈaɪl ɪz ɒn ðə dˈɛsk.
+A GPU draws the picture.	ə ʤˌiːpˌiːjˈuː dɹˈɔːz ðə pˈɪkʧə.
+A CPU has many parts.	ə sˌiːpˌiːjˈuː hˈæz mˈɛni pˈɑːts.
+A DVD is a flat disc.	ə dˌiːvˌiːdˈiː ɪz ə flˈæt dˈɪsk.
+A TV was too loud.	ə tˌiːvˈiː wəz tˈuː lˈaʊd.
+A URL is an address.	ə jˌuːˌɑːˈɛl ɪz ən ədɹˈɛs.
+A BBC film won the prize.	ə bˌiːbˌiːsˈiː fˈɪlm wˈʌn ðə pɹˈaɪz.
+A UN report came today.	ə jˌuːˈɛn ɹɪpˈɔːt kˈeɪm tədˈeɪ.
+A PC is enough.	ə pˌiːsˈiː ɪz ɪnˈʌf.
+A VPN hides the address.	ə vˌiːpˌiːˈɛn hˈaɪdz ði ədɹˈɛs.
+She bought a USB cable.	ʃi bˈɔːt ə jˌuːˌɛsbˈiː kˈeɪbəl.
+He found a CSV file under the bed.	hi fˈaʊnd ə sˌiːˌɛsvˈiː fˈaɪl ˈʌndə ðə bˈɛd.
+It is a PNG file.	ɪt ɪz ə pˌiːˌɛnʤˈiː fˈaɪl.
+We saw a UFO.	wi sˈɔː ə jˌuːɛfˈəʊ.
+They made a TV film.	ðeɪ mˈeɪd ə tˌiːvˈiː fˈɪlm.
+Send me a PDF.	sˈɛnd mi ə pˌiːdˌiːˈɛf.
+The shop sells a DVD player.	ðə ʃˈɒp sˈɛlz ə dˌiːvˌiːdˈiː plˈeɪə.
+This needs a GPU.	ðˈɪs nˈiːdz ə ʤˌiːpˌiːjˈuː.
+I called a GP.	aɪ kˈɔːld ə ʤˌiːpˈiː.

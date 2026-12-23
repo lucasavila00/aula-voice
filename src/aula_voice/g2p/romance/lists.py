@@ -55,3 +55,11 @@ def words(module) -> dict[str, dict]:
         entry = out.setdefault(word, {"word": word, "readings": [], "sure": True, "hand": True, "group": "reading"})
         entry["readings"].append({"ipa": respell(sound, module), "pos": pos.split(", "), "gloss": gloss})
     return out
+
+
+def plurals(chosen: dict[str, dict], module) -> dict[str, dict]:
+    """The plural of each word of the lists that takes an s ("cache", "caches"), with the sounds of the singular."""
+    groups = ("tool", "word") if module.CODE == "pt-BR" else ("tool",)  # a Spanish word can take -es: "marine", "marines"
+    return {word + "s": {**entry, "word": word + "s", "group": "plural", "readings": [{**r, "ipa": r["ipa"] + "s"} for r in entry["readings"]]}
+            for word, entry in chosen.items() if word.islower() and len(word) > 2 and word[-1] not in "sxz" and entry["group"] in groups
+            and word not in module.OPEN_PLURAL and all(r["ipa"][-1] not in "sz" for r in entry["readings"])}

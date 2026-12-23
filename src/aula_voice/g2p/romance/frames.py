@@ -99,6 +99,10 @@ class Values:
         if slot == "things":
             one, more, _ = rng.choice(self.nouns)
             return f"1 {one}" if rng.random() < 0.3 else f"{self.round(rng)} {more}", None
+        if slot == "small":
+            return str(rng.randint(1, 40)), None
+        if slot == "code":  # it names a thing, and counts nothing: "el puerto 443"
+            return str(rng.choice((rng.randint(2, 9) * 100 + rng.choice((0, 1, 3, 4, rng.randint(0, 99))), rng.randint(20, 99) * 10 + 1, rng.randint(1000, 9999)))), None
         if slot == "round":
             return self.round(rng), None
         if slot == "negative":

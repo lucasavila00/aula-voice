@@ -1,0 +1,234 @@
+# A test: letters that are read by name, and the small words that look like them. The columns are the text and its phonemes.
+# A person chose what each letter is. The training has none of these texts, and no made row has a noun or a sentence of this file.
+# the texts of the fault, and texts that were right
+A opção A é mais rápida.	a opsˈɐ̃w̃ ˈa ɛ mˈajz xˈapidɐ.
+Opção A	opsˈɐ̃w̃ ˈa
+A vitamina A é barata.	a vitɐmˈinɐ ˈa ɛ baɾˈatɐ.
+O plano A funciona.	ʊ plˈɐ̃nʊ ˈa fũsiˈonɐ.
+O plano B funciona.	ʊ plˈɐ̃nʊ bˈe fũsiˈonɐ.
+A casa é grande.	a kˈazɐ ɛ ɡɾˈɐ̃ʤɪ.
+O carro e a casa.	ʊ kˈaxʊ i a kˈazɐ.
+Ele e ela chegaram.	ˌelɪ i ˌɛlɐ ʃeɡˈaɾɐ̃w̃.
+# a letter after a noun
+O corredor A fica vazio à noite.	ʊ koxedˈor ˈa fˈikɐ vazˈiʊ a nˈojʧɪ.
+A prateleira E tem livros velhos.	a pɾatelˈejɾɐ ˈe tẽj̃ lˈivɾʊz vˈɛʎʊs.
+O vagão O chegou cedo.	ʊ vaɡˈɐ̃w̃ ˈɔ ʃeɡˈow sˈedʊ.
+A caixa B está cheia.	a kˈajʃɐ bˈe estˌa ʃˈejɐ.
+Fomos até o portão A	fˈomʊz atˌɛ ʊ portˈɐ̃w̃ ˈa
+A sala E	a sˈalɐ ˈe
+O quadro O	ʊ kwˈadɾʊ ˈɔ
+O armário A não abre.	ʊ armˈaɾjʊ ˈa nˌɐ̃w̃ ˈabɾɪ.
+A mesa C está livre.	a mˈezɐ sˈe estˌa lˈivɾɪ.
+O motor A parou.	ʊ motˈor ˈa paɾˈow.
+A lista E é mais longa.	a lˈistɐ ˈe ɛ mˈajz lˈõɡɐ.
+O poste O caiu ontem.	ʊ pˈɔsʧɪ ˈɔ kaˈiw ˈõtẽj̃.
+Leia a página A agora.	lˈejɐ a pˈaʒinɐ ˈa aɡˈɔɾɐ.
+A equipe A venceu a equipe B.	a ekˈipɪ ˈa vẽsˈew a ekˈipɪ bˈe.
+O tubo E está frio.	ʊ tˈubʊ ˈe estˌa fɾˈiʊ.
+A chave A abre a porta.	a ʃˈavɪ ˈa ˈabɾɪ a pˈɔrtɐ.
+Ele escolheu a cadeira O.	ˌelɪ eskoʎˈew a kadˈejɾɐ ˈɔ.
+O prédio A tem dez andares.	ʊ pɾˈɛʤjʊ ˈa tẽj̃ dˈɛz ɐ̃dˈaɾɪs.
+A rua E é calma.	a xˈuɐ ˈe ɛ kˈawmɐ.
+O canal A	ʊ kɐnˈaw ˈa
+# groups of letters: the first letter is also a word (A, E, O)
+A P I	ˌapˌeˈi
+A P I.	ˌapˌeˈi.
+E O	ˌeˈɔ
+E O.	ˌeˈɔ.
+A Y	ˌaˈipsilõ
+A Y.	ˌaˈipsilõ.
+O E A	ˌɔˌeˈa
+O E A.	ˌɔˌeˈa.
+A E	ˌaˈe
+A E.	ˌaˈe.
+O A B	ˌɔˌabˈe
+O A B.	ˌɔˌabˈe.
+E U A	ˌeˌuˈa
+E U A.	ˌeˌuˈa.
+O N U	ˌɔˌenɪˈu
+O N U.	ˌɔˌenɪˈu.
+A V C	ˌavˌesˈe
+A V C.	ˌavˌesˈe.
+O M S	ˌɔˌemɪˈɛsɪ
+O M S.	ˌɔˌemɪˈɛsɪ.
+E A D	ˌeˌadˈe
+E A D.	ˌeˌadˈe.
+A T M	ˌatˌeˈemɪ
+A T M.	ˌatˌeˈemɪ.
+A P P	ˌapˌepˈe
+A P P.	ˌapˌepˈe.
+A I	ˌaˈi
+A I.	ˌaˈi.
+E P I	ˌepˌeˈi
+E P I.	ˌepˌeˈi.
+O V N I	ˌɔvˌeˌenɪˈi
+O V N I.	ˌɔvˌeˌenɪˈi.
+O E V	ˌɔˌevˈe
+O E V.	ˌɔˌevˈe.
+O E R	ˌɔˌeˈɛxɪ
+O E R.	ˌɔˌeˈɛxɪ.
+O O L	ˌɔˌɔˈɛlɪ
+O O L.	ˌɔˌɔˈɛlɪ.
+E L X	ˌeˌɛlɪʃˈis
+E L X.	ˌeˌɛlɪʃˈis.
+E E K	ˌeˌekˈa
+E E K.	ˌeˌekˈa.
+O C A	ˌɔsˌeˈa
+O C A.	ˌɔsˌeˈa.
+O V L	ˌɔvˌeˈɛlɪ
+O V L.	ˌɔvˌeˈɛlɪ.
+O J E	ˌɔʒˌɔtɐˈe
+O J E.	ˌɔʒˌɔtɐˈe.
+E O G K	ˌeˌɔʒˌekˈa
+E O G K.	ˌeˌɔʒˌekˈa.
+O D A E	ˌɔdˌeˌaˈe
+O D A E.	ˌɔdˌeˌaˈe.
+O E B L R	ˌɔˌebˌeˌɛlɪˈɛxɪ
+O E B L R.	ˌɔˌebˌeˌɛlɪˈɛxɪ.
+O A H F	ˌɔˌaaɡˌaˈɛfɪ
+O A H F.	ˌɔˌaaɡˌaˈɛfɪ.
+E A Z A Q	ˌeˌazˌeˌakˈe
+E A Z A Q.	ˌeˌazˌeˌakˈe.
+O Q Y	ˌɔkˌeˈipsilõ
+O Q Y.	ˌɔkˌeˈipsilõ.
+A W	ˌadˈabljʊ
+A W.	ˌadˈabljʊ.
+E Q A D	ˌekˌeˌadˈe
+E Q A D.	ˌekˌeˌadˈe.
+O E	ˌɔˈe
+O E.	ˌɔˈe.
+O U L	ˌɔˌuˈɛlɪ
+O U L.	ˌɔˌuˈɛlɪ.
+E A	ˌeˈa
+E A.	ˌeˈa.
+A A	ˌaˈa
+A A.	ˌaˈa.
+A U K Q	ˌaˌukˌakˈe
+A U K Q.	ˌaˌukˌakˈe.
+E X	ˌeʃˈis
+E X.	ˌeʃˈis.
+O O	ˌɔˈɔ
+O O.	ˌɔˈɔ.
+O A	ˌɔˈa
+O A.	ˌɔˈa.
+A X A	ˌaʃˌisˈa
+A X A.	ˌaʃˌisˈa.
+E A A	ˌeˌaˈa
+E A A.	ˌeˌaˈa.
+E W H O	ˌedˌabljʊaɡˌaˈɔ
+E W H O.	ˌedˌabljʊaɡˌaˈɔ.
+A R E E F	ˌaˌɛxɪˌeˌeˈɛfɪ
+A R E E F.	ˌaˌɛxɪˌeˌeˈɛfɪ.
+A O E E K	ˌaˌɔˌeˌekˈa
+A O E E K.	ˌaˌɔˌeˌekˈa.
+E Q	ˌekˈe
+E Q.	ˌekˈe.
+A B F O	ˌabˌeˌɛfɪˈɔ
+A B F O.	ˌabˌeˌɛfɪˈɔ.
+E O E	ˌeˌɔˈe
+E O E.	ˌeˌɔˈe.
+E N E	ˌeˌenɪˈe
+E N E.	ˌeˌenɪˈe.
+O N A E	ˌɔˌenɪˌaˈe
+O N A E.	ˌɔˌenɪˌaˈe.
+# groups of letters: the first letter is not a word
+G A M	ʒˌeˌaˈemɪ
+G A M.	ʒˌeˌaˈemɪ.
+N A S	ˌenɪˌaˈɛsɪ
+N A S.	ˌenɪˌaˈɛsɪ.
+I M A	ˌiˌemɪˈa
+I M A.	ˌiˌemɪˈa.
+D N A	dˌeˌenɪˈa
+D N A.	dˌeˌenɪˈa.
+C P U	sˌepˌeˈu
+C P U.	sˌepˌeˈu.
+R A M	ˌɛxɪˌaˈemɪ
+R A M.	ˌɛxɪˌaˈemɪ.
+U S B	ˌuˌɛsɪbˈe
+U S B.	ˌuˌɛsɪbˈe.
+B A	bˌeˈa
+B A.	bˌeˈa.
+P D F	pˌedˌeˈɛfɪ
+P D F.	pˌedˌeˈɛfɪ.
+S Q L	ˌɛsɪkˌeˈɛlɪ
+S Q L.	ˌɛsɪkˌeˈɛlɪ.
+C E P	sˌeˌepˈe
+C E P.	sˌeˌepˈe.
+C P F	sˌepˌeˈɛfɪ
+C P F.	sˌepˌeˈɛfɪ.
+R G	ˌɛxɪʒˈe
+R G.	ˌɛxɪʒˈe.
+T V	tˌevˈe
+T V.	tˌevˈe.
+I A	ˌiˈa
+I A.	ˌiˈa.
+Y A	ˌipsilõˈa
+Y A.	ˌipsilõˈa.
+U E	ˌuˈe
+U E.	ˌuˈe.
+U T C	ˌutˌesˈe
+U T C.	ˌutˌesˈe.
+D P W O	dˌepˌedˌabljʊˈɔ
+D P W O.	dˌepˌedˌabljʊˈɔ.
+X A K	ʃˌisˌakˈa
+X A K.	ʃˌisˌakˈa.
+C O A	sˌeˌɔˈa
+C O A.	sˌeˌɔˈa.
+P J W A C	pˌeʒˌɔtɐdˌabljʊˌasˈe
+P J W A C.	pˌeʒˌɔtɐdˌabljʊˌasˈe.
+N O K R	ˌenɪˌɔkˌaˈɛxɪ
+N O K R.	ˌenɪˌɔkˌaˈɛxɪ.
+P C I O N	pˌesˌeˌiˌɔˈenɪ
+P C I O N.	pˌesˌeˌiˌɔˈenɪ.
+X K O A Q	ʃˌiskˌaˌɔˌakˈe
+X K O A Q.	ʃˌiskˌaˌɔˌakˈe.
+Y Z	ˌipsilõzˈe
+Y Z.	ˌipsilõzˈe.
+F Q F B H	ˌɛfɪkˌeˌɛfɪbˌeaɡˈa
+F Q F B H.	ˌɛfɪkˌeˌɛfɪbˌeaɡˈa.
+J O Y	ʒˌɔtɐˌɔˈipsilõ
+J O Y.	ʒˌɔtɐˌɔˈipsilõ.
+G A E O	ʒˌeˌaˌeˈɔ
+G A E O.	ʒˌeˌaˌeˈɔ.
+K F S	kˌaˌɛfɪˈɛsɪ
+K F S.	kˌaˌɛfɪˈɛsɪ.
+G P P	ʒˌepˌepˈe
+G P P.	ʒˌepˌepˈe.
+X O Q	ʃˌisˌɔkˈe
+X O Q.	ʃˌisˌɔkˈe.
+P O A O O	pˌeˌɔˌaˌɔˈɔ
+P O A O O.	pˌeˌɔˌaˌɔˈɔ.
+Z B E X B	zˌebˌeˌeʃˌisbˈe
+Z B E X B.	zˌebˌeˌeʃˌisbˈe.
+U O H O L	ˌuˌɔaɡˌaˌɔˈɛlɪ
+U O H O L.	ˌuˌɔaɡˌaˌɔˈɛlɪ.
+Y N E O X	ˌipsilõˌenɪˌeˌɔʃˈis
+Y N E O X.	ˌipsilõˌenɪˌeˌɔʃˈis.
+W O E	dˌabljʊˌɔˈe
+W O E.	dˌabljʊˌɔˈe.
+L A O	ˌɛlɪˌaˈɔ
+L A O.	ˌɛlɪˌaˈɔ.
+B O O	bˌeˌɔˈɔ
+B O O.	bˌeˌɔˈɔ.
+K E T S	kˌaˌetˌeˈɛsɪ
+K E T S.	kˌaˌetˌeˈɛsɪ.
+P O	pˌeˈɔ
+P O.	pˌeˈɔ.
+G P N O	ʒˌepˌeˌenɪˈɔ
+G P N O.	ʒˌepˌeˌenɪˈɔ.
+X O	ʃˌisˈɔ
+X O.	ʃˌisˈɔ.
+M T	ˌemɪtˈe
+M T.	ˌemɪtˈe.
+K K K E	kˌakˌakˌaˈe
+K K K E.	kˌakˌakˌaˈe.
+P C O U	pˌesˌeˌɔˈu
+P C O U.	pˌesˌeˌɔˈu.
+L I E A	ˌɛlɪˌiˌeˈa
+L I E A.	ˌɛlɪˌiˌeˈa.
+W E U	dˌabljʊˌeˈu
+W E U.	dˌabljʊˌeˈu.
+H O A	aɡˌaˌɔˈa
+H O A.	aɡˌaˌɔˈa.
+U F A	ˌuˌɛfɪˈa
+U F A.	ˌuˌɛfɪˈa.

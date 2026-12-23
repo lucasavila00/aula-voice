@@ -19,21 +19,27 @@ The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses
 
 ## The release
 
-[v0.0.2-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-en) is run 45 at step 40,000, with the list of pronunciations and the known words. Its model card has the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+[v0.0.3-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-aula-nn-g2p-en) is run 56 at step 10,000, with the list of pronunciations and the known words. It starts from run 45 at step 40,000 (v0.0.2) and adds the [letters](#letters) and the corrected words. The symbols are the same, so the voices do not change. Its model card has the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
 
-| Test | v0.0.1 | v0.0.2 |
+The table has the texts that are all right. Both columns have the corrected labels of the tests.
+
+| Test | v0.0.2 | v0.0.3 |
 | --- | ---: | ---: |
-| Words with two pronunciations, right reading (5,049 in 4,828 new sentences) | 4,478 (88.7%) | 4,831 (95.7%) |
-| New sentences, all right (3,000) | 2,932 | 2,962 |
-| Two or three sentences in one text, all right (500) | 468 | 489 |
-| Technical sentences, all right (200) | 79 | 183 |
-| Cues of aula's narration, all right (98) | 73 | 89 |
-| Hard sentences, all right (70) | 64 | 68 |
-| Broken words ("Run" as /ɹˈn/) in the texts of George's clips (286,000 words) | 860 | 177 |
+| Letters | 495 of 785 | 779 |
+| Corrected words and rules | 3 of 31 | 31 |
+| Sentences | 2,916 of 3,000 | 2,967 |
+| Two or three sentences in one text | 463 of 500 | 482 |
+| Sentences with a word of two pronunciations | 4,458 of 4,828 | 4,537 |
+| Readings of these words | 4,830 of 5,049 | 4,834 |
+| Technical sentences | 182 of 200 | 186 |
+| Hard sentences | 68 of 70 | 68 |
+| Cues of aula's narration | 87 of 98 | 90 |
+| Words that it never saw | 59 of 106 | 61 |
+| Names that it never saw | 23 of 38 | 22 |
 
-Both columns have the list of pronunciations. For v0.0.1 it was added after its release. A few labels changed between the two columns: one technical sentence and seven words with two main stresses.
+Known faults: the letter "I" in the middle of a sentence can lose its stress ("on shelf I are"), and the pronoun can get one after some nouns ("the gate I opened").
 
-Of 106 dictionary words that it never saw, 59 are right. Of 38 names, 23 are right.
+To make the set of such a run, give `words.py` and `data.py` the new folder, and `data.py` also `--before <the train.jsonl of the last run>`. The [Portuguese part](#the-numbers) has the training command.
 
 ## The model
 
@@ -114,7 +120,9 @@ An American transcription is used only when it gives the British vowel. The vowe
 
 - **Two lists have the words that a person chose.** They take the place of the dictionary. `texts/g2p/words_en.tsv` has the tools, the technical words, the abbreviations, the endings of file names, and corrected readings. `texts/g2p/one_reading_en.tsv` has the words whose two pronunciations do not differ in meaning ("syringes"), with the one that stays.
 - **A sentence label is made from the word list, and only when each word is certain.** If one word can have two sounds and the rules of `sentences.py` do not decide, the sentence goes to `unsure.jsonl`.
-- `inflect.py` makes regular forms ("-s", "-ed", "-ing") of words in the dictionary.
+- `inflect.py` makes regular forms ("-s", "-ed", "-ing") of words in the dictionary. A corrected word in `words_en.tsv` also corrects its regular forms: "locate" gives "located". So the list has only the base word.
+- "Update" is a noun or a verb. The words next to it decide. If they do not decide, the sentence has no label.
+- `letters` in a text are read by name: see [Letters](#letters).
 - A number in digits has a label only when the words around it give one reading ("in 1984", "365 days", "5%"). `numbers.py` also puts other numbers of the same kind in these sentences.
 - `frames.py` makes technical sentences: it puts versions, file names, tools, amounts and abbreviations in the slots of sentences that Claude wrote.
 - The frames in `texts/g2p/readings_en.tsv` give one pronunciation of a word ("The trade winds meet near the equator.").
@@ -125,6 +133,21 @@ An American transcription is used only when it gives the British vowel. The vowe
 - "C P U" with spaces is one word, the same as "CPU". Small letters with spaces ("dot s v g") are one word each.
 - 12% of the sentences are also in texts of two or three sentences.
 - `texts/g2p/hard_en_review.txt` has the hard sentences that a person must decide.
+
+### Letters
+
+"A" is the article or the letter, and "I" is the word or the letter. `sentences.py` decides from the place:
+
+| Text | Reading |
+| --- | --- |
+| "Option A", "from A to B", "A is true" | the letter |
+| "A cat sat", "A USB fan" | the article, `ə` |
+| "A P I", "G A M." | letters, with one main stress on the last one |
+| "I read A Good Life" | not certain, so no label |
+
+- Letters with spaces at the start of a sentence, with words after them, are not certain when the first one is "A" or "I".
+- The rows with the source `letters` have made texts of two to five letters, half of them with a full stop, and the sentences of `texts/g2p/frames_en.tsv` with each letter after many nouns, and with an abbreviation after the article.
+- Portuguese and Spanish have the same rule. There, the letters that are also a word are "A", "E", "O" and "A", "E", "O", "U", "Y".
 
 ### The tests
 
@@ -138,6 +161,8 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | `technical.jsonl` | 200 sentences of `texts/g2p/technical_en.tsv` |
 | `aula.jsonl` | the 98 cues of aula's narration. A person must still check the labels in `texts/g2p/aula_en_review.tsv` |
 | `hard.jsonl` | the sentences of `texts/g2p/hard_en.tsv`, with the support of each label |
+| `letters.jsonl` | the letters of `texts/g2p/letters_en.tsv`: "A" and "I" after a noun, in a group and as the article |
+| `corrections.jsonl` | the sentences of `texts/g2p/corrections_en.tsv`: words and rules whose old label was wrong |
 | `words.jsonl`, `names.jsonl` | words that no training row has in any form. This is a small test: one family of words in 1,500, and one in 180 for the names |
 
 ### The copies on R2
@@ -157,6 +182,13 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | The Spanish data of run 51, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-51.tar.zst` | `0f78ad6dbc6ef73be9ed07ee688c96b75c409c3bc58bb97d497f7c559fc169d2` |
 | Spanish run 46 at 40,000 | `r2:aula-voice/runs/46-g2p-es/milestone-00040000.pt` | `26c390122e90fb182bcb64591ed82732b63f8ea5755fade0debb5796424df780` |
 | Spanish run 51 at 10,000, the release v0.0.1-aula-nn-g2p-es-419. The folder also has the released model file | `r2:aula-voice/runs/51-g2p-es/milestone-00010000.pt` | `b5eb8e8994774b8c24160e0e236c73c9063359b3a721d947252890ecc2fec8ad` |
+| The data of run 56 (`en-GB/`, the word list, the tests) | `r2:aula-voice/sets/g2p-en-56.tar.zst` | `227557ed67dd268bf95779cc51aecb4e48c2e22d73d061448b4c2a5412a14d80` |
+| The accepted labels of run 56 (`en-GB/label/`) | `r2:aula-voice/sets/g2p-en-56-labels.tar.zst` | `c8481debabf2f97193895e166109baebe458a48fdc86702dc57e68ad9fc28b40` |
+| Run 56 at 10,000, the release v0.0.3. The folder also has the released model file | `r2:aula-voice/runs/56-g2p-en/milestone-00010000.pt` | `61dfe6454eb82c839aae6fcfb5f64ebd2d1f9a757f2d88d025a4bcef53911b08` |
+| The Portuguese data of run 54 (`pt-BR/`, the word list, the tests) | `r2:aula-voice/sets/g2p-pt-54.tar.zst` | `f992022de9f0b5c2c663e6a5095518c79bba8840cf913a592ca3d77fed4f8270` |
+| Portuguese run 54 at 10,000, the release v0.0.2-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/54-g2p-pt/milestone-00010000.pt` | `b4f7270eadd1c96f93cc823c61da1ae268078414b3ed2a1543741a261a1668b5` |
+| The Spanish data of run 55, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-55.tar.zst` | `5315c3961888ee6310ee5e4cb1cb23c8a704dd864f8ace0c0f57cb63378cf171` |
+| Spanish run 55 at 10,000, the release v0.0.2-aula-nn-g2p-es-419. The folder also has the released model file | `r2:aula-voice/runs/55-g2p-es/milestone-00010000.pt` | `67b99e312e946c069bcf73fb1f4f19d358bcb577335c089a88fb29f5330ace5f` |
 
 Unpack the sets of run 43 and the source files into `$D/g2p/`. The sets of runs 44 and 45 have their own folder: `$D/g2p-fixes/` and `$D/g2p-45/`. The second needs links to `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/` and `en-GB/label/` of the first. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
@@ -242,23 +274,30 @@ DATA=$D/$C OUT=<run> bash scripts/g2p_train.sh
 
 ### The releases
 
-[v0.0.1-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-pt-br) is Portuguese run 52 at step 10,000. It starts from run 47 at step 40,000. The voice v0.0.2-pt-br reads its phonemes.
+[v0.0.2-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-pt-br) is Portuguese run 54 at step 10,000. It starts from run 52 at step 10,000 (v0.0.1). The voice v0.0.2-pt-br reads its phonemes.
 
-[v0.0.1-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-es-419) is Spanish run 51 at step 10,000. It starts from run 46 at step 40,000.
+[v0.0.2-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-es-419) is Spanish run 55 at step 10,000. It starts from run 51 at step 10,000 (v0.0.1). The voice v0.0.3-es-419 reads its phonemes.
 
-The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the sentences and words that are all right.
+Both add the [letters](#letters) and the corrected words. The symbols are the same. The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the texts and words that are all right, with the corrected labels of the tests.
 
-| Test | pt, run 47 | pt, run 52 | es, run 46 | es, run 51 |
+| Test | pt, run 52 | pt, run 54 | es, run 51 | es, run 55 |
 | --- | ---: | ---: | ---: | ---: |
-| Sentences | 2,995 of 3,000 | 2,996 | 2,994 of 3,000 | 2,993 |
-| Two or three sentences in one text | 500 of 500 | 500 | 498 of 500 | 498 |
-| Technical sentences | 97 of 101 | 100 | 90 of 98 | 96 |
-| Rare numbers | 22 of 36 | 36 | 13 of 36 | 33 |
-| Hard sentences | 60 of 60 | 59 | 48 of 50 | 48 |
-| Cues of aula's narration | 24 of 24 | 24 | 24 of 24 | 24 |
-| Words that it never saw | 647 of 655 | 646 | 873 of 876 | 874 |
-| Names that it never saw | 191 of 212 | 194 | 150 of 166 | 152 |
-| Sentences with a word of two pronunciations | 4,839 of 4,957 | 4,841 | | |
+| Letters | 47 of 228 | 227 | 42 of 229 | 229 |
+| Corrected words and rules | 4 of 31 | 30 | 2 of 19 | 17 |
+| Sentences | 2,992 of 3,000 | 2,995 | 2,992 of 3,000 | 2,995 |
+| Two or three sentences in one text | 496 of 500 | 497 | 494 of 500 | 492 |
+| Technical sentences | 99 of 101 | 101 | 94 of 98 | 95 |
+| Rare numbers | 36 of 36 | 36 | 32 of 36 | 34 |
+| Hard sentences | 59 of 60 | 59 | 48 of 50 | 49 |
+| Cues of aula's narration | 24 of 24 | 24 | 17 of 24 | 24 |
+| Words that it never saw | 646 of 654 | 648 | 874 of 875 | 874 |
+| Names that it never saw | 194 of 212 | 194 | 152 of 166 | 151 |
+| Sentences with a word of two pronunciations | 4,801 of 4,957 | 4,829 | | |
+
+Known faults:
+
+- **Portuguese:** the letter "O" between a noun and a verb ("O vagão O chegou"), "que" before a colon, and some words with two pronunciations ("forma", "formas").
+- **Spanish:** "laser" with no accent, the name "Sean", and an amount with a comma and "kg".
 
 ### The word list
 
@@ -340,8 +379,10 @@ To teach new rows to a trained model, start a new run from its last checkpoint:
 
 ```bash
 DATA=$D/$C OUT=<new run> STEPS=10000 bash scripts/g2p_train.sh --start <run>/milestone-00040000.pt \
-  --learning-rate 1e-4 --warmup 500 --half-life 3000 --number-repeats 5
+  --learning-rate 1e-4 --warmup 500 --half-life 3000 --number-repeats 5 --letter-repeats 5
 ```
+
+Build the new set with `--before <the train.jsonl of the last run>`. It keeps the characters of the model. A row whose label is not the old one gets the source `corrected`. `--letter-repeats` is for the rows `letters` and `corrected`.
 
 ### The labels from Claude
 
@@ -354,6 +395,16 @@ DATA=$D/$C OUT=<new run> STEPS=10000 bash scripts/g2p_train.sh --start <run>/mil
 | Technical sentences with slots | 6,000 | 6,000 |
 | Right controls | 3,391 of 3,402 (99.7%) | |
 | Cost in USD | 16.93 | 1.39 |
+
+### The rules for small words and names
+
+- **"que", "porque", "se" and "de"** keep the weak sound before a comma, a colon, a dash or a bracket: "que, na prática" is `kɪ`. The strong form stays at the end ("o quê?") and in "por que,".
+- **"tch"** is one sound in Portuguese: tcheco `ʧˈɛkʊ`.
+- **The plural of a word in `words_<language>.tsv`** comes from its singular: "caches", "logins", "firewalls".
+- **"case"** is the verb after a pronoun ("ela se case", `kˈazɪ`) and the noun after an article ("o case", `kˈejzɪ`).
+- **A number has a gender only from a plural word that it counts.** "El puerto 443 es" is "cuatrocientos cuarenta y tres".
+- **"No." before a number** is "número" in Spanish. The word "no" at the end of a sentence stays.
+- **Lee, Sean, Miles, Pete, Cole, Rice and Pope** are names in Spanish when they are not the first word, or when the next word has a capital. "Lee" as the first word is always the verb.
 
 ### What the rules leave out
 

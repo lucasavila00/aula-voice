@@ -41,9 +41,9 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from aula_voice.g2p import words
+from aula_voice.g2p import numbers, words
 from aula_voice.g2p.inflect import add_s
-from aula_voice.g2p.sentences import Label, _join, _lookup, clean, label
+from aula_voice.g2p.sentences import WEAK, Label, Token, _join, _lookup, clean, label
 from aula_voice.g2p.symbols import SOUNDS, normalize_ipa
 
 MODEL = "claude-sonnet-5-6"
@@ -194,16 +194,33 @@ def append(path: Path, rows: list[dict]) -> None:
 # --- the questions of a sentence -------------------------------------------------------------------------
 
 
-def analyse(spoken: str, dictionary: dict) -> tuple[Label, list[dict]] | None:
-    """The label of a sentence in words, and its open questions, or None when a word is not known."""
+def analyse(spoken: str, dictionary: dict, text: str = "") -> tuple[Label, list[dict]] | None:
+    """The label of a sentence in words, and its open questions, or None when a word is not known. `text` is the sentence as
+    it is written: "A USB fan" and "ASIC chips" are both "A" and more letters in `spoken`."""
     found = label(spoken, dictionary)
-    tokens, reasons = found.tokens, {n: (kind, options) for kind, n, options in found.reasons}
+    tokens, places = [], []  # each letter is a token here: the places in the stored answers count them so
+    for token in found.tokens:
+        places.append(len(tokens))
+        tokens += [Token(c, "space" if c == " " else "word", c) for c in token.text] if token.kind == "spelled" else [token]
+    reasons = {places[n]: (kind, options) for kind, n, options in found.reasons}
+    found.tokens = tokens
+    if tokens[0].text == "A" and re.match(r"A\d", text):  # "A4 paper"
+        tokens[0].ipa = LETTERS["A"]
     at = 0
     while at < len(tokens):  # letters that are read by name: "G P U", "G P Us"
         end = at
         while end < len(tokens) and re.fullmatch("[A-Z]", tokens[end].text) and end + 2 < len(tokens) \
                 and tokens[end + 1].text == " " and re.fullmatch("[A-Z]s?", tokens[end + 2].text):
             end += 2
+        if end > at and reasons.get(at, ("",))[0] == "letter":
+            group = "".join(t.text[0] for t in tokens[at : end + 1 : 2])
+            if group not in text:
+                # "A USB fan", "A T-shirt". But "A V Jennings" can be a name, so it is not certain.
+                if not re.search(rf"\b{group[0]} {group[1:]}" + "(?! )" * (len(group) == 2), text):
+                    return None
+                tokens[at].ipa = WEAK[group[0].lower()]
+                del reasons[at]
+                at += 2
         letters = tokens[at : end + 1 : 2]
         if end > at or re.fullmatch("[B-HJ-Z]", tokens[at].text):
             for n, token in enumerate(letters):
@@ -441,8 +458,8 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
         certain = {} if base == "check" else controls(folder, dictionary, rng)
         rows = read(out / "questions.jsonl")
         rng.shuffle(rows)
-        numbers = [{"text": row["text"]} for row in read(out / "numbers.jsonl")]
-        rng.shuffle(numbers)
+        open_numbers = [{"text": row["text"]} for row in read(out / "numbers.jsonl")]
+        rng.shuffle(open_numbers)
         unknown = [{"word": row["word"]} for row in read(out / "unknown.jsonl")]
         if base == "pilot":
             reading = by_key(rows, "reading")
@@ -450,7 +467,7 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             tail = rng.sample(sorted(k for _, k in reading if k not in common and len(reading["reading", k]) > 5), 20)
             questions = {("reading", k): reading["reading", k][: 20 if k in common else 5] for k in common + tail}
             questions |= {key: asked[:60] for key, asked in by_key(rows, "stress").items()}
-            questions |= {("written", ""): numbers[:150], ("word", ""): unknown[:100]}
+            questions |= {("written", ""): open_numbers[:150], ("word", ""): unknown[:100]}
             certain = {key: known[: 150 if key[0] in ("word", "written") else 3 if key[0] == "reading" else 20]
                        for key, known in certain.items()}
             requests = []
@@ -462,7 +479,7 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             for n, request in enumerate(requests):
                 request["id"] = f"{group}-{n:06d}"
         elif base == "written":
-            requests = pack(group, {("written", ""): numbers}, certain, dictionary, rng)
+            requests = pack(group, {("written", ""): open_numbers}, certain, dictionary, rng)
         elif base == "word":
             requests = pack(group, {("word", ""): unknown}, certain, dictionary, rng)
         else:
@@ -701,7 +718,7 @@ def written_rows(folder: Path, dictionary: dict) -> list[dict]:
     for source, text, answer in pairs:
         text = clean(text)
         spoken = read_aloud(text, answer, dictionary)
-        if spoken and text not in seen and (result := analyse(spoken, dictionary)):
+        if spoken and text not in seen and (result := analyse(spoken, dictionary, text)):
             seen.add(text)
             rows.append({"text": text, "spoken": spoken, "source": source, "questions": result[1]})
     requests = {r["id"]: r for name in WRITE for r in read(out / f"{name}.requests.jsonl")}
@@ -770,7 +787,9 @@ def results(folder: Path) -> tuple[dict, Counter, Counter, list[dict]]:
 def finish(row: dict, accepted: dict, dictionary: dict) -> dict | None:
     """The training row of a sentence, when each of its questions has an accepted answer."""
     spoken = row.get("spoken", row["text"])
-    found, questions = analyse(spoken, dictionary)
+    if not (result := analyse(spoken, dictionary, row["text"])):
+        return None
+    found, questions = result
     answers = {q["n"]: accepted.get((spoken, q["n"])) for q in questions}
     if None in answers.values():
         return None
@@ -852,8 +871,12 @@ def accept(folder: Path, dictionary: dict) -> None:
     for name in ("written", "written-2"):
         for _, q, answer in answered(out, name):
             if "certain" in q:
-                result = analyse(form, dictionary) if answer and (form := read_aloud(q["text"], answer, dictionary)) else None
-                agrees = result is not None and result[0].ipa == q["certain"]
+                form = read_aloud(q["text"], answer, dictionary) if answer else None
+                result = analyse(form, dictionary, q["text"]) if form else None
+                if form and result is None:  # a word that the word list lost since: this says nothing about the answer
+                    continue
+                today = label(numbers.in_words(q["text"]) or q["text"], dictionary).ipa  # a list or a rule can correct a word later
+                agrees = result is not None and result[0].ipa in (q["certain"], today)
                 total["written"] += 1
                 right["written"] += agrees
                 if not agrees:

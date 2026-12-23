@@ -31,7 +31,7 @@ def _nfd(text: str) -> str:
 # Letters to sounds, the first match wins. The choices of a rule are in order. S, Z, R, L, T and D depend on what is around them.
 _FRONT = "(?=[eiyéíê])"
 _UNITS = [
-    ("ʧ", "ʧ"), ("ʤ", "ʤ"), ("ch", "ʃ"), ("lh", "ʎ"), ("nh", "ɲ"), ("rr", "x"), ("ss|sç|ç", "s"), ("(?<=.)sc" + _FRONT, "s"), ("xc" + _FRONT, "s"),
+    ("ʧ|tch", "ʧ"), ("ʤ", "ʤ"), ("ch", "ʃ"), ("lh", "ʎ"), ("nh", "ɲ"), ("rr", "x"), ("ss|sç|ç", "s"), ("(?<=.)sc" + _FRONT, "s"), ("xc" + _FRONT, "s"),
     ("qü", "kw"), ("gü", "ɡw"), ("qu" + _FRONT, "k|kw"), ("qu", "kw"), ("gu" + _FRONT, "ɡ|ɡw"), ("gu(?=[aoáãâó])", "ɡw"),
     ("g" + _FRONT, "ʒ"), ("gg?", "ɡ"), ("j", "ʒ"), ("cc?" + _FRONT, "s"), ("cc?|ck|k|q", "k"), ("ph|ff?", "f"), ("^x", "ʃ"),
     ("(?<=^e)x(?=[aeiouáéíóúâêô])", "z"), ("(?<=^ine)x(?=[aeiouáéíóúâêô])", "z"), ("x(?=[cpstqf])", "s"), ("(?<=[aeo][iu])x|(?<=[eê]n)x", "ʃ"),
@@ -222,7 +222,7 @@ def normalize_ipa(ipa: str) -> str | None:
 # --- the forms of a word ----------------------------------------------------------------------------------
 
 # The words with a closed o whose plural and feminine have an open one: "jogo, jogos", "novo, nova, novos".
-_OPEN_PLURAL = set("""
+OPEN_PLURAL = set("""
 abrolho antolho caroço choco composto contraposto corcovo coro corno corpo corvo decomposto deposto despojo destroço disposto
 entreposto escolho esforço estorvo exposto fogo forno foro fosso grosso imposto indisposto interposto jogo justaposto miolo
 morno morto novo olho oposto osso ovo poço porco porto posto povo predisposto pressuposto proposto recomposto reforço renovo
@@ -266,7 +266,7 @@ def _open_noun(word: str, lemma: str, sounds: str) -> bool | None:
     if stressed[1] in "ɛɔ":
         return True
     if stressed[1] == "o" and re.search("(os|as?)$", word):
-        return lemma in _OPEN_PLURAL or lemma.endswith("oso")
+        return lemma in OPEN_PLURAL or lemma.endswith("oso")
     return False if stressed[1] in "eo" else None
 
 
@@ -383,11 +383,19 @@ nossos nossas esse essa esses essas este esta estes estas desse dessa deste dest
 quem até foram desde entre sobre porque numa será seria""".split())
 # Alone or at the end of a phrase.
 STRONG = dict(pair.split("=") for pair in "o=ˈo a=ˈa os=ˈos as=ˈas e=ˈi é=ˈɛ de=dˈe do=dˈo no=nˈo nos=nˈos que=kˈe se=sˈi me=mˈi te=tˈe eu=ˈew para=pˈaɾɐ".split())
+# These keep their sound between two words before a comma, a colon, a dash or a bracket: "significa que, na prática,".
+JOINED = frozenset("que porque se de".split())
+NUMBER_SIGN = ""
+# These end in s as a plural does, but no number counts them.
+NOT_COUNTED = frozenset("mais menos depois antes três seis dois nós vós eles elas esses essas estes estas".split())
+IMPERATIVES: frozenset[str] = frozenset()
 # In capitals these are another word, or can be one ("IA", "PE").
 OTHER_IN_CAPITALS = frozenset({"us", "ou", "ok", "ex", "ai", "ia", "eu", "um", "ce", "si", "ei", "pe", "sp", "rs", "ti", "ir", "pt", "es", "ar", "uai"})
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("ˈa bˈe sˈe dˈe ˈe ˈɛfɪ ʒˈe aɡˈa ˈi ʒˈɔtɐ kˈa ˈɛlɪ ˈemɪ ˈenɪ ˈɔ pˈe kˈe ˈɛxɪ ˈɛsɪ tˈe ˈu vˈe dˈabljʊ "
                                                     "ʃˈis ˈipsilo" + NASAL + " zˈe").split(), strict=True))
 ARTICLES = {"m": "o", "f": "a"}
+# A word after one of these is a verb, not a noun: "ela se case".
+BEFORE_VERB = frozenset("eu ele ela você me te se".split())
 DETERMINERS = set("""o os um uns do dos no nos ao aos num pelo pelos meu meus teu seu seus nosso nossos este esse aquele deste desse daquele neste nesse
 naquele estes esses aqueles cada outro outros algum alguns nenhum todo muito muitos pouco poucos tanto primeiro último próximo novo grande bom mau
 a as uma da das na nas à às pela pelas minha tua sua suas nossa esta essa aquela desta dessa nesta nessa outra alguma nenhuma muita pouca primeira última

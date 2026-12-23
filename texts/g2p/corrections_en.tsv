@@ -1,0 +1,40 @@
+# A test: words and rules whose old label was wrong. The columns are the text and its phonemes, which a person chose.
+# The training has none of these texts.
+# The stress of common words
+The new office is located above the bank.	ðə njˈuː ˈɒfɪs ɪz ləʊkˈeɪtɪd əbˈʌv ðə bˈæŋk.
+Is the log file located inside the storage folder?	ɪz ðə lˈɒɡ fˈaɪl ləʊkˈeɪtɪd ɪnsˈaɪd ðə stˈɔːɹɪʤ fˈəʊldə?
+Keep the keys inside the drawer.	kˈiːp ðə kˈiːz ɪnsˈaɪd ðə dɹˈɔːə.
+The team donated two laptops to the school.	ðə tˈiːm dəʊnˈeɪtɪd tˈuː lˈæptˌɒps tə ðə skˈuːl.
+We had to overcome one last problem.	wi hˈæd tu ˌəʊvəkˈʌm wˈʌn lˈɑːst pɹˈɒbləm.
+They stayed indoors until the rain stopped.	ðeɪ stˈeɪd ɪndˈɔːz ʌntˈɪl ðə ɹˈeɪn stˈɒpt.
+The filter has a cutoff at two kilohertz.	ðə fˈɪltə hˈæz ə kˈʌtɒf ət tˈuː kˈɪləhˌɜːts.
+# The forms of a corrected word
+The samples are sampled at a fixed rate.	ðə sˈɑːmpəlz ɑː sˈɑːmpəld ət ə fˈɪkst ɹˈeɪt.
+Her team renovated the old theatre.	hɜː tˈiːm ɹˈɛnəvˌeɪtɪd ði ˈəʊld θˈɪətə.
+The refugees crossed the glaciers on foot.	ðə ɹˌɛfjuːʤˈiːz kɹˈɒst ðə ɡlˈæsiəz ɒn fˈʊt.
+Two contractors painted the templates blue.	tˈuː kəntɹˈæktəz pˈeɪntɪd ðə tˈɛmpleɪts blˈuː.
+# A vowel
+The cloud storage is almost full.	ðə klˈaʊd stˈɔːɹɪʤ ɪz ˈɔːlmˌəʊst fˈʊl.
+We tested three variants of the button.	wi tˈɛstɪd θɹˈiː vˈɛəɹiənts əv ðə bˈʌtən.
+Most venues open late in summer.	mˈəʊst vˈɛnjuːz ˈəʊpən lˈeɪt ɪn sˈʌmə.
+A small capsule holds the memory card.	ə smˈɔːl kˈæpsjuːl hˈəʊldz ðə mˈɛməɹi kˈɑːd.
+# The verb and the noun "update"
+Update the file, then start decoding.	ʌpdˈeɪt ðə fˈaɪl, ðˈɛn stˈɑːt dɪkˈəʊdɪŋ.
+You should update the index after each write.	ju ʃʊd ʌpdˈeɪt ði ˈɪndɛks ˈɑːftə ˈiːʧ ɹˈaɪt.
+The latest update broke the build.	ðə lˈeɪtɪst ˈʌpdˌeɪt bɹˈəʊk ðə bˈɪld.
+Please update your profile picture.	plˈiːz ʌpdˈeɪt jɔː pɹˈəʊfˌaɪl pˈɪkʧə.
+Two security updates arrived last night.	tˈuː sɪkjˈʊəɹɪti ˈʌpdˌeɪts əɹˈaɪvd lˈɑːst nˈaɪt.
+# The ending -ing
+Decoding a packet takes one step.	dɪkˈəʊdɪŋ ə pˈækɪt tˈeɪks wˈʌn stˈɛp.
+The noise was deafening.	ðə nˈɔɪz wəz dˈɛfənɪŋ.
+A degrading signal loses its high notes.	ə dɪɡɹˈeɪdɪŋ sˈɪɡnəl lˈuːzɪz ɪts hˈaɪ nˈəʊts.
+# Names
+Ivan wrote the parser.	ˈaɪvən ɹˈəʊt ðə pˈɑːzə.
+We met Ivan and the Duke of York.	wi mˈɛt ˈaɪvən ənd ðə djˈuːk əv jˈɔːk.
+She speaks Hindi at home.	ʃi spˈiːks hˈɪndi ət hˈəʊm.
+They walked from Wayne Manor to the prairie.	ðeɪ wˈɔːkt fɹəm wˈeɪn mˈænə tə ðə pɹˈɛəɹi.
+# Single words
+The lab stores purified water.	ðə lˈæb stˈɔːz pjˈʊəɹɪfaɪd wˈɔːtə.
+Paper lanterns hung over the street.	pˈeɪpə lˈæntənz hˈʌŋ ˈəʊvə ðə stɹˈiːt.
+The Vikings sailed west in spring.	ðə vˈaɪkɪŋz sˈeɪld wˈɛst ɪn spɹˈɪŋ.
+Patience is one of her virtues.	pˈeɪʃəns ɪz wˈʌn əv hɜː vˈɜːʧuːz.

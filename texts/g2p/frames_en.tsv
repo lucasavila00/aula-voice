@@ -1,0 +1,176 @@
+# Sentences with one letter that is read by its name ("Turn to page A."). frames.py puts a letter in {letter}. {letters} is an abbreviation after the article, {place} is a noun.
+# A frame with {letter} has no other "A" or "I", and no capital letter after the slot. The nouns of letters_en.tsv are not here: they are its test.
+Turn to page {letter}.
+Turn to page {letter}
+Group {letter} finished first.
+Group {letter}
+We put the new players in group {letter}.
+Class {letter} starts at noon.
+Class {letter}
+The children of class {letter} sang two songs.
+Type {letter} is the most common.
+Type {letter}
+People with type {letter} blood can give to many others.
+Vitamin {letter} helps the body.
+Vitamin {letter}
+Oranges have more vitamin {letter} than bread.
+Section {letter} explains the rules.
+Section {letter}
+Look at section {letter} before the meeting.
+Step {letter} takes ten minutes.
+Step {letter}
+Step {letter} comes before step {letter}.
+Point {letter} moves to the left.
+Point {letter}
+Draw a line from point {letter} to point {letter}.
+In case {letter}, the loop ends early.
+Case {letter}
+Room {letter} holds forty people.
+Room {letter}
+Your bag is in room {letter}, next to the stairs.
+Gate {letter} closes in five minutes.
+Gate {letter}
+Seat {letter} is still free.
+Seat {letter}
+We were in seat {letter} near the stage.
+Column {letter} shows the price.
+Column {letter}
+Add column {letter} to column {letter}.
+Box {letter} was empty.
+Box {letter}
+Branch {letter} changed one function.
+Branch {letter}
+Server {letter} sends the answer to server {letter}.
+Server {letter}
+Node {letter} waits for node {letter}.
+File {letter} is larger than file {letter}.
+Model {letter} learns faster than model {letter}.
+Model {letter}
+Sample {letter} turned blue.
+Sample {letter}
+Study {letter} had more patients.
+Process {letter} writes to the disk while process {letter} reads.
+Process {letter}
+Task {letter} runs before task {letter}.
+Stage {letter}
+Level {letter} is too hard for me.
+Layer {letter} feeds layer {letter}.
+Figure {letter} shows the result.
+Figure {letter}
+Look at figure {letter} again.
+Graph {letter}
+Angle {letter} is twice as large as angle {letter}.
+Side {letter} of the record is better.
+Side {letter}
+Button {letter} opens the door.
+Button {letter}
+Press button {letter} and hold it.
+Pin {letter} carries the signal.
+Port {letter}
+Bridge {letter} closed last year.
+Building {letter} has no lift.
+Building {letter}
+City {letter} is far from city {letter}.
+Driver {letter} passed driver {letter} on the last lap.
+Player {letter} throws the ball to player {letter}.
+Answer {letter} is wrong.
+Answer {letter}
+The right answer is {letter}.
+Tank {letter} is full, but tank {letter} is empty.
+Suppose {letter} is larger than {letter}.
+If {letter} is false, stop here.
+When {letter} goes up, the price goes down.
+The path goes from {letter} to {letter}.
+How far is it from {letter} to {letter}?
+Is it {letter} or {letter}?
+She chose {letter} and he chose {letter}.
+Take {letter} away from {letter}.
+Multiply {letter} by two.
+The chance of {letter} given {letter} is small.
+We write the matrix as {letter}.
+The matrix {letter} has three columns.
+The letter {letter} comes next.
+The letter {letter}
+Her name starts with {letter}.
+She got a/an {letter} in the exam.
+He drew a/an {letter} on the wall.
+The song is in {letter} minor.
+The song is in {letter} major, not in {letter} minor.
+The {letter}-side of the record is short.
+The {letter}-shaped roof keeps the snow away.
+Press {letter} to jump.
+Press {letter}
+{letter} is the first letter of the code.
+{letter} is larger than {letter}.
+{letter} is on the left of the screen.
+Lift {letter} stops at every floor.
+Take lift {letter} to the roof.
+House {letter} belongs to my uncle.
+Zone {letter} gets no rain.
+Zone {letter}
+The people in zone {letter} live near the sea.
+Pipe {letter} carries hot water.
+Pipe {letter}
+Engine {letter} failed over the sea.
+Engine {letter}
+Pump {letter} stopped at midnight.
+Door {letter} leads to the garden.
+Door {letter}
+Leave the boxes at door {letter} tonight.
+Camera {letter} films the street.
+Bus {letter} goes to the airport.
+Bus {letter}
+We waited for bus {letter} in the rain.
+Ward {letter} has twelve beds.
+The nurses on ward {letter} work at night.
+Window {letter} does not open.
+Window {letter}
+Flat {letter} needs new paint.
+Track {letter} sounds better than the others.
+Judge {letter} gave us nine points.
+House {letter}
+Ship {letter} sails tomorrow.
+The cows in field {letter} eat all day.
+Field {letter}
+Tent {letter} fell down last night.
+Line {letter} crosses the river.
+Line {letter}
+Bay {letter} smells of oil.
+Pack {letter} weighs more than it should.
+Sign {letter} points to the left.
+The guests at table {letter} want more bread.
+Table {letter}
+A/an {letters} cable
+A/an {letters} card
+A/an {letters} screen
+A/an {letters} report
+A/an {letters} driver
+A/an {letters}
+A/an {letters} stick lay under the chair.
+A/an {letters} reporter called me twice.
+A/an {letters} card costs too much.
+A/an {letters} team arrived last week.
+A/an {letters} cable runs under the floor.
+A/an {letters} test takes two days.
+A/an {letters} screen hangs on the wall.
+A/an {letters} meeting starts at ten.
+{place} {letter} was cold this morning.
+{place} {letter} is on the right.
+{place} {letter} looks better now.
+{place} {letter} opened last week.
+{place} {letter} has a new number.
+{place} {letter} needs more light.
+{place} {letter} must be clean by noon.
+{place} {letter} can wait.
+{place} {letter} will be ready soon.
+{place} {letter} did not pass the test.
+{place} {letter} and {place} {letter} are the same.
+{place} {letter} comes first.
+{place} {letter} got the best result.
+We saw {place} {letter} yesterday.
+They cleaned {place} {letter} before lunch.
+The people near {place} {letter} left early.
+He walked past {place} {letter} again.
+The sign for {place} {letter} fell off.
+Is {place} {letter} free now?
+The key of {place} {letter} is lost.

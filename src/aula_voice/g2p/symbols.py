@@ -72,8 +72,12 @@ def _english(ipa: str, british: bool) -> str | None:
     ipa = re.sub("ɔ(?![ːɪ\u0303])", "ɔː", ipa)
     ipa = re.sub("a(?![ɪʊ])", "æ", ipa)
     ipa = re.sub("e(?!ɪ)", "ɛ", ipa)
-    ipa = re.sub("(ˈ[^" + VOWELS + "]*)([iu])(?!ː)", r"\1\2ː", ipa)
-    return None if "o" in ipa else ipa
+    return None if "o" in ipa else _long(ipa)
+
+
+def _long(ipa: str) -> str:
+    """A stressed i or u is long."""
+    return re.sub("(ˈ[^" + VOWELS + "]*)([iu])(?!ː)", r"\1\2ː", ipa)
 
 
 def place_stress(ipa: str) -> str:
@@ -92,6 +96,7 @@ def _weak(ipa: str) -> str:
     # The unstressed end of "teacher", the "tu" of "actual" and the "tr" of "trouble" have one spelling here.
     ipa = re.sub("(?<![ˈˌ])ɜː$", "ə", ipa) if syllables(ipa) > 1 else ipa
     ipa = re.sub("tj(?=[uʊ])", "ʧ", re.sub("dj(?=[uʊ])", "ʤ", ipa))
+    ipa = re.sub("(?<!ˈ)iŋ(?=z?$)", "ɪŋ", ipa)  # the end of "trifling"
     ipa = ipa.replace("ʧɹ", "tɹ").replace("ʤɹ", "dɹ").replace("nʒ", "nʤ").replace("əən", "ən").replace("əəl", "əl")
     return ipa
 
@@ -107,6 +112,7 @@ def normalize_ipa(ipa: str, british: bool = True) -> str | None:
         return None
     # The stop that some speakers add in "sin(t)ce", and the vowel that some add in "rai(ə)l".
     ipa = re.sub(r"(?<=n)\(t\)(?=s)|(?<=m)\(p\)(?=[θsf])|(?<=ŋ)\(k\)(?=θ)|(?<=[ɪʊː])\(ə\)(?=[lɫ])", "", ipa)
+    ipa = re.sub("[.ˌ]?([^" + VOWELS + r"ˌ]*ɪŋ)\([ɡg]\)$", r"\1", ipa)  # the end of "decoding", with no stress
     ipa = re.sub("[()\u200d\u2060]", "", ipa)  # Another optional sound is kept: the narrator reads with care.
     ipa = re.sub("t[\u0361\u035c]?ʃ", "ʧ", ipa)
     ipa = re.sub("d[\u0361\u035c]?ʒ", "ʤ", ipa)
@@ -127,7 +133,7 @@ def normalize_ipa(ipa: str, british: bool = True) -> str | None:
         elif count > 2 or count == 2 and not re.fullmatch(".*(?:ə|i(?!ː))[^" + VOWELS + "ː]*", ipa):
             return None
         else:
-            ipa = "ˈ" + ipa
+            ipa = _long("ˈ" + ipa)
         ipa = ipa.replace("ˌ", "")
     ipa = _weak(place_stress(ipa))
     return ipa if count and ipa[-1] not in STRESS else None
