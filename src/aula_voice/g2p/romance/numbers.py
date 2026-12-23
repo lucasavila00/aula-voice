@@ -5,6 +5,7 @@ those of aula's text code for the two languages: a point is for thousands ("1.02
 for decimals, a date starts with the day. The tables of words are in portuguese.py and spanish.py.
 """
 
+import math
 import random
 import re
 
@@ -26,8 +27,8 @@ def _pattern(module) -> re.Pattern:
       | (?P<day>(?<![\d.,])1(?=\ {module.TERMS['of']}\ (?:{months})\b))
       | (?P<time>(?<![\d:])(?:[01]?\d|2[0-4]):[0-5]\d(?![\d:])(?:\ ?(?:h|hs)\b)?|(?<![\d.,])(?:[01]?\d|2[0-4])\ ?h(?:[0-5]\d)?(?!\w))
       | (?P<money>(?P<sign>{money})\ ?(?P<sum>{_NUMBER})(?:\ (?P<scale>{scales})\b)?)
-      | (?P<fraction>(?<![\d/.,])(?:1/2|1/3|2/3|1/4|3/4)(?![\d/]))
-      | (?P<ordinal>(?<![\w.,])(?P<place>\d{{1,2}})(?P<gender>\.?[ºª°](?!C|F)))
+      | (?P<fraction>(?<![\d/.,])(?:1/2|[12]/3|[13]/4|[1-4]/5|[15]/6|[1357]/8|[1379]/10)(?![\d/]))
+      | (?P<ordinal>(?<![\w.,])(?P<place>\d{{1,3}})(?P<gender>\.?(?:[ºª°](?!C|F){"|er(?!" + chr(92) + "w)" if module.CODE == "es-419" else ""})))
       | (?P<phone>(?<![\w-])(?:\d{{4,5}}-\d{{4}}|\d{{3}}-\d{{4}})(?![\w-]))
       | (?P<version>(?<!\w)v\ ?\d+(?:\.\d+)*(?!\w)|(?<![\w.,])(?!\d{{1,3}}(?:\.\d{{3}})+(?![\d.]))\d+(?:\.\d+){{2,}}(?!\w))
       | (?P<range>(?<![\w.,-])\d+(?:,\d+)?[-–]\d+(?:,\d+)?(?=\ ?%)?(?![\w-]))
@@ -77,9 +78,38 @@ def needs_gender(text: str, module) -> bool:
     return number(text, module, "m") != number(text, module, "f")
 
 
-def ordinal(n: int, feminine: bool, module) -> str:
+def ordinal(n: int, feminine: bool, module) -> str | None:
+    if n >= 100:
+        return module.HUNDREDTH[:-1] + "a" * feminine + "o" * (not feminine) if n == 100 else None
     words = [module.ORDINALS[1][n // 10]] * (n >= 10) + [module.ORDINALS[0][n % 10]] * (n % 10 > 0)
     return " ".join(w[:-1] + "a" if feminine else w for w in words)
+
+
+def ordinals_in_digits(text: str, module, rng: random.Random) -> str:
+    """`text` with an ordinal, a fraction or a "one" in digits ("a 2ª etapa", "1/3 do total", "1 mesa"), as `in_digits`: the
+    caller must check that `spoken` reads it back."""
+    table = _ORDINALS.get(module.CODE) or _ORDINALS.setdefault(module.CODE, _places(module))
+    words = "|".join(sorted(table, key=len, reverse=True))
+    text = re.sub(rf"\b(?:{words})\b(?= [^\W\d_]|[.,?!])", lambda m: table[m[0]], text, count=1)
+    ones = "|".join({module.cardinal(1, "m"), module.cardinal(1, "f")})
+    return re.sub(rf"(?<!-)\b(?:{ones})\b(?= [^\W\d_])", "1", text, count=1) if rng.random() < 0.03 else text
+
+
+_ORDINALS: dict[str, dict[str, str]] = {}
+
+
+def _places(module) -> dict[str, str]:
+    out = {}
+    for n in range(1, 101):
+        for feminine in (False, True):
+            words = ordinal(n, feminine, module)
+            out[words] = f"{n}{'ª' if feminine else 'º'}"
+            if module.CODE == "es-419" and words.endswith(("primero", "tercero")):
+                out[words[:-1]] = f"{n}º"
+    for below, name in module.PARTS.items():
+        for above in (n for n in range(1, below) if math.gcd(n, below) == 1):
+            out[f"{module.cardinal(above, 'm')} {name}{'s' * (above > 1)}"] = f"{above}/{below}"
+    return out
 
 
 def roman(text: str) -> int | None:
@@ -152,7 +182,8 @@ def spoken(text: str, module, genders: dict[str, str]) -> str | None:
                 of = terms["of"] + " " if re.search("(ão|ões|ón|ones)$", number(value, module, noun)) else ""
                 said = f"{number(value, module, noun)} {of}{one if value == '1' else more}"
         elif kind == "fraction":
-            said = module.FRACTIONS[raw]
+            above, below = map(int, raw.split("/"))
+            said = module.HALF_WORD if raw == "1/2" else f"{module.cardinal(above, 'm')} {module.PARTS[below]}{'s' if above > 1 else ''}"
             if raw == "1/2" and re.match(r" [^\W\d_]", text[end:]) and gender != "":  # "meia xícara", "meio litro"
                 said = gender and said.split()[-1][:-1] + ("a" if gender == "f" else "o")
         elif kind == "ordinal":
@@ -160,6 +191,8 @@ def spoken(text: str, module, genders: dict[str, str]) -> str | None:
             said = ordinal(n, "ª" in match["gender"], module) if n else None
             if said and match["gender"] == ".°":
                 said = None
+            elif said and module.CODE == "es-419" and said.endswith(("primero", "tercero")) and (gender != "" or "er" in match["gender"]):
+                said = said[:-1] if gender == "m" or "er" in match["gender"] else None  # "el primer piso"
         elif kind == "phone":
             left, right = raw.split("-")
             years = all(len(p) == 4 and 1000 <= int(p) < 2100 for p in (left, right))
@@ -179,10 +212,12 @@ def spoken(text: str, module, genders: dict[str, str]) -> str | None:
             if match["unit"] in ("s", "m", "g", "l", "h", "V", "W", "x", "L") and "\n" in raw:
                 said = None
             else:
-                said = f"{number(value, module, noun)} {one if value in ('1', '0,1') or value.startswith('0,') else more}"
+                said = f"{number(value, module, noun)} {one if match['value'] == '1' or match['value'].startswith('0,') else more}"
         elif kind == "plain":
             raw, letter = raw.removesuffix("p"), " P" * raw.endswith("p")  # "1080p"
             said = None if gender is None and needs_gender(raw, module) else number(raw, module, gender or "") + letter
+            if said and gender and re.search("(ão|ões|ón|ones)$", said):  # "dois milhões de linhas"
+                said += " " + terms["of"]
         elif kind == "mixed":
             parts = re.findall(r"[A-Za-z]+|\d+", raw)
             said = None if re.search("[aeiou]", raw) else " ".join(" ".join(p.upper()) if p.isalpha() else number(p, module, "") for p in parts)

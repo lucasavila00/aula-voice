@@ -10,7 +10,8 @@ import pytest
 from aula_voice.g2p.choice import WORD, Known, Shape
 from aula_voice.g2p.romance import lists, numbers, portuguese, spanish
 from aula_voice.g2p.romance.data import symbols
-from aula_voice.g2p.romance.frames import SLOTS, Values, fill
+from aula_voice.g2p.romance.data import with_of
+from aula_voice.g2p.romance.frames import RARER, SLOTS, Values, fill
 from aula_voice.g2p.romance.sentences import Language, label
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,8 @@ def language(module, more: str = "") -> Language:
     """The word lists, the words of the numbers, and `more` words from their spelling: "casa:f livro"."""
     words = dict(lists.words(module))
     said = " ".join([*(module.cardinal(n, gender) for n in [*range(130), *range(200, 1001, 100)] for gender in "mf"), *module.UNITS.values(), *module.SCALES, *module.MONTHS,
-                     *module.TERMS.values(), *(word for names in module.MONEY.values() for word in names)])
+                     *module.TERMS.values(), *(numbers.ordinal(n, feminine, module) for n in [*range(1, 11), *range(20, 101, 10)] for feminine in (False, True)),
+                     *(f"{name} {name}s" for name in module.PARTS.values()), module.HALF_WORD, *(word for names in module.MONEY.values() for word in names)])
     for item in [*(w for w in WORD.findall(said) if w not in words and module.read(w)), *more.split()]:
         word, _, gender = item.partition(":")
         words[word] = {"word": word, "readings": [{"ipa": module.read(word)[0], "pos": ["noun"], "gloss": ""}], "sure": True, "gender": gender}
@@ -65,14 +67,26 @@ def test_the_shape_refuses_a_broken_word(module):
     (portuguese, "São 21 casas.", "São vinte e uma casas."), (portuguese, "São 21 livros.", "São vinte e um livros."),
     (portuguese, "Mede 3,5 metros.", "Mede três vírgula cinco metros."), (portuguese, "São 1.024 livros.", "São mil e vinte e quatro livros."),
     (portuguese, "Custa R$ 2,50.", "Custa dois reais e cinquenta centavos."), (portuguese, "Subiu 5%.", "Subiu cinco por cento."),
-    (portuguese, "O 1º livro e a 2ª casa.", "O primeiro livro e a segunda casa."),
+    (portuguese, "O 1º livro e a 2ª casa.", "O primeiro livro e a segunda casa."), (portuguese, "São 2.000.000 livros.", "São dois milhões de livros."),
+    (portuguese, "Faz -1 °C.", "Faz menos um grau Celsius."), (portuguese, "Li 2/5 do livro.", "Li dois quintos do livro."),
     (spanish, "Son 21 casas.", "Son veintiuna casas."), (spanish, "Son 21 libros.", "Son veintiún libros."),
     (spanish, "Mide 3,5 metros.", "Mide tres coma cinco metros."), (spanish, "Son 1.024 libros.", "Son mil veinticuatro libros."),
-    (spanish, "Subió 5%.", "Subió cinco por ciento."),
+    (spanish, "Subió 5%.", "Subió cinco por ciento."), (spanish, "El 1º libro y la 1ª casa.", "El primer libro y la primera casa."),
+    (spanish, "Hay 2.000.000 casas.", "Hay dos millones de casas."), (spanish, "Leí 2/5 del libro.", "Leí dos quintos del libro."),
 ])
 def test_a_number_is_read_with_the_gender_of_its_noun(module, text, wanted):
-    known = language(module, "casas:f livros:m libros:m casa:f livro:m metros:m")
+    known = language(module, "casas:f livros:m libros:m casa:f livro:m libro:m metros:m")
     assert known.read(text) == wanted
+
+
+@both
+def test_an_ordinal_and_a_fraction_in_words_come_back_from_their_digits(module):
+    known, rng = language(module, "casa:f livro:m libro:m total:m"), random.Random(1)
+    noun = "livro" if module is portuguese else "libro"
+    for n in range(1, 101):
+        for text in (f"{module.ARTICLES['f']} {numbers.ordinal(n, True, module)} casa.", known.read(f"{module.ARTICLES['m']} {n}º {noun}.")):
+            digits = numbers.ordinals_in_digits(text, module, rng)
+            assert re.search(rf"\b{n}[ºª]", digits) and known.read(digits) == text, (text, digits)
 
 
 @both
@@ -87,11 +101,22 @@ def test_a_number_in_words_comes_back_from_its_digits(module):
 
 
 @both
+def test_a_round_number_of_millions_sounds_the_same_with_and_without_its_preposition(module):
+    known, of = language(module, "casas:f"), module.TERMS["of"]
+    made = {with_of(f"{n}.000.000 casas {n}.", known) for n in range(2, 10)}
+    assert {f" {of} " in text for text in made} == {True, False}
+    assert all(known.read(text).count(f" {of} ") == 1 for text in made)
+
+
+@both
 def test_a_frame_has_a_label_for_each_slot(module):
     known, rng = language(module, "casa:f tarde:f"), random.Random(2)
+    known.words["casa"]["readings"][0]["pos"] = ["noun"]
+    known.words["casas"] = {**known.words["casa"], "word": "casas"}
+    known.genders["casas"] = "f"
     values = Values(["casa", "tarde"], known)
     name = "casa"
-    for slot in sorted(SLOTS):
+    for slot in sorted({*SLOTS, *RARER.values(), "nth", "things", "fraction"}):
         made = [fill(f"{name.capitalize()} {{{slot}}} {name}.", values, rng) for _ in range(30)]
         good = [row for row in made if row]
         assert len(good) > 15, slot

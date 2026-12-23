@@ -151,6 +151,12 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | Run 42 at 40,000, trained without the labels from Claude | `r2:aula-voice/runs/42-g2p-en/milestone-00040000.pt` | `67d4b0e30c8276147441e0c4243a9314fa8a2d980cd81090365eb476cc362f20` |
 | Run 43 at 40,000, trained with the labels from Claude | `r2:aula-voice/runs/43-g2p-en-labels/milestone-00040000.pt` | `c9fe5862ba71fe0a9d7fc1644ccca34395d494c46907a5f5f0aa9511f73932ca` |
 | Run 45 at 40,000, the release v0.0.2. The folder also has the released model file | `r2:aula-voice/runs/45-g2p-en/milestone-00040000.pt` | `ec91abfd5177aca1da66e0510ae6c13084b4969c2c51235d69892a94bf35dea7` |
+| The Portuguese data of run 52 (`dictionary.jsonl`, `frequency.json`, `tests/`, `sources/`, `pt-BR/`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-pt-52.tar.zst` | `845ab7b3b2002fc2f089b0a52ed5a29cd8c97638cfcc6dea8a909faf69cc176e` |
+| Portuguese run 47 at 40,000 | `r2:aula-voice/runs/47-g2p-pt/milestone-00040000.pt` | `ff8f5a7ff1f85ec4f93afea74925406a681d5b809e9eeec24fd9ab9cc28eab7b` |
+| Portuguese run 52 at 10,000, the release v0.0.1-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/52-g2p-pt/milestone-00010000.pt` | `187f87b7e5bb01c12ae11b67da4601a773660aad0a676ff5a6963dc927ebae7b` |
+| The Spanish data of run 51, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-51.tar.zst` | `0f78ad6dbc6ef73be9ed07ee688c96b75c409c3bc58bb97d497f7c559fc169d2` |
+| Spanish run 46 at 40,000 | `r2:aula-voice/runs/46-g2p-es/milestone-00040000.pt` | `26c390122e90fb182bcb64591ed82732b63f8ea5755fade0debb5796424df780` |
+| Spanish run 51 at 10,000, the release v0.0.1-aula-nn-g2p-es-419. The folder also has the released model file | `r2:aula-voice/runs/51-g2p-es/milestone-00010000.pt` | `b5eb8e8994774b8c24160e0e236c73c9063359b3a721d947252890ecc2fec8ad` |
 
 Unpack the sets of run 43 and the source files into `$D/g2p/`. The sets of runs 44 and 45 have their own folder: `$D/g2p-fixes/` and `$D/g2p-45/`. The second needs links to `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/` and `en-GB/label/` of the first. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
@@ -234,6 +240,26 @@ DATA=$D/$C OUT=<run> bash scripts/g2p_train.sh
 
 `evaluate` also prints the doubts: the words that are `new` and `unsure`, and how many of the wrong words and of the broken words have a doubt.
 
+### The releases
+
+[v0.0.1-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-pt-br) is Portuguese run 52 at step 10,000. It starts from run 47 at step 40,000. The voice v0.0.2-pt-br reads its phonemes.
+
+[v0.0.1-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.1-aula-nn-g2p-es-419) is Spanish run 51 at step 10,000. It starts from run 46 at step 40,000.
+
+The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the sentences and words that are all right.
+
+| Test | pt, run 47 | pt, run 52 | es, run 46 | es, run 51 |
+| --- | ---: | ---: | ---: | ---: |
+| Sentences | 2,995 of 3,000 | 2,996 | 2,994 of 3,000 | 2,993 |
+| Two or three sentences in one text | 500 of 500 | 500 | 498 of 500 | 498 |
+| Technical sentences | 97 of 101 | 100 | 90 of 98 | 96 |
+| Rare numbers | 22 of 36 | 36 | 13 of 36 | 33 |
+| Hard sentences | 60 of 60 | 59 | 48 of 50 | 48 |
+| Cues of aula's narration | 24 of 24 | 24 | 24 of 24 | 24 |
+| Words that it never saw | 647 of 655 | 646 | 873 of 876 | 874 |
+| Names that it never saw | 191 of 212 | 194 | 150 of 166 | 152 |
+| Sentences with a word of two pronunciations | 4,839 of 4,957 | 4,841 | | |
+
 ### The word list
 
 1. The spelling gives the possible pronunciations of a word. Spanish has one for almost each word. Portuguese has more, because the spelling does not show if a stressed e or o is open or closed.
@@ -307,6 +333,15 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 ### The numbers
 
 `numbers.py` reads a number as the text side of aula does. "1.024" has a point of thousands, and "3,5" has a comma. The gender comes from the next noun: "21 casas" is "vinte e uma casas". A version and a file name have "ponto" or "punto": "3.12" is "três ponto doze". "$" is dollars in Portuguese and pesos in Spanish.
+
+Sentences seldom have some forms in digits: "a 2ª etapa", "-5 °C", "1/3", "1 mesa", "101 linhas", "1.500.000 linhas", "Python 3.12". The rows with the source `number` have them. They come from sentences with the number in words, from the frames of Claude, and from `texts/g2p/frames_<language>.tsv`. The test of these forms is `texts/g2p/numbers_<language>.tsv`.
+
+To teach new rows to a trained model, start a new run from its last checkpoint:
+
+```bash
+DATA=$D/$C OUT=<new run> STEPS=10000 bash scripts/g2p_train.sh --start <run>/milestone-00040000.pt \
+  --learning-rate 1e-4 --warmup 500 --half-life 3000 --number-repeats 5
+```
 
 ### The labels from Claude
 

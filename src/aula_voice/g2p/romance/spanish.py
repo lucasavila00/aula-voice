@@ -151,6 +151,7 @@ OTHER_IN_CAPITALS = frozenset({"ok", "ia", "ex", "si", "ti", "uu", "ee", "ai", "
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ("ˈa bˈe sˈe dˈe ˈe ˈefe xˈe ˈaʧe ˈi xˈota kˈa ˈele ˈeme ˈene ˈo pˈe kˈu ˈere ˈese tˈe ˈu bˈe dˌoblebˈe "
                                                     "ˈekis ʝˈe sˈeta").split(), strict=True))
 LETTERS["Ñ"] = "ˈeɲe"
+ARTICLES = {"m": "el", "f": "la"}
 DETERMINERS: set[str] = set()
 
 
@@ -186,7 +187,9 @@ UNITS = {"%": "por ciento|por ciento", "°C": "grado Celsius|grados Celsius", "�
          "kW": "kilovatio|kilovatios", "kWh": "kilovatio hora|kilovatios hora", "V": "voltio|voltios", "x": "vez|veces"}
 FEMININE = {"hora", "horas", "vez", "veces", "libra", "libras"}
 POWERS = {"²": "al cuadrado", "³": "al cubo"}
-FRACTIONS = {"1/2": "un medio", "1/3": "un tercio", "2/3": "dos tercios", "1/4": "un cuarto", "3/4": "tres cuartos"}
+HALF_WORD = "un medio"
+PARTS = {3: "tercio", 4: "cuarto", 5: "quinto", 6: "sexto", 8: "octavo", 10: "décimo"}
+HUNDREDTH = "centésimo"
 SYMBOLS = {"+": "más", "=": "igual a", "×": "por", "÷": "dividido por", "&": "y", "<": "menor que", ">": "mayor que", "≤": "menor o igual a",
            "≥": "mayor o igual a", "≠": "distinto de", "->": "flecha", "→": "flecha"}
 SHORT = {"Sr.": "señor", "Sra.": "señora", "Sres.": "señores", "Srta.": "señorita", "Dr.": "doctor", "Dra.": "doctora", "Prof.": "profesor", "Profa.": "profesora",
