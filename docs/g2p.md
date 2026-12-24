@@ -247,6 +247,50 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 - No sentence that is close to a test sentence is in a step.
 - "Invalid" and "learned" get only their usual pronunciation (`ONLY`). The encoder gives the other one too often.
 
+## The experiments for a better English model
+
+Each run changes one thing against the base, run 60. [Issue 207](https://github.com/lucasavila00/aula-voice/issues/207) has the reason for each run, its results and the SHA-256 of each file on R2.
+
+### The sets
+
+| Set | Rows | What it is | How to make it |
+| --- | ---: | --- | --- |
+| `g2p-en-60` | 1,489,065 | The data of v0.0.3, without the words of `new_words` and `new_names` | `words.py`, then `data.py`, as for run 56 |
+| `g2p-en-63` | 1,736,642 | The base with the labels that the encoder corrects, and the new sentences that it labels | `g2p_reader.py correct` and `label`, then `set_63.py` |
+| `g2p-en-64` | 1,589,521 | The base and 100,456 rare words of misaki | `set_64.py` |
+| `g2p-en-65` | 1,837,098 | The sets 63 and 64 together | `set_65.py` |
+
+The sets are in `r2:aula-voice/sets/<set>.tar.zst`. They unpack to `data/<set>/`. The set 60 also has the word list and the tests, which are the same for all. `g2p-en-61-reader.tar.zst` has the work of the encoder: its training rows, the sentences from the open sources with no label (`texts.jsonl`), each answer with its chance (`answers.jsonl`), and the labels that it is sure of (`reader.jsonl`).
+
+`texts/g2p/tests_en/` has the two new tests, and the old and new label of each test row that a list or a rule corrected.
+
+```bash
+D=/home/lucas/fluff/aula-voice/data; W=/home/lucas/fluff/aula-voice/runs/61-reader; PY=.venv/bin/python; export PYTHONPATH=src
+$PY -m aula_voice.g2p.words --data $D/g2p-en-60
+$PY -m aula_voice.g2p.data --data $D/g2p-en-60 --texts $D/texts/sources --aula $D/g2p-aula-texts-53 --before $D/g2p-45/en-GB/train.jsonl
+# The encoder: the steps at the top of scripts/g2p_reader.py. Then the sets:
+$PY scripts/g2p_experiments/set_63.py
+```
+
+### The runs
+
+`scripts/g2p_experiments/queue.txt` has the command of each run, and `queue.sh` runs them one after the other. One run takes 1.5 to 5 hours on the RTX 2070.
+
+| Script in `scripts/g2p_experiments/` | What it does |
+| --- | --- |
+| `measure.sh <run>` | All that a finished run needs: the lists, int8, the tests, the speed |
+| `compare.py` | The tests of two or more models, with the rows won and lost and the chance that this is luck (sign test) |
+| `int8.py` | The weights in int8, and the size that such a file has |
+| `speed.py` | Milliseconds for a sentence on one CPU thread |
+| `equal_steps.py` | Runs at equal steps, from their logs |
+| `won_and_lost.py` | The words that one model wins and loses |
+| `training_rows.py` | Is a model right on its own training rows? |
+| `loops.py` | A looped model with another number of loops |
+| `page.py` | The page to listen to |
+| `save.sh` | Copies a set or a run to a new path on R2 and compares the SHA-256 |
+
+The files of a finished run are in `r2:aula-voice/runs/<number>-g2p-en-<name>/`: the last checkpoint, the model file with its lists, the metrics and the log. Each file has a `.sha256` next to it.
+
 ## A voice that reads it
 
 A voice reads the phonemes that it was trained on. [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george) reads the phonemes of this G2P: it is arm 44 at step 5,000, a fine-tune of v0.0.2-george. The other releases read misaki's phonemes.

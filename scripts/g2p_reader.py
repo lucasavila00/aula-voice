@@ -545,6 +545,7 @@ def new_rows(args) -> None:
     chosen = json.loads((args.work / "limits.json").read_text())
     reader, given = Reader(args.work, args.device), read(args.work / "texts.jsonl")
     reader.answer(given)
+    write(args.work / "answers.jsonl", given)  # each sentence with the answers of the encoder and their chances
     sure, counts = [], Counter()
     for row in given:
         asked = row["questions"]
