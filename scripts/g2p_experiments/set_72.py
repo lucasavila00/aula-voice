@@ -36,7 +36,7 @@ BASE = ROOT / "data" / (sys.argv[2] if len(sys.argv) > 2 else "g2p-en-74-front")
 REAL, EACH = 40_000, 60  # the sentences of Stack Exchange, and those of one name
 MADE = 60_000
 # Read badly by v0.0.3 in aula: they are in the training, also when the rule of `held_out` takes them.
-TAUGHT = {"chmod", "PCIe", "README", "ResNet", "ROC", "uptime", "CET", "APY", "ETH", "NADH", "ipc", "uint", "gitignore", "Makefile", "makefile"}
+TAUGHT = {"stackoverflow", "chmod", "PCIe", "README", "ResNet", "ROC", "uptime", "CET", "APY", "ETH", "NADH", "ipc", "uint", "gitignore", "Makefile", "makefile"}
 # The file endings that aula writes as letters ("dot T S"): those with no vowel.
 LETTER_ENDINGS = {part for ending in ENDINGS for part in ending.split(".") if part.isalpha() and not re.search("[aeiouy]", part)}
 SENTENCE = re.compile(r"[A-Z\"][A-Za-z0-9 ,;:'\"—\-/_.@+#()]{12,200}[a-z0-9)\"][.!?]")
@@ -181,10 +181,10 @@ def out_of_training(row: dict, held: set[str], known: set[str]) -> bool:
     return any(re.fullmatch("[A-Z]{2,5}s?", w) and w not in known and w.lower() not in _dictionary and technical.held_out(w.removesuffix("s")) for w in found)
 
 
-def made(count: int, seed: int) -> list[dict]:
+def made(count: int, seed: int, path: Path = technical.FRAMES) -> list[dict]:
     common = Counter(w for row in reader.read(BASE / "en-GB/train.jsonl")[::20] for w in row["text"].split())
     names = sorted(w for w, n in common.items() if n >= 5 and 3 <= len(w) <= 9 and w.isascii() and w.isalpha() and w.islower() and words.one_reading(w, _dictionary))
-    return technical.rows(Values(names, _dictionary), _dictionary, count, random.Random(seed))
+    return technical.rows(Values(names, _dictionary), _dictionary, count, random.Random(seed), path)
 
 
 def make_test() -> None:

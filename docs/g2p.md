@@ -276,7 +276,7 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-65` | 1,837,098 | The sets 63 and 64 together | `set_65.py` |
 | `g2p-en-74-front` | 1,517,148 | The set 63 with the texts that aula gives to the model | `set_73_front.py g2p-en-74-front` |
 | `g2p-en-75` | 1,599,188 | The set `74-front` and technical language: programming words, abbreviations and names from code | `set_72.py rows`, then `set_72.py set g2p-en-74-front g2p-en-75` |
-| `g2p-en-77` | 1,699,588 | The set 75 and the rare words of misaki | `set_64.py g2p-en-75 g2p-en-77` |
+| `g2p-en-78` | 1,680,000 | The set 75, short whole texts (a letter or a word alone with each mark, and 9,000 sentences of 2 to 5 words), and sentences for the words that a released model read badly | `set_78.py open`, then `set_78.py set g2p-en-75 g2p-en-78` |
 
 The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
