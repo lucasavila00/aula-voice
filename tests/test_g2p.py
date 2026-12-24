@@ -13,11 +13,10 @@ import numpy as np
 import pytest
 import torch
 
-from aula_voice.g2p import evaluate, train
+from aula_voice.g2p import evaluate, int8, train
 from aula_voice.g2p.choice import Known, Shape, chance, choose, find
 from aula_voice.g2p.data import alphabet, capitals, correct, family, hard_cases, letter_rows, mark_corrected, readings_frames
 from aula_voice.g2p.frames import PLACES, Values, fill
-from aula_voice.g2p import int8
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
@@ -204,7 +203,11 @@ def test_the_int8_file_has_each_weight_to_half_a_step_and_all_the_rest(tmp_path)
     model.readings = {"bass": ["bˈæs", "bˈeɪs"]}
     model.known = Known.of({"cat", "sat"})
     save_model(model, tmp_path / "g2p.safetensors")
-    int8.main([str(tmp_path / "g2p.safetensors"), str(tmp_path / "int8.safetensors")])
+    files = set()
+    for _ in range(8):
+        int8.main([str(tmp_path / "g2p.safetensors"), str(tmp_path / "int8.safetensors")])
+        files.add((tmp_path / "int8.safetensors").read_bytes())
+    assert len(files) == 1
     before, after = load_model(tmp_path / "g2p.safetensors"), load_model(tmp_path / "int8.safetensors")
     assert after.config == before.config and after.readings == before.readings
     assert (after.known.table == before.known.table).all()

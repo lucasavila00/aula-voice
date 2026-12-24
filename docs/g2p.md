@@ -76,7 +76,7 @@ To make the set of such a run, give `words.py` and `data.py` the new folder, and
 - A transformer reads the characters. Then each character gives a few slots, and each slot gives one symbol or nothing (CTC). There is no loop over the output.
 - A symbol is a space, a mark, a consonant, or a whole vowel with its stress (`ˈəʊ`). So no slot can give a half of a vowel. The header has the list of symbols (`symbols`).
 - The model file (`g2p.safetensors`) has the characters, the symbols and the sizes in its header. The trainer writes fp16.
-- `int8.py` makes the file of a release: each weight with two or more axes is int8, with one scale for each output channel in the tensor `<name>.scale`. This is the "i8" of the voice files, and the same code writes it. `load_model` and aula read both forms.
+- `int8.py` makes the file of a release, for the three languages: each weight with two or more axes is int8, with one scale for each output channel in the tensor `<name>.scale`. This is the "i8" of the voice files, and the same code writes it. `load_model` and aula read both forms.
 
 ## The list of pronunciations
 
@@ -374,9 +374,9 @@ DATA=$D/$C OUT=<run> bash scripts/g2p_train.sh
 
 ### The releases
 
-[v0.0.2-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-pt-br) is Portuguese run 54 at step 10,000. It starts from run 52 at step 10,000 (v0.0.1). The voice v0.0.2-pt-br reads its phonemes.
+[v0.0.3-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-aula-nn-g2p-pt-br) is Portuguese run 54 at step 10,000, in int8 (3.31 MB). [v0.0.2-aula-nn-g2p-pt-br](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-pt-br) is the same model in fp16 (5.96 MB). It starts from run 52 at step 10,000 (v0.0.1). The voice v0.0.2-pt-br reads its phonemes.
 
-[v0.0.2-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-es-419) is Spanish run 55 at step 10,000. It starts from run 51 at step 10,000 (v0.0.1). The voice v0.0.3-es-419 reads its phonemes.
+[v0.0.3-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-aula-nn-g2p-es-419) is Spanish run 55 at step 10,000, in int8 (3.73 MB). [v0.0.2-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-es-419) is the same model in fp16 (6.38 MB). It starts from run 51 at step 10,000 (v0.0.1). The voice v0.0.3-es-419 reads its phonemes.
 
 Both add the [letters](#letters) and the corrected words. The symbols are the same. The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the texts and words that are all right, with the corrected labels of the tests.
 

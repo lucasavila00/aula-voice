@@ -5,9 +5,11 @@
 Each weight with two or more axes is a tensor of the type I8, with its scales in the tensor `<name>.scale` (F32, one for each
 output channel): value = code * scale. This is the "i8" of the voice files (`avw2.py`), and the same code writes it. The bias
 and the weights of the norms stay fp16. The configuration, the list of pronunciations and the known words do not change.
+Each run gives the same bytes: aula pins the SHA-256 of the file.
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -29,9 +31,19 @@ def int8(tensors: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     return out
 
 
+def in_order(data: bytes) -> bytes:
+    """The safetensors file `data` with its metadata in the order of the names: the library gives them a random order."""
+    end = 8 + int.from_bytes(data[:8], "little")
+    header = json.loads(data[8:end])
+    header["__metadata__"] = dict(sorted(header["__metadata__"].items()))
+    text = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 8)
+    return len(text).to_bytes(8, "little") + text + data[end:]
+
+
 def main(argv=None):
     from safetensors import safe_open
-    from safetensors.numpy import save_file
+    from safetensors.numpy import save
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model", type=Path)
@@ -42,7 +54,7 @@ def main(argv=None):
         tensors = {name: stream.get_tensor(name) for name in stream.keys()}  # noqa: SIM118
     if any(name.endswith(SCALE) for name in tensors):
         raise SystemExit(f"{args.model} is an int8 file already")
-    save_file(int8(tensors), args.output, metadata=header)
+    args.output.write_bytes(in_order(save(int8(tensors), metadata=header)))
     print(f"{args.output}: {args.output.stat().st_size} bytes (from {args.model.stat().st_size})")
 
 
