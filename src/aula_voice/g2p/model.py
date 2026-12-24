@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 from ..model import Stack, length_mask
 from .choice import Answer, Known, Shape, choose
@@ -75,8 +76,13 @@ class G2P(nn.Module):
         self.out = nn.Linear(config.channels, len(config.symbols) + 1)
 
     def encode(self, hidden: torch.Tensor, mask: torch.Tensor | None) -> torch.Tensor:
+        if self.config.loops == 1:
+            return self.encoder(hidden, mask)
         for n in range(self.config.loops):
-            hidden = self.encoder(hidden if self.config.loops == 1 else hidden + self.passes[n], mask)
+            if self.training and n < self.config.loops - 1:  # calculate it again for the gradient: half of the memory
+                hidden = checkpoint(self.encoder, hidden + self.passes[n], mask, use_reentrant=False)
+            else:
+                hidden = self.encoder(hidden + self.passes[n], mask)
         return hidden
 
     def forward(self, characters: torch.Tensor, lengths: torch.Tensor | None = None):
