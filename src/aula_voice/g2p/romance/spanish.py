@@ -168,14 +168,12 @@ def join(sounds: str, following: str) -> str:
 # --- what aula leaves for the G2P ----------------------------------------------------------------------------
 
 # The step of aula (front.py) says the numbers, the units and the money. These words stay as they are written.
-SHORT = {"Sr.": "señor", "Sra.": "señora", "Sres.": "señores", "Srta.": "señorita", "Dr.": "doctor", "Dra.": "doctora", "Prof.": "profesor", "Profa.": "profesora",
-         "Ud.": "usted", "Uds.": "ustedes", "EE. UU.": "Estados Unidos", "EE.UU.": "Estados Unidos", "EE.UU": "Estados Unidos", "EEUU": "Estados Unidos",
-         "p. ej.": "por ejemplo", "pág.": "página", "págs.": "páginas",
-         "núm.": "número", "No.": "número", "n.º": "número", "nº": "número", "Nº": "número", "N.º": "número", "Av.": "avenida", "av.": "avenida", "a. C.": "antes de Cristo",
-         "d. C.": "después de Cristo", "a.C.": "antes de Cristo", "d.C.": "después de Cristo", "tel.": "teléfono", "Lic.": "licenciado", "Ing.": "ingeniero",
-         "Gral.": "general", "min.": "minutos", "vs.": "versus", "Jr.": "yúnior", "St.": "san", "etc": "etcétera", "Sto.": "santo", "Sta.": "santa",
-         "a. m.": "A M", "p. m.": "P M", "a.m.": "A M", "p.m.": "P M", "art.": "artículo", "fig.": "figura", "cap.": "capítulo", "Fco.": "Francisco", "Mons.": "monseñor",
-         "Mª": "María", "Dto.": "departamento"}
+# The short forms that aula leaves as they are. It writes "Sr.", "Dr.", "n.º" and others as words.
+SHORT = {"Sres.": "señores", "Srta.": "señorita", "Ud.": "usted", "Uds.": "ustedes", "EEUU": "Estados Unidos", "pág.": "página", "págs.": "páginas",
+         "núm.": "número", "a.C.": "antes de Cristo", "d.C.": "después de Cristo", "tel.": "teléfono", "Lic.": "licenciado", "Ing.": "ingeniero",
+         "Gral.": "general", "min.": "minutos", "Jr.": "yúnior", "St.": "san", "etc": "etcétera", "Sto.": "santo", "Sta.": "santa",
+         "a. m.": "A M", "p. m.": "P M", "a.m.": "A M", "p.m.": "P M", "art.": "artículo", "fig.": "figura", "cap.": "capítulo", "Fco.": "Francisco",
+         "Mons.": "monseñor", "Mª": "María", "Dto.": "departamento"}
 DOT = "punto"  # before the end of a file name
 MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 MONEY = ["US$", "$", "€", "£"]  # the signs that a frame can have

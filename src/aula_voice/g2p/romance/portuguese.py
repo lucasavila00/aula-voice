@@ -417,10 +417,10 @@ def join(sounds: str, following: str) -> str:
 # --- what aula leaves for the G2P ----------------------------------------------------------------------------
 
 # The step of aula (front.py) says the numbers, the units and the money. These words stay as they are written.
-SHORT = {"Sr.": "senhor", "Sra.": "senhora", "Srs.": "senhores", "Srta.": "senhorita", "Dr.": "doutor", "Dra.": "doutora", "Prof.": "professor",
-         "Profa.": "professora", "p. ex.": "por exemplo", "pág.": "página", "págs.": "páginas", "nº": "número", "n.º": "número", "Nº": "número", "av.": "avenida",
-         "Av.": "avenida", "a.C.": "antes de Cristo", "d.C.": "depois de Cristo", "tel.": "telefone", "séc.": "século", "min.": "minutos", "vs.": "versus",
-         "Ltda.": "limitada", "Jr.": "júnior", "St.": "são", "etc": "etcétera", "Sto.": "santo", "Sta.": "santa", "art.": "artigo", "fig.": "figura", "cap.": "capítulo"}
+# The short forms that aula leaves as they are. It writes "Sr.", "Dr.", "nº" and others as words.
+SHORT = {"Srs.": "senhores", "Srta.": "senhorita", "pág.": "página", "págs.": "páginas", "a.C.": "antes de Cristo", "d.C.": "depois de Cristo",
+         "tel.": "telefone", "séc.": "século", "min.": "minutos", "Ltda.": "limitada", "Jr.": "júnior", "St.": "são", "etc": "etcétera", "Sto.": "santo",
+         "Sta.": "santa", "art.": "artigo", "fig.": "figura", "cap.": "capítulo"}
 DOT = "ponto"  # before the end of a file name
 MONTHS = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
 MONEY = ["R$", "US$", "$", "€", "£"]  # the signs that a frame can have
