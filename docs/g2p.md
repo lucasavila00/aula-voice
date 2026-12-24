@@ -37,24 +37,32 @@ When the pin changes, make the sets again:
 
 ## The release
 
-[v0.0.3-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-aula-nn-g2p-en) is run 56 at step 10,000, with the list of pronunciations and the known words. It starts from run 45 at step 40,000 (v0.0.2) and adds the [letters](#letters) and the corrected words. The symbols are the same, so the voices do not change. Its model card has the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+[v0.0.4-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.4-aula-nn-g2p-en) is run 80 at step 10,000, with the list of pronunciations and the known words. The symbols are those of v0.0.3, so the voices do not change. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
 
-The table has the texts that are all right. Both columns have the corrected labels of the tests.
+The training has two parts, each of 10,000 steps at a learning rate of 1e-4. [The sets](#the-sets) says what each set has.
 
-| Test | v0.0.2 | v0.0.3 |
+| Run | Start | Set |
+| --- | --- | --- |
+| 73 | v0.0.3 (run 56 at step 10,000) | `g2p-en-78` |
+| 80 | Run 73 at step 10,000 | `g2p-en-79` |
+
+The table has the texts that are all right. Both models read the same texts, in the form that aula gives.
+
+| Test | v0.0.3 | v0.0.4 |
 | --- | ---: | ---: |
-| Letters | 495 of 785 | 779 |
-| Corrected words and rules | 3 of 31 | 31 |
-| Sentences | 2,916 of 3,000 | 2,967 |
-| Sentences with a word of two pronunciations | 4,458 of 4,828 | 4,537 |
-| Readings of these words | 4,830 of 5,049 | 4,834 |
-| Technical sentences | 182 of 200 | 186 |
-| Hard sentences | 68 of 70 | 68 |
-| Cues of aula's narration | 87 of 98 | 90 |
-| Words that it never saw | 59 of 106 | 61 |
-| Names that it never saw | 23 of 38 | 22 |
+| Technical language | 238 of 509 | 425 |
+| Sentences with tool names | 191 of 199 | 198 |
+| Texts of aula's videos | 221 of 225 | 223 |
+| Sentences | 3,006 of 3,038 | 3,005 |
+| Short sentences | 391 of 400 | 392 |
+| Sentences with a word of two pronunciations | 4,600 of 4,886 | 4,604 |
+| Letters in sentences | 779 of 785 | 780 |
+| Hard sentences | 69 of 71 | 70 |
+| Corrected words and rules | 31 of 31 | 31 |
+| Words that it never saw | 61 of 106 | 58 |
+| Names that it never saw | 22 of 38 | 24 |
 
-Known faults: the letter "I" in the middle of a sentence can lose its stress ("on shelf I are"), and the pronoun can get one after some nouns ("the gate I opened").
+Known faults: 14 fewer of 500 rare names are right ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
 
 To make the set of such a run, give `words.py` and `data.py` the new folder, and `data.py` also `--before <the train.jsonl of the last run>`. The [Portuguese part](#the-numbers) has the training command.
 
@@ -205,6 +213,8 @@ R2 keeps only what belongs to something that we released or published: its weigh
 | The data of run 56 (`en-GB/`, the word list, the tests) | `r2:aula-voice/sets/g2p-en-56.tar.zst` | `227557ed67dd268bf95779cc51aecb4e48c2e22d73d061448b4c2a5412a14d80` |
 | The accepted labels of run 56 (`en-GB/label/`) | `r2:aula-voice/sets/g2p-en-56-labels.tar.zst` | `c8481debabf2f97193895e166109baebe458a48fdc86702dc57e68ad9fc28b40` |
 | Run 56 at 10,000, the release v0.0.3. The folder also has the released model file | `r2:aula-voice/runs/56-g2p-en/milestone-00010000.pt` | `61dfe6454eb82c839aae6fcfb5f64ebd2d1f9a757f2d88d025a4bcef53911b08` |
+| The data of run 80 (`en-GB/` with its labels, the word list, the tests). It does not have `aula.jsonl` | `r2:aula-voice/sets/g2p-en-79.tar.zst` | `373f6301467c8d601109ead195ea6dded4bf9586b2de63743a524d4a044508a1` |
+| Run 80 at 10,000, the release v0.0.4 | `r2:aula-voice/runs/80-small-last/checkpoint-00010000.pt` | `08f91588ecd3262c1f986e507906ca24578d3ea411ef35371028a35c719a65ae` |
 | The Portuguese data of run 54 (`pt-BR/`, the word list, the tests) | `r2:aula-voice/sets/g2p-pt-54.tar.zst` | `f992022de9f0b5c2c663e6a5095518c79bba8840cf913a592ca3d77fed4f8270` |
 | Portuguese run 54 at 10,000, the release v0.0.2-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/54-g2p-pt/milestone-00010000.pt` | `b4f7270eadd1c96f93cc823c61da1ae268078414b3ed2a1543741a261a1668b5` |
 | The Spanish data of run 55, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-55.tar.zst` | `5315c3961888ee6310ee5e4cb1cb23c8a704dd864f8ace0c0f57cb63378cf171` |
