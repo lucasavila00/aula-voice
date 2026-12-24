@@ -14,6 +14,7 @@ dev = "cuda" if torch.cuda.is_available() else "cpu"
 torch.set_num_threads(6)
 N = "heteronym-places heteronyms new_words new_names words names sentences technical aula hard letters corrections".split()
 N += ["programming"] * (D / "programming.jsonl").exists()
+N += ["short"] * (D / "short.jsonl").exists()
 R = {}
 for m in models:
     model = load_model(Path(m)).to(dev)

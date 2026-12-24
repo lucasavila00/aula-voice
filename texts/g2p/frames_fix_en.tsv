@@ -1,0 +1,59 @@
+# Sentences for the words that a released English model read badly. The format and the slots are those of frames_code_en.tsv.
+# The name of a function or a command that is a verb has the sound of the verb.
+The {camel} and read functions share one buffer.	read=ɹˈiːd
+Both the read and {camel} functions return a list.	read=ɹˈiːd
+Our read and {camel} methods need a lock.	read=ɹˈiːd
+Call read and then {camel} on the same file.	read=ɹˈiːd
+The read function of {pascal} is slow.	read=ɹˈiːd
+The {tool} read command prints the file.	read=ɹˈiːd
+We read {file} at every start.	read=ɹˈiːd
+I read the docs of {tool} every week.	read=ɹˈiːd
+They read {snake} each time the page loads.	read=ɹˈiːd
+You read {file} first, and then you write {file}.	read=ɹˈiːd
+Yesterday I read the code of {pascal}.	read=ɹˈɛd
+Last week we read {file} twice.	read=ɹˈɛd
+The old build read the wrong copy of {file}.	read=ɹˈɛd
+The job has read {file} already.	read=ɹˈɛd
+Then {tool} export and {tool} import run in turn.	export=ɪkspˈɔːt	import=ɪmpˈɔːt
+Both {tool} build and {tool} export run on the server.	export=ɪkspˈɔːt
+Run {tool} export to get {file}.	export=ɪkspˈɔːt
+The command {tool} export writes {file}.	export=ɪkspˈɔːt
+Then {tool} web and {tool} export use the same code.	export=ɪkspˈɔːt	use=jˈuːz
+We export {pascal} from {file}.	export=ɪkspˈɔːt
+You can export {camel} and import it later.	export=ɪkspˈɔːt	import=ɪmpˈɔːt
+The export {camel} is in {file}.	export=ˈɛkspˌɔːt
+{file} has four exports.	exports=ˈɛkspˌɔːts
+Update to {version} on the server first.	Update=ʌpdˈeɪt
+Update {tool} to {version} today.	Update=ʌpdˈeɪt
+The update of {tool} broke {file}.	update=ˈʌpdˌeɪt
+You can rebound {camel} by accident.	rebound=ɹˈiːbaʊnd
+The name {camel} was rebound in the loop.	rebound=ɹˈiːbaʊnd
+Set {camel} live on the new server.	live=lˈaɪv
+The live copy of {file} is older.	live=lˈaɪv
+{tool} shows a live preview of {file}.	live=lˈaɪv	preview=pɹˈiːvjˌuː
+# Names in small letters, and the end of a file or a site.
+Open vite dot config dot T S and add {tool}.
+The plugin for {tool} is in vite dot config dot J S.
+Start vite after you save {file}.
+We use vite with {tool} now.	use=jˈuːz
+The error is in vite, not in {tool}.
+There is an answer about {tool} on stackoverflow.
+Look up {letters} on stackoverflow dot com.
+Someone at stackoverflow explained {camel}.
+The {letters} docs are on openai dot com.
+Call openai with the {snake} value.
+The client of openai reads {snake}.
+Send {letters} questions to openai dot com.
+The regex for {snake} is too long.
+Test the regex in {file} again.
+A regex finds each {letters} in {file}.
+Load {snake} from sound dot wav.
+Put {tool} in a small dot wasm file.
+Compile {pascal} to core dot wasm.
+Record {letters} as take dot wav.	Record=ɹɪkˈɔːd
+{tool} dot J S runs in the browser.
+We install {tool} dot J S from the registry.
+{pascal} dot J S and {pascal} dot T S are the same file.
+Save {letters} in readme dot M D.
+The logo of {tool} is logo dot P N G.
+The crash of {pascal} starts in main dot R S.

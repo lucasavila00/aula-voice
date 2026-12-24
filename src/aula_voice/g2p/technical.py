@@ -230,9 +230,9 @@ def held_out(name: str) -> bool:
     return hashlib.sha256(f"technical {name.lower()}".encode()).digest()[0] % 8 == 0
 
 
-def read_frames() -> list[tuple[str, dict[str, str]]]:
+def read_frames(path: Path = FRAMES) -> list[tuple[str, dict[str, str]]]:
     out = []
-    for line in FRAMES.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line and line[0] != "#":
             frame, *fixed = line.split("\t")
             out.append((frame, dict(part.split("=") for part in fixed)))
@@ -268,8 +268,8 @@ def fill(frame: str, fixed: dict[str, str], names: Names) -> dict | None:
     return {"text": re.sub(r"(Zq[a-h])", lambda m: texts[m[1]], sentence), "ipa": found, "source": "code", "names": slots}
 
 
-def rows(values: Values, dictionary: dict, count: int, rng: random.Random) -> list[dict]:
-    names, frames = Names(values, dictionary, rng), read_frames()
+def rows(values: Values, dictionary: dict, count: int, rng: random.Random, path: Path = FRAMES) -> list[dict]:
+    names, frames = Names(values, dictionary, rng), read_frames(path)
     out = []
     made = [row for _ in range(count) if (row := fill(*rng.choice(frames), names))]
     for row, found in zip(made, inputs([row["text"] for row in made], "en"), strict=True):

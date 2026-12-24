@@ -33,4 +33,5 @@ The neural G2P (src/aula_voice/g2p) learns from these. The data is not in this r
 - Wiktionary (https://en.wiktionary.org), by its editors, as wiktextract parses it (https://kaikki.org),
   licensed under CC BY-SA 4.0 and the GFDL;
 - Britfone (https://github.com/JoseLlarena/Britfone), by Jose Llarena, licensed under the MIT License;
-- sentences of Tatoeba (https://tatoeba.org, CC BY 2.0 FR), Common Voice 17 (CC0) and LibriTTS-R (CC BY 4.0).
+- sentences of Tatoeba (https://tatoeba.org, CC BY 2.0 FR), Common Voice 17 (CC0) and LibriTTS-R (CC BY 4.0);
+- sentences of Wikipedia (CC BY-SA 3.0 and GFDL), Stack Exchange (CC BY-SA 3.0 and 4.0) and Project Gutenberg (public domain).

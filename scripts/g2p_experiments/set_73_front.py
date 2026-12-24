@@ -40,12 +40,20 @@ train, taken = [], Counter()
 for row in rows:
     text = row["text"]
     if text not in old:
-        why = next((name for name, bad in (
-            ("a character that the model does not have", not characters.issuperset(text)),
-            ("malformed", not right_shape(row["ipa"])),
-            ("more symbols than slots", not fits(text, row["ipa"])),
-            ("a held-out word", any(not held.isdisjoint(stems(word)) for word in spoken_words(text))),
-            ("near a test", bool(never.match(text)))) if bad), None)
+        why = next(
+            (
+                name
+                for name, bad in (
+                    ("a character that the model does not have", not characters.issuperset(text)),
+                    ("malformed", not right_shape(row["ipa"])),
+                    ("more symbols than slots", not fits(text, row["ipa"])),
+                    ("a held-out word", any(not held.isdisjoint(stems(word)) for word in spoken_words(text))),
+                    ("near a test", bool(never.match(text))),
+                )
+                if bad
+            ),
+            None,
+        )
         if why:
             counts[f"out: {why}"] += 1
             continue
@@ -59,10 +67,16 @@ step.refuse([row for name, content in files.items() for row in content])
 for name in ("dictionary.jsonl", "names.jsonl", "sources", "tests"):
     (OUT / name).symlink_to(f"../{BASE.name}/{name}")
 for name, content in files.items():
-    (OUT / f"en-GB/{name}.jsonl").write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in content), encoding="utf-8")
+    (OUT / f"en-GB/{name}.jsonl").write_text(
+        "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in content), encoding="utf-8"
+    )
 sources = Counter(row["source"] for row in before)
-manifest["counts"] = {"before": len(before), **counts, "after": len(train),
-                      "sources": {name: [sources[name], taken[name]] for name in sorted(sources)}}
+manifest["counts"] = {
+    "before": len(before),
+    **counts,
+    "after": len(train),
+    "sources": {name: [sources[name], taken[name]] for name in sorted(sources)},
+}
 manifest["files"] = {name: words.file_sha256(OUT / f"en-GB/{name}.jsonl") for name in files}
 (OUT / "en-GB/manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 print(json.dumps(manifest["counts"], indent=1), {name: len(content) for name, content in tests.items()})
