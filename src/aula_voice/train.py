@@ -52,7 +52,7 @@ from torch.utils.checkpoint import checkpoint
 from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
+from .losses import (Discriminators, FrameMel, MovementLoss, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
                      generator_gan_loss, masked_mean)
 from .model import Student, noise_limit
 
@@ -81,7 +81,7 @@ DURATION_FLAG_ERRORS = (
     "head", "source_phase", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise", "head_fft",
     "init_critics",
     "gan_start", "gan_ratio", "gan_ramp", "feature_matching", "gan_scale_max",
-    "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows",
+    "phase_loss", "movement_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows",
 )
 # --short-windows (issue #143, arm 38): STFT terms, a phase term and a critic on short windows, which see edges
 # of a few ms (the shortest of the default terms is 512 samples, 21 ms). Each new resolution has the weight of
@@ -159,8 +159,10 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False):
+                 freeze_predictors=False, short_windows=False, movement_loss=0.0):
         super().__init__()
+        # The weight of the loss on the size of the fast movement of the envelope (`--movement-loss`); 0: off.
+        self.movement_loss = movement_loss
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
         self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -178,6 +180,8 @@ class TrainingSystem(nn.Module):
         if config.parts == "durations":
             return
         self.phase = PhaseLoss()
+        if movement_loss:
+            self.movement = MovementLoss(config)
         self.mel_head = nn.Linear(config.channels, config.n_mels)
         self.spectral = SpectralLoss(config.sample_rate)
         if short_windows:
@@ -256,6 +260,11 @@ class TrainingSystem(nn.Module):
             phase_if, phase_gd = compare(self.phase)
             terms.update(phase=(phase_if + phase_gd) / 2, phase_if=phase_if, phase_gd=phase_gd)
             loss = loss + self.phase_loss * terms["phase"]
+        if self.movement_loss:
+            # Not in `reconstruction`, as the phase loss.
+            movement, ratio = self.movement(wave, batch["wave"], frame_mask & (head_condition[..., 1] >= 0.5))
+            terms.update(movement=movement, movement_ratio=ratio)
+            loss = loss + self.movement_loss * movement
         if self.short_windows:
             # A mean over the short resolutions, weighted as that many resolutions of the default terms. Not in
             # `reconstruction`: the adversarial scale stays as without them.
@@ -468,7 +477,8 @@ class Trainer:
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
-                                     short_windows=args.short_windows).to(self.device)
+                                     short_windows=args.short_windows,
+                                     movement_loss=args.movement_loss).to(self.device)
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
@@ -504,7 +514,8 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
+                     "movement_loss"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -813,7 +824,7 @@ class Trainer:
                 for name, probability in (("teacher_forced", 1.0), ("predicted", 0.0)):
                     with self.autocast():
                         _, metrics, _ = system.objective(batch, probability, self.recipe["weights"])
-                    for key in ("mel", "stft", "phase"):
+                    for key in ("mel", "stft", "phase", "movement", "movement_ratio"):
                         if key in metrics:
                             totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
                 for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "pitch_step_ratio", "voicing_accuracy",
@@ -1040,6 +1051,9 @@ def parser():
     p.add_argument("--phase-loss", type=float, default=0.0,
                    help="The weight of a loss on the phase against the teacher's audio: the instantaneous frequency "
                         "and the group delay, weighted by magnitude (losses.PhaseLoss, issue #90; 0: off)")
+    p.add_argument("--movement-loss", type=float, default=0.0,
+                   help="The weight of a loss on the size of the fast movement of the spectral envelope in voiced frames, "
+                        "against the teacher's audio (losses.MovementLoss; 0: off)")
     p.add_argument("--prosody-critic", type=float, default=0.0,
                    help="The weight of a critic of pitch contours (issue #143): adversarial and feature-matching "
                         "terms on the predicted pitch, from --gan-start. 0: off")
