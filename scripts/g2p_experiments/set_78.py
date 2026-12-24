@@ -24,7 +24,7 @@ from aula_voice.data.testset import TestSet
 from aula_voice.g2p import words
 from aula_voice.g2p.data import NEVER, family, stems
 from aula_voice.g2p.front import inputs, refuse, stay
-from aula_voice.g2p.model import fits
+from aula_voice.g2p.model import Codec, Config, fits, slots
 from aula_voice.g2p.sentences import STRONG, label
 from aula_voice.g2p.symbols import right_shape
 from aula_voice.g2p.words import spell
@@ -49,8 +49,16 @@ def bare(text: str) -> str:
 
 
 def letter_rows() -> list[dict]:
+    """Each letter alone, with each mark."""
     return [{"text": letter + mark, "ipa": spell(letter.upper()) + mark, "source": "letters"}
             for small in "abcdefghijklmnopqrstuvwxyz" for letter in (small, small.upper()) for mark in ("", *MARKS, ",", ":", ";")]
+
+
+def room(row: dict, codec: Codec) -> bool:
+    """True when the letters of the text have a slot for each symbol of the label. "w" has two slots, and its name has seven symbols: with
+    such a row the loss is not finite."""
+    symbols = codec.encode_symbols(row["ipa"])
+    return len(symbols) + int((symbols[1:] == symbols[:-1]).sum()) <= sum(map(slots, row["text"]))
 
 
 def one_reading(word: str) -> str | None:
@@ -149,8 +157,13 @@ def make_set() -> None:
         if not bad:
             seen.add(row["text"])
             train.append({"text": row["text"], "ipa": row["ipa"], "source": "corrected"})
+    codec = Codec(Config(characters=manifest["characters"], symbols=manifest["symbols"]))
+    print("no room in the model:", [row["text"] for row in letters if not room(row, codec)])
+    letters = [row for row in letters if room(row, codec)]
     train += letters * LETTER_COPIES
     counts["letters"] = len(letters)
+    if bad := [row for row in train if not room(row, codec)]:
+        raise SystemExit(f"{len(bad)} rows have no room in the model: {bad[:10]}")
     rng.shuffle(train)
     refuse([row["text"] for row in train] + [row["text"] for row in test], "en")
     folder = out / "en-GB"
@@ -162,6 +175,8 @@ def make_set() -> None:
     for name in ("dictionary.jsonl", "names.jsonl", "sources", "tests"):
         if not (out / name).exists():
             (out / name).symlink_to(f"../{base.name}/{name}")
+    if not (folder / "label").exists():  # the words of the list of pronunciations (choice.py)
+        (folder / "label").symlink_to("../../g2p-en-63/en-GB/label")
     manifest["files"] |= {file.stem: words.file_sha256(file) for file in folder.glob("*.jsonl")}
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
     print(json.dumps(counts, indent=1), len(train), "rows")
