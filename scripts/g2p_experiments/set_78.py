@@ -50,8 +50,12 @@ def bare(text: str) -> str:
 
 def letter_rows() -> list[dict]:
     """Each letter alone, with each mark."""
-    return [{"text": letter + mark, "ipa": spell(letter.upper()) + mark, "source": "letters"}
-            for small in "abcdefghijklmnopqrstuvwxyz" for letter in (small, small.upper()) for mark in ("", *MARKS, ",", ":", ";")]
+    return [
+        {"text": letter + mark, "ipa": spell(letter.upper()) + mark, "source": "letters"}
+        for small in "abcdefghijklmnopqrstuvwxyz"
+        for letter in (small, small.upper())
+        for mark in ("", *MARKS, ",", ":", ";")
+    ]
 
 
 def room(row: dict, codec: Codec) -> bool:
@@ -68,7 +72,12 @@ def one_reading(word: str) -> str | None:
 
 def word_rows(train: list[dict], held: set[str]) -> list[dict]:
     """The common words with one pronunciation, alone, small and with a capital, with no mark and with each mark."""
-    count = Counter(word for row in train if row["source"] != "word" for word in re.findall(r"(?<![\w'-])[a-z]+(?:'[a-z]+)?(?![\w'-])", row["text"]))
+    count = Counter(
+        word
+        for row in train
+        if row["source"] != "word"
+        for word in re.findall(r"(?<![\w'-])[a-z]+(?:'[a-z]+)?(?![\w'-])", row["text"])
+    )
     rng, out, taken = random.Random(78), [], 0
     for word, _ in count.most_common():
         if len(word) < 2 or one_reading(word) is None and word not in STRONG or not held.isdisjoint(stems(word)):
@@ -89,11 +98,21 @@ def word_rows(train: list[dict], held: set[str]) -> list[dict]:
 
 
 def short_sentences(document: list[str]) -> list[dict]:
-    parts = [" ".join(part.split()) for text in document for part in (re.split(r"\n\s*\n", text) if text.count("\n\n") > 3 else text.split("\n"))]
+    parts = [
+        " ".join(part.split())
+        for text in document
+        for part in (re.split(r"\n\s*\n", text) if text.count("\n\n") > 3 else text.split("\n"))
+    ]
     out = []
     for found in inputs(parts, "en"):
         for text in found:
-            if SHORT.fullmatch(text) and 2 <= text.count(" ") + 1 <= 5 and text.count('"') % 2 == 0 and not reader.SHORT.search(text) and (ipa := label(text, _dictionary).ipa):
+            if (
+                SHORT.fullmatch(text)
+                and 2 <= text.count(" ") + 1 <= 5
+                and text.count('"') % 2 == 0
+                and not reader.SHORT.search(text)
+                and (ipa := label(text, _dictionary).ipa)
+            ):
                 out.append({"text": text, "ipa": ipa, "source": "short-open"})
     return out
 
@@ -118,13 +137,24 @@ def make_set() -> None:
     train = reader.read(base / "en-GB/train.jsonl")
     manifest = json.loads((base / "en-GB/manifest.json").read_text())
     held = {family(row["text"].lower()) for name in WORD_TESTS for row in reader.read(base / f"en-GB/{name}.jsonl")}
-    tests = {bare(row["text"]) for file in (base / "en-GB").glob("*.jsonl") if file.stem != "train" for row in reader.read(file)}
+    tests = {
+        bare(row["text"])
+        for file in (base / "en-GB").glob("*.jsonl")
+        if file.stem != "train"
+        for row in reader.read(file)
+    }
     rng = random.Random(78)
     opened = reader.read(WORK / "open.jsonl")
     rng.shuffle(opened)
     length = [min(row["text"].count(" ") + 1, 4) for row in opened]
-    groups = [[row for row, words_ in zip(opened, length, strict=True) if words_ == n] for n in (2, 3, 4)]  # each length has the same weight
-    test = [{**row, "source": "short"} for group in groups for row in [row for row in group if bare(row["text"]) not in tests][: TEST // 3 + 1]][:TEST]
+    groups = [
+        [row for row, words_ in zip(opened, length, strict=True) if words_ == n] for n in (2, 3, 4)
+    ]  # each length has the same weight
+    test = [
+        {**row, "source": "short"}
+        for group in groups
+        for row in [row for row in group if bare(row["text"]) not in tests][: TEST // 3 + 1]
+    ][:TEST]
     families = {bare(row["text"]) for row in test}
     out_of_training = families | tests
     before = len(train)
@@ -134,24 +164,52 @@ def make_set() -> None:
     single = {row["text"] for row in letters}
     train = [row for row in train if row["text"] not in single]
     new = word_rows(train, held) + [row for group in groups for row in group[: OPEN // 3 + 500]]
-    seen, characters, texts = {row["text"] for row in train}, set(manifest["characters"]), stay((row["text"] for row in new), "en")
+    seen, characters, texts = (
+        {row["text"] for row in train},
+        set(manifest["characters"]),
+        stay((row["text"] for row in new), "en"),
+    )
     for row, good in zip(new, texts, strict=True):
         text = row["text"]
-        why = next((k for k, bad in (
-            ("enough", row["source"] == "short-open" and counts["short-open: taken"] >= OPEN),
-            ("there", text in seen), ("not a text of aula", not good or bool(NEVER.search(text))),
-            ("a test", bare(text) in (families if " " not in text else out_of_training)), ("a word of a test", any(not held.isdisjoint(stems(w)) for w in bare(text).split())),
-            ("characters", not characters.issuperset(text)), ("shape", not right_shape(row["ipa"])), ("fits", not fits(text, row["ipa"]))) if bad), "taken")
+        why = next(
+            (
+                k
+                for k, bad in (
+                    ("enough", row["source"] == "short-open" and counts["short-open: taken"] >= OPEN),
+                    ("there", text in seen),
+                    ("not a text of aula", not good or bool(NEVER.search(text))),
+                    ("a test", bare(text) in (families if " " not in text else out_of_training)),
+                    ("a word of a test", any(not held.isdisjoint(stems(w)) for w in bare(text).split())),
+                    ("characters", not characters.issuperset(text)),
+                    ("shape", not right_shape(row["ipa"])),
+                    ("fits", not fits(text, row["ipa"])),
+                )
+                if bad
+            ),
+            "taken",
+        )
         counts[f"{row['source']}: {why}"] += 1
         if why == "taken":
             seen.add(text)
             train.append(row)
-    near = TestSet([row["text"] for file in (base / "en-GB").glob("*.jsonl") if file.stem not in ("train", *WORD_TESTS) for row in reader.read(file)])
+    near = TestSet(
+        [
+            row["text"]
+            for file in (base / "en-GB").glob("*.jsonl")
+            if file.stem not in ("train", *WORD_TESTS)
+            for row in reader.read(file)
+        ]
+    )
     set_72._dictionary.update(_dictionary)
     set_72._new.update(set_72.programming_words())
     out_names, known = set_72.kept_out(train), {w for w, e in _dictionary.items() if e.get("hand")}
     for row in set_72.made(FIXES, 78, HERE / "texts/g2p/frames_fix_en.tsv"):
-        bad = row["text"] in seen or near.match(row["text"]) or not fits(row["text"], row["ipa"]) or set_72.out_of_training(row, out_names, known)
+        bad = (
+            row["text"] in seen
+            or near.match(row["text"])
+            or not fits(row["text"], row["ipa"])
+            or set_72.out_of_training(row, out_names, known)
+        )
         bad = bad or any(not held.isdisjoint(stems(w)) for w in bare(row["text"]).split())
         counts[f"fixes: {'out' if bad else 'taken'}"] += 1
         if not bad:

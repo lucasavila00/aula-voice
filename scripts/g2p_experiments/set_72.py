@@ -36,11 +36,32 @@ BASE = ROOT / "data" / (sys.argv[2] if len(sys.argv) > 2 else "g2p-en-74-front")
 REAL, EACH = 40_000, 60  # the sentences of Stack Exchange, and those of one name
 MADE = 60_000
 # Read badly by v0.0.3 in aula: they are in the training, also when the rule of `held_out` takes them.
-TAUGHT = {"stackoverflow", "chmod", "PCIe", "README", "ResNet", "ROC", "uptime", "CET", "APY", "ETH", "NADH", "ipc", "uint", "gitignore", "Makefile", "makefile"}
+TAUGHT = {
+    "stackoverflow",
+    "chmod",
+    "PCIe",
+    "README",
+    "ResNet",
+    "ROC",
+    "uptime",
+    "CET",
+    "APY",
+    "ETH",
+    "NADH",
+    "ipc",
+    "uint",
+    "gitignore",
+    "Makefile",
+    "makefile",
+}
 # The file endings that aula writes as letters ("dot T S"): those with no vowel.
-LETTER_ENDINGS = {part for ending in ENDINGS for part in ending.split(".") if part.isalpha() and not re.search("[aeiouy]", part)}
+LETTER_ENDINGS = {
+    part for ending in ENDINGS for part in ending.split(".") if part.isalpha() and not re.search("[aeiouy]", part)
+}
 SENTENCE = re.compile(r"[A-Z\"][A-Za-z0-9 ,;:'\"—\-/_.@+#()]{12,200}[a-z0-9)\"][.!?]")
-NAME = re.compile(r"[A-Za-z]*[a-z][A-Z]\w*|\w+_\w+|\b[A-Z]{2,5}s?\b|\w+\.[a-z]\w+|\b[A-Za-z]{1,4}\d+\b|@\w+/\w+|\w+::\w+")
+NAME = re.compile(
+    r"[A-Za-z]*[a-z][A-Z]\w*|\w+_\w+|\b[A-Z]{2,5}s?\b|\w+\.[a-z]\w+|\b[A-Za-z]{1,4}\d+\b|@\w+/\w+|\w+::\w+"
+)
 
 _dictionary: dict = {}
 _new: set[str] = set()  # the programming words
@@ -48,13 +69,21 @@ _new: set[str] = set()  # the programming words
 
 def programming_words() -> set[str]:
     """The words below the headings of words_en.tsv that this set adds."""
-    lines = (HERE / "texts/g2p/words_en.tsv").read_text(encoding="utf-8").split("# More abbreviations that are read letter by letter", 1)[1]
+    lines = (
+        (HERE / "texts/g2p/words_en.tsv")
+        .read_text(encoding="utf-8")
+        .split("# More abbreviations that are read letter by letter", 1)[1]
+    )
     return {line.split("\t")[0] for line in lines.splitlines() if "\t" in line}
 
 
 def names_of(text: str) -> set[str]:
     """The names from code in a text of a person."""
-    return {n for n in re.findall(r"[@\w][\w@/:.+#-]*\w|\w", text) if n in _new or n.removesuffix("s") in _new or NAME.fullmatch(n)}
+    return {
+        n
+        for n in re.findall(r"[@\w][\w@/:.+#-]*\w|\w", text)
+        if n in _new or n.removesuffix("s") in _new or NAME.fullmatch(n)
+    }
 
 
 def candidate(text: str) -> tuple[str, list[str]] | None:
@@ -66,7 +95,12 @@ def cut(document: str) -> list[tuple[str, list[str]]]:
     out = []
     for part in document.split("\n"):
         for sentence in re.split(r"(?<=[.!?])[\"”]?\s+(?=[\"“A-Z])", " ".join(part.split())):
-            if SENTENCE.fullmatch(sentence) and 4 <= sentence.count(" ") + 1 <= 30 and sentence.count('"') % 2 == 0 and not reader.SHORT.search(sentence):
+            if (
+                SENTENCE.fullmatch(sentence)
+                and 4 <= sentence.count(" ") + 1 <= 30
+                and sentence.count('"') % 2 == 0
+                and not reader.SHORT.search(sentence)
+            ):
                 if found := candidate(sentence):
                     out.append(found)
     return out
@@ -81,8 +115,17 @@ def labelled(row: dict) -> dict | None:
     for token in found.tokens:
         starts.append(at)
         at += len(token.text)
-    row["questions"] = [{"n": n, "start": starts[n], "end": starts[n] + len(found.tokens[n].text), "word": found.tokens[n].text.lower(),
-                         "options": given, "asked": True} for _, n, given in found.reasons]
+    row["questions"] = [
+        {
+            "n": n,
+            "start": starts[n],
+            "end": starts[n] + len(found.tokens[n].text),
+            "word": found.tokens[n].text.lower(),
+            "options": given,
+            "asked": True,
+        }
+        for _, n, given in found.reasons
+    ]
     return row
 
 
@@ -96,8 +139,12 @@ def settled(rows: list[dict]) -> list[dict]:
     chosen = json.loads((ROOT / "runs/61-reader/limits.json").read_text())
     out = []
     for row in rows:
-        good = all("best" in q and reader.ONLY.get(q["word"], q["best"]) == q["best"]
-                   and q["chance"] >= chosen.get(q["word"], chosen["all small" if q["word"] in reader.SMALL else "all other"]) for q in row["questions"])
+        good = all(
+            "best" in q
+            and reader.ONLY.get(q["word"], q["best"]) == q["best"]
+            and q["chance"] >= chosen.get(q["word"], chosen["all small" if q["word"] in reader.SMALL else "all other"])
+            for q in row["questions"]
+        )
         if good:
             found = technical.label_code(row["text"], _dictionary)
             answers = {q["n"]: q["best"] for q in row["questions"]}
@@ -136,13 +183,25 @@ def make_rows() -> None:
     sure.sort(key=lambda row: (row["source"] != "programming", min((count[name] for name in row["names"]), default=0)))
     kept, taken = [], Counter()
     for row in sure:
-        if row["source"] == "programming" or len(kept) < REAL and any(taken[name] < EACH and (count[name] > 1 or name in _new) for name in row["names"]):
+        if (
+            row["source"] == "programming"
+            or len(kept) < REAL
+            and any(taken[name] < EACH and (count[name] > 1 or name in _new) for name in row["names"])
+        ):
             taken.update(row["names"])
             kept.append(row)
     sure = kept
     for row in sure:  # `answered` labels again: the questions must be at the same words
-        assert [n for _, n, _ in technical.label_code(row["text"], _dictionary).reasons] == [q["n"] for q in row["questions"]], row
-    print("certain but for the words with two pronunciations", Counter(row["source"] for row in sure), "of", Counter(row["source"] for row in given), flush=True)
+        assert [n for _, n, _ in technical.label_code(row["text"], _dictionary).reasons] == [
+            q["n"] for q in row["questions"]
+        ], row
+    print(
+        "certain but for the words with two pronunciations",
+        Counter(row["source"] for row in sure),
+        "of",
+        Counter(row["source"] for row in given),
+        flush=True,
+    )
     reader.write(WORK / "answers.jsonl", answered(sure))  # the long part
     make_labels()
     missing = Counter(word for row in given if row["source"] == "programming" for word in uncertain(row["text"]))
@@ -154,7 +213,12 @@ def make_labels() -> None:
     _dictionary.update(words.load(BASE))
     answers = reader.read(WORK / "answers.jsonl")
     rows = settled(answers)
-    print("labelled", Counter(row["source"] for row in rows), "with a question", sum(bool(row["questions"]) for row in answers))
+    print(
+        "labelled",
+        Counter(row["source"] for row in rows),
+        "with a question",
+        sum(bool(row["questions"]) for row in answers),
+    )
     reader.write(WORK / "rows.jsonl", rows)
 
 
@@ -176,14 +240,31 @@ def kept_out(old: list[dict]) -> set[str]:
 def out_of_training(row: dict, held: set[str], known: set[str]) -> bool:
     """True when the row has a held-out word, or held-out letters that are in no list."""
     found = tokens(row["text"])
-    if held & {form for word in found for form in (word, word.removesuffix("s"))} or {w.lower() for w in held if len(w) > 3} & {w.lower() for w in found}:
+    if held & {form for word in found for form in (word, word.removesuffix("s"))} or {
+        w.lower() for w in held if len(w) > 3
+    } & {w.lower() for w in found}:
         return True
-    return any(re.fullmatch("[A-Z]{2,5}s?", w) and w not in known and w.lower() not in _dictionary and technical.held_out(w.removesuffix("s")) for w in found)
+    return any(
+        re.fullmatch("[A-Z]{2,5}s?", w)
+        and w not in known
+        and w.lower() not in _dictionary
+        and technical.held_out(w.removesuffix("s"))
+        for w in found
+    )
 
 
 def made(count: int, seed: int, path: Path = technical.FRAMES) -> list[dict]:
     common = Counter(w for row in reader.read(BASE / "en-GB/train.jsonl")[::20] for w in row["text"].split())
-    names = sorted(w for w, n in common.items() if n >= 5 and 3 <= len(w) <= 9 and w.isascii() and w.isalpha() and w.islower() and words.one_reading(w, _dictionary))
+    names = sorted(
+        w
+        for w, n in common.items()
+        if n >= 5
+        and 3 <= len(w) <= 9
+        and w.isascii()
+        and w.isalpha()
+        and w.islower()
+        and words.one_reading(w, _dictionary)
+    )
     return technical.rows(Values(names, _dictionary), _dictionary, count, random.Random(seed), path)
 
 
@@ -197,13 +278,22 @@ def make_test() -> None:
     rows = reader.read(WORK / "rows.jsonl")
     rng.shuffle(rows)
     out, taken = [], Counter()
-    for kind, wanted, given in (("new", 200, rows), ("new made", 50, made(4_000, 720)), ("known", 80, [r for r in rows if r["source"] == "programming"]),
-                                ("known", 170, [r for r in rows if r["source"] == "code-real"])):
+    for kind, wanted, given in (
+        ("new", 200, rows),
+        ("new made", 50, made(4_000, 720)),
+        ("known", 80, [r for r in rows if r["source"] == "programming"]),
+        ("known", 170, [r for r in rows if r["source"] == "code-real"]),
+    ):
         n = 0
         for row in given:
             new = out_of_training(row, held, known)
             keys = [name for name in map(str, row["names"]) if kind != "new" or name in held] or [row["text"]]
-            if n < wanted and new == kind.startswith("new") and len(row["text"]) > 20 and all(taken[key] < 2 for key in keys):
+            if (
+                n < wanted
+                and new == kind.startswith("new")
+                and len(row["text"]) > 20
+                and all(taken[key] < 2 for key in keys)
+            ):
                 taken.update(keys)
                 out.append(f"{row['text']}\t{row['ipa']}\t{kind}")
                 n += 1
@@ -223,7 +313,11 @@ def make_set() -> None:
     _new.update(programming_words())
     old = right_texts(reader.read(BASE / "en-GB/train.jsonl"))
     held, known = kept_out(old), {w for w, e in _dictionary.items() if e.get("hand")}
-    test = [line.split("\t") for line in (HERE / "texts/g2p/tests_en/programming.tsv").read_text(encoding="utf-8").splitlines() if line[0] != "#"]
+    test = [
+        line.split("\t")
+        for line in (HERE / "texts/g2p/tests_en/programming.tsv").read_text(encoding="utf-8").splitlines()
+        if line[0] != "#"
+    ]
     spoken = inputs([t[0] for t in test], "en")
     if any(len(texts) != 1 for texts in spoken):
         raise SystemExit("A text of the programming test is more than one sentence in aula.")
@@ -231,8 +325,14 @@ def make_set() -> None:
     manifest = json.loads((BASE / "en-GB/manifest.json").read_text())
     characters = set(manifest["characters"])
     names = ("heteronyms", "sentences", "technical", "hard", "corrections", "letters", "aula")
-    never = TestSet([row["text"] for n in names for row in reader.read(BASE / f"en-GB/{n}.jsonl")] + [t[0] for t in test])
-    families = {family(row["text"].lower()) for n in ("words", "names", "new_words", "new_names") for row in reader.read(BASE / f"en-GB/{n}.jsonl")}
+    never = TestSet(
+        [row["text"] for n in names for row in reader.read(BASE / f"en-GB/{n}.jsonl")] + [t[0] for t in test]
+    )
+    families = {
+        family(row["text"].lower())
+        for n in ("words", "names", "new_words", "new_names")
+        for row in reader.read(BASE / f"en-GB/{n}.jsonl")
+    }
     counts: Counter = Counter()
     changed = changed_readings()
     train = []
@@ -243,7 +343,10 @@ def make_set() -> None:
                 parts = row["ipa"].split()
                 for word in again:
                     was, new = changed[word]
-                    parts = [part.replace(was, new) if re.sub(r"[^\w]", "", part) == re.sub(r"[^\w]", "", was) else part for part in parts]
+                    parts = [
+                        part.replace(was, new) if re.sub(r"[^\w]", "", part) == re.sub(r"[^\w]", "", was) else part
+                        for part in parts
+                    ]
                 found = " ".join(parts)
             counts["old: another reading"] += found != row["ipa"]
             row = {**row, "ipa": found}
@@ -251,14 +354,29 @@ def make_set() -> None:
     seen = {row["text"] for row in train}
     new = [{**row, "source": "corrected"} for row in reader.read(WORK / "rows.jsonl")]
     new += [{**row, "source": "letters"} for row in made(MADE, 72)]  # the trainer repeats `letters` and `corrected`
-    new += [{"text": word, "ipa": _dictionary[word]["readings"][0]["ipa"], "source": "corrected"} for word in sorted(_new)]
+    new += [
+        {"text": word, "ipa": _dictionary[word]["readings"][0]["ipa"], "source": "corrected"} for word in sorted(_new)
+    ]
     for row, good in zip(new, stay((row["text"] for row in new), "en"), strict=True):
         text = row["text"]
-        why = next((k for k, bad in (
-            ("not a text of aula", not good), ("there", text in seen), ("aula writes it", text in LETTER_ENDINGS | {"www"} or bool(NEVER.search(text))), ("held out", out_of_training(row, held, known)), ("characters", not characters.issuperset(text)),
-            ("shape", not right_shape(row["ipa"])), ("fits", not fits(text, row["ipa"])),
-            ("a word of the other tests", any(not families.isdisjoint(stems(w)) for w in spoken_words(text))),
-            ("near a test", " " in text and bool(never.match(text)))) if bad), "taken")
+        why = next(
+            (
+                k
+                for k, bad in (
+                    ("not a text of aula", not good),
+                    ("there", text in seen),
+                    ("aula writes it", text in LETTER_ENDINGS | {"www"} or bool(NEVER.search(text))),
+                    ("held out", out_of_training(row, held, known)),
+                    ("characters", not characters.issuperset(text)),
+                    ("shape", not right_shape(row["ipa"])),
+                    ("fits", not fits(text, row["ipa"])),
+                    ("a word of the other tests", any(not families.isdisjoint(stems(w)) for w in spoken_words(text))),
+                    ("near a test", " " in text and bool(never.match(text))),
+                )
+                if bad
+            ),
+            "taken",
+        )
         counts[f"{row['source']}: {why}"] += 1
         if why == "taken":
             seen.add(text)

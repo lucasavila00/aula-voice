@@ -103,5 +103,180 @@
   "kind": "Must stay the same",
   "text": "Recipes from the pioneer era assumed bakers already knew how to make bread.",
   "ipa": "ɹˈɛsɪpiz fɹəm ðə pˌaɪənˈɪə ˈɪəɹə əsjˈuːmd bˈeɪkəz ɔːlɹˈɛdi njˈuː hˈaʊ tə mˈeɪk bɹˈɛd."
+ },
+ {
+  "kind": "New technical text",
+  "text": "Vite reads vite.config.ts and starts in 300 ms.",
+  "ipa": "vˈiːt ɹˈiːdz vˈiːt dˈɒt kˈɒnfɪɡ dˈɒt tˌiːˈɛs ənd stˈɑːts ɪn θɹˈiː hˈʌndɹəd mˈɪlɪsˌɛkəndz."
+ },
+ {
+  "kind": "New technical text",
+  "text": "Run npm install, then open src/main.rs in VS Code.",
+  "ipa": "ɹˈʌn ˌɛnpˌiːˈɛm ɪnstˈɔːl, ðˈɛn ˈəʊpən ˌɛsˌɑːsˈiː slˈæʃ mˈeɪn dˈɒt ˌɑːˈɛs ɪn vˌiːˈɛs kˈəʊd."
+ },
+ {
+  "kind": "New technical text",
+  "text": "Call getElementById or querySelector to find the div.",
+  "ipa": "kˈɔːl ɡˌɛtˌɛlɪməntbˌaɪˌaɪdˈiː ɔː kwˌɪəɹisɪlˈɛktə tə fˈaɪnd ðə dˈɪv."
+ },
+ {
+  "kind": "New technical text",
+  "text": "The API returns JSON over HTTPS, e.g. a list of URLs.",
+  "ipa": "ði ˌeɪpˌiːˈaɪ ɹɪtˈɜːnz ʤˈeɪsən ˈəʊvə ˌeɪʧtˌiːtˌiːpˌiːˈɛs, fə ɪɡzˈɑːmpəl ə lˈɪst əv jˌuːˌɑːˈɛlz."
+ },
+ {
+  "kind": "New technical text",
+  "text": "Set max_depth to 4 and pass --no-cache to the CLI.",
+  "ipa": "sˈɛt mˈæks dˈɛpθ tə fˈɔː ənd pˈɑːs dˈæʃ dˈæʃ nˈəʊ kˈæʃ tə ðə sˌiːˌɛlˈaɪ."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Write a regex for it.",
+  "ipa": "ɹˈaɪt ə ɹˈɛʤɛks fə ɪt."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "regex",
+  "ipa": "ɹˈɛʤɛks"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "openai",
+  "ipa": "ˌəʊpənˌeɪˈaɪ"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Ask openai about it.",
+  "ipa": "ˈɑːsk ˌəʊpənˌeɪˈaɪ əbˈaʊt ɪt."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Write to openai.com today.",
+  "ipa": "ɹˈaɪt tu ˌəʊpənˌeɪˈaɪ dˈɒt kˈɒm tədˈeɪ."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "stackoverflow",
+  "ipa": "stˌækˈəʊvəflˌəʊ"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Ask on stackoverflow.",
+  "ipa": "ˈɑːsk ɒn stˌækˈəʊvəflˌəʊ."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "vite.config",
+  "ipa": "vˈiːt dˈɒt kˈɒnfɪɡ"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Edit vite.config.ts now.",
+  "ipa": "ˈɛdɪt vˈiːt dˈɒt kˈɒnfɪɡ dˈɒt tˌiːˈɛs nˈaʊ."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "The books on shelf I are old.",
+  "ipa": "ðə bˈʊks ɒn ʃˈɛlf ˈaɪ ɑː ˈəʊld."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "The gate I opened was old.",
+  "ipa": "ðə ɡˈeɪt aɪ ˈəʊpənd wəz ˈəʊld."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Python can rebound the name.",
+  "ipa": "pˈaɪθən kən ɹˈiːbaʊnd ðə nˈeɪm."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Officials recount the votes.",
+  "ipa": "əfˈɪʃəlz ɹˈiːkaʊnt ðə vˈəʊts."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "It runs the same read and render functions.",
+  "ipa": "ɪt ɹˈʌnz ðə sˈeɪm ɹˈiːd ənd ɹˈɛndə fˈʌŋkʃənz."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Then aula web and aula export run.",
+  "ipa": "ðˈɛn ˈɔːlə wˈɛb ənd ˈɔːlə ɪkspˈɔːt ɹˈʌn."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "The file has its three exports.",
+  "ipa": "ðə fˈaɪl hˈæz ɪts θɹˈiː ˈɛkspˌɔːts."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "n!",
+  "ipa": "ˈɛn!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "x!",
+  "ipa": "ˈɛks!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "s!",
+  "ipa": "ˈɛs!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "k!",
+  "ipa": "kˈeɪ!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "r!",
+  "ipa": "ˈɑː!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "m!",
+  "ipa": "ˈɛm!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "h!",
+  "ipa": "ˈeɪʧ!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "said.",
+  "ipa": "sˈɛd."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "us?",
+  "ipa": "ˈʌs?"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "it!",
+  "ipa": "ˈɪt!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "to?",
+  "ipa": "tˈuː?"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "The value is n!",
+  "ipa": "ðə vˈæljuː ɪz ˈɛn!"
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "So n! grows fast.",
+  "ipa": "sˈəʊ ˈɛn! ɡɹˈəʊz fˈɑːst."
+ },
+ {
+  "kind": "Fault of #196 or #213",
+  "text": "Load it from core.wasm and sound.wav.",
+  "ipa": "lˈəʊd ɪt fɹəm kˈɔː dˈɒt wˈæzəm ənd sˈaʊnd dˈɒt wˈæv."
  }
 ]

@@ -1,8 +1,7 @@
-60-base $T --data $D/g2p-en-60/en-GB --out $R/60-base
-62-loop-5x2 $T --data $D/g2p-en-60/en-GB --out $R/62-loop-5x2 --loops 2
-62-layers-10 $T --data $D/g2p-en-60/en-GB --out $R/62-layers-10 --layers 10
-63-reader $T --data $D/g2p-en-63/en-GB --out $R/63-reader
 67-wide-384 $T --data $D/g2p-en-63/en-GB --out $R/67-wide-384 --channels 384
 68-layers-10-labels $T --data $D/g2p-en-63/en-GB --out $R/68-layers-10-labels --layers 10
 71-layers-10x2 $T --data $D/g2p-en-63/en-GB --out $R/71-layers-10x2 --layers 10 --loops 2
 72-technical $T --data $D/g2p-en-78/en-GB --out $R/72-technical --channels 384 --steps 10000 --learning-rate 1e-4 --start $R/67-wide-384/checkpoint-00040000.pt
+72-technical $T --data $D/g2p-en-78/en-GB --out $R/72-technical --channels 384 --steps 10000 --learning-rate 1e-4 --start $R/67-wide-384/checkpoint-00040000.pt
+73-small-technical $T --data $D/g2p-en-78/en-GB --out $R/73-small-technical --steps 10000 --learning-rate 1e-4 --start $R/56-g2p-en/milestone-00010000.pt
+80-small-last $T --data $D/g2p-en-79/en-GB --out $R/80-small-last --steps 10000 --learning-rate 1e-4 --start $R/73-small-technical/checkpoint-00010000.pt

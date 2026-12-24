@@ -1,0 +1,34 @@
+# Sentences for the small letter "w" inside a sentence, and for "read" in the past and in the present. set_79.py takes one choice of each {a|b}.
+# The columns are the text and the phonemes of "read".
+{Press|Hold|Tap|Hit|Release} w {to jump|to start|to go up|to save|to close it|for help|and wait|or s|two times}.
+{Then|First|Now|Next} press {the key|the letter|only|also} w.
+{Press|Type|Enter|Remove|Copy|Add} the letter w{.| here.| again.| at the end.| first.}
+{Use|Call it|Name it|Write|Choose|Take|Try|Keep} w{.|!| here.| again.| for the width.| instead.| for now.| and not v.}
+{If|When|Since|Because|While} w {is|equals|becomes} {zero|one|two|small|large|positive|constant}{.|, the sum is small.|, stop here.|, we are done.}
+{Here|There|Then|Now|So|Thus}{ |, }w is {the width|the weight|the speed|a vector|a number|zero|small|larger|the same|unknown}{.|!|?}
+The {width|weight|size|sign|length|sum|square|meaning|name|root|rest|end} of w is {zero|known|large|the same|not clear|one|fixed}.
+{Set|Change|Move|Raise|Lower|Reset|Double|Read} w to {one|zero|two|ten|the right value|the width}.
+{Multiply|Divide|Add|Compare|Replace} {x|it|the sum|both sides|the result} {by|with|and} w{.|, then stop.| again.}
+{The|This|That} w {in the word is silent|key is broken|axis points up|term is zero|value is small|column is empty|sound is short}.
+{Is|Was} {x|y|this|that|the key} {w|w or v|w here|w too}?
+{Why|How|When|Where} {does|did|must|can} w {change|grow|move|matter|appear}?
+Let w be {zero|one|two|small|large|positive|the sum|the width}{.|, and x the height.| here.}
+{What|Which} is w{?| here?| for?| now?}
+{The word|This name|The file|The list|The key} {starts|ends} with w{.|, not v.| and h.| too.}
+{Take|Add|Swap|Plot|Print|Sort|Check} {u, v and w|v and w|w and h|w and x|w, x and y|h and w}{.|!| first.| again.}
+{The weights|The inputs|The points|The keys} are {w and b|v and w|w, x and y|w, a, s and d}.
+{Now|Then|Here} {f of w|g of w|p of w|x times w|x plus w|w plus b|w times x|w minus one} is {small|zero|one|the answer}.
+{We|They|You|I} {write|call|use|need|found|solve for|start from|know|update|train} w {here|first|now|again|once|for the weight|in each step}.
+{With|Without|For|From|After|Before|Under|Over} w{, the| the| this|, each} {path|graph|sum|model|line} is {short|long|better|empty}.
+{A window|A box|An image|A table} has {width w|a width w|w as its width|the width w and the height h}.
+{He|She|It} {pressed|typed|sees|wants|has} {a w|w|the w} {there|and left|and then q|and z|now}.
+{We|They|You|I} read {them|it|the news|the mail|the notes|the logs|the same page|a poem|the report|one chapter} {every|each} {day|night|evening|week|month|summer}.	ɹˈiːd
+{Every|Each} {day|night|morning|evening|week|month} {we|they|you|I} read {it|them|the news|the mail|the logs|one page|a new book|a story}.	ɹˈiːd
+{We|They|You|I} {always|often|usually|never|sometimes|rarely|still} read {it|them|the news|the manual|the mail|the notes|the small print} {at night|in bed|on the train|first|before lunch|after work|twice}.	ɹˈiːd
+{Most|Some|Many|Few|All} {people|students|children|users|teachers} read {it|them|the news|the manual|the labels|the notes} {every day|each week|at home|on their phones|only once a year}.	ɹˈiːd
+{The scripts|The programs|These tools|Two processes|The servers|The jobs|Both threads|My friends} read {it|the file|the same table|the log|the settings|the cache} {every night|each hour|every minute|at each start|all the time}.	ɹˈiːd
+{I|We|They|You} read {it|them|the news|that book|the mail|the notes|the letter|the wrong page|the last chapter} {yesterday|last night|last week|last year|an hour ago|two days ago|this time last year}.	ɹˈɛd
+{Yesterday|Last night|Last week|Last year|Two days ago|An hour ago}{ |, }{I|we|they|you|she|he} read {it|them|the news|that book|the mail|the letter|the whole report|the wrong page}.	ɹˈɛd
+{The|This|That|Our|Your|My|Each} {program|server|tool|job|worker|test|loader|parser|teacher|clerk|judge} read {the wrong table|the wrong line|the old file|the first line|the bad value|the whole log|the wrong page|a stale copy|the same row twice} {yesterday|last week|this morning|last month|last night|an hour ago|on Monday}.	ɹˈɛd
+{He|She|It} read {it|them|the file|the wrong line|the news|the letter|the whole page|the first word|the old copy} {every day|last night|yesterday|and stopped|and then left|too late|by mistake|again|in silence}.	ɹˈɛd
+{The|This|That|Our|One} {script|program|server|driver|boy|girl|nurse|pilot} read {the wrong key|the wrong map|the wrong name|the old value|the sign|the label|the message} and {stopped|failed|left|crashed|went home|sent it back}.	ɹˈɛd

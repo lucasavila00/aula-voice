@@ -127,11 +127,11 @@ if __name__ == "__main__":
     head = "".join(f"<th>{html.escape(name)}</th>" for name, *_ in COLUMNS)
     (
         W / "index.html"
-    ).write_text(f"""<!doctype html><html lang=en><meta charset=utf-8><title>English G2P: the first previews</title>
+    ).write_text(f"""<!doctype html><html lang=en><meta charset=utf-8><title>English G2P: v0.0.3 and the release candidate</title>
 <style>body{{font:16px sans-serif;margin:2em}}td,th{{padding:8px;text-align:left;border-bottom:1px solid #ddd;vertical-align:middle}}
 .t{{max-width:380px}}.k{{color:#555;max-width:150px}}audio{{width:260px}}code{{color:#777;font-size:13px}}code b{{color:#c00}}</style>
-<h1>English G2P: the first previews</h1>
+<h1>English G2P: v0.0.3 and the release candidate</h1>
 <p>George (v0.0.4-george) reads each text. Only the G2P changes. The right phonemes are under the text. A word in red has other phonemes than the right ones.</p>
-<p>v0.0.3 had the rare words and names of this page in its training. The other columns did not have them.</p>
-<p>How the texts were chosen: the first text of the tests where the models do not agree on the word (or, in a group, on the text). For "v0.0.3 is right, a new model is wrong": the first texts where that is so. For "must stay the same": the first sentences that all the models read right. The texts do not change when a column changes.</p>
+<p>The texts are in the form that aula gives to the G2P. A text and its phonemes can be learned rows: the rare words and names, and the texts of one letter or one word.</p>
+<p>The groups "Fault of #196 or #213" are the texts of those issues. "New technical text" has texts that were written for this page.</p>
 <table><tr><th></th><th>Text</th>{head}</tr>{body}</table></html>""")
