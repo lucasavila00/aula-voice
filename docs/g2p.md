@@ -134,6 +134,8 @@ An American transcription is used only when it gives the British vowel. The vowe
 | Sentences | `texts/` of this repository | ours |
 | Sentences with a heteronym | Wikipedia | CC BY-SA 3.0 and GFDL |
 | Sentences with a heteronym | Stack Exchange (Common Pile) | CC BY-SA 3.0 and 4.0 |
+| Sentences with a programming word or a name from code | Stack Exchange (Common Pile) | CC BY-SA 3.0 and 4.0 |
+| Sentences with a programming word | Claude Haiku (`texts/g2p/programming_en.txt`) | ours |
 | Sentences with a heteronym | Project Gutenberg (Common Pile) | public domain |
 
 - **Two lists have the words that a person chose.** They take the place of the dictionary. `texts/g2p/words_en.tsv` has the tools, the technical words, the abbreviations, the endings of file names, and corrected readings. `texts/g2p/one_reading_en.tsv` has the words whose two pronunciations do not differ in meaning ("syringes"), with the one that stays.
@@ -273,12 +275,15 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-64` | 1,589,521 | The base and 100,456 rare words of misaki | `set_64.py` |
 | `g2p-en-65` | 1,837,098 | The sets 63 and 64 together | `set_65.py` |
 | `g2p-en-73-front` | 1,518,032 | The set 63 with the texts that aula gives to the model | `set_73_front.py g2p-en-73-front` |
+| `g2p-en-72` | 1,602,152 | The set `73-front` and technical language: programming words, abbreviations and names from code | `set_72.py rows`, then `set_72.py set g2p-en-73-front g2p-en-72` |
 
 The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
+`set_72.py set <base> <new>` adds the technical rows to any set whose texts are those of aula. One programming word in eight is only in the test `programming`. A form that aula writes itself is not in the technical rows: the letters of a file ending, "9am", "www", "e.g.".
+
 The sets are in `data/<set>/` on the computer that trains.
 
-`texts/g2p/tests_en/` has the two new tests, and the old and new label of each test row that a list or a rule corrected.
+`texts/g2p/tests_en/` has the two new tests, the test of technical language (`programming.tsv`, each line read by an agent), and the old and new label of each test row that a list or a rule corrected.
 
 ```bash
 D=/home/lucas/fluff/aula-voice/data; W=/home/lucas/fluff/aula-voice/runs/61-reader; PY=.venv/bin/python; export PYTHONPATH=src

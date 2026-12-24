@@ -39,6 +39,9 @@ token hash cache queue stack buffer stream reader writer handler client server r
 test check valid empty default config option options param params left right top bottom first last next previous current new old temp main core base
 use render effect memo ref context store action reducer loop batch layer loss rate step epoch learning train eval score mask image video audio frame""".split()
 
+COMMANDS = "ls rc cp mv rm df du wc ps cd ssh scp npm npx".split()
+
+
 class Names:
     """Random names from code. Each is (the text, the phonemes)."""
 
@@ -110,6 +113,9 @@ class Names:
             return word, self.dictionary[word]["readings"][0]["ipa"]
         if slot in ("digits", "version"):
             return rng.choice(self.digits if slot == "digits" else self.versions)
+        if slot == "command":
+            word = rng.choice(COMMANDS)
+            return word, self.dictionary[word]["readings"][0]["ipa"]
         if slot == "pair":
             a, b = self.letters(), self.letters()
             return f"{a}/{b}", f"{spell(a)} {spell(b)}"
@@ -160,6 +166,9 @@ def read_name(name: str, dictionary: dict) -> str | None:
     of it is not certain."""
     if entry := dictionary.get(name):
         return entry["readings"][0]["ipa"] if entry["sure"] and len(entry["readings"]) == 1 else None
+    if re.fullmatch("[A-Z]{2,}s", name):
+        one = _one(name[:-1], dictionary) or (spell(name[:-1]) if len(name) == 3 or len(name) <= 6 and name[:-1].lower() not in dictionary else None)
+        return one and add_s(one)
     if name.startswith("@"):
         rest = read_name(name[1:], dictionary) if "/" in name else None
         return rest and f"ət {rest}"
@@ -200,7 +209,10 @@ def label_code(text: str, dictionary: dict) -> Label:
         return "— " * flag + mark
 
     found = label(re.sub(r"(?<![\w@/:.-])(?:--)?@?[A-Za-z][\w/:@-]*\w|(?<![\w@/:.-])[A-Za-z]", put, text), ChainMap(added, dictionary))
-    for token in found.tokens:
+    open_places = {n for _, n, _ in found.reasons}
+    for n, token in enumerate(found.tokens):
+        if n not in open_places and re.fullmatch("[A-Z]{2,}s", token.text) and token.text not in dictionary:
+            found.reasons.append(("word", n, []))  # "BUDs": letters or a word. It is not "buds"
         token.text = names.get(token.text, token.text)
     return found
 
