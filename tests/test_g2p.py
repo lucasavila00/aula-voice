@@ -17,6 +17,7 @@ from aula_voice.g2p import evaluate, train
 from aula_voice.g2p.choice import Known, Shape, chance, choose, find
 from aula_voice.g2p.data import alphabet, capitals, correct, family, hard_cases, letter_rows, mark_corrected, readings_frames
 from aula_voice.g2p.frames import PLACES, Values, fill
+from aula_voice.g2p import int8
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
 from aula_voice.g2p.sentences import label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
@@ -196,6 +197,25 @@ def test_a_listed_word_has_a_listed_pronunciation_and_the_model_file_keeps_the_l
         assert model.readings == LIST
         out = evaluate.outputs(model, ["The cat read.", "Cat's a read cat"])
         assert all(any(ipa in text for ipa in LIST[word]) for text in out for word in LIST)
+
+
+def test_the_int8_file_has_each_weight_to_half_a_step_and_all_the_rest(tmp_path):
+    model = G2P(SMALL).eval()
+    model.readings = {"bass": ["bˈæs", "bˈeɪs"]}
+    model.known = Known.of({"cat", "sat"})
+    save_model(model, tmp_path / "g2p.safetensors")
+    int8.main([str(tmp_path / "g2p.safetensors"), str(tmp_path / "int8.safetensors")])
+    before, after = load_model(tmp_path / "g2p.safetensors"), load_model(tmp_path / "int8.safetensors")
+    assert after.config == before.config and after.readings == before.readings
+    assert (after.known.table == before.known.table).all()
+    for name, old in before.state_dict().items():
+        new = after.state_dict()[name]
+        if old.dim() < 2:
+            assert torch.equal(new, old)
+            continue
+        others = tuple(range(old.dim() - 1)) if int8.is_table(name) else tuple(range(1, old.dim()))
+        step = old.abs().amax(others, keepdim=True) / 127
+        assert ((new - old).abs() <= step * 0.51).all(), name
 
 
 def scores_of(text: str, words: list[str], doubt: float) -> tuple[np.ndarray, np.ndarray]:

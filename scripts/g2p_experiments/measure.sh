@@ -9,6 +9,6 @@ export CUDA_VISIBLE_DEVICES= PYTHONPATH=src
 cp "$R/$r/g2p.safetensors" "$R/$r/g2p-with-list.safetensors"
 $PY -m aula_voice.g2p.choice "$R/$r/g2p-with-list.safetensors" --data "$data"
 mkdir -p "$R/int8/$r-int8"
-$PY $E/int8.py "$R/$r/g2p-with-list.safetensors" "$R/int8/$r-int8/g2p.safetensors"
+$PY -m aula_voice.g2p.int8 "$R/$r/g2p-with-list.safetensors" "$R/int8/$r-int8/g2p.safetensors"
 $PY $E/compare.py "$D/g2p-en-78/en-GB" "$R/$other/g2p-with-list.safetensors" "$R/$r/g2p-with-list.safetensors" "$R/int8/$r-int8/g2p.safetensors"
 $PY $E/speed.py "$R/$other/g2p-with-list.safetensors" "$R/$r/g2p-with-list.safetensors"

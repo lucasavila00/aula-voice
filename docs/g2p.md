@@ -37,7 +37,11 @@ When the pin changes, make the sets again:
 
 ## The release
 
-[v0.0.4-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.4-aula-nn-g2p-en) is run 80 at step 10,000, with the list of pronunciations and the known words. The symbols are those of v0.0.3, so the voices do not change. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+[v0.0.5-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.5-aula-nn-g2p-en) is run 80 at step 10,000, with the list of pronunciations and the known words, in int8. [v0.0.4-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.4-aula-nn-g2p-en) is the same model in fp16. The symbols are those of v0.0.3, so the voices do not change. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+
+```bash
+.venv/bin/python -m aula_voice.g2p.int8 <run>/g2p-with-list.safetensors <release folder>/g2p.safetensors     # from fp16 to int8: 5.81 MB to 3.15 MB
+```
 
 The training has two parts, each of 10,000 steps at a learning rate of 1e-4. [The sets](#the-sets) says what each set has.
 
@@ -71,7 +75,8 @@ To make the set of such a run, give `words.py` and `data.py` the new folder, and
 - The input is the characters of a sentence. The output is one string of phonemes, spaces and punctuation.
 - A transformer reads the characters. Then each character gives a few slots, and each slot gives one symbol or nothing (CTC). There is no loop over the output.
 - A symbol is a space, a mark, a consonant, or a whole vowel with its stress (`ˈəʊ`). So no slot can give a half of a vowel. The header has the list of symbols (`symbols`).
-- The model file (`g2p.safetensors`, fp16) has the characters, the symbols and the sizes in its header.
+- The model file (`g2p.safetensors`) has the characters, the symbols and the sizes in its header. The trainer writes fp16.
+- `int8.py` makes the file of a release: each weight with two or more axes is int8, with one scale for each output channel in the tensor `<name>.scale`. This is the "i8" of the voice files, and the same code writes it. `load_model` and aula read both forms.
 
 ## The list of pronunciations
 
@@ -313,7 +318,6 @@ $PY scripts/g2p_experiments/set_63.py
 | --- | --- |
 | `measure.sh <run>` | All that a finished run needs: the lists, int8, the tests, the speed |
 | `compare.py` | The tests of two or more models, with the rows won and lost and the chance that this is luck (sign test) |
-| `int8.py` | The weights in int8, and the size that such a file has |
 | `speed.py` | Milliseconds for a sentence on one CPU thread |
 | `equal_steps.py` | Runs at equal steps, from their logs |
 | `won_and_lost.py` | The words that one model wins and loses |
