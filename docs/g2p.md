@@ -171,6 +171,8 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 
 ### The copies on R2
 
+R2 keeps only what belongs to something that we released or published: its weights, its data set and what is needed to make it again.
+
 | What | On R2 | SHA-256 |
 | --- | --- | --- |
 | The data of run 43 (`en-GB/` and `dictionary.jsonl`), with each request to Claude and each answer | `r2:aula-voice/sets/g2p-en-43.tar.zst` | `99aaa3321bc2bdf6d54de3b3512bf32bba0d9072c72c5b4e5a0ad9cd762bb0eb` |
@@ -249,7 +251,7 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 
 ## The experiments for a better English model
 
-Each run changes one thing against the base, run 60. [Issue 207](https://github.com/lucasavila00/aula-voice/issues/207) has the reason for each run, its results and the SHA-256 of each file on R2.
+Each run changes one thing against the base, run 60. [Issue 207](https://github.com/lucasavila00/aula-voice/issues/207) has the reason for each run and its results.
 
 ### The sets
 
@@ -260,7 +262,7 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-64` | 1,589,521 | The base and 100,456 rare words of misaki | `set_64.py` |
 | `g2p-en-65` | 1,837,098 | The sets 63 and 64 together | `set_65.py` |
 
-The sets are in `r2:aula-voice/sets/<set>.tar.zst`. They unpack to `data/<set>/`. The set 60 also has the word list and the tests, which are the same for all. `g2p-en-61-reader.tar.zst` has the work of the encoder: its training rows, the sentences from the open sources with no label (`texts.jsonl`), each answer with its chance (`answers.jsonl`), and the labels that it is sure of (`reader.jsonl`).
+The sets are in `data/<set>/` on the computer that trains.
 
 `texts/g2p/tests_en/` has the two new tests, and the old and new label of each test row that a list or a rule corrected.
 
@@ -287,9 +289,7 @@ $PY scripts/g2p_experiments/set_63.py
 | `training_rows.py` | Is a model right on its own training rows? |
 | `loops.py` | A looped model with another number of loops |
 | `page.py` | The page to listen to |
-| `save.sh` | Copies a set or a run to a new path on R2 and compares the SHA-256 |
-
-The files of a finished run are in `r2:aula-voice/runs/<number>-g2p-en-<name>/`: the last checkpoint, the model file with its lists, the metrics and the log. Each file has a `.sha256` next to it.
+| `save.sh` | For a release: copies a set or a run to a new path on R2 and compares the SHA-256 |
 
 ## A voice that reads it
 
