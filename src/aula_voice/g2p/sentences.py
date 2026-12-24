@@ -272,7 +272,7 @@ def label(text: str, dictionary: dict) -> Label:
     question = text.rstrip("\"”)").endswith("?")
     for place, n in enumerate(words):
         token = tokens[n]
-        if n in initials:
+        if n in initials and (token.text == "." or token.text.isalpha()):
             token.ipa = " " if token.text == "." else spell(token.text.upper())
             continue
         if token.kind in ("name", "ending"):

@@ -5,6 +5,7 @@
 67-wide-384 $T --data $D/g2p-en-63/en-GB --out $R/67-wide-384 --channels 384
 68-layers-10-labels $T --data $D/g2p-en-63/en-GB --out $R/68-layers-10-labels --layers 10
 71-layers-10x2 $T --data $D/g2p-en-63/en-GB --out $R/71-layers-10x2 --layers 10 --loops 2
+72-technical $T --data $D/g2p-en-72/en-GB --out $R/72-technical --channels 384 --steps 10000 --learning-rate 1e-4 --start $R/67-wide-384/checkpoint-00040000.pt
 69-wide-loop $T --data $D/g2p-en-63/en-GB --out $R/69-wide-loop --channels 384 --loops 2
 70-loop-5x5 $T --data $D/g2p-en-60/en-GB --out $R/70-loop-5x5 --loops 5
 66-pretrain scripts/g2p_pretrain.py train --work $P --data $D/g2p-en-63

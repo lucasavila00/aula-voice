@@ -1,6 +1,7 @@
 # Sentences with a name from code (technical.py). {file} "main.config.ts" or "src/main.rs", {dotted} "os.path.join", {kebab} "no-cache",
 # {snake} "max_depth", {camel} "getValue", {pascal} "TreeMap", {package} "@scope/name", {flag} "--no-cache", {module} "std::vec",
-# {letters} "HTTP", {plural} "APIs", {digits} "EC2", {pair} "TCP/IP", {version} "1.32", {tool} a tool of words_en.tsv.
+# {letters} "HTTP", {plural} "APIs", {digits} "EC2", {pair} "TCP/IP", {version} "1.32", {tool} a tool of words_en.tsv,
+# {command} "ls".
 # "a/an" becomes the article that fits.
 Open {file} in your editor.
 The bug is in {file}, near the end.
@@ -93,3 +94,8 @@ Version {version} of {package} is broken.
 {tool} calls {camel} for each row.	row=ɹˈəʊ
 The {tool} plugin needs {package}.
 {tool} talks to the {letters} server.
+Type {command} to see them.
+The command {command} is in every shell.
+Run {command} in the root folder.
+What does {command} do here?
+Use {command} on the old files.	Use=jˈuːz
