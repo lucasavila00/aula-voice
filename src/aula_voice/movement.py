@@ -53,21 +53,23 @@ LOW_BANDS = sum(centre < LOW for centre in CENTRES)
 
 
 def bands(c):
-    """(down, up): the weights of the bins in each band [bins, BANDS], and of the bands in each bin [BANDS, bins]."""
-    frequency = torch.arange(c.istft_fft // 2 + 1, dtype=torch.float64) * c.sample_rate / c.istft_fft
-    centre = torch.tensor(CENTRES, dtype=torch.float64)
-    down = (1 - (frequency[:, None] - centre).abs() / (HALF_WIDTH * centre).clamp_min(MIN_HALF_WIDTH)).clamp_min(0)
-    up = torch.zeros(BANDS, len(frequency), dtype=torch.float64)
-    for k, hz in enumerate(frequency.tolist()):
-        after = sum(value <= hz for value in CENTRES)
+    """(down, up): the weights of the bins in each band [bins, BANDS], and of the bands in each bin [BANDS, bins]. They are
+    made as plain numbers, so the ONNX graph has two constants."""
+    frequency = [k * c.sample_rate / c.istft_fft for k in range(c.istft_fft // 2 + 1)]
+    down, up = [], [[0.0] * len(frequency) for _ in CENTRES]
+    for centre in CENTRES:
+        weights = [max(0.0, 1 - abs(hz - centre) / max(HALF_WIDTH * centre, MIN_HALF_WIDTH)) for hz in frequency]
+        down.append([weight / sum(weights) for weight in weights])
+    for k, hz in enumerate(frequency):
+        after = sum(centre <= hz for centre in CENTRES)
         if after == 0:
-            up[0, k] = 1
+            up[0][k] = 1.0
         elif after == BANDS:
-            up[-1, k] = max(0.0, 1 - (hz - CENTRES[-1]) / TAPER)
+            up[-1][k] = max(0.0, 1 - (hz - CENTRES[-1]) / TAPER)
         else:
             part = (hz - CENTRES[after - 1]) / (CENTRES[after] - CENTRES[after - 1])
-            up[after - 1, k], up[after, k] = 1 - part, part
-    return (down / down.sum(0)).float(), up.float()
+            up[after - 1][k], up[after][k] = 1 - part, part
+    return torch.tensor(list(zip(*down)), dtype=torch.float32), torch.tensor(up, dtype=torch.float32)
 
 
 def neighbours(voiced, reach):
