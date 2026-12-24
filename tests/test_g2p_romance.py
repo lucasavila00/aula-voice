@@ -64,9 +64,9 @@ def test_the_shape_refuses_a_broken_word(module):
 
 
 @pytest.mark.parametrize(("module", "text", "wanted"), [
-    (portuguese, "O Dr. Silva.", "O doutor Silva."), (portuguese, "A figura nº cinco.", "A figura número cinco."), (portuguese, "O jogo ponto ts.", "O jogo ponto T S."),
-    (portuguese, "Por exemplo, Sr.", "Por exemplo, senhor."), (spanish, "El Dr. Silva.", "El doctor Silva."), (spanish, "Ley No. cinco.", "Ley número cinco."),
-    (spanish, "Ley: no. Cinco.", "Ley: no. Cinco."), (spanish, "Casa punto js.", "Casa punto J S.")])
+    (portuguese, "A Srta. Silva.", "A senhorita Silva."), (portuguese, "A fig. cinco.", "A figura cinco."), (portuguese, "O jogo ponto py.", "O jogo ponto P Y."),
+    (portuguese, "O jogo, Jr.", "O jogo, júnior."), (spanish, "La Srta. Silva.", "La señorita Silva."), (spanish, "Ley núm. cinco.", "Ley número cinco."),
+    (spanish, "Ley: no. Cinco.", "Ley: no. Cinco."), (spanish, "Casa punto py.", "Casa punto P Y.")])
 def test_a_short_form_and_the_end_of_a_file_name_sound_as_their_words(module, text, wanted):
     known = language(module, "o a el jogo:m Silva ley:f figura:f casa:f no")
     known.words["jogo"]["readings"] = known.words["jogo"]["readings"][:1]

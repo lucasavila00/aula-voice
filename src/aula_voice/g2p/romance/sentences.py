@@ -6,7 +6,7 @@
 - A small word has no stress, or a second stress. Alone, or at the end of a phrase, it has a main stress.
 - Letters with spaces ("A P I") are one word, by the rule of the English `are_letters`.
 - A final s of Portuguese is /z/ before a vowel or a voiced consonant ("os olhos").
-- A short form ("Dr.") has the sounds of its word, and the end of a file name ("index ponto ts") can be letters.
+- A short form ("Srta.") has the sounds of its word, and the end of a file name ("main ponto py") can be letters.
 - A word with two pronunciations ("o jogo", "eu jogo") takes the one of its part of speech, where the words before it leave only one.
 """
 
@@ -20,8 +20,8 @@ from ..sentences import Label, Token, are_letters
 from . import dictionary, lists
 
 PAUSES = set(";:,.!?—…()¿¡")
-# The ends of a file name or a web address that are read letter by letter.
-SPELLED = set("ts js tsx jsx mjs md css rs yml txt png svg pdf csv tsv py mp jpg wav html br io ai uk eu ar mx us sh www".split())
+# The ends of a file name or a web address that are read letter by letter. aula writes those with no vowel as letters ("ponto T S").
+SPELLED = set("yml py wav io ai uk eu ar us".split())
 
 
 @dataclass
@@ -35,7 +35,7 @@ class Language:
 
     def __post_init__(self):
         def one_of(words) -> str:
-            return "|".join(re.escape(w) + r"(?= [a-zñ])" * (w == "No.") for w in sorted(words, key=len, reverse=True)) or "(?!)"
+            return "|".join(re.escape(w) for w in sorted(words, key=len, reverse=True)) or "(?!)"
 
         self.genders = {w.lower(): e["gender"] for w, e in self.words.items() if e.get("gender") and w.islower()}
         names = one_of(w for w in self.words if not w.isalpha())

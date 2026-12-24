@@ -454,7 +454,7 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 
 ### The numbers
 
-The [text step of aula](#the-text-that-the-model-gets) says the numbers, also for these languages. The rules here read what the step leaves: the short forms ("Dr.", "nº", "No."; `SHORT` of `portuguese.py` and `spanish.py`), and the ends of file names that are letters ("index ponto ts"; `SPELLED` of `sentences.py`).
+The [text step of aula](#the-text-that-the-model-gets) says the numbers, also for these languages. The rules here read what the step leaves: some short forms ("Srta.", "pág."; `SHORT` of `portuguese.py` and `spanish.py`), and the ends of file names that have a vowel and are letters ("main ponto py"; `SPELLED` of `sentences.py`).
 
 The frames of `texts/g2p/frames_<language>.tsv` have the numbers that sentences seldom have: "a 2ª etapa", "-5 °C", "1.500.000 linhas". The test of these forms is `texts/g2p/numbers_<language>.tsv`.
 
@@ -485,7 +485,6 @@ Build the new set with `--before <the train.jsonl of the last run>`. It keeps th
 - **"tch"** is one sound in Portuguese: tcheco `ʧˈɛkʊ`.
 - **The plural of a word in `words_<language>.tsv`** comes from its singular: "caches", "logins", "firewalls".
 - **"case"** is the verb after a pronoun ("ela se case", `kˈazɪ`) and the noun after an article ("o case", `kˈejzɪ`).
-- **"No." before a number** is "número" in Spanish. The word "no" at the end of a sentence stays.
 - **Lee, Sean, Miles, Pete, Cole, Rice and Pope** are names in Spanish when they are not the first word, or when the next word has a capital. "Lee" as the first word is always the verb.
 
 ### What the rules leave out
