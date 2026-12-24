@@ -13,6 +13,7 @@ The output in `<data>/en-GB/`:
 | `train.jsonl` | words and sentences: `{"text", "ipa", "source"}` |
 | `words.jsonl` | held-out words that no training word or sentence has, in any inflection |
 | `names.jsonl` | the same for the words of `names.jsonl` in the data folder: names, and words that the dictionary lacks |
+| `new_words.jsonl`, `new_names.jsonl` | the large tests of new words and names, one word for each family. `<data>/tests/` has them; they stay the same |
 | `sentences.jsonl` | held-out sentences |
 | `joined.jsonl` | the same sentences, two or three in one text |
 | `technical.jsonl` | the sentences of `texts/g2p/technical_en.tsv`: versions, file names, tools |
@@ -57,6 +58,8 @@ TRAIN_SENTENCES = 600_000
 # A small test: one family of words in 1,500. The model learns all the other words of the dictionary.
 HELD_OUT_WORDS = 1500
 HELD_OUT_NAMES = 180
+NEW_WORDS, NEW_NAMES = 1_000, 500  # the large tests
+STEM = 6  # a training word with this much of a new word in it is out too ("reignited" of "ignite")
 FILLS = 14  # the sentences of each technical frame
 JOINED = 0.12  # texts of two or three sentences, for each sentence
 READING_FILLS = 40  # the sentences of each frame of readings_en.tsv
@@ -85,6 +88,37 @@ def family(word: str) -> str:
             break
     word = re.sub("(?<=..)[eiy]$", "", word)
     return re.sub(r"([^aeiou])\1$", r"\1", word)
+
+
+def stems(word: str) -> set[str]:
+    """The family of a word, and each part of the word that can be the family of another one."""
+    word = word.lower()
+    parts = {word[a:b] for a in range(len(word)) for b in range(a + STEM, len(word) + 1)}
+    return {family(word)} | parts
+
+
+def new_words(data: Path, dictionary: dict, frequency: Counter, avoid: set[str]) -> dict[str, list[dict]]:
+    """The large tests of new words and names, from `<data>/tests/`, or a new choice of them. Each word is rare in the
+    sentences, but it is there, and two sources give it the same pronunciation: Wiktionary or Britfone, and misaki.
+    No common word, no word of the hand lists and no word in `avoid` is of its family."""
+    paths = {name: data / "tests" / f"{name}.jsonl" for name in ("new_words", "new_names")}
+    if all(path.exists() for path in paths.values()):
+        return {name: [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] for name, path in paths.items()}
+    taken = {stem for word, n in frequency.items() if n > COMMON for stem in stems(word)}
+    taken |= {stem for word, entry in dictionary.items() if entry.get("hand") for stem in stems(word)}
+    taken |= {stem for word in avoid for stem in stems(word)}
+    second, found = words.read_misaki(data), {name: {} for name in paths}
+    for word, entry in sorted(dictionary.items()):
+        ipa, key = words.one_reading(word, dictionary), family(word.lower())
+        other = second.get(word)
+        if ipa and other and ipa == one_main_stress(other) and word.isalpha() and word.isascii() and len(word) > 3 and len(key) > 2 \
+                and not entry["derived"] and frequency[word.lower()] and key not in taken:
+            found["new_names" if word.istitle() else "new_words"].setdefault(key, {"text": word, "ipa": ipa, "source": "word"})
+    for name, size in (("new_words", NEW_WORDS), ("new_names", NEW_NAMES)):
+        both = found["new_words"].keys() & found["new_names"].keys()
+        keys = sorted(found[name].keys() - both, key=lambda key: hashlib.sha256(key.encode()).digest())[:size]
+        paths[name].write_text("".join(json.dumps(found[name][key], ensure_ascii=False) + "\n" for key in keys), encoding="utf-8")
+    return new_words(data, dictionary, frequency, avoid)
 
 
 def spoken_words(text: str) -> list[str]:
@@ -377,9 +411,14 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     held_out = {key for word, entry in dictionary.items() if (key := family(word.lower())) not in known
                 and bucket(key, HELD_OUT_NAMES if entry.get("second") else HELD_OUT_WORDS) == 0}
 
+    tested = {w for rows in (hard, technical, letters, corrections, *tests.values(), [{"text": cue} for cue in cues])
+              for row in rows for w in spoken_words(row["text"])}
+    new = new_words(data, dictionary, frequency, tested)
+    new_families = {family(row["text"].lower()) for rows in new.values() for row in rows}
+
     @functools.cache
     def held(word: str) -> bool:
-        return family(word.lower()) in held_out
+        return family(word.lower()) in held_out or not new_families.isdisjoint(stems(word))
 
     # Words: each one alone, when it has one reading. A word that only a suffix rule gives must be in a sentence.
     train, test_words, test_names = [], [], []
@@ -394,7 +433,12 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
             counts["words: hyphen, letters or function word"] += 1
             continue
         row = {"text": word, "ipa": found.ipa, "source": "word"}
-        (train if not held(word) else test_names if entry.get("second") else test_words).append(row)
+        if not held(word):
+            train.append(row)
+        elif family(word.lower()) in held_out:
+            (test_names if entry.get("second") else test_words).append(row)
+        else:
+            counts["words: of the families of the large tests"] += 1
     counts["words: train"], counts["words: held out"], counts["names: held out"] = len(train), len(test_words), len(test_names)
 
     rng = random.Random(SEED)
@@ -459,6 +503,9 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     rows += technical_rows + upper + titled
     rows += joined(rows, round(len(rows) * JOINED), rng)
     train += rows + single_rows + groups
+    clear = [row for row in train if not any(map(held, spoken_words(row["text"])))]
+    counts["train: made row with a held-out word"] = len(train) - len(clear)
+    train = clear
     counts["train: another label than before"] = mark_corrected(train, before)
     characters = alphabet(train, before)
     counts["train: malformed"] = sum(not right_shape(row["ipa"]) for row in train)
@@ -475,7 +522,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     out = data / LANGUAGE
     out.mkdir(exist_ok=True)
     files = {
-        "train": train, "words": test_words, "names": test_names, **tests, "joined": joined(tests["sentences"], 500, rng),
+        "train": train, "words": test_words, "names": test_names, **new, **tests, "joined": joined(tests["sentences"], 500, rng),
         "technical": technical, "hard": hard, "letters": letters, "corrections": corrections, "corrected": corrected,
         "aula": [{"text": n.text, "ipa": ipa, "source": "aula"} for n in narration if (ipa := n.ipa or reviewed.get(n.text))],
         "unsure": [{"text": t, "source": s, "reasons": r} for s, t, r in unsure],
