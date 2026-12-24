@@ -1,0 +1,4 @@
+# The Rust version of aula.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

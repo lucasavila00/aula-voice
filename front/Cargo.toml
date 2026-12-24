@@ -1,0 +1,11 @@
+[package]
+name = "aula-front"
+description = "The texts that the G2P gets in aula, for the sets, the tests and the listening pages of aula-voice."
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# When the text step of aula changes, move this commit and make the sets again.
+aula-voice-g2p = { git = "https://github.com/lucasavila00/aula", rev = "29011037964a4ec1a99d7ad9f63a7f5d8d73bb4a" }
+serde_json = "1"
