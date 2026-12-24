@@ -14,12 +14,12 @@ import hashlib
 import random
 import re
 from collections import ChainMap
-from collections.abc import Callable
 from pathlib import Path
 
 from .frames import ENDINGS, Values
+from .front import inputs
 from .inflect import add_s
-from .sentences import Label, clean, label
+from .sentences import Label, label
 from .symbols import STRESS, VOWELS, one_main_stress
 from .words import LETTERS, spell
 
@@ -40,22 +40,22 @@ test check valid empty default config option options param params left right top
 use render effect memo ref context store action reducer loop batch layer loss rate step epoch learning train eval score mask image video audio frame""".split()
 
 class Names:
-    """Random names from code. Each is (the text, the phonemes). `aula` is the text step of aula, for a list of texts."""
+    """Random names from code. Each is (the text, the phonemes)."""
 
-    def __init__(self, values: Values, dictionary: dict, rng: random.Random, aula: Callable[[list[str]], list[str]]):
+    def __init__(self, values: Values, dictionary: dict, rng: random.Random):
         self.values, self.dictionary, self.rng = values, dictionary, rng
         self.words = {word: SMALL.get(word) or dictionary[word]["readings"][0]["ipa"] for word in [*SMALL, *CODE, *values.names]
                       if word in SMALL or word in dictionary and len(dictionary[word]["readings"]) == 1}
         self.code = [word for word in [*CODE, *SMALL] if word in self.words]
-        self.digits = self.said([self._digits() for _ in range(20_000)], aula)
-        self.versions = self.said([self._version() for _ in range(5_000)], aula)
+        self.digits = self.said([self._digits() for _ in range(20_000)])
+        self.versions = self.said([self._version() for _ in range(5_000)])
 
-    def said(self, texts: list[str], aula: Callable[[list[str]], list[str]]) -> list[tuple[str, str]]:
+    def said(self, texts: list[str]) -> list[tuple[str, str]]:
         """Each text with the phonemes of what aula makes of it: capitals and one letter by name, and number words."""
         def sounds(word: str) -> str:
             return spell(word) if word.isupper() or len(word) == 1 else self.dictionary[word]["readings"][0]["ipa"]
 
-        return [(text, " ".join(map(sounds, words.split()))) for text, words in zip(texts, aula(texts), strict=True)]
+        return [(text, " ".join(map(sounds, words.split()))) for text, (words,) in zip(texts, inputs(texts, "en"), strict=True)]
 
     def _digits(self) -> str:
         """1 to 3 letters and a number: "S3", "EC2", "K8s"."""
@@ -199,7 +199,7 @@ def label_code(text: str, dictionary: dict) -> Label:
         names[mark] = name.removeprefix("--")
         return "— " * flag + mark
 
-    found = label(clean(re.sub(r"(?<![\w@/:.-])(?:--)?@?[A-Za-z][\w/:@-]*\w|(?<![\w@/:.-])[A-Za-z]", put, text)), ChainMap(added, dictionary))
+    found = label(re.sub(r"(?<![\w@/:.-])(?:--)?@?[A-Za-z][\w/:@-]*\w|(?<![\w@/:.-])[A-Za-z]", put, text), ChainMap(added, dictionary))
     for token in found.tokens:
         token.text = names.get(token.text, token.text)
     return found
@@ -248,7 +248,7 @@ def fill(frame: str, fixed: dict[str, str], names: Names) -> dict | None:
     return {"text": re.sub(r"(?:— )?(Zq[a-h])", lambda m: texts[m[1]], sentence), "ipa": found, "source": "code", "names": slots}
 
 
-def rows(values: Values, dictionary: dict, count: int, rng: random.Random, aula: Callable[[list[str]], list[str]]) -> list[dict]:
-    names, frames = Names(values, dictionary, rng, aula), read_frames()
+def rows(values: Values, dictionary: dict, count: int, rng: random.Random) -> list[dict]:
+    names, frames = Names(values, dictionary, rng), read_frames()
     out = [row for _ in range(count) if (row := fill(*rng.choice(frames), names))]
-    return [{**row, "text": clean(text)} for row, text in zip(out, aula([row["text"] for row in out]), strict=True)]
+    return [{**row, "text": found[0]} for row, found in zip(out, inputs([row["text"] for row in out], "en"), strict=True) if len(found) == 1]

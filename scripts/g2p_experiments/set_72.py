@@ -5,15 +5,13 @@
     $PY test    # the sentences for the test, to look at: texts/g2p/tests_en/programming.tsv after the look
     $PY set     # data/g2p-en-72
 
-Each text goes through the text step of aula (AULA_TEXT is the program). The encoder of g2p_reader.py answers the words with
+Each text goes through the text step of aula (front.py). The encoder of g2p_reader.py answers the words with
 two pronunciations. One new word in eight (`held_out`) is only in the test."""
 
 import json
 import multiprocessing
-import os
 import random
 import re
-import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -28,27 +26,18 @@ from aula_voice.g2p import technical, words
 from aula_voice.g2p.data import family, spoken_words, stems
 from aula_voice.g2p.frames import Values
 from aula_voice.g2p.model import fits
-from aula_voice.g2p.sentences import clean
+from aula_voice.g2p.front import inputs, refuse
 from aula_voice.g2p.symbols import right_shape
 
 HERE = Path(__file__).parents[2]
 WORK, BASE, OUT = ROOT / "runs/72-technical-data", ROOT / "data/g2p-en-63", ROOT / "data/g2p-en-72"
-REAL, EACH = 60_000, 120  # the sentences of Stack Exchange, and those of one name
+REAL, EACH = 60_000, 60  # the sentences of Stack Exchange, and those of one name
 MADE = 60_000
 SENTENCE = re.compile(r"[A-Z\"][A-Za-z0-9 ,;:'\"—\-/_.@+#()]{12,200}[a-z0-9)\"][.!?]")
 NAME = re.compile(r"[A-Za-z]*[a-z][A-Z]\w*|\w+_\w+|\b[A-Z]{2,5}s?\b|\w+\.[a-z]\w+|\b[A-Za-z]{1,4}\d+\b|@\w+/\w+|\w+::\w+")
 
 _dictionary: dict = {}
 _new: set[str] = set()  # the programming words
-
-
-def aula(texts: list[str]) -> list[str]:
-    """The texts as aula gives them to the G2P."""
-    out = subprocess.run([os.environ["AULA_TEXT"]], input="".join(t + "\n" for t in texts), capture_output=True, text=True, check=True).stdout
-    lines = out.split("\n")[:-1]
-    if len(lines) != len(texts):
-        raise SystemExit("aula's text step gave another number of lines")
-    return lines
 
 
 def programming_words() -> set[str]:
@@ -124,10 +113,19 @@ def make_rows() -> None:
                     real.append({"written": text, "names": names, "source": "code-real"})
         print("Stack Exchange", len(real), "names", len(taken), flush=True)
         given += list({row["written"]: row for row in real}.values())
-        for row, text in zip(given, aula([row["written"] for row in given]), strict=True):
-            row["text"] = clean(text)
-        given = [row for row in given if not re.search(r"\d", row["text"])]
+        for row, found in zip(given, inputs([row["written"] for row in given], "en"), strict=True):
+            row["text"] = found[0] if len(found) == 1 else ""
+        given = [row for row in given if row["text"]]
         sure = [row for row in pool.imap(labelled, given, 500) if row]
+    # First the sentences with the names that few others have.
+    count = Counter(name for row in sure for name in row["names"])
+    sure.sort(key=lambda row: (row["source"] != "programming", min((count[name] for name in row["names"]), default=0)))
+    kept, taken = [], Counter()
+    for row in sure:
+        if row["source"] == "programming" or len(kept) < REAL and any(taken[name] < EACH and (count[name] > 1 or name in _new) for name in row["names"]):
+            taken.update(row["names"])
+            kept.append(row)
+    sure = kept
     print("certain but for the words with two pronunciations", Counter(row["source"] for row in sure), "of", Counter(row["source"] for row in given), flush=True)
     rows = answered(sure)
     print("labelled", Counter(row["source"] for row in rows), "with a question", sum(bool(row["questions"]) for row in sure))
@@ -162,7 +160,7 @@ def out_of_training(row: dict, held: set[str], known: set[str]) -> bool:
 def made(count: int, seed: int) -> list[dict]:
     common = Counter(w for row in reader.read(BASE / "en-GB/train.jsonl")[::20] for w in row["text"].split())
     names = sorted(w for w, n in common.items() if n >= 5 and 3 <= len(w) <= 9 and w.isascii() and w.isalpha() and w.islower() and words.one_reading(w, _dictionary))
-    return technical.rows(Values(names, _dictionary), _dictionary, count, random.Random(seed), aula)
+    return technical.rows(Values(names, _dictionary), _dictionary, count, random.Random(seed))
 
 
 def make_test() -> None:
@@ -190,14 +188,12 @@ def make_test() -> None:
 
 
 def make_set() -> None:
-    """The training set: the old rows with no digit, the technical rows, and each word alone."""
+    """The training set: the old rows that aula can give to the model, the technical rows, and each word alone."""
     _dictionary.update(words.load(BASE))
     _new.update(programming_words())
     old = reader.read(BASE / "en-GB/train.jsonl")
     held, known = kept_out(old), {w for w, e in _dictionary.items() if e.get("hand")}
     test = [line.split("\t") for line in (HERE / "texts/g2p/tests_en/programming.tsv").read_text(encoding="utf-8").splitlines() if line[0] != "#"]
-    if any(re.search(r"\d", text) for text, *_ in test):
-        raise SystemExit("a test has a digit")
     manifest = json.loads((BASE / "en-GB/manifest.json").read_text())
     characters = set(manifest["characters"])
     names = ("heteronyms", "sentences", "joined", "technical", "hard", "corrections", "letters", "aula")
@@ -206,9 +202,9 @@ def make_set() -> None:
     counts: Counter = Counter()
     changed = changed_readings()
     train = []
-    for row in old:
-        if re.search(r"\d", row["text"]):
-            counts["old: a digit"] += 1
+    for row, found in zip(old, inputs([row["text"] for row in old], "en"), strict=True):
+        if found != [row["text"]]:
+            counts["old: not a text of aula"] += 1
             continue
         if again := changed.keys() & tokens(row["text"]):
             found = technical.label_code(row["text"], _dictionary).ipa
@@ -237,6 +233,7 @@ def make_set() -> None:
             seen.add(text)
             train.append({"text": text, "ipa": row["ipa"], "source": row["source"]})
     random.Random(72).shuffle(train)
+    refuse([row["text"] for row in train] + [t[0] for t in test], "en")
     folder = OUT / "en-GB"
     folder.mkdir(parents=True, exist_ok=True)
     reader.write(folder / "train.jsonl", train)
