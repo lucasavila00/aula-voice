@@ -72,6 +72,7 @@ LIKE = {  # words that the training set has with one pronunciation: the class of
     **dict.fromkeys(("associate", "associates", "aggregate", "aggregates", "deliberate"), _ADJECTIVE_VERB),
 }
 LIKE_CHANCE = 0.98
+ONLY = {"invalid": "ɪnvˈælɪd", "learned": "lˈɜːnd"}  # the encoder gives the other one too often ("the weights are learned")
 TESTS = ("heteronyms", "sentences", "technical", "hard", "corrections", "letters", "aula")
 
 _dictionary: dict = {}
@@ -514,14 +515,14 @@ def relabel(args) -> None:
 
 def correct(args) -> None:
     """Changes the label of a heteronym in the training set where the encoder is sure of another pronunciation, although it
-    learned from this label. The words of LIKE and the small words stay."""
+    learned from this label. The words of LIKE and ONLY and the small words stay."""
     _dictionary.update(words.load(args.data))
     path = args.data / "en-GB" / "train.jsonl"
     given = read(path)
     with multiprocessing.get_context("fork").Pool(10) as pool:
         found = [(n, row) for n, row in enumerate(pool.imap(solved, given, 2_000)) if row and " " in row["text"]]
     for _, row in found:
-        row["questions"] = [q for q in row["questions"] if q["word"] not in SMALL and q["word"] not in LIKE]
+        row["questions"] = [q for q in row["questions"] if q["word"] not in SMALL and q["word"] not in LIKE and q["word"] not in ONLY]
     found = [(n, row) for n, row in found if row["questions"]]
     Reader(args.work, args.device).answer([row for _, row in found])
     changed = []
@@ -547,7 +548,7 @@ def new_rows(args) -> None:
     sure, counts = [], Counter()
     for row in given:
         asked = row["questions"]
-        good = all("best" in q and q["chance"] >= chosen.get(q["word"], chosen["all small" if q["word"] in SMALL else "all other"]) for q in asked)
+        good = all("best" in q and ONLY.get(q["word"], q["best"]) == q["best"] and q["chance"] >= chosen.get(q["word"], chosen["all small" if q["word"] in SMALL else "all other"]) for q in asked)
         counts["sure" if good else "not sure"] += 1
         if good:
             sure.append((row, {(q["word"], q["best"]) for q in asked if q["word"] not in SMALL}))
