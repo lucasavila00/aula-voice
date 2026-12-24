@@ -21,6 +21,7 @@ give each word the lowest chance from which its answers are right often enough (
 import argparse
 import gzip
 import hashlib
+import itertools
 import json
 import math
 import multiprocessing
@@ -33,7 +34,8 @@ from pathlib import Path
 from aula_voice.data.pins import file_sha256
 from aula_voice.data.testset import TestSet
 from aula_voice.g2p import words
-from aula_voice.g2p.sentences import WORDS, clean, label
+from aula_voice.g2p.front import inputs
+from aula_voice.g2p.sentences import WORDS, label
 from aula_voice.g2p.symbols import SOUNDS
 
 SMALL = {"that", "have", "has", "had", "do", "does", "did", "who", "which", "when", "where", "whose"}
@@ -198,25 +200,27 @@ def documents(folder: Path, name: str):
                 yield json.loads(line)["text"]
 
 
-def cut(text: str) -> list[str]:
-    """The full sentences of a document, as `clean` text."""
-    out = []
-    for part in re.split(r"\n\s*\n", text) if text.count("\n\n") > 3 else text.split("\n"):
-        for sentence in re.split(r"(?<=[.!?])[\"”]?\s+(?=[\"“A-Z])", " ".join(part.split())):
-            sentence = clean(sentence)
-            if SENTENCE.fullmatch(sentence) and 4 <= sentence.count(" ") + 1 <= 32 and sentence.count('"') % 2 == 0 and not SHORT.search(sentence):
-                out.append(sentence)
-    return out
+def batches(folder: Path, name: str):
+    """The documents in lists of 500."""
+    found = documents(folder, name)
+    return iter(lambda: list(itertools.islice(found, 500)), [])
+
+
+def cut(texts: list[str]) -> list[str]:
+    """The full sentences of some documents, as aula gives them to the G2P."""
+    parts = [" ".join(part.split()) for text in texts for part in (re.split(r"\n\s*\n", text) if text.count("\n\n") > 3 else text.split("\n"))]
+    return [sentence for found in inputs(parts, "en") for sentence in found
+            if SENTENCE.fullmatch(sentence) and 4 <= sentence.count(" ") + 1 <= 32 and sentence.count('"') % 2 == 0 and not SHORT.search(sentence)]
 
 
 SENTENCE = re.compile(r"[A-Z\"][A-Za-z ,;:'\"—-]{12,200}[a-z\"][.!?]\"?")
 SHORT = re.compile(r"\b(?:Mr|Mrs|Ms|Dr|St|Prof|Rev|Gen|Col|Capt|Lt|Sgt|Jr|Sr|vs|etc|Co|Inc|Ltd|No|Vol|Fig|pp|ca|approx|[A-Za-z])\.$")
 
 
-def _found(text: str) -> list[dict]:
-    """The sentences of a document with a word of `_wanted` and no word that the dictionary does not have."""
+def _found(texts: list[str]) -> list[dict]:
+    """The sentences of some documents with a word of `_wanted` and no word that the dictionary does not have."""
     out = []
-    for sentence in cut(text):
+    for sentence in cut(texts):
         if not _wanted.isdisjoint(re.findall("[a-z]+", sentence.lower())) and (result := questions(sentence, _dictionary)):
             asked = [q for q in result[1] if q["asked"]]
             if any(q["word"] in _wanted for q in asked) and not _tests[0].match(sentence):
@@ -234,7 +238,7 @@ def texts(args) -> None:
         for name in OPEN_TEXTS:
             taken = Counter()
             with multiprocessing.get_context("fork").Pool(10) as pool:
-                for rows_ in pool.imap(_found, documents(args.open, name), 50):
+                for rows_ in pool.imap(_found, batches(args.open, name)):
                     for row in rows_:
                         keys = {q["word"] for q in row["questions"]} & _wanted
                         if row["text"] not in seen and any(taken[key] < CANDIDATES for key in keys):
@@ -476,7 +480,7 @@ def relabel(args) -> None:
     """Gives the words of LIKE, and "conserve", their label again. A training row where the encoder is not sure goes out."""
     dictionary, reader = words.load(args.data), Reader(args.work, args.device)
     find = re.compile(rf"\b(?:{'|'.join([*LIKE, 'conserve'])})\b", re.IGNORECASE)
-    for name in ("train", *TESTS, "joined"):
+    for name in ("train", *TESTS):
         path = args.data / "en-GB" / f"{name}.jsonl"
         given, asked = read(path), []
         for n, row in enumerate(given):

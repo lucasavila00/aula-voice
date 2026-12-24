@@ -1,7 +1,9 @@
-"""The set of run 63 with the texts that aula gives to the model: data/g2p-en-73-front. The tests go through the same step."""
+"""set_73_front.py <name>: the set of run 63 with the texts that aula gives to the model, in the new folder data/<name>. The tests go
+through the same step. About 5 minutes."""
 
 import json
 import random
+import sys
 from collections import Counter
 
 from paths import ROOT
@@ -13,7 +15,7 @@ from aula_voice.g2p.data import ROOT as HERE
 from aula_voice.g2p.model import fits
 from aula_voice.g2p.symbols import right_shape
 
-BASE, OUT = ROOT / "data/g2p-en-63", ROOT / "data/g2p-en-73-front"
+BASE, OUT = ROOT / "data/g2p-en-63", ROOT / "data" / sys.argv[1]
 WORDS = ("words", "names", "new_words", "new_names")
 
 

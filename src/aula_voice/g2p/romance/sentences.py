@@ -1,23 +1,27 @@
 """The phonemes of a Portuguese or Spanish sentence, where the dictionary and the rules are certain.
 
 `label(text, language)` gives the phonemes, or the reasons why they are not certain, in the form of the English
-`sentences.py`. Its text has no digits: `Language.read` puts the numbers in words first (numbers.py). These depend on the sentence:
+`sentences.py`. The text is as aula gives it to the G2P (../front.py): its numbers are words. These depend on the sentence:
 
 - A small word has no stress, or a second stress. Alone, or at the end of a phrase, it has a main stress.
 - Letters with spaces ("A P I") are one word, by the rule of the English `are_letters`.
 - A final s of Portuguese is /z/ before a vowel or a voiced consonant ("os olhos").
+- A short form ("Dr.") has the sounds of its word, and the end of a file name ("index ponto ts") can be letters.
 - A word with two pronunciations ("o jogo", "eu jogo") takes the one of its part of speech, where the words before it leave only one.
 """
 
+import functools
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .. import sentences as english
+from ..relabel import Rows
 from ..sentences import Label, Token, are_letters
-from . import dictionary, lists, numbers
+from . import dictionary, lists
 
 PAUSES = set(";:,.!?—…()¿¡")
+# The ends of a file name or a web address that are read letter by letter.
+SPELLED = set("ts js tsx jsx mjs md css rs yml txt png svg pdf csv tsv py mp jpg wav html br io ai uk eu ar mx us sh www".split())
 
 
 @dataclass
@@ -26,34 +30,24 @@ class Language:
 
     module: object
     words: dict[str, dict]
-    genders: dict[str, str] = field(default_factory=dict)
+    genders: dict[str, str] = field(init=False)
     pattern: re.Pattern = field(init=False)
-    names: re.Pattern = field(init=False)
 
     def __post_init__(self):
-        m = self.module
-        small = {w: "" for w in [*m.WEAK, *m.HALF]}
+        def one_of(words) -> str:
+            return "|".join(re.escape(w) + r"(?= [a-zñ])" * (w == "No.") for w in sorted(words, key=len, reverse=True)) or "(?!)"
+
         self.genders = {w.lower(): e["gender"] for w, e in self.words.items() if e.get("gender") and w.islower()}
-        self.genders |= {w: "" for w, e in self.words.items() if e["readings"] and all(r["pos"] == ["verb"] for r in e["readings"])} | small
-        for word, gender in self.genders.items():  # "visitas" has only its verb in Wiktionary, and "visita" is a noun
-            if not gender and word.endswith("s") and word not in small and "noun" in {p for r in self.words.get(word[:-1], {"readings": []})["readings"] for p in r["pos"]}:
-                self.genders[word] = self.words[word[:-1]]["gender"]
-        names = "|".join(re.escape(w) for w in sorted((w for w in self.words if not w.isalpha()), key=len, reverse=True)) or "(?!)"
-        self.names = re.compile(rf"(?<![\w.])(?:{names})(?!\w)")
-        self.pattern = re.compile(rf"(?P<name>(?<![\w.])(?:{names})(?!\w))|(?P<spelled>(?<![\w.'])[A-ZÑ](?: [A-ZÑ])+(?![\w']))|(?P<word>[^\W\d_]+)"
-                                  r"|(?P<space>\s+)|(?P<hyphen>-)|(?P<mark>[" + re.escape(m.MARKS) + r"])|(?P<other>.)")
+        names = one_of(w for w in self.words if not w.isalpha())
+        self.pattern = re.compile(rf"(?P<name>(?<![\w.])(?:{names})(?!\w))|(?P<short>(?<![\w.])(?:{one_of(self.module.SHORT)})(?!\w))"
+                                  rf"|(?P<ending>(?<=\b{self.module.DOT} )(?:{one_of(SPELLED)})(?!\w))|(?P<spelled>(?<![\w.'])[A-ZÑ](?: [A-ZÑ])+(?![\w']))"
+                                  r"|(?P<word>[^\W\d_]+)|(?P<space>\s+)|(?P<hyphen>-)|(?P<joined>(?<=\w)\.(?=\w))"
+                                  r"|(?P<mark>[" + re.escape(self.module.MARKS) + r"])|(?P<other>.)")
 
-    def read(self, text: str) -> str | None:
-        """`text` with its numbers in words. The names with a point in the word list ("Node.js") stay."""
-        kept: list[str] = []
-
-        def keep(match: re.Match) -> str:
-            kept.append(match[0])
-            return chr(0xE000 + len(kept) - 1)
-
-        text = self.names.sub(keep, text)
-        said = numbers.spoken(text, self.module, self.genders)
-        return said and re.sub("[\ue000-\uf8ff]", lambda m: kept[ord(m[0]) - 0xE000], said)
+    def readings(self, word: str) -> list[str]:
+        """Each sound that `word` can have in a sentence, before `join`."""
+        small, m = word.lower(), self.module
+        return [r["ipa"] for starts in (False, True) for r in self.find(word, starts)] + [t[small] for t in (m.WEAK, m.STRONG) if small in t]
 
     def _hand(self, word: str) -> bool:
         return bool(self.words.get(word, {}).get("hand"))
@@ -84,11 +78,15 @@ def load(data: Path, code: str) -> Language:
     return Language(dictionary.MODULES[code], dictionary.load(data))
 
 
-def clean(text: str) -> str:
-    """`text` with one way to write each mark, as the model reads it."""
-    text = text.replace("«", '"').replace("»", '"').replace("„", '"').replace("−", "-")
-    text = re.sub(r"º\.(?= [a-zà-ÿ])", "º", text)  # "1º. de mayo"
-    return re.sub(r"(?<=\w)'(?=\w)", "'", english.clean(text))
+def rows(language: Language) -> Rows:
+    module = language.module
+
+    def base(sound: str) -> str:
+        """A final s before `join`."""
+        return sound[:-1] + "s" if module.join("s", "a") == "z" and sound.endswith("z") else sound
+
+    signs = {sign: tuple(word and label(word, language).ipa for word in words) for sign, words in module.SIGNS.items()}
+    return Rows(module.CODE, functools.partial(label, language=language), functools.partial(settle, module=module), language.readings, signs, base)
 
 
 def _by_context(readings: list[dict], words: list[str], module) -> list[dict]:
@@ -107,16 +105,19 @@ def _by_context(readings: list[dict], words: list[str], module) -> list[dict]:
     return readings
 
 
+WORDS = ("word", "name", "short", "ending", "spelled", "other")
+
+
 def letter_words(module) -> set[str]:
     """The letters that are also a word."""
     return {letter for letter in module.LETTERS if letter.lower() in module.WEAK}
 
 
 def label(text: str, language: Language) -> Label:
-    """The phonemes of `text` (clean text in words), or why they are not certain."""
+    """The phonemes of `text`, as aula gives it to the G2P, or why they are not certain."""
     module = language.module
-    tokens = [Token(m.group(0), m.lastgroup) for m in language.pattern.finditer(text)]
-    words = [n for n, t in enumerate(tokens) if t.kind in ("word", "name", "spelled", "other")]
+    tokens = [Token(m.group(0), "other" if m.lastgroup == "joined" else m.lastgroup) for m in language.pattern.finditer(text)]
+    words = [n for n, t in enumerate(tokens) if t.kind in WORDS]
     pauses = {n for n, t in enumerate(tokens) if t.kind == "mark" and t.text in PAUSES}
     reasons, phrase = [], []
     for place, n in enumerate(words):
@@ -129,6 +130,14 @@ def label(text: str, language: Language) -> Label:
         small = token.text.lower()
         if token.kind == "other":
             reasons.append(("spoken", n, []))
+        elif token.kind == "short":
+            token.ipa = label(module.SHORT[token.text], language).ipa
+            if token.ipa is None:
+                reasons.append(("word", n, []))
+            elif token.text[-1] == "." and following is None and tokens[-1].text not in PAUSES:  # the point ends the sentence too
+                token.ipa += "."
+        elif token.kind == "ending":
+            token.ipa = lists.spell(token.text.upper(), module)
         elif token.kind == "spelled" and not are_letters(token.text, starts, closes, letter_words(module)):
             reasons.append(("letter", n, []))
         elif token.kind == "spelled" or small in module.WEAK and token.text in module.LETTERS and not starts:

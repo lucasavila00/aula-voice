@@ -17,6 +17,24 @@ bash scripts/g2p_train.sh                                   # train, or go on wi
 
 The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses, their SHA-256 and their licenses. kaikki.org and Tatoeba replace their files, so the copy on disk is the pin. `$D/g2p/` has the data of v0.0.1.
 
+## The text that the model gets
+
+aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot js costs five dollars.": the numbers, the units and the signs are words, and each sentence is one text of the model. The training texts, the tests, the labels and the listening pages must have the same form.
+
+- **`front/` is aula's own code**: a small Rust program with the crate of aula at one pinned commit (`rev` in `front/Cargo.toml`). [tools.md](tools.md#dependencies) has the rule of the pin.
+- **`src/aula_voice/g2p/front.py` is the only way to it.** `inputs(texts, language)` gives the texts of the model for each text. No other code here cuts a text or puts a number in words.
+- **A label is made from the text after the step.** `relabel.py` gives a labelled row its new text. The rules label it again, and the old label decides what they leave open ("read"). Rows that differ only in a number are one row.
+- **A builder stops when a text of a set is not one that aula gives**, for example a text with a digit. `evaluate` refuses such a set too.
+- To read a text with a model, call `read_texts(model, texts, language)` of `evaluate.py`.
+
+These characters never come to the model: the digits and `£ ° ² ³ × ÷ π € − √`. Rare, but possible: `$ % & + = # @ / _ >`.
+
+When the pin changes, make the sets again:
+
+```bash
+.venv/bin/python scripts/g2p_experiments/set_73_front.py <new folder>     # the English set: data/<new folder>
+```
+
 ## The release
 
 [v0.0.3-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-aula-nn-g2p-en) is run 56 at step 10,000, with the list of pronunciations and the known words. It starts from run 45 at step 40,000 (v0.0.2) and adds the [letters](#letters) and the corrected words. The symbols are the same, so the voices do not change. Its model card has the known faults. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
@@ -28,7 +46,6 @@ The table has the texts that are all right. Both columns have the corrected labe
 | Letters | 495 of 785 | 779 |
 | Corrected words and rules | 3 of 31 | 31 |
 | Sentences | 2,916 of 3,000 | 2,967 |
-| Two or three sentences in one text | 463 of 500 | 482 |
 | Sentences with a word of two pronunciations | 4,458 of 4,828 | 4,537 |
 | Readings of these words | 4,830 of 5,049 | 4,834 |
 | Technical sentences | 182 of 200 | 186 |
@@ -84,9 +101,7 @@ The model gives phonemes for each word, also for a word that it never saw. About
 - `ʧ` and `ʤ` are one character. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
 - `ˈ` and `ˌ` are directly before the vowel, not before the syllable: `əbˈaʊt`.
 - The accent has no r after a vowel (`kˈɑː`), and no linking r.
-- A number with a point is read digit by digit ("3.14", "Python 3.12"). A version is read in whole numbers: it has two points or more ("0.48.0"), a "v" ("v1.12"), or the word "version" or "release" before it.
-- A point inside a name is "dot": "Node.js", "index.d.ts", "example.com".
-- The text can have one sentence or more, up to 240 characters.
+- The text is one sentence, up to 240 characters.
 - Each word has its dictionary form. Only three things change with the sentence: a heteronym ("read"), a weak or strong form ("to", "that", "have"), and the vowel of "the" and "to" before a vowel.
 
 The sources do not write the same sound in one way. `symbols.py` changes these:
@@ -126,15 +141,13 @@ An American transcription is used only when it gives the British vowel. The vowe
 - `inflect.py` makes regular forms ("-s", "-ed", "-ing") of words in the dictionary. A corrected word in `words_en.tsv` also corrects its regular forms: "locate" gives "located". So the list has only the base word.
 - "Update" is a noun or a verb. The words next to it decide. If they do not decide, the sentence has no label.
 - `letters` in a text are read by name: see [Letters](#letters).
-- A number in digits has a label only when the words around it give one reading ("in 1984", "365 days", "5%"). `numbers.py` also puts other numbers of the same kind in these sentences.
-- `frames.py` makes technical sentences: it puts versions, file names, tools, amounts and abbreviations in the slots of sentences that Claude wrote.
+- `frames.py` makes technical sentences: it puts versions, file names, tools, amounts and abbreviations in the slots of sentences that Claude wrote. The values are as a person writes them ("v1.4"), then the sentence goes through the text step.
 - The frames in `texts/g2p/readings_en.tsv` give one pronunciation of a word ("The trade winds meet near the equator.").
 - A word in capitals is the same word ("THE END", "a NULL value"), if it is not an abbreviation in the word lists. The data has copies of its rows with a word, or the full sentence, in capitals.
 - Sentences about Tom also have a title and a family name in his place ("Mr Jackson").
 - A word has one main stress. When a source gives two, the last one stays.
 - `names.jsonl` in the data folder has words that the dictionary lacks, where two sources agree: misaki's word lists, the British spelling, two known words in one, and Claude.
 - "C P U" with spaces is one word, the same as "CPU". Small letters with spaces ("dot s v g") are one word each.
-- 12% of the sentences are also in texts of two or three sentences.
 - `texts/g2p/hard_en_review.txt` has the hard sentences that a person must decide.
 
 ### Letters
@@ -159,10 +172,9 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | File | What it measures |
 | --- | --- |
 | `sentences.jsonl` | new sentences with known words |
-| `joined.jsonl` | the same sentences, two or three in one text |
 | `heteronyms.jsonl` | the reading of each heteronym, and the mixes of two readings |
-| `technical.jsonl` | 200 sentences of `texts/g2p/technical_en.tsv` |
-| `aula.jsonl` | the 98 cues of aula's narration. A person must still check the labels in `texts/g2p/aula_en_review.tsv` |
+| `technical.jsonl` | the sentences of `texts/g2p/technical_en.tsv` |
+| `aula.jsonl` | the sentences of aula's narration. A person must still check the labels in `texts/g2p/aula_en_review.tsv` |
 | `hard.jsonl` | the sentences of `texts/g2p/hard_en.tsv`, with the support of each label |
 | `letters.jsonl` | the letters of `texts/g2p/letters_en.tsv`: "A" and "I" after a noun, in a group and as the article |
 | `corrections.jsonl` | the sentences of `texts/g2p/corrections_en.tsv`: words and rules whose old label was wrong |
@@ -215,7 +227,6 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 
 | Group | Questions |
 | --- | --- |
-| `written`, `invent` | numbers, times, dates, units and abbreviations, in words |
 | `reading` | the heteronyms |
 | `stress`, `stress-2` | weak and strong forms, two times for "that" and "do" |
 | `write` | new sentences for each reading that has few |
@@ -229,7 +240,7 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 - A group that is sent does not change. After a stop, run `ask` again: it gets the batch that is sent, and pays nothing more.
 - Some questions are controls with a known answer. A type or a word with too many wrong controls gives no labels.
 - `accept` writes `review.jsonl` (answers that differ), `readings.tsv` (the sentences of each reading) and `wrong.jsonl` (certain sentences where Claude does not agree with the rules; they are not in the training set).
-- The labelled sentences come on top of the certain ones. A label that breaks the rule for numbers with a point goes out.
+- The labelled sentences come on top of the certain ones.
 - Our own texts are never sent.
 
 ## The labels from an encoder for English
@@ -261,6 +272,9 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-63` | 1,736,642 | The base with the labels that the encoder corrects, and the new sentences that it labels | `g2p_reader.py correct` and `label`, then `set_63.py` |
 | `g2p-en-64` | 1,589,521 | The base and 100,456 rare words of misaki | `set_64.py` |
 | `g2p-en-65` | 1,837,098 | The sets 63 and 64 together | `set_65.py` |
+| `g2p-en-73-front` | 1,518,032 | The set 63 with the texts that aula gives to the model | `set_73_front.py g2p-en-73-front` |
+
+The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
 The sets are in `data/<set>/` on the computer that trains.
 
@@ -320,7 +334,7 @@ CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george
 - **The audio decides between two sounds.** The G2P and misaki do not always give a word the same sound. The aligner scores the two on the audio. misaki's sound takes the place of the G2P's when it fits clearly better. When no dictionary entry has the G2P's sound, misaki's also wins a tie. When no sound fits, the clip is left out. So a wrong word of the G2P does not teach the voice a wrong sound.
 - **Weak forms are not compared.** "and" is always `ənd`, also where the voice says it strong.
 - **The start** (`src/aula_voice/g2p/start.py`). Each symbol starts from the learned row of the same sound. The symbol can be another one: misaki writes the vowel of "cat" as `a`, and here it is `æ`.
-- **Give the G2P one sentence at a time** (`src/aula_voice/g2p/read.py`). It also reads two or three together, with a few more errors: where the two ways differ, the audio of the George set agrees with the single sentences two times as often.
+- **The G2P reads each sentence alone**, as aula gives it (`read_texts` of `evaluate.py`).
 
 ## Portuguese and Spanish
 
@@ -350,7 +364,6 @@ Both add the [letters](#letters) and the corrected words. The symbols are the sa
 | Letters | 47 of 228 | 227 | 42 of 229 | 229 |
 | Corrected words and rules | 4 of 31 | 30 | 2 of 19 | 17 |
 | Sentences | 2,992 of 3,000 | 2,995 | 2,992 of 3,000 | 2,995 |
-| Two or three sentences in one text | 496 of 500 | 497 | 494 of 500 | 492 |
 | Technical sentences | 99 of 101 | 101 | 94 of 98 | 95 |
 | Rare numbers | 36 of 36 | 36 | 32 of 36 | 34 |
 | Hard sentences | 59 of 60 | 59 | 48 of 50 | 49 |
@@ -436,15 +449,15 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 
 ### The numbers
 
-`numbers.py` reads a number as the text side of aula does. "1.024" has a point of thousands, and "3,5" has a comma. The gender comes from the next noun: "21 casas" is "vinte e uma casas". A version and a file name have "ponto" or "punto": "3.12" is "três ponto doze". "$" is dollars in Portuguese and pesos in Spanish.
+The [text step of aula](#the-text-that-the-model-gets) says the numbers, also for these languages. The rules here read what the step leaves: the short forms ("Dr.", "nº", "No."; `SHORT` of `portuguese.py` and `spanish.py`), and the ends of file names that are letters ("index ponto ts"; `SPELLED` of `sentences.py`).
 
-Sentences seldom have some forms in digits: "a 2ª etapa", "-5 °C", "1/3", "1 mesa", "101 linhas", "1.500.000 linhas", "Python 3.12". The rows with the source `number` have them. They come from sentences with the number in words, from the frames of Claude, and from `texts/g2p/frames_<language>.tsv`. The test of these forms is `texts/g2p/numbers_<language>.tsv`.
+The frames of `texts/g2p/frames_<language>.tsv` have the numbers that sentences seldom have: "a 2ª etapa", "-5 °C", "1.500.000 linhas". The test of these forms is `texts/g2p/numbers_<language>.tsv`.
 
 To teach new rows to a trained model, start a new run from its last checkpoint:
 
 ```bash
 DATA=$D/$C OUT=<new run> STEPS=10000 bash scripts/g2p_train.sh --start <run>/milestone-00040000.pt \
-  --learning-rate 1e-4 --warmup 500 --half-life 3000 --number-repeats 5 --letter-repeats 5
+  --learning-rate 1e-4 --warmup 500 --half-life 3000 --letter-repeats 5
 ```
 
 Build the new set with `--before <the train.jsonl of the last run>`. It keeps the characters of the model. A row whose label is not the old one gets the source `corrected`. `--letter-repeats` is for the rows `letters` and `corrected`.
@@ -467,7 +480,6 @@ Build the new set with `--before <the train.jsonl of the last run>`. It keeps th
 - **"tch"** is one sound in Portuguese: tcheco `ʧˈɛkʊ`.
 - **The plural of a word in `words_<language>.tsv`** comes from its singular: "caches", "logins", "firewalls".
 - **"case"** is the verb after a pronoun ("ela se case", `kˈazɪ`) and the noun after an article ("o case", `kˈejzɪ`).
-- **A number has a gender only from a plural word that it counts.** "El puerto 443 es" is "cuatrocientos cuarenta y tres".
 - **"No." before a number** is "número" in Spanish. The word "no" at the end of a sentence stays.
 - **Lee, Sean, Miles, Pete, Cole, Rice and Pope** are names in Spanish when they are not the first word, or when the next word has a capital. "Lee" as the first word is always the verb.
 
@@ -500,7 +512,7 @@ SHORT_CRITIC=$R/runs/41-george-unvoiced-noise/milestone-00050000.pt bash scripts
 
 - **The label is the sound that the teacher said.** The teacher (Kokoro) read the phonemes of eSpeak NG. A table (`espeak.py`) changes these letters to our symbols. No G2P runs, so where eSpeak NG was wrong, the label has the wrong sound too. The voice learns the true sound of each symbol.
 - **Sounds with no symbol.** A clip with such a sound is left out (`θ` in "Python", `h` in "hardware").
-- **The new texts.** The old recordings have few questions, short replies and exclamations. They also never have the marks `— … ( )`, or the Portuguese "muito" as the G2P writes it (`mˈũj̃tʊ`). For the new texts, the rules and the dictionary of the G2P give the phonemes, and `espeak.teacher` writes them for Kokoro.
+- **The new texts.** The old recordings have few questions, short replies and exclamations. They also never have the marks `— … ( )`, or the Portuguese "muito" as the G2P writes it (`mˈũj̃tʊ`). For the new texts, the rules and the dictionary of the G2P give the phonemes of the text that aula gives to it, and `espeak.teacher` writes them for Kokoro.
 - **The second stress.** eSpeak NG writes `ˌ` on the first syllables of almost each long word. The G2P does not, so the label does not have it, and the voice learns the rhythm from the place in the word.
 
 #### Portuguese: v0.0.2-pt-br is step 10,000

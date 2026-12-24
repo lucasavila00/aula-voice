@@ -2,7 +2,7 @@
 # Step 5 for Portuguese (issue #167): a smoke run on the RTX 2070, fp16, up to 200,000 steps (stop it by hand).
 # Milestones every 10,000 steps (disk). Running it again resumes from the last checkpoint.
 #
-# Language choice: the VOICE_LANGUAGE environment variable, as in pt_br_step4.sh. Unset it is
+# Language choice: the VOICE_LANGUAGE environment variable. Unset it is
 # pt-BR. For Spanish: VOICE_LANGUAGE=es-419 scripts/pt_br_smoke.sh (set es-419-001...,
 # runs/es-419-smoke).
 set -euo pipefail

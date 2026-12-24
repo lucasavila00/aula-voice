@@ -33,7 +33,7 @@ from .choice import Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
-EVALUATION_SETS = ("words", "names", "new_words", "new_names", "sentences", "joined", "technical", "numbers", "letters", "corrections", "aula", "hard", "heteronyms")
+EVALUATION_SETS = ("words", "names", "new_words", "new_names", "sentences", "technical", "numbers", "letters", "corrections", "aula", "hard", "heteronyms")
 FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_every", "evaluate_every", "evaluate_rows",
         "milestone_every", "reserve_gb", "loops"}  # `loops` is in the configuration of the model
 
@@ -100,7 +100,7 @@ class Trainer:
             torch.backends.cuda.matmul.allow_tf32 = True
         torch.manual_seed(args.seed)
         self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device,
-                         {"word": args.word_repeats, "number": args.number_repeats, "letters": args.letter_repeats, "corrected": args.letter_repeats})
+                         {"word": args.word_repeats, "letters": args.letter_repeats, "corrected": args.letter_repeats})
         self.sets = {name: read(path)[: args.evaluate_rows] for name in EVALUATION_SETS
                      if (path := args.data / f"{name}.jsonl").exists()}
         self.model = G2P(self.config).to(self.device)
@@ -280,7 +280,6 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--batch-slots", type=int, default=50_000)
     p.add_argument("--word-repeats", type=int, default=3, help="a word alone is short: it is in an epoch this many times")
-    p.add_argument("--number-repeats", type=int, default=1, help="the same for the rows of rare numbers (source `number`)")
     p.add_argument("--letter-repeats", type=int, default=1, help="the same for the made rows of letters and the rows with a corrected label")
     p.add_argument("--start", type=Path, help="a checkpoint of another run: this run starts from its weights")
     p.add_argument("--learning-rate", type=float, default=1e-3)

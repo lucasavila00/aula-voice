@@ -28,8 +28,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from aula_voice.g2p.choice import WORD
+from aula_voice.g2p.front import inputs
 from aula_voice.g2p.romance.data import read_rows, write_rows
-from aula_voice.g2p.romance.sentences import Language, clean, label, load, settle
+from aula_voice.g2p.romance.sentences import WORDS, Language, label, load, settle
 
 _spec = importlib.util.spec_from_file_location("g2p_label", Path(__file__).with_name("g2p_label.py"))
 api = importlib.util.module_from_spec(_spec)
@@ -71,12 +72,6 @@ def system(code: str) -> dict[str, str]:
     return {kind: text.format(name=NAMES[code], place="Brazil" if code == "pt-BR" else "Mexico") for kind, text in SYSTEMS.items()}
 
 
-def said(text: str, language: Language):
-    """The label of a sentence, with its numbers in words, or None."""
-    spoken = language.read(text)
-    return None if spoken is None else label(spoken, language)
-
-
 def marked(found, n: int) -> str:
     return "".join(f"[{t.text}]" if k == n else t.text for k, t in enumerate(found.tokens))
 
@@ -92,8 +87,8 @@ def questions(rows: list[dict], language: Language) -> list[dict]:
     for row in rows:
         if row["source"] == OWN or {kind for kind, *_ in row["reasons"]} != {"reading"}:
             continue
-        found = said(row["text"], language)
-        if found is None or any(kind != "reading" for kind, *_ in found.reasons):
+        found = label(row["text"], language)
+        if any(kind != "reading" for kind, *_ in found.reasons):
             continue
         out += [{"text": row["text"], "source": row["source"], "marked": marked(found, n), "n": n, "word": found.tokens[n].text.lower()} for _, n, _ in found.reasons]
     return out
@@ -108,7 +103,7 @@ def controls(folder: Path, language: Language, rng: random.Random) -> dict[str, 
     out = defaultdict(list)
     for row in rows:
         words = {w.lower() for w in WORD.findall(row["text"])} & several
-        if all(len(out[w]) >= CONTROLS for w in words) or not (found := said(row["text"], language)) or found.ipa is None:
+        if all(len(out[w]) >= CONTROLS for w in words) or (found := label(row["text"], language)).ipa is None:
             continue
         for n, token in enumerate(found.tokens):
             word = token.text.lower()
@@ -160,13 +155,12 @@ def written(folder: Path, language: Language) -> list[dict]:
     known = {r["id"]: r for r in read_rows(folder / "label" / "write.requests.jsonl")}
     for answer in read_rows(folder / "label" / "write.answers.jsonl"):
         request = known[answer["id"]]
-        for line in answer["answer"].splitlines():
-            text = clean(line)
+        for text in (text for texts in inputs(answer["answer"].splitlines(), language.module.CODE) for text in texts):
             if len(text) < 8 or text in seen or [w.lower() for w in WORD.findall(text)].count(request["key"]) != 1:
                 continue
             seen.add(text)
-            found = said(text, language)
-            places = [n for n, t in enumerate(found.tokens) if t.text.lower() == request["key"]] if found else []
+            found = label(text, language)
+            places = [n for n, t in enumerate(found.tokens) if t.text.lower() == request["key"]]
             if len(places) == 1 and all(kind == "reading" and n == places[0] for kind, n, _ in found.reasons):
                 out.append({"text": text, "source": "llm-write", "marked": marked(found, places[0]), "n": places[0], "word": request["key"], "wanted": request["options"][0]})
     return out
@@ -239,14 +233,14 @@ def accept(data: Path, code: str) -> None:
     refused = sorted(name for name in total if not good(name))
     labelled = []
     for text, row in answers.items() if good("all") else ():
-        found = said(text, language)
+        found = label(text, language)
         open_places = {n for _, n, _ in found.reasons} | row["places"].keys()
         words = {n: found.tokens[n].text.lower() for n in open_places}
         if open_places != row["places"].keys() or any(w in refused for w in words.values()):
             continue
         found.reasons = [("reading", n, []) for n in sorted(open_places)]
         ipa = settle(found, dict(row["places"]), language.module).ipa
-        sounds = [n for n, t in enumerate(found.tokens) if t.kind in ("word", "name", "spelled")]
+        sounds = [n for n, t in enumerate(found.tokens) if t.kind in WORDS]
         parts = [p for p in ipa.split() if re.search(r"\w", p)]
         if len(parts) != len(sounds):
             continue

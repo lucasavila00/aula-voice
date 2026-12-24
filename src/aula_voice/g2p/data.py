@@ -157,7 +157,7 @@ SIGNS = {"/": ("slˈæʃ", ""), "_": ("ˈʌndəskˌɔː",), "@": ("ˈæt", "ət"
 def english(dictionary: dict) -> Rows:
     linked = {"ð": "ð", "ðə": "ð", "ði": "ð", "t": "t", "tə": "t", "tu": "t"}
     return Rows("en", functools.partial(label, dictionary=dictionary), lambda found, answers: found.settle(answers),
-                functools.partial(readings, dictionary=dictionary), SIGNS, linked)
+                functools.partial(readings, dictionary=dictionary), SIGNS, lambda sound: linked.get(sound, sound))
 
 
 def hard_cases(path: Path, dictionary: dict) -> list[dict]:
@@ -405,6 +405,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
             (test_names if entry.get("second") else test_words).append(row)
         else:
             counts["words: of the families of the large tests"] += 1
+    train, test_words, test_names = map(step.stable, (train, test_words, test_names))
     counts["words: train"], counts["words: held out"], counts["names: held out"] = len(train), len(test_words), len(test_names)
 
     rng = random.Random(SEED)

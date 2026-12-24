@@ -165,83 +165,18 @@ def join(sounds: str, following: str) -> str:
     return sounds
 
 
-# --- the numbers ------------------------------------------------------------------------------------------
+# --- what aula leaves for the G2P ----------------------------------------------------------------------------
 
-_LOW = """cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciséis diecisiete dieciocho diecinueve veinte veintiuno
-veintidós veintitrés veinticuatro veinticinco veintiséis veintisiete veintiocho veintinueve""".split()
-_TENS = "- - veinte treinta cuarenta cincuenta sesenta setenta ochenta noventa".split()
-_HUNDREDS = "- ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos".split()
-MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
-ORDINALS = ("- primero segundo tercero cuarto quinto sexto séptimo octavo noveno".split(),
-            "- décimo vigésimo trigésimo cuadragésimo quincuagésimo sexagésimo septuagésimo octogésimo nonagésimo".split())
-TERMS = {"comma": "coma", "point": "punto", "minus": "menos", "and": "y", "to": "a", "of": "de", "first": "primero", "cents": "con", "v": "V", "hour": "hora",
-         "hours": "horas", "slash": "barra", "at": "arroba", "number": "número", "times": "veces", "century": "siglo"}
-MONEY = {"US$": ("dólar", "dólares", "centavo", "centavos"), "$": ("peso", "pesos", "centavo", "centavos"), "€": ("euro", "euros", "céntimo", "céntimos"),
-         "£": ("libra", "libras", "penique", "peniques")}
-SCALES = ("millón millones", "billón billones", "trillón trillones")
-UNITS = {"%": "por ciento|por ciento", "°C": "grado Celsius|grados Celsius", "ºC": "grado Celsius|grados Celsius", "°F": "grado Fahrenheit|grados Fahrenheit",
-         "°": "grado|grados", "KB": "kilobyte|kilobytes", "MB": "megabyte|megabytes", "GB": "gigabyte|gigabytes", "TB": "terabyte|terabytes",
-         "Hz": "hercio|hercios", "kHz": "kilohercio|kilohercios", "MHz": "megahercio|megahercios", "GHz": "gigahercio|gigahercios",
-         "kbps": "kilobit por segundo|kilobits por segundo", "Mbps": "megabit por segundo|megabits por segundo", "Gbps": "gigabit por segundo|gigabits por segundo",
-         "dB": "decibel|decibeles", "mm": "milímetro|milímetros", "cm": "centímetro|centímetros", "m": "metro|metros", "km": "kilómetro|kilómetros",
-         "m²": "metro cuadrado|metros cuadrados", "km²": "kilómetro cuadrado|kilómetros cuadrados", "m³": "metro cúbico|metros cúbicos",
-         "km/h": "kilómetro por hora|kilómetros por hora", "m/s": "metro por segundo|metros por segundo", "mg": "miligramo|miligramos",
-         "g": "gramo|gramos", "kg": "kilogramo|kilogramos", "ml": "mililitro|mililitros", "mL": "mililitro|mililitros", "L": "litro|litros", "l": "litro|litros",
-         "ms": "milisegundo|milisegundos", "µs": "microsegundo|microsegundos", "ns": "nanosegundo|nanosegundos", "s": "segundo|segundos",
-         "min": "minuto|minutos", "h": "hora|horas", "px": "píxel|píxeles", "fps": "cuadro por segundo|cuadros por segundo", "W": "vatio|vatios",
-         "kW": "kilovatio|kilovatios", "kWh": "kilovatio hora|kilovatios hora", "V": "voltio|voltios", "x": "vez|veces"}
-FEMININE = {"hora", "horas", "vez", "veces", "libra", "libras"}
-POWERS = {"²": "al cuadrado", "³": "al cubo"}
-HALF_WORD = "un medio"
-PARTS = {3: "tercio", 4: "cuarto", 5: "quinto", 6: "sexto", 8: "octavo", 10: "décimo"}
-HUNDREDTH = "centésimo"
-SYMBOLS = {"+": "más", "=": "igual a", "×": "por", "÷": "dividido por", "&": "y", "<": "menor que", ">": "mayor que", "≤": "menor o igual a",
-           "≥": "mayor o igual a", "≠": "distinto de", "->": "flecha", "→": "flecha"}
+# The step of aula (front.py) says the numbers, the units and the money. These words stay as they are written.
 SHORT = {"Sr.": "señor", "Sra.": "señora", "Sres.": "señores", "Srta.": "señorita", "Dr.": "doctor", "Dra.": "doctora", "Prof.": "profesor", "Profa.": "profesora",
          "Ud.": "usted", "Uds.": "ustedes", "EE. UU.": "Estados Unidos", "EE.UU.": "Estados Unidos", "EE.UU": "Estados Unidos", "EEUU": "Estados Unidos",
          "p. ej.": "por ejemplo", "pág.": "página", "págs.": "páginas",
-         "núm.": "número", "n.º": "número", "nº": "número", "Nº": "número", "N.º": "número", "Av.": "avenida", "av.": "avenida", "a. C.": "antes de Cristo",
+         "núm.": "número", "No.": "número", "n.º": "número", "nº": "número", "Nº": "número", "N.º": "número", "Av.": "avenida", "av.": "avenida", "a. C.": "antes de Cristo",
          "d. C.": "después de Cristo", "a.C.": "antes de Cristo", "d.C.": "después de Cristo", "tel.": "teléfono", "Lic.": "licenciado", "Ing.": "ingeniero",
          "Gral.": "general", "min.": "minutos", "vs.": "versus", "Jr.": "yúnior", "St.": "san", "etc": "etcétera", "Sto.": "santo", "Sta.": "santa",
          "a. m.": "A M", "p. m.": "P M", "a.m.": "A M", "p.m.": "P M", "art.": "artículo", "fig.": "figura", "cap.": "capítulo", "Fco.": "Francisco", "Mons.": "monseñor",
          "Mª": "María", "Dto.": "departamento"}
-
-# "Decreto No. 5", also where the number is cut off ("Decreto No."). The answer "No." after a mark stays.
-NUMBER_SIGN = r"(?<!\w)No\.(?=\ ?\d)|(?<=[\w,\"”]\ )No\."
-# These end in s as a plural does, but no number counts them.
-NOT_COUNTED = frozenset("es más menos después antes entonces además tres seis esas esos estas estos nos les".split())
-
-
-def cardinal(value: int, gender: str = "", noun: bool = True) -> str:
-    """The words of a whole number. `gender` is that of the noun after it, or empty with no noun ("uno")."""
-    def small(n: int, gender: str) -> str:
-        if n == 100:
-            return "cien"
-        hundreds, rest = divmod(n, 100)
-        parts = [_HUNDREDS[hundreds][:-2] + "as" if gender == "f" and hundreds > 1 else _HUNDREDS[hundreds]] if hundreds else []
-        one = {"": "uno", "m": "un", "f": "una"}[gender]
-        if rest == 21:
-            parts.append({"": "veintiuno", "m": "veintiún", "f": "veintiuna"}[gender])
-        elif rest == 1:
-            parts.append(one)
-        elif 0 < rest < 30:
-            parts.append(_LOW[rest])
-        elif rest:
-            parts.append(_TENS[rest // 10] + (f" y {one if rest % 10 == 1 else _LOW[rest % 10]}" if rest % 10 else ""))
-        return " ".join(parts)
-
-    def below_million(n: int, gender: str) -> str:
-        thousands, rest = divmod(n, 1000)
-        parts = [] if not thousands else ["mil"] if thousands == 1 else [small(thousands, gender or "m"), "mil"]
-        return " ".join(parts + [small(rest, gender)] * bool(rest))
-
-    if value == 0:
-        return "cero"
-    parts, n = [], 0
-    while value:
-        value, group = divmod(value, 10**6)
-        if group:
-            words = below_million(group, gender if n == 0 else "m")
-            parts.insert(0, words + (" " + SCALES[n - 1].split()[group > 1] if n else ""))
-        n += 1
-    return " ".join(parts)
+DOT = "punto"  # before the end of a file name
+SIGNS = {"/": ("barra", ""), "@": ("arroba",), "+": ("más",), ".": ("punto", "")}
+MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+MONEY = ["US$", "$", "€", "£"]  # the signs that a frame can have

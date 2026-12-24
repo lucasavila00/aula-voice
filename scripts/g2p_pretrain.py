@@ -21,7 +21,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
-from g2p_reader import OPEN_TEXTS, cut, documents, load_tests, read
+from g2p_reader import OPEN_TEXTS, batches, cut, load_tests, read
 
 from aula_voice.g2p.data import family, spoken_words
 
@@ -35,9 +35,9 @@ _code: dict[str, int] = {}
 _family = functools.lru_cache(500_000)(family)
 
 
-def _found(text: str) -> tuple[list[bytes], int]:
+def _found(texts: list[str]) -> tuple[list[bytes], int]:
     good, out = [], 0
-    for sentence in cut(text):
+    for sentence in cut(texts):
         if _code.keys() >= set(sentence) and not any(_family(w.lower()) in _held for w in spoken_words(sentence)) and not _tests[0].match(sentence):
             good.append(bytes(_code[c] for c in sentence))
         else:
@@ -56,7 +56,7 @@ def texts(args) -> None:
     for name in OPEN_TEXTS:
         counts = Counter()
         with multiprocessing.get_context("fork").Pool(10) as pool:
-            for good, out in pool.imap(_found, documents(args.open, name), 50):
+            for good, out in pool.imap(_found, batches(args.open, name)):
                 counts["not used"] += out
                 for row in good:
                     key = hashlib.blake2b(row, digest_size=8).digest()

@@ -7,7 +7,8 @@ As scripts/intonation_texts.py does for George: it adds texts until the set and 
 `SHARES`. The texts come from `texts/<language>/intonation.txt`, then from the seeded templates below.
 
 Each line of the output has `phonemes` (the label, in the symbols of the G2P) and `teacher` (what Kokoro reads for them:
-aula_voice.g2p.romance.espeak). The phonemes come from the dictionary and the rules of the G2P, where these are certain. A text
+aula_voice.g2p.romance.espeak). The phonemes are those of the text that
+aula gives to the G2P, from the dictionary and the rules, where these are certain. A text
 that they do not decide is left out. So is a text that Kokoro's letters cannot give back exactly.
 
 Portuguese also gets texts with "muito": the G2P writes `mˈũj̃tʊ`, and eSpeak NG read another sound to the teacher. Both languages
@@ -22,8 +23,9 @@ from collections import Counter
 from pathlib import Path
 
 from aula_voice.data.testset import TestSet
+from aula_voice.g2p.front import inputs
 from aula_voice.g2p.romance import espeak
-from aula_voice.g2p.romance.sentences import clean, label, load
+from aula_voice.g2p.romance.sentences import label, load
 
 ROOT = Path(__file__).resolve().parent.parent
 SEED = 191
@@ -197,13 +199,13 @@ def targets(base: Counter, total: int) -> dict[str, int]:
 
 def phonemes(text: str, language, code: str) -> tuple[str, str] | None:
     """(the label, what the teacher reads), or None when the rules or the letters of Kokoro do not decide."""
-    said = language.read(clean(text))
-    found = said and label(said, language).ipa
-    if not found:
+    said = inputs([text], code)[0]
+    found = [label(sentence, language).ipa for sentence in said]
+    if not found or None in found:
         return None
-    found = re.sub("[¿¡]", "", found)
+    found = re.sub("[¿¡]", "", " ".join(found))
     read = espeak.teacher(found, code)
-    words = espeak.WORD.findall(re.sub("[¿¡]", "", said))
+    words = espeak.WORD.findall(re.sub("[¿¡]", "", " ".join(said)))
     back = espeak.convert(read, code, words if len(words) == len(espeak.WORD.findall(read)) else None)
     return (found, read) if back is not None and espeak.text(back) == found else None
 

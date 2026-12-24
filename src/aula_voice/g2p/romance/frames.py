@@ -1,22 +1,22 @@
 """Sentences with certain labels: a frame ("Abra {file} no editor.") with a value in each slot, as frames.py makes for English.
 
 Claude wrote the frames (scripts/g2p_label_romance.py, group `frame`), and `texts/g2p/frames_<language>.tsv` has some for the
-numbers that sentences seldom have: "a 2ª etapa", "-5", "1/3", "1.500.000 linhas". numbers.py and sentences.py give the phonemes of the
-full sentence, so one frame teaches many values.
+numbers that sentences seldom have: "a 2ª etapa", "-5", "1/3", "1.500.000 linhas". A value is written as a person writes it, and the
+sentence goes through the step of aula (../front.py). sentences.py gives its phonemes.
 """
 
 import math
 import random
 import re
 
+from ..front import inputs
 from . import lists
-from .numbers import ENDINGS
-from .sentences import Language, clean, label
+from .sentences import Language, label
 
 SLOT = re.compile(r"\{(\w+)\}")
-# The slot of a rare number that can stand in the place of a slot.
-RARER = {"count": "round", "decimal": "negative", "version": "release"}
 SLOTS = frozenset("tool file site version decimal count size rate duration letters percent money time date year".split())
+_ENDINGS = """ts js tsx jsx mjs md css rs yml txt png svg pdf exe sh csv tsv toml yaml py mp3 mp4 jpg gif wav zip html json env example local log lock bin br io ai uk eu ar
+mx co us""".split()
 _SITES = "com com com org net dev io ai app com.br com.mx com.ar gov".split()
 _UNITS = {"size": "KB MB MB GB GB TB".split(), "rate": "Hz kHz MHz GHz fps kbps Mbps".split(), "duration": "ms ms s min h".split()}
 
@@ -57,7 +57,7 @@ class Values:
                 sounds[n] = module.join(sounds[n], sounds[n + 1])
             return parts[0] + "".join(p.capitalize() for p in parts[1:]), lists.join_parts("".join(sounds))
         if slot == "file":
-            return f"{name}{rng.choice(('', '', '-' + rng.choice(self.names)))}.{rng.choice(ENDINGS)}", None
+            return f"{name}{rng.choice(('', '', '-' + rng.choice(self.names)))}.{rng.choice(_ENDINGS)}", None
         if slot == "site":
             return rng.choice(("", "", "docs.", "blog.", "api.")) + f"{name}.{rng.choice(_SITES)}", None
         if slot == "version":
@@ -74,7 +74,7 @@ class Values:
         if slot == "percent":
             return self.number(rng, 0.4) + "%", None
         if slot == "money":
-            sign, whole = rng.choice([*module.MONEY]), rng.choice((rng.randint(2, 99), rng.randint(100, 5000)))
+            sign, whole = rng.choice(module.MONEY), rng.choice((rng.randint(2, 99), rng.randint(100, 5000)))
             space = " " if sign == "R$" or rng.random() < 0.3 else ""
             return f"{sign}{space}{whole:,}".replace(",", ".") + (f",{rng.randint(1, 99):02d}" if rng.random() < 0.5 else ""), None
         if slot == "time":
@@ -82,8 +82,7 @@ class Values:
             return rng.choice((f"{hour}:{minute:02d}", f"{hour:02d}:{minute:02d}", f"{hour}h{minute:02d}" if minute else f"{hour}h")), None
         if slot == "date":
             day, month, year = rng.randint(1, 28), rng.randint(1, 12), rng.randint(1950, 2035)
-            of = module.TERMS["of"]
-            return rng.choice((f"{day:02d}/{month:02d}/{year}", f"{day} {of} {module.MONTHS[month - 1]}", f"{day} {of} {module.MONTHS[month - 1]} {of} {year}")), None
+            return rng.choice((f"{day:02d}/{month:02d}/{year}", f"{day} de {module.MONTHS[month - 1]}", f"{day} de {module.MONTHS[month - 1]} de {year}")), None
         if slot == "year":
             return str(rng.randint(1500, 2060)), None
         if slot == "letters":  # a real one, or random letters: the model must read each letter, not remember the list
@@ -123,8 +122,23 @@ class Values:
         return f"{value:,}".replace(",", ".")
 
 
-def fill(frame: str, values: Values, rng: random.Random) -> dict | None:
-    """The frame with a value in each slot, and its phonemes, or None when a part of it is not certain."""
+def fill(frames: list[str], values: Values, rng: random.Random) -> list[dict]:
+    """A row for each frame with a value in each slot, as aula gives it to the G2P. A frame with a word that is not certain gives no row."""
+    drafts = [_draft(frame, values, rng) for frame in frames]
+    words, out = values.language.words, []
+    for (_, added), found in zip(drafts, inputs((text for text, _ in drafts), values.module.CODE), strict=True):
+        kept = {word: words[word] for word in added if word in words}
+        words.update(added)
+        if len(found) == 1 and (ipa := label(found[0], values.language).ipa):
+            out.append({"text": found[0], "ipa": ipa, "source": "frame"})
+        for word in added:
+            del words[word]
+        words.update(kept)
+    return out
+
+
+def _draft(frame: str, values: Values, rng: random.Random) -> tuple[str, dict[str, dict]]:
+    """The frame with its values, and the words that they add to the word list."""
     added = {}
 
     def put(match: re.Match) -> str:
@@ -133,13 +147,4 @@ def fill(frame: str, values: Values, rng: random.Random) -> dict | None:
             added[value] = {"word": value, "readings": [{"ipa": sounds, "pos": [], "gloss": ""}], "sure": True, "hand": True}
         return value
 
-    text = clean(SLOT.sub(put, frame))
-    words = values.language.words
-    kept = {word: words[word] for word in added if word in words}
-    words.update(added)
-    said = values.language.read(text)
-    ipa = label(said, values.language).ipa if said else None
-    for word in added:
-        del words[word]
-    words.update(kept)
-    return {"text": text, "ipa": ipa, "source": "frame"} if ipa else None
+    return SLOT.sub(put, frame), added

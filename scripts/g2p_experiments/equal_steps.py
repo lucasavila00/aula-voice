@@ -11,7 +11,6 @@ N = {
     "words": 106,
     "names": 38,
     "sentences": 1500,
-    "joined": 500,
     "technical": 200,
     "letters": 785,
     "aula": 98,

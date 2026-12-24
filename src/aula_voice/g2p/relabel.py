@@ -25,7 +25,7 @@ class Rows:
     settle: Callable  # (Label, {token: phonemes}) -> Label
     readings: Callable  # (word) -> the pronunciations that it can have
     signs: dict[str, tuple[str, ...]]  # the sounds that a sign can have: "/" is "slash", or nothing ("24/7")
-    linked: dict[str, str]  # the forms of a small word that follow from the next word, and one name for them
+    base: Callable  # (a sound) -> its form without the effect of the next word: "ðə" and "ði" are "ð"
 
     def through(self, rows: list[dict]) -> tuple[list[dict], Counter]:
         """The rows of a training with the texts of the model: `sentences` with no copies (`once`)."""
@@ -90,7 +90,7 @@ class Rows:
     def carry(self, texts: list[str], before: str, ipa: str) -> list[str | None]:
         """The label of each text, which are the sentences of the text `before` with the label `ipa`. None: a word is not certain."""
         labels, words = [self.label(text) for text in texts], set(WORD.findall(before))
-        old, new = SOUND.findall(ipa), []  # new: (sentence, token, sound, or None for an open word)
+        old, new = [self.base(sound) for sound in SOUND.findall(ipa)], []  # new: (sentence, token, sound, or None for an open word)
         for place, found in enumerate(labels):
             open_ = {n for _, n, _ in found.reasons}
             for n, token in enumerate(found.tokens):
@@ -106,15 +106,12 @@ class Rows:
             place, n, sure = item
             token = labels[place].tokens[n]
             can = self.signs.get(token.text, ()) if token.kind == "other" else self.readings(token.text)
-            if sound in can and sure not in self.linked or sure is None and token.kind != "other" and not can and token.text in words:
+            if sound in can or sure is None and token.kind != "other" and not can and token.text in words:
                 answers[place][n] = sound
             return sure is not None or n in answers[place]
 
-        def key(sound: str) -> str:
-            return self.linked.get(sound, sound)
-
-        keys = [f"{place} {n}" if sound is None else key(sound) for place, n, sound in new]
-        for kind, a, b, c, d in SequenceMatcher(None, [*map(key, old)], keys, autojunk=False).get_opcodes():
+        keys = [f"{place} {n}" if sound is None else self.base(sound) for place, n, sound in new]
+        for kind, a, b, c, d in SequenceMatcher(None, old, keys, autojunk=False).get_opcodes():
             if kind == "equal":
                 continue
             if b - a == d - c:

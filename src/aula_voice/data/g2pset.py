@@ -6,7 +6,7 @@
 Only the token ids and the durations change. The audio, the pitch, the voicing and the energy are hard links to
 the files of the old set, and each clip stays in its split. For each kept clip:
 
-1. The G2P reads the text (`g2p.read`).
+1. The G2P reads the text (`read_texts` of `g2p.evaluate`).
 2. **The audio decides between the two G2Ps.** A label must say what the voice says, and the two G2Ps do not give
    the same sounds for each word ("data", names, "read"). `differences` finds the words with another sound. A weak
    form and the spelling of an unstressed vowel do not count: they are the G2P's own way to write. The aligner
@@ -56,7 +56,7 @@ def convert(word: str) -> str:
 
 def unknown(text: str, new: str, dictionary: dict) -> set[int]:
     """The words of the G2P's phonemes `new` of `text` with a sound that no dictionary entry of the word has. When
-    the two do not have the same number of words (a number in digits), none is known to be wrong."""
+    the two do not have the same number of words, none is known to be wrong."""
     tokens = [m for m in TOKEN.finditer(text) if m.lastgroup in WORDS]
     ours = _WORD.findall(new)
     if len(tokens) != len(ours):

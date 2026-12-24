@@ -1,4 +1,4 @@
-"""The rules of the Portuguese and Spanish G2P: the sounds, the lists, the numbers, the labels and the doubts."""
+"""The rules of the Portuguese and Spanish G2P: the sounds, the lists, the labels and the doubts."""
 
 import importlib.util
 import random
@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 
 from aula_voice.g2p.choice import WORD, Known, Shape
-from aula_voice.g2p.romance import lists, numbers, portuguese, spanish
+from aula_voice.g2p.front import inputs
+from aula_voice.g2p.romance import lists, portuguese, spanish
 from aula_voice.g2p.romance.data import symbols
-from aula_voice.g2p.romance.data import with_of
-from aula_voice.g2p.romance.frames import RARER, SLOTS, Values, fill
-from aula_voice.g2p.romance.sentences import Language, label
+from aula_voice.g2p.romance.frames import SLOTS, Values, fill
+from aula_voice.g2p.romance.sentences import Language, label, rows
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = (portuguese, spanish)
@@ -20,11 +20,11 @@ both = pytest.mark.parametrize("module", MODULES, ids=lambda module: module.CODE
 
 
 def language(module, more: str = "") -> Language:
-    """The word lists, the words of the numbers, and `more` words from their spelling: "casa:f livro"."""
+    """The word lists, the words of the numbers and of the short forms, and `more` words from their spelling: "casa:f livro"."""
     words = dict(lists.words(module))
-    said = " ".join([*(module.cardinal(n, gender) for n in [*range(130), *range(200, 1001, 100)] for gender in "mf"), *module.UNITS.values(), *module.SCALES, *module.MONTHS,
-                     *module.TERMS.values(), *(numbers.ordinal(n, feminine, module) for n in [*range(1, 11), *range(20, 101, 10)] for feminine in (False, True)),
-                     *(f"{name} {name}s" for name in module.PARTS.values()), module.HALF_WORD, *(word for names in module.MONEY.values() for word in names)])
+    texts = [*map(str, (*range(130), *range(200, 1001, 100), 2 * 10**6)), *(f"{n}{sign}" for n in range(1, 101) for sign in "ºª"), "-1 °C 3 GB 2 MB 5 KB 7 TB 9% 4 dB",
+             "5 min 6 ms 7 s 8 h 60 kHz 6 MHz 7 GHz 8 Hz", *(f"{sign} 2,50" for sign in module.MONEY), "R$ 1,01", "10 kbps 5 Mbps", "v2.4 01/02/2020 3,5", "2/3 3/4 2/5"]
+    said = " ".join([*(text for found in inputs(texts, module.CODE) for text in found), *module.MONTHS, *module.SHORT.values(), "de y e"])
     for item in [*(w for w in WORD.findall(said) if w not in words and module.read(w)), *more.split()]:
         word, _, gender = item.partition(":")
         words[word] = {"word": word, "readings": [{"ipa": module.read(word)[0], "pos": ["noun"], "gloss": ""}], "sure": True, "gender": gender}
@@ -64,27 +64,18 @@ def test_the_shape_refuses_a_broken_word(module):
 
 
 @pytest.mark.parametrize(("module", "text", "wanted"), [
-    (portuguese, "São 21 casas.", "São vinte e uma casas."), (portuguese, "São 21 livros.", "São vinte e um livros."),
-    (portuguese, "Mede 3,5 metros.", "Mede três vírgula cinco metros."), (portuguese, "São 1.024 livros.", "São mil e vinte e quatro livros."),
-    (portuguese, "Custa R$ 2,50.", "Custa dois reais e cinquenta centavos."), (portuguese, "Subiu 5%.", "Subiu cinco por cento."),
-    (portuguese, "O 1º livro e a 2ª casa.", "O primeiro livro e a segunda casa."), (portuguese, "São 2.000.000 livros.", "São dois milhões de livros."),
-    (portuguese, "Faz -1 °C.", "Faz menos um grau Celsius."), (portuguese, "Li 2/5 do livro.", "Li dois quintos do livro."),
-    (spanish, "Son 21 casas.", "Son veintiuna casas."), (spanish, "Son 21 libros.", "Son veintiún libros."),
-    (spanish, "Mide 3,5 metros.", "Mide tres coma cinco metros."), (spanish, "Son 1.024 libros.", "Son mil veinticuatro libros."),
-    (spanish, "Subió 5%.", "Subió cinco por ciento."), (spanish, "El 1º libro y la 1ª casa.", "El primer libro y la primera casa."),
-    (spanish, "Hay 2.000.000 casas.", "Hay dos millones de casas."), (spanish, "Leí 2/5 del libro.", "Leí dos quintos del libro."),
-])
-def test_a_number_is_read_with_the_gender_of_its_noun(module, text, wanted):
-    known = language(module, "casas:f livros:m libros:m casa:f livro:m libro:m metros:m")
-    assert known.read(text) == wanted
+    (portuguese, "O Dr. Silva.", "O doutor Silva."), (portuguese, "A figura nº cinco.", "A figura número cinco."), (portuguese, "O jogo ponto ts.", "O jogo ponto T S."),
+    (portuguese, "Por exemplo, Sr.", "Por exemplo, senhor."), (spanish, "El Dr. Silva.", "El doctor Silva."), (spanish, "Ley No. cinco.", "Ley número cinco."),
+    (spanish, "Ley: no. Cinco.", "Ley: no. Cinco."), (spanish, "Casa punto js.", "Casa punto J S.")])
+def test_a_short_form_and_the_end_of_a_file_name_sound_as_their_words(module, text, wanted):
+    known = language(module, "o a el jogo:m Silva ley:f figura:f casa:f no")
+    known.words["jogo"]["readings"] = known.words["jogo"]["readings"][:1]
+    assert label(text, known).ipa == label(wanted, known).ipa is not None
 
 
-@pytest.mark.parametrize(("text", "wanted"), [
-    ("El puerto 443 es seguro.", "El puerto cuatrocientos cuarenta y tres es seguro."), ("Desde 2021 no hay casas.", "Desde dos mil veintiuno no hay casas."),
-    ("El 500 casa.", "El quinientos casa."), ("Hay 500 casas.", "Hay quinientas casas."), ("La figura No. 5.", "La figura número cinco."),
-    ("Decreto No.", "Decreto número."), ("Dijo que no.", "Dijo que no."), ("¿Vino? No.", "¿Vino? No.")])
-def test_a_number_that_counts_nothing_has_no_gender_and_no_is_a_sign_or_a_word(text, wanted):
-    assert language(spanish, "casas:f casa:f es:f no:m").read(text) == wanted
+@both
+def test_a_point_inside_a_name_is_not_certain(module):
+    assert label("Casa.js", language(module, "casa:f")).ipa is None
 
 
 @pytest.mark.parametrize(("text", "wanted"), [
@@ -106,33 +97,13 @@ def test_a_plural_has_the_sounds_of_its_singular():
     assert more[spanish]["logins"]["readings"][0]["ipa"] == "lˈoɡins" and "compostos" not in more[portuguese]
 
 
-@both
-def test_an_ordinal_and_a_fraction_in_words_come_back_from_their_digits(module):
-    known, rng = language(module, "casa:f livro:m libro:m total:m"), random.Random(1)
-    noun = "livro" if module is portuguese else "libro"
-    for n in range(1, 101):
-        for text in (f"{module.ARTICLES['f']} {numbers.ordinal(n, True, module)} casa.", known.read(f"{module.ARTICLES['m']} {n}º {noun}.")):
-            digits = numbers.ordinals_in_digits(text, module, rng)
-            assert re.search(rf"\b{n}[ºª]", digits) and known.read(digits) == text, (text, digits)
-
-
-@both
-def test_a_number_in_words_comes_back_from_its_digits(module):
-    noun = "casas"
-    known, rng = language(module, "casas:f"), random.Random(1)
-    for n in range(1000):
-        words = f"{module.cardinal(n, 'f')} {noun}."
-        digits = numbers.in_digits(words, module, rng)
-        if re.search(r"\d", digits):
-            assert known.read(digits) == words, (words, digits)
-
-
-@both
-def test_a_round_number_of_millions_sounds_the_same_with_and_without_its_preposition(module):
-    known, of = language(module, "casas:f"), module.TERMS["of"]
-    made = {with_of(f"{n}.000.000 casas {n}.", known) for n in range(2, 10)}
-    assert {f" {of} " in text for text in made} == {True, False}
-    assert all(known.read(text).count(f" {of} ") == 1 for text in made)
+def test_a_row_with_digits_gets_the_words_of_aula_and_keeps_its_answers():
+    known = language(portuguese, "casas:f amigas:f")
+    same = {"text": "As casas.", "ipa": "as kˈazɐs.", "source": "x"}
+    old = {"text": "Jogo 3 casas.", "ipa": "ʒˈɔɡʊ tɾˈes kˈazɐs.", "source": "x"}
+    out, counts = rows(known).through([same, old, {**old, "text": "Jogo 5 casas.", "ipa": "ʒˈɔɡʊ sˈĩkʊ kˈazɐs."}])
+    assert out == [same, {**old, "text": "Jogo três casas.", "ipa": portuguese._nfd("ʒˈɔɡʊ tɾˈes kˈazɐs.")}]
+    assert counts["changed"] == 2 and counts["out: the same but for its numbers, or a repeat"] == 1
 
 
 @both
@@ -143,9 +114,8 @@ def test_a_frame_has_a_label_for_each_slot(module):
     known.genders["casas"] = "f"
     values = Values(["casa", "tarde"], known)
     name = "casa"
-    for slot in sorted({*SLOTS, *RARER.values(), "nth", "things", "fraction"}):
-        made = [fill(f"{name.capitalize()} {{{slot}}} {name}.", values, rng) for _ in range(30)]
-        good = [row for row in made if row]
+    for slot in sorted({*SLOTS, "nth", "things"}):
+        good = fill([f"{name.capitalize()} {{{slot}}} {name}."] * 30, values, rng)
         assert len(good) > 15, slot
         assert all("{" not in row["text"] and Shape(symbols(module)).right(row["ipa"]) for row in good)
 
@@ -164,7 +134,7 @@ def test_letters_with_spaces_are_letters_where_that_is_certain(module):
     assert label("A P I", known).ipa == spelled and label("A P I.", known).ipa == spelled + "."
     assert label("Casa A P I casa.", known).ipa.split()[1] == spelled
     assert [kind for kind, *_ in label("A P I casa.", known).reasons] == ["letter"]
-    assert label("W A V E", known).ipa == lists.spell("WAVE", module) and known.read("Casa W A V E") == "Casa W A V E"
+    assert label("W A V E", known).ipa == lists.spell("WAVE", module)
 
 
 def test_a_final_s_takes_the_voice_of_the_next_word_in_portuguese():
