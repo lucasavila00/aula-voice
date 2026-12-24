@@ -177,7 +177,7 @@ def make(data: Path) -> dict[str, list[str]]:
     found = {}
     for word, entry in sorted(dictionary.items()):
         small = word.lower()
-        if word.isalpha() and small in labelled and small not in WEAK and entry["sure"] and len(of(word)) > 1:
+        if word.isalpha() and (small in labelled or entry.get("hand")) and small not in WEAK and entry["sure"] and len(of(word)) > 1:
             found[word] = of(word)
             # At the start of a sentence a name and a word look the same ("Mores").
             both = list(dict.fromkeys(of(small.capitalize()) + of(small)))

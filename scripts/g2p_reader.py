@@ -5,6 +5,8 @@
     $R rows --data <data folder> --work $W                       # the questions with an answer, from the training set
     $R train --work $W --encoder <folder of the encoder>         # on the GPU
     $R measure --work $W --data <data folder>                    # the held-out tests, and the chance from which a word is right
+    $R relabel --work $W --data <data folder> --out <data folder> # the training set and the tests, with the words of LIKE again
+    $R correct --work $W --data <data folder> --out <data folder> # the training labels that the encoder is sure are wrong
     $R texts --work $W --data <data folder> --open <folder>      # new sentences from OPEN_TEXTS, with a heteronym
     $R label --work $W --data <data folder> --out <reader.jsonl> # the new sentences with their labels
 
@@ -57,6 +59,19 @@ OPEN_TEXTS = {  # (address, SHA-256, license)
         "b06aecef29b9277fd58008a7c16821eac3bf113fdc0faa8848d3925aab9127e0", "public domain (Project Gutenberg)"),
 }
 ROWS = 48  # of a batch: DeBERTa needs memory for each row
+_NOUN_VERB, _ADJECTIVE_VERB = ("export", "ˈɛkspˌɔːt", "ɪkspˈɔːt"), ("separate", "sˈɛpəɹət", "sˈɛpəɹˌeɪt")
+LIKE = {  # words that the training set has with one pronunciation: the class of another word answers (noun or adjective, verb)
+    "increases": ("increase", "ˈɪnkɹˌiːs", "ɪnkɹˈiːs"), "deserts": ("desert", "dˈɛzət", "dɪzˈɜːt"),
+    "combines": ("combine", "kˈɒmbaɪn", "kəmbˈaɪn"), "confines": ("confine", "kˈɒnfaɪn", "kənfˈaɪn"),
+    "overlaps": ("overlap", "ˈəʊvəlˌæp", "ˌəʊvəlˈæp"), "replays": ("replay", "ɹˈiːpleɪ", "ɹiːplˈeɪ"),
+    "resets": ("reset", "ɹˈiːsɛt", "ɹɪsˈɛt"), "recounts": ("recount", "ɹˈiːkaʊnt", "ɹɪkˈaʊnt"),
+    "transplants": ("transplant", "tɹˈɑːnzplɑːnt", "tɹɑːnzplˈɑːnt"), "bows": ("bow", "bˈəʊ", "bˈaʊ"),
+    "abuses": ("abuse", "əbjˈuːs", "əbjˈuːz"), "advocates": ("advocate", "ˈædvəkɪt", "ˈædvəkˌeɪt"),
+    **dict.fromkeys(("decrease", "decreases", "refund", "refunds", "protest", "protests", "incline", "inclines", "intrigue",
+                     "intrigues", "analyses"), _NOUN_VERB),
+    **dict.fromkeys(("associate", "associates", "aggregate", "aggregates", "deliberate"), _ADJECTIVE_VERB),
+}
+LIKE_CHANCE = 0.98
 TESTS = ("heteronyms", "sentences", "technical", "hard", "corrections", "letters", "aula")
 
 _dictionary: dict = {}
@@ -212,7 +227,7 @@ def texts(args) -> None:
     _dictionary.update(words.load(args.data))
     _tests.append(load_tests(args.data))
     count = Counter((q["word"], q["answer"]) for row in read(args.work / "train.jsonl") for q in row["questions"] if q["word"] not in SMALL)
-    _wanted.update(word for word, n in Counter(word for word, _ in count).items() if n > 1)
+    _wanted.update(LIKE, (word for word, n in Counter(word for word, _ in count).items() if n > 1))
     seen = {row["text"] for row in read(args.data / "en-GB" / "train.jsonl")}
     with (args.work / "texts.jsonl").open("w", encoding="utf-8") as stream:
         for name in OPEN_TEXTS:
@@ -259,6 +274,13 @@ class Batches:
         self.tokenizer = AutoTokenizer.from_pretrained(encoder)
         self.classes = {name: n for n, name in enumerate(classes)}
 
+    def lines(self, q: dict) -> dict[str, int]:
+        """The class of each pronunciation of a question."""
+        if q["word"] in LIKE and len(q["options"]) == 2:
+            word, *like = LIKE[q["word"]]
+            return {ipa: self.classes[f"{word} {name}"] for ipa, name in zip(q["options"], like, strict=True)}
+        return {ipa: self.classes[name] for ipa in q["options"] if (name := f"{q['word']} {ipa}") in self.classes}
+
     def prepare(self, rows: list[dict]) -> list[dict]:
         out = []
         for at in range(0, len(rows), 10_000):
@@ -268,9 +290,9 @@ class Batches:
                 asked = []
                 for q in row["questions"]:
                     inside = [n for n, (a, b) in enumerate(spans) if a < q["end"] and b > q["start"] and b > a]
-                    can = [ipa for ipa in q["options"] if f"{q['word']} {ipa}" in self.classes]
+                    can = self.lines(q)
                     if inside and can:
-                        asked.append((inside[0], inside[-1], [self.classes[f"{q['word']} {ipa}"] for ipa in can], can, q))
+                        asked.append((inside[0], inside[-1], list(can.values()), list(can), q))
                 if asked:
                     out.append({"ids": ids, "asked": asked, "row": row})
         return out
@@ -358,22 +380,23 @@ def train(args) -> None:
 
 
 class Reader:
-    def __init__(self, work: Path):
+    def __init__(self, work: Path, device: str):
         import torch
 
+        self.device = device
         state = torch.load(work / "reader.pt", map_location="cpu", weights_only=True)
         self.batches = Batches(Path(state["encoder"]), state["classes"])
         self.model = network(Path(state["encoder"]), state["classes"])
         self.model.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in state["model"].items()})
-        self.model.to("cuda").eval()
+        self.model.to(device).eval()
 
-    def answer(self, rows: list[dict], budget: int = 16_000) -> None:
+    def answer(self, rows: list[dict], budget: int = 4_000) -> None:
         """Gives each question "best" and "chance". A question with no known pronunciation gets none."""
         import torch
 
         for group in self.batches.groups(items, budget, None) if (items := self.batches.prepare(rows)) else []:
-            asked, (ids, mask, row, first, last, closed) = self.batches.tensors(group, "cuda")
-            with torch.inference_mode(), torch.autocast("cuda", dtype=torch.float16):
+            asked, (ids, mask, row, first, last, closed) = self.batches.tensors(group, self.device)
+            with torch.inference_mode(), torch.autocast(self.device, dtype=torch.float16, enabled=self.device == "cuda"):
                 scores = self.model(ids, mask, row, first, last)
             chances = scores.float().masked_fill(closed, -1e9).softmax(-1).cpu()
             for one, (*_, numbers, can, q) in zip(chances, asked, strict=True):
@@ -422,7 +445,7 @@ def limits(rows: list[dict]) -> dict[str, float]:
 
 def measure(args) -> None:
     _dictionary.update(words.load(args.data))
-    reader = Reader(args.work)
+    reader = Reader(args.work, args.device)
     test, dev = tested(args.data), read(args.work / "dev.jsonl")
     reader.answer(test)
     reader.answer(dev)
@@ -448,12 +471,78 @@ def measure(args) -> None:
     print(json.dumps(result, indent=1))
 
 
+def relabel(args) -> None:
+    """Gives the words of LIKE, and "conserve", their label again. A training row where the encoder is not sure goes out."""
+    dictionary, reader = words.load(args.data), Reader(args.work, args.device)
+    find = re.compile(rf"\b(?:{'|'.join([*LIKE, 'conserve'])})\b", re.IGNORECASE)
+    for name in ("train", *TESTS, "joined"):
+        path = args.data / "en-GB" / f"{name}.jsonl"
+        given, asked = read(path), []
+        for n, row in enumerate(given):
+            if not find.search(row["text"]) or " " not in row["text"]:
+                continue
+            at = [m.start() for m in find.finditer(row["text"])]
+            found = label(row["text"], dictionary)
+            start, chosen = 0, []
+            for k, token in enumerate(found.tokens):
+                if start in at:
+                    can = [ipa for kind, m, given_ in found.reasons if m == k for ipa in given_] or [(token.ipa or "").strip()]
+                    chosen.append({"n": k, "start": start, "end": start + len(token.text), "word": token.text.lower(), "options": can})
+                start += len(token.text)
+            asked.append({"row": n, "text": row["text"], "questions": chosen, "places": places(found, chosen)})
+        reader.answer([row for row in asked if any(len(q["options"]) > 1 for q in row["questions"])])
+        out, counts = set(), Counter()
+        for one in asked:
+            row, (where, size) = given[one["row"]], one["places"]
+            ipa = row["ipa"].split()
+            for q in one["questions"]:
+                best = q["options"][0] if len(q["options"]) == 1 else q.get("best")  # no pronunciation: "BOWS"
+                if size != len(ipa) or not best or q.get("chance", 1) < LIKE_CHANCE:
+                    counts["not sure"] += 1
+                    out.add(one["row"])
+                    continue
+                old = "".join(c for c in ipa[where[q["n"]]] if c in SOUNDS)
+                counts["changed" if old != best else "same"] += 1
+                if old != best and name != "train":
+                    print(name, q["word"], old, best, q.get("chance"), row["text"])
+                ipa[where[q["n"]]] = ipa[where[q["n"]]].replace(old, best)
+            if one["row"] not in out:
+                row["ipa"] = " ".join(ipa)
+        write(args.out / "en-GB" / f"{name}.jsonl", [row for n, row in enumerate(given) if name != "train" or n not in out])
+        print(name, dict(counts), flush=True)
+
+
+def correct(args) -> None:
+    """Changes the label of a heteronym in the training set where the encoder is sure of another pronunciation, although it
+    learned from this label. The words of LIKE and the small words stay."""
+    _dictionary.update(words.load(args.data))
+    path = args.data / "en-GB" / "train.jsonl"
+    given = read(path)
+    with multiprocessing.get_context("fork").Pool(10) as pool:
+        found = [(n, row) for n, row in enumerate(pool.imap(solved, given, 2_000)) if row and " " in row["text"]]
+    for _, row in found:
+        row["questions"] = [q for q in row["questions"] if q["word"] not in SMALL and q["word"] not in LIKE]
+    found = [(n, row) for n, row in found if row["questions"]]
+    Reader(args.work, args.device).answer([row for _, row in found])
+    changed = []
+    for n, row in found:
+        ipa = given[n]["ipa"].split()
+        for q in row["questions"]:
+            if q.get("chance", 0) >= LIKE_CHANCE and q["best"] != q["answer"]:
+                changed.append({"word": q["word"], "old": q["answer"], "new": q["best"], "chance": q["chance"], "text": row["text"]})
+                ipa[q["place"]] = ipa[q["place"]].replace(q["answer"], q["best"])
+        given[n]["ipa"] = " ".join(ipa)
+    write(args.out / "en-GB" / "train.jsonl", given)
+    write(args.work / "changed.jsonl", changed)
+    print(json.dumps({"rows with a heteronym": len(found), "changed": len(changed), "words": Counter(c["word"] for c in changed).most_common(40)}))
+
+
 def new_rows(args) -> None:
     """The new sentences where each open question has an answer that is sure, with the rare pronunciations first. A common
     pronunciation of a word gets at most MORE times the sentences of its rarest one."""
     dictionary = words.load(args.data)
     chosen = json.loads((args.work / "limits.json").read_text())
-    reader, given = Reader(args.work), read(args.work / "texts.jsonl")
+    reader, given = Reader(args.work, args.device), read(args.work / "texts.jsonl")
     reader.answer(given)
     sure, counts = [], Counter()
     for row in given:
@@ -482,18 +571,20 @@ def new_rows(args) -> None:
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=("rows", "train", "measure", "texts", "label"))
+    parser.add_argument("step", choices=("rows", "train", "measure", "relabel", "correct", "texts", "label"))
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--data", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--open", type=Path, help="the folder with the files of OPEN_TEXTS")
     parser.add_argument("--encoder", type=Path)
+    parser.add_argument("--device", default="cuda", help="where the encoder answers")
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--budget", type=int, default=2_400, help="the tokens of a batch, with the padding")
     parser.add_argument("--learning-rate", type=float, default=3e-5)
     parser.add_argument("--checkpointing", action="store_true")
     args = parser.parse_args(argv)
-    {"rows": rows, "train": train, "measure": measure, "texts": texts, "label": new_rows}[args.step](args)
+    {"rows": rows, "train": train, "measure": measure, "relabel": relabel, "correct": correct,
+     "texts": texts, "label": new_rows}[args.step](args)
 
 
 if __name__ == "__main__":
