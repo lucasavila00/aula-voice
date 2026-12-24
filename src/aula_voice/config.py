@@ -83,6 +83,9 @@ class Config:
     # With unvoiced_noise: all the bins of a breath are the noise (issue #201). A breath is an unvoiced frame with an
     # energy far below that of the loudest frame of the text (model.noise_limit). False: a breath is as any unvoiced frame.
     breath_noise: bool = False
+    # A fast movement of the spectral envelope that is smaller than this (dB) is made larger, in voiced frames, with
+    # source_aperiodic (aula_voice.movement). 0: off.
+    envelope_movement: float = 0.0
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
     # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
@@ -121,6 +124,8 @@ class Config:
             raise ValueError("unvoiced_noise is a frequency in Hz below half the sample rate, and needs source_aperiodic")
         if self.breath_noise and not self.unvoiced_noise:
             raise ValueError("breath_noise needs unvoiced_noise")
+        if self.envelope_movement and not (self.source_aperiodic and 0 < self.envelope_movement <= 20):
+            raise ValueError("envelope_movement is a size in dB from 0 to 20, and needs source_aperiodic")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.g2p not in G2PS:
@@ -164,6 +169,8 @@ class Config:
             del value["unvoiced_noise"]
         if not self.breath_noise:   # the same
             del value["breath_noise"]
+        if not self.envelope_movement:   # the same
+            del value["envelope_movement"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
         if self.parts == "full":   # the same: old checkpoints and English config.json have no parts

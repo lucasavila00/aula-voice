@@ -22,6 +22,7 @@ with the start phases as 226 stored numbers; there is no noise.
 With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a noise in time (issue #146). The graph makes it from the sample index (`TimeNoiseGraph`, issue #147): the same samples as
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators). With `Config.unvoiced_noise`, the graph
 has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
+With `Config.envelope_movement`, it has the rule of aula_voice.movement.
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.
@@ -39,6 +40,7 @@ from torch.nn import functional as F
 
 from .config import Config
 from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .movement import movement_change
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
@@ -227,12 +229,16 @@ def head_spectrum(head, source, hidden, condition, zero, noise=None):
     features, phasor_real, phasor_imaginary = source(condition[..., 0], zero)
     log_magnitude, phase, *aperiodic = head.trunk(hidden, condition, None,
                                                   extra=head.source_in(features)).split(head.bins, -1)
-    magnitude = torch.exp(log_magnitude.clamp(max=6.0))
+    log_magnitude, aperiodic = log_magnitude.clamp(max=6.0), [part.clamp(max=6.0) for part in aperiodic]
+    if head.config.envelope_movement:
+        change = movement_change(head.config, log_magnitude, aperiodic[0], condition)
+        log_magnitude, aperiodic = log_magnitude + change, [aperiodic[0] + change]
+    magnitude = torch.exp(log_magnitude)
     real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
     real, imaginary = real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
     if aperiodic:   # Config.source_aperiodic
         frame = torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1
-        level = torch.exp(aperiodic[0].clamp(max=6.0))
+        level = torch.exp(aperiodic[0])
         noise_real, noise_imaginary = noise(frame, zero)   # the STFT of the noise in time, made in the graph
         both_real, both_imaginary = real + level * noise_real, imaginary + level * noise_imaginary
         if not head.config.unvoiced_noise:
