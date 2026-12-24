@@ -33,7 +33,7 @@ import numpy as np
 
 from .config import Config
 from .data.pins import fetch, file_sha256
-from .text import PAD
+from .text import PAD, tokenize
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = 1
@@ -56,6 +56,13 @@ SENTENCES = {
     "main": "She keeps the fresh bread on the top shelf.",
     "end": "The train comes at six.",
     "teacher": "We walked along the river until it got dark.",
+}
+
+# The phonemes of misaki, which the pinned release and Kokoro read.
+PHONEMES = {
+    "main": "ʃˌiː kˈiːps ðə fɹˈɛʃ bɹˈɛd ˌɒn ðə tˈɒp ʃˈɛlf.",
+    "end": "ðə tɹˈAn kˈʌmz at sˈɪks.",
+    "teacher": "wˌiː wˈɔːkt əlˈɒŋ ðə ɹˈɪvə əntˈɪl ɪt ɡɒt dˈɑːk.",
 }
 
 # The size of each edit.
@@ -92,21 +99,9 @@ def release_dir(directory: Path = ROOT / "exports" / RELEASE["tag"]) -> Path:
     return directory
 
 
-def tokens(texts: dict[str, str]) -> dict[str, dict]:
-    """Kokoro's phonemes and token ids of each text, from aula's text code. One batch for each."""
-    from .aula_text import token_batches
-    from .text import VOCAB
-
-    out = {}
-    for name, batches in zip(texts, token_batches(list(texts.values()))):
-        if len(batches) != 1:
-            raise ValueError(f"{name!r} is not one batch of tokens")
-        batch = batches[0]
-        symbols = [p for p in batch["phonemes"] if p in VOCAB]
-        if len(symbols) != len(batch["ids"]):
-            raise ValueError(f"{name!r}: the phonemes and the token ids do not match")
-        out[name] = {"ids": batch["ids"], "phonemes": symbols}
-    return out
+def tokens() -> dict[str, dict]:
+    """The phonemes and the token ids of each sentence."""
+    return {name: {"ids": tokenize(ipa), "phonemes": list(ipa)} for name, ipa in PHONEMES.items()}
 
 
 def plan(model, batch, durations=None) -> Plan:
@@ -363,7 +358,7 @@ def make(out, release=None, kokoro_dir=ROOT / "data" / "kokoro", rmvpe_dir=ROOT 
     torch.use_deterministic_algorithms(True)
     model = load(release_dir() if release is None else Path(release))
     test = check_sentences(SENTENCES, aula) if aula else None
-    batches = tokens(SENTENCES)
+    batches = tokens()
 
     made = {}
     for prefix, group in (

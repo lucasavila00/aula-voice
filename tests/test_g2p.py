@@ -13,12 +13,12 @@ import numpy as np
 import pytest
 import torch
 
-from aula_voice.g2p import evaluate, numbers, train
+from aula_voice.g2p import evaluate, train
 from aula_voice.g2p.choice import Known, Shape, chance, choose, find
-from aula_voice.g2p.data import alphabet, capitals, correct, family, hard_cases, in_digits, letter_rows, mark_corrected, readings_frames
+from aula_voice.g2p.data import alphabet, capitals, correct, family, hard_cases, letter_rows, mark_corrected, readings_frames
 from aula_voice.g2p.frames import PLACES, Values, fill
 from aula_voice.g2p.model import G2P, Codec, Config, fits, load_model, phonemes, save_model, slots
-from aula_voice.g2p.sentences import clean, label
+from aula_voice.g2p.sentences import label
 from aula_voice.g2p.symbols import SYMBOLS, normalize_ipa, one_main_stress, right_shape
 from aula_voice.g2p.words import _forms, spell
 
@@ -55,7 +55,7 @@ def test_the_vowel_of_the_follows_the_next_word():
 
 
 def test_a_sentence_with_an_uncertain_word_has_no_label():
-    for text, kind in (("The bass sat.", "reading"), ("The zorp sat.", "word"), ("The 20 cats.", "spoken")):
+    for text, kind in (("The bass sat.", "reading"), ("The zorp sat.", "word"), ("The / cats.", "spoken")):
         found = label(text, DICTIONARY)
         assert found.ipa is None
         assert [reason[0] for reason in found.reasons] == [kind]
@@ -87,14 +87,12 @@ def test_each_letter_frame_has_a_label_for_a_and_i():
     frames = [line for line in lines if line[0] != "#" and "{letter}" in line]
     known = DICTIONARY | {w.lower(): entry(("kˈæt", "noun")) for frame in frames for w in re.findall(r"[A-Za-z]+", frame.replace("{letter}", "").replace("{place}", " ".join(PLACES)))}
     found = Counter()
-    for frame in frames:
-        assert not re.search(r"\b[AI]\b", frame)
-        for seed in range(30):
-            if row := fill(frame, Values(["cat"], known), random.Random(seed)):
-                sounds = dict(zip(re.findall(r"[\w']+", row["text"]), re.findall(r"[^\s.,?]+", row["ipa"]), strict=True))
-                for letter in {"A", "I"} & sounds.keys():
-                    found[letter] += 1
-                    assert sounds[letter] == {"A": "ˈeɪ", "I": "ˈaɪ"}[letter]
+    assert not any(re.search(r"\b[AI]\b", frame) for frame in frames)
+    for row in fill([(frame, "", "") for frame in frames for _ in range(30)], Values(["cat"], known), random.Random(1)):
+        sounds = dict(zip(re.findall(r"[\w']+", row["text"]), re.findall(r"[^\s.,?]+", row["ipa"]), strict=True))
+        for letter in {"A", "I"} & sounds.keys():
+            found[letter] += 1
+            assert sounds[letter] == {"A": "ˈeɪ", "I": "ˈaɪ"}[letter]
     assert min(found["A"], found["I"]) > 100
 
 
@@ -134,30 +132,6 @@ def test_an_answer_completes_the_label():
     assert found.settle({place: "bˈeɪs"}).ipa == "ðə bˈeɪs sˈæt."
 
 
-def test_a_number_in_words_gives_the_same_sentence_in_digits():
-    assert numbers.find(["twenty"])
-    assert in_digits(label("The twenty cats sat.", DICTIONARY)) == ("The 20 cats sat.", "ðə twˈɛnti kˈæts sˈæt.")
-
-
-@pytest.mark.parametrize(("text", "wanted"), [
-    ("It ended in 1984.", "It ended in nineteen eighty-four."),
-    ("There are 365 days in a year.", "There are three hundred and sixty-five days in a year."),
-    ("About 5% left.", "About five percent left."),
-    ("The rope is 3.14 metres long.", "The rope is three point one four metres long."),
-    ("It has 12,345 pages.", "It has twelve thousand three hundred and forty-five pages."),
-    ("It costs £20.", "It costs twenty pounds."),
-    ("Python 3.12 is out.", "Python three point one two is out."),
-    ("Version 3.12 is out.", "Version three point twelve is out."),
-    ("Use v0.48.0 now.", "Use version zero point forty-eight point zero now."),
-    ("It plays at 44.1 kHz.", "It plays at forty-four point one kilohertz."),
-    ("Open a 5.4 MB file.", "Open a five point four megabyte file."),
-    ("Call 1984.", None), ("A $20 note.", None), ("At 10:30 sharp.", None), ("June 5th.", None),
-    ("It leaves at 7.15 pm.", None), ("It costs $3.50.", None),
-])
-def test_a_number_is_spelled_only_when_the_context_gives_its_reading(text, wanted):
-    assert numbers.in_words(text) == wanted
-
-
 def test_the_forms_of_a_word_are_in_one_family():
     assert len({family(w) for w in ("walk", "walks", "walked", "walking", "walker")}) == 1
 
@@ -166,7 +140,7 @@ def test_every_hard_sentence_has_a_reviewed_form():
     for line in (ROOT / "texts" / "g2p" / "hard_en.tsv").read_text(encoding="utf-8").splitlines():
         if not line.startswith("#"):
             text, _, support = line.split("\t")
-            assert clean(text) and support
+            assert text and support
 
 
 def test_hard_cases_need_an_answer_for_each_uncertain_word(tmp_path):
@@ -325,9 +299,9 @@ def test_a_run_can_start_from_the_weights_of_another_run(tmp_path):
     assert all(torch.equal(before["model"][k], after["model"][k]) for k in before["model"])
 
 
-def test_a_number_row_comes_more_often(tmp_path):
-    rows = [{"text": "cat", "ipa": "kˈæt", "source": source} for source in ("number", "sentence")]
-    batches = train.Rows(rows, SMALL, torch.device("cpu"), {"number": 4}).epoch(0, 0, 60)
+def test_a_corrected_row_comes_more_often(tmp_path):
+    rows = [{"text": "cat", "ipa": "kˈæt", "source": source} for source in ("corrected", "sentence")]
+    batches = train.Rows(rows, SMALL, torch.device("cpu"), {"corrected": 4}).epoch(0, 0, 60)
     assert sorted(n for batch in batches for n in batch) == [0, 0, 0, 0, 1]
 
 
@@ -355,13 +329,6 @@ def test_other_data_does_not_continue_a_run(tmp_path):
         train.main(command(tmp_path / "set", tmp_path / "run", 4))
 
 
-def test_another_number_can_always_be_read():
-    for text in ("The 5th door.", "It ended in 1984.", "About 5% left.", "It costs £20.", "It took 3 days."):
-        for seed in range(300):
-            new = numbers.other(text, random.Random(seed))
-            assert numbers.in_words(new), new
-
-
 def test_the_accuracy_of_a_heteronym_is_its_place_only():
     rows = [{"ipa": "ðə bˈæs swˈæm.", "heteronyms": [["bass", "bˈæs", 1, ["bˈæs", "bˈeɪs"]]]}] * 2
     assert evaluate.heteronyms(rows, ["ðə bˈæs swˈʌm.", "ðə bˈeɪs swˈæm."]) == {"bass bˈæs": (1, 2)}
@@ -369,24 +336,24 @@ def test_the_accuracy_of_a_heteronym_is_its_place_only():
 
 
 @pytest.mark.parametrize(("text", "wanted"), [
-    ("Install Node.js.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˌeɪˈɛs."),
-    ("Install demo.node.js.", "ɪnstˈɔːl dˈɛməʊ dˈɒt nˈəʊd dˈɒt ʤˌeɪˈɛs."),
-    ("Install node.", "ɪnstˈɔːl nˈəʊd."),
+    ("Install node dot json.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˈeɪsən."), ("Install node dot J S.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˌeɪˈɛs."),
+    ("Install node.js.", None), ("Install node.", "ɪnstˈɔːl nˈəʊd."),
+    ("The U.S.", "ðə jˈuː ˈɛs."),
+    ("Node: no. Two sat.", "nˈəʊd: nˈəʊ. tˈuː sˈæt."),
 ])
-def test_a_point_inside_a_name_is_dot(text, wanted):
+def test_the_end_of_a_file_name_and_the_points_of_a_short_form(text, wanted):
     known = {"install": entry(("ɪnstˈɔːl", "verb")), "node": entry(("nˈəʊd", "noun")), "demo": entry(("dˈɛməʊ", "noun")),
-             ".js": entry(("ʤˌeɪˈɛs", ""))}
+             ".json": entry(("ʤˈeɪsən", "")), "dot": entry(("dˈɒt", "noun")), "no": entry(("nˈəʊ", "")), "two": entry(("tˈuː", "num")), "sat": entry(("sˈæt", "verb"))}
     assert label(text, known).ipa == wanted
 
 
 def test_a_frame_gives_the_article_and_the_phonemes_of_its_value():
     known = DICTIONARY | {"costs": entry(("kˈɒsts", "verb"))}
     values = Values(["cat"], known)
-    for seed in range(50):
-        row = fill("A/an {letters} sat.", values, random.Random(seed))
-        if row is None:  # "A T": the first letter can be a word or a part of the name
-            continue
-        article, letters, _ = row["text"].split()
+    rows = fill([("A/an {letters} sat.", "", "")] * 50, values, random.Random(1))
+    assert len(rows) > 25  # "A T": the first letter can be a word or a part of the name
+    for row in rows:
+        article, letters, *_ = row["text"].split()
         assert (article == "An") == (letters[0].upper() in "AEFHILMNORSX")
         assert row["ipa"].startswith("ən " if article == "An" else "ə ")
 
@@ -420,5 +387,5 @@ def test_a_word_in_capitals_has_the_phonemes_of_its_sentence():
 def test_each_frame_of_a_reading_has_its_word():
     for word, reading, frame in readings_frames():
         assert re.search(rf"\b{word}\b", frame, re.I) and right_shape(reading)
-    row = fill("The cats read.", Values(["cat"], DICTIONARY), random.Random(1), "read", "ɹˈɛd")
+    row = fill([("The cats read.", "read", "ɹˈɛd")], Values(["cat"], DICTIONARY), random.Random(1))[0]
     assert row["ipa"].endswith("ɹˈɛd.")

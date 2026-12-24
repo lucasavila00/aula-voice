@@ -12,9 +12,7 @@ The model never writes phonemes for the training set. It answers small questions
 | --- | --- |
 | `reading` | Which pronunciation of the dictionary has "read" here? |
 | `stress` | Is "that" or "have" weak or strong here? |
-| `written` | How is this sentence with numbers and abbreviations read aloud, in words? |
 | `write` | Write sentences where "bass" is the fish. A blind `reading` question must then agree. |
-| `invent` | Write sentences with times, dates and units, and how they are read. |
 | `word` | The phonemes of a word that the dictionary does not have. |
 
 Some questions are controls: their answer is certain already. The words at the end of a phrase (`stress final`) have no
@@ -25,7 +23,7 @@ same in both. The dictionary gives the phonemes of each accepted answer.
 The certain sentences of each heteronym are controls too, and `wrong.jsonl` has the ones where Claude does not agree
 with the rules. aula_voice.g2p.data keeps those out of the training set.
 
-The groups are `pilot`, `written`, `invent`, `reading`, `write`, `check`, `stress`, `word`, and each one with `-2`.
+The groups are `pilot`, `reading`, `write`, `check`, `stress`, `word`, and each one with `-2`.
 The files are in `<data>/en-GB/label/`. `batches.jsonl` has each batch before and after it is sent, so a stop never
 sends the same questions twice. The key is in `~/.config/aula-voice/anthropic.key`, and nothing prints it.
 It needs `uv sync --locked --no-default-groups --group gpu --group dev --group label`.
@@ -41,9 +39,10 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from aula_voice.g2p import numbers, words
+from aula_voice.g2p import words
+from aula_voice.g2p.front import inputs
 from aula_voice.g2p.inflect import add_s
-from aula_voice.g2p.sentences import WEAK, Label, Token, _join, _lookup, clean, label
+from aula_voice.g2p.sentences import Label, Token, _join, _lookup, label
 from aula_voice.g2p.symbols import SOUNDS, normalize_ipa
 
 MODEL = "claude-sonnet-5-6"
@@ -74,8 +73,6 @@ STYLES = ["news", "talk between friends", "a technical manual", "a school lesson
 LETTERS = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", (
     "ˈeɪ bˈiː sˈiː dˈiː ˈiː ˈɛf ʤˈiː ˈeɪʧ ˈaɪ ʤˈeɪ kˈeɪ ˈɛl ˈɛm ˈɛn ˈəʊ pˈiː kjˈuː ˈɑː ˈɛs tˈiː jˈuː vˈiː dˈʌbəljuː "
     "ˈɛks wˈaɪ zˈɛd").split(), strict=True))
-ABBREVIATIONS = set("dr st mt vs etc ltd inc jr sr prof gen capt lt sgt rev approx dept km kg cm mm ml mg hz khz mhz ghz kb "
-                    "mb gb tb ft lb lbs oz mph kw kwh ms".split())
 FAMILIES = {"that": "that", "have": "have", "has": "have", "had": "have", "do": "do", "does": "do", "did": "do",
             "who": "wh", "which": "wh", "when": "wh", "where": "wh", "whose": "wh"}
 
@@ -99,37 +96,16 @@ STRESS_RULES = {
              "preposition whose noun is earlier in the sentence (\"what are you looking for\", \"the man I talked to\"), or a "
              "word that joins the next phrase, after a break in the sentence.",
 }
-WRITTEN = (
-    f"You write sentences out in words, {VOICE}. Change only the numbers, symbols, units, titles and abbreviations. Keep "
-    "every other word, its spelling and every other mark. Rules: \"and\" after hundred (three hundred and five). A year is "
-    "read as a year (nineteen eighty-four, nineteen oh five, two thousand and five; from 2010 on twenty nineteen, twenty thirty). "
-    "Put no comma inside a number (ten thousand three hundred and five). The digits after a "
-    "decimal point are read one by one (three point one four), and 0 is \"zero\". \"14 July\" is \"the fourteenth of July\", "
-    "\"July 14\" is \"July the fourteenth\". \"10:30\" is \"ten thirty\", "
-    "\"09:00\" is \"nine o'clock\". A telephone number is read digit by digit. "
-    "\"$5 million\" is \"five million dollars\". \"8 GB\" is \"eight gigabytes\". \"%\" is \"percent\". "
-    "A version with two points or more, with a v, or after the word version or release is read as whole numbers "
-    "(\"version 3.12\" is \"version three point twelve\", but \"Python 3.12\" is \"Python three point one two\"). "
-    "Letters that are read by name are single capital letters with spaces (\"the C P U\", \"two G P Us\"); an abbreviation "
-    "that people say as a word stays as it is (NASA). An abbreviation loses its full stop (\"Dr. Lee\" is \"Doctor Lee\"). Use no "
-    "digits. Answer with one line for each sentence: its number, a space, and the full sentence in words. Write only X "
-    "after the number when you are not sure how it is read. Write nothing else.")
 SYSTEM = {
     "reading": f"You decide which pronunciation a word has, {VOICE}. You get the word, its pronunciations with a letter, and "
                f"sentences with the word in [brackets]. {LINES}",
     "stress": f"You decide if a small word is weak or strong, {VOICE}, with no special emphasis. The word is in [brackets]. {LINES}",
-    "written": WRITTEN,
     "write": "You write natural English sentences to teach the pronunciation of words with more than one. Each sentence has "
              "the word one time, in exactly the given form, and the other words of the sentence make the meaning clear. Make "
              "them as different as you can: 4 to 25 words, statements and questions, everyday talk, stories, news, science and "
              "technology, the word at the start, in the middle and at the end, different grammar and different words next to it. Use "
              "British spelling, no digits, no abbreviations and few names. Write one sentence on each line, with no number and "
              "no other text. If the word is not used in this way in modern English, write only X.",
-    "invent": "You write natural English sentences to teach how numbers and abbreviations are read aloud. For each sentence give "
-              "two versions on one line: the normal written form, then \" ||| \", then the same sentence in words. The second "
-              "version follows these rules. " + WRITTEN.split("Rules: ")[1].split("Answer with")[0] +
-              "Make the sentences as different as you can: 4 to 25 words, different values, contexts and places in the "
-              "sentence, British spelling, few names. Write one pair on each line, with no number and no other text.",
     "word": f"You give the phonemes of names and words, {VOICE}. Use only these symbols: {SOUNDS} . ˈ and ˌ stand directly "
             "before the vowel of the syllable, not before its consonants (əbˈaʊt, ˌɪnfəmˈeɪʃən). Every word has one ˈ. No r "
             "where no vowel follows. ə and a consonant for a weak syllable (bˈɒtəl). i at the end of \"city\". The vowels are æ ɑː ɒ ɔː "
@@ -159,21 +135,6 @@ FRAMES = ["files and folders", "web addresses", "versions and updates", "measure
           "speed and time", "tools and languages", "packages and builds", "abbreviations at the start", "abbreviations after a, an or the",
           "abbreviations and tools", "bugs and fixes", "servers and networks", "a lesson for beginners", "tests and checks", "a talk between two "
           "engineers", "video production", "machine learning", "data and tables"]
-INVENTED = [
-    "times of the day (10:30, 7.15 pm, 18:45, 9 a.m., 6 o'clock)", "dates (14 July 1789, March 3rd, 21/06/2021, the 1990s, 5 May)",
-    "years and spans of years (in 1066, 1939-1945, 2008, 2023)", "version numbers of software (version 2.15.0, Python 3.12, v1.4)",
-    "computer units (8 GB, 512 MB, 2 TB, 100 Mbps, 3.6 GHz, 44.1 kHz, 20 ms)",
-    "units of science (5 kg, 12 km, 30 cm, 250 ml, 9.8 m/s, 230 V, 60 Hz, 25 °C)", "money (£3.50, $20 note, €1,200, $5 million, 99p)",
-    "abbreviations of computing that are letters (GPU, CPU, API, HTTP, URL, SQL, HTML, PDF, USB, CSS)",
-    "abbreviations of daily life that are letters (BBC, UK, USA, TV, DVD, GP, HR, ID, FAQ, ATM)",
-    "abbreviations that are said as words (NASA, NATO, RAM, JSON, PIN, UNESCO, JPEG, GIF)",
-    "titles and short forms (Dr. Lee, St. Paul's, Prof. Jones, vs., etc., e.g., i.e., No. 5)",
-    "percentages, fractions and ratios (12.5%, 1/2, 3/4, 3:1, 2.5 times)", "telephone numbers and codes (020 7946 0958, room 101, flight BA 249)",
-    "large numbers (1,250,000, 3.2 billion, 45,300, 1 million)", "scores, ages, sizes and ordinals (3-1, a 6-year-old, 20 x 30, the 21st, 3rd place)",
-    "simple mathematics (2 + 2 = 4, 7 × 8, x = 5, 10 - 3, 5²)", "file names and web addresses (index.ts, main.py, example.com, report.pdf)",
-    "numbers with letters (MP3, 4K, 5G, A4 paper, H2O, M25, F1, B2B)",
-]
-
 
 def read(path: Path) -> list[dict]:
     if not path.exists():
@@ -194,18 +155,15 @@ def append(path: Path, rows: list[dict]) -> None:
 # --- the questions of a sentence -------------------------------------------------------------------------
 
 
-def analyse(spoken: str, dictionary: dict, text: str = "") -> tuple[Label, list[dict]] | None:
-    """The label of a sentence in words, and its open questions, or None when a word is not known. `text` is the sentence as
-    it is written: "A USB fan" and "ASIC chips" are both "A" and more letters in `spoken`."""
-    found = label(spoken, dictionary)
+def analyse(text: str, dictionary: dict) -> tuple[Label, list[dict]] | None:
+    """The label of a sentence and its open questions, or None when a word is not known."""
+    found = label(text, dictionary)
     tokens, places = [], []  # each letter is a token here: the places in the stored answers count them so
     for token in found.tokens:
         places.append(len(tokens))
         tokens += [Token(c, "space" if c == " " else "word", c) for c in token.text] if token.kind == "spelled" else [token]
     reasons = {places[n]: (kind, options) for kind, n, options in found.reasons}
     found.tokens = tokens
-    if tokens[0].text == "A" and re.match(r"A\d", text):  # "A4 paper"
-        tokens[0].ipa = LETTERS["A"]
     at = 0
     while at < len(tokens):  # letters that are read by name: "G P U", "G P Us"
         end = at
@@ -213,14 +171,7 @@ def analyse(spoken: str, dictionary: dict, text: str = "") -> tuple[Label, list[
                 and tokens[end + 1].text == " " and re.fullmatch("[A-Z]s?", tokens[end + 2].text):
             end += 2
         if end > at and reasons.get(at, ("",))[0] == "letter":
-            group = "".join(t.text[0] for t in tokens[at : end + 1 : 2])
-            if group not in text:
-                # "A USB fan", "A T-shirt". But "A V Jennings" can be a name, so it is not certain.
-                if not re.search(rf"\b{group[0]} {group[1:]}" + "(?! )" * (len(group) == 2), text):
-                    return None
-                tokens[at].ipa = WEAK[group[0].lower()]
-                del reasons[at]
-                at += 2
+            return None  # "A V Jennings" can be a name
         letters = tokens[at : end + 1 : 2]
         if end > at or re.fullmatch("[B-HJ-Z]", tokens[at].text):
             for n, token in enumerate(letters):
@@ -251,38 +202,23 @@ def analyse(spoken: str, dictionary: dict, text: str = "") -> tuple[Label, list[
     return found, questions
 
 
-def needs_words(found: Label) -> bool:
-    """True when the sentence has numbers or abbreviations and no other unknown word."""
-    spoken = False
-    for kind, n, _ in found.reasons:
-        text = found.tokens[n].text
-        if kind == "spoken" and text != "'" or kind == "word" and text.lower() in ABBREVIATIONS:
-            spoken = True
-        elif kind == "word":
-            return False
-    return spoken
-
-
 def collect(folder: Path, dictionary: dict) -> None:
-    """`questions.jsonl` (each sentence with its questions), `numbers.jsonl` and `unknown.jsonl`."""
-    asked, numbers, unknown = [], [], Counter()
+    """`questions.jsonl` (each sentence with its questions) and `unknown.jsonl`."""
+    asked, unknown = [], Counter()
     for row in read(folder / "unsure.jsonl"):
         if row["source"] == OWN or re.search("%[0-9A-F]{2}", row["text"]) or row["text"].isupper():
             continue
         found = label(row["text"], dictionary)
-        if needs_words(found):
-            numbers.append({"text": row["text"], "source": row["source"]})
-        elif result := analyse(row["text"], dictionary):
+        if result := analyse(row["text"], dictionary):
             asked.append({"text": row["text"], "source": row["source"], "questions": result[1]})
         else:
             unknown.update({re.sub("'s$", "", found.tokens[n].text) for kind, n, _ in found.reasons if kind == "word"})
     out = folder / "label"
     out.mkdir(exist_ok=True)
     write(out / "questions.jsonl", asked)
-    write(out / "numbers.jsonl", numbers)
     write(out / "unknown.jsonl", [{"word": w, "count": n} for w, n in unknown.most_common() if n > 1 and w.isalpha()])
     types = Counter(q["type"] + (" " + q["key"] if q["type"] == "stress" else "") for row in asked for q in row["questions"])
-    print(json.dumps({"sentences": len(asked), "questions": types, "with numbers": len(numbers), "unknown words": len(unknown)},
+    print(json.dumps({"sentences": len(asked), "questions": types, "unknown words": len(unknown)},
                      indent=1))
 
 
@@ -307,10 +243,6 @@ def controls(folder: Path, dictionary: dict, rng: random.Random) -> dict[tuple[s
     rows = [row for row in read(folder / "train.jsonl") if row["source"] not in (OWN, "word") and row["source"][:3] != "llm"]
     rng.shuffle(rows)
     for row in rows:
-        if row["source"] == "digits":
-            if len(out["written", ""]) < 3_000:
-                out["written", ""].append({"text": row["text"], "certain": row["ipa"]})
-            continue
         found = label(row["text"], dictionary)
         if found.ipa is None:
             continue
@@ -342,8 +274,6 @@ def prompt(kind: str, key: str, questions: list[dict], dictionary: dict, options
         head = []
     if kind == "word":
         lines = [q["word"] for q in questions]
-    elif kind == "written":
-        lines = [q["text"] for q in questions]
     else:
         lines = [marked(q["text"], dictionary, q["n"]) for q in questions]
     return "\n".join(head + [""] * bool(head) + [f"{n}. {line}" for n, line in enumerate(lines, 1)])
@@ -383,7 +313,7 @@ def by_key(rows: list[dict], kind: str) -> dict[tuple[str, str], list[dict]]:
     for row in rows:
         for q in row["questions"]:
             if q["type"] == kind:
-                out[kind, q["key"]].append({"text": row.get("spoken", row["text"]), "n": q["n"], "word": q["word"], "options": q["options"]})
+                out[kind, q["key"]].append({"text": row["text"], "n": q["n"], "word": q["word"], "options": q["options"]})
     return out
 
 
@@ -399,12 +329,6 @@ def write_requests(group: str, wanted: list[tuple[str, dict, int]]) -> list[dict
         out.append({"id": f"{group}-{len(out):06d}", "type": "write", "key": word, "options": [reading["ipa"]], "prompt": text,
                     "questions": []})
     return out
-
-
-def invent_requests(group: str, each: int, start: int) -> list[dict]:
-    return [{"id": f"{group}-{start + n:06d}", "type": "invent", "key": topic, "options": [],
-             "prompt": f"Topic: {topic}. The examples show the form only: use other values.\nStyle: {STYLES[k % len(STYLES)]}.\nWrite 40 pairs.",
-             "questions": []} for n, (topic, k) in enumerate((t, k) for t in INVENTED for k in range(each))]
 
 
 def plan(folder: Path, dictionary: dict, group: str) -> None:
@@ -423,8 +347,6 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             votes = name_votes(folder, dictionary)
             questions["word", ""] = [q for q in questions["word", ""] if "certain" in q or not agreed(votes[q["word"]])]
         requests = pack(group, questions, {}, dictionary, rng)
-    elif base == "invent":
-        requests = invent_requests(group, 30, 0)
     elif group == "write-weak":
         requests = write_requests(group, weak_readings(folder, dictionary))
     elif base == "write":
@@ -458,8 +380,6 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
         certain = {} if base == "check" else controls(folder, dictionary, rng)
         rows = read(out / "questions.jsonl")
         rng.shuffle(rows)
-        open_numbers = [{"text": row["text"]} for row in read(out / "numbers.jsonl")]
-        rng.shuffle(open_numbers)
         unknown = [{"word": row["word"]} for row in read(out / "unknown.jsonl")]
         if base == "pilot":
             reading = by_key(rows, "reading")
@@ -467,28 +387,24 @@ def plan(folder: Path, dictionary: dict, group: str) -> None:
             tail = rng.sample(sorted(k for _, k in reading if k not in common and len(reading["reading", k]) > 5), 20)
             questions = {("reading", k): reading["reading", k][: 20 if k in common else 5] for k in common + tail}
             questions |= {key: asked[:60] for key, asked in by_key(rows, "stress").items()}
-            questions |= {("written", ""): open_numbers[:150], ("word", ""): unknown[:100]}
-            certain = {key: known[: 150 if key[0] in ("word", "written") else 3 if key[0] == "reading" else 20]
+            questions["word", ""] = unknown[:100]
+            certain = {key: known[: 150 if key[0] == "word" else 3 if key[0] == "reading" else 20]
                        for key, known in certain.items()}
             requests = []
             for key, asked in questions.items():
                 known = certain.get(key, [])
                 requests += pack(group, {key: asked + known}, {}, dictionary, rng)
             wanted = [(w, reading_of(w, k, dictionary), 40) for w, k in (("bass", 1), ("tear", 1), ("minute", 1), ("wind", 1))]
-            requests += write_requests(group, wanted) + invent_requests(group, 1, 0)[::3]
+            requests += write_requests(group, wanted)
             for n, request in enumerate(requests):
                 request["id"] = f"{group}-{n:06d}"
-        elif base == "written":
-            requests = pack(group, {("written", ""): open_numbers}, certain, dictionary, rng)
         elif base == "word":
             requests = pack(group, {("word", ""): unknown}, certain, dictionary, rng)
         else:
             if base == "check":
                 asked_ = {q["text"] for path in out.glob("check*.requests.jsonl") if path.name != f"{group}.requests.jsonl"
                           for request in read(path) for q in request["questions"]}
-                rows = [row for row in written_rows(folder, dictionary) if row["source"] == "llm-write" and row["text"] not in asked_]
-            elif base in ("reading", "stress"):
-                rows += [row for row in written_rows(folder, dictionary) if row["source"] != "llm-write"]
+                rows = [row for row in written_rows(folder, dictionary) if row["text"] not in asked_]
             if base == "check":
                 questions = by_key(rows, "reading") | by_key(rows, "stress")
             else:
@@ -653,26 +569,6 @@ def chosen(request: dict, question: dict, answer: str | None) -> str | None:
     return next((ipa for ipa in question["options"] if ("ˈ" in ipa) == (option == "strong")), None)
 
 
-def in_order(part: list[str], whole: list[str]) -> bool:
-    items = iter(whole)
-    return all(word in items for word in part)
-
-
-def read_aloud(text: str, spoken: str, dictionary: dict) -> str | None:
-    """`spoken` in its clean form when it is `text` in words: no digit, and every other word of `text` in its place."""
-    spoken = re.sub(r"(?<=thousand), (?=\w+ hundred)|(?<=[mb]illion), (?=[\w -]+ (?:thousand|hundred))", " ", clean(spoken))
-    if re.search(r"\b20[1-9]\d\b", text) and re.search(r"two thousand and (?!one|two|three|four|five|six|seven|eight|nine)", spoken):
-        return None  # "twenty nineteen" is the one form for these years
-    if re.search(r"[\d£$€%@#&*/\\<>=+_|\[\]]", spoken) or spoken[-1:] in ".!?" and text[-1:] in ".!?" and spoken[-1] != text[-1]:
-        return None
-    found = label(clean(text), dictionary)
-    special = {n for kind, n, _ in found.reasons if kind in ("spoken", "word")}
-    kept = [t.text.lower() for n, t in enumerate(found.tokens)
-            if t.kind == "word" and n not in special and len(t.text) > 2 and not t.text.isupper() and t.text.lower() not in ("dollar", "dollars", "pounds")]
-    said = [t.text.lower() for t in label(spoken, dictionary).tokens if t.kind == "word"]
-    return spoken if in_order(kept, said) else None
-
-
 def said(answer: str | None) -> str | None:
     """The phonemes of an answer about a word, or None when they are not one well-formed word."""
     return normalize_ipa(f"/{answer.strip('/ ')}/") if answer and answer != "X" else None
@@ -706,35 +602,22 @@ def agreed(votes: dict[str, str]) -> str | None:
 
 
 def written_rows(folder: Path, dictionary: dict) -> list[dict]:
-    """The sentences with a spoken form (`written`, `invent`) and the written sentences (`write`), with their questions."""
-    out, rows = folder / "label", []
-    second = {q["text"]: answer for _, q, answer in answered(out, "written-2")}
-    pairs = [("llm-written", q["text"], answer) for _, q, answer in answered(out, "written")
-             if answer and answer != "X" and "certain" not in q
-             and (not second or clean(second.get(q["text"]) or "").lower() == clean(answer).lower())]
-    seen = set()
-    for row in read(out / "invent.answers.jsonl"):
-        pairs += [("llm-invent", *line.split(" ||| ")) for line in row["answer"].splitlines() if line.count(" ||| ") == 1]
-    for source, text, answer in pairs:
-        text = clean(text)
-        spoken = read_aloud(text, answer, dictionary)
-        if spoken and text not in seen and (result := analyse(spoken, dictionary, text)):
-            seen.add(text)
-            rows.append({"text": text, "spoken": spoken, "source": source, "questions": result[1]})
+    """The written sentences (`write`), as aula gives them to the G2P, with their questions."""
+    out, rows, seen = folder / "label", [], set()
     requests = {r["id"]: r for name in WRITE for r in read(out / f"{name}.requests.jsonl")}
-    for row in (row for name in WRITE for row in read(out / f"{name}.answers.jsonl")):
-        request = requests[row["id"]]
-        for line in row["answer"].splitlines():
-            text = clean(re.sub(r"^\s*\d+[.)]\s+", "", line))
-            result = analyse(text, dictionary) if " " in text and text not in seen else None
-            place = [q for q in result[1] if q["key"] == request["key"]] if result else []
-            if len(place) != 1 and result:  # the rules decide the word, or it is there twice
-                word = [t for t in result[0].tokens if t.text.lower() == request["key"]]
-                if len(word) != 1 or word[0].ipa != request["options"][0]:
-                    continue
-            if result:
-                seen.add(text)
-                rows.append({"text": text, "source": "llm-write", "questions": result[1], "wanted": [request["key"], request["options"][0]]})
+    lines = [(requests[row["id"]], re.sub(r"^\s*\d+[.)]\s+", "", line))
+             for name in WRITE for row in read(out / f"{name}.answers.jsonl") for line in row["answer"].splitlines()]
+    for (request, _), texts in zip(lines, inputs((line for _, line in lines), "en"), strict=True):
+        text = texts[0] if len(texts) == 1 else ""
+        result = analyse(text, dictionary) if " " in text and text not in seen else None
+        place = [q for q in result[1] if q["key"] == request["key"]] if result else []
+        if len(place) != 1 and result:  # the rules decide the word, or it is there twice
+            word = [t for t in result[0].tokens if t.text.lower() == request["key"]]
+            if len(word) != 1 or word[0].ipa != request["options"][0]:
+                continue
+        if result:
+            seen.add(text)
+            rows.append({"text": text, "source": "llm-write", "questions": result[1], "wanted": [request["key"], request["options"][0]]})
     return rows
 
 
@@ -786,11 +669,10 @@ def results(folder: Path) -> tuple[dict, Counter, Counter, list[dict]]:
 
 def finish(row: dict, accepted: dict, dictionary: dict) -> dict | None:
     """The training row of a sentence, when each of its questions has an accepted answer."""
-    spoken = row.get("spoken", row["text"])
-    if not (result := analyse(spoken, dictionary, row["text"])):
+    if not (result := analyse(row["text"], dictionary)):
         return None
     found, questions = result
-    answers = {q["n"]: accepted.get((spoken, q["n"])) for q in questions}
+    answers = {q["n"]: accepted.get((row["text"], q["n"])) for q in questions}
     if None in answers.values():
         return None
     settled = found.settle(answers)
@@ -868,26 +750,12 @@ def weak_readings(folder: Path, dictionary: dict) -> list[tuple[str, dict, int]]
 def accept(folder: Path, dictionary: dict) -> None:
     out = folder / "label"
     accepted, right, total, review = results(folder)
-    for name in ("written", "written-2"):
-        for _, q, answer in answered(out, name):
-            if "certain" in q:
-                form = read_aloud(q["text"], answer, dictionary) if answer else None
-                result = analyse(form, dictionary, q["text"]) if form else None
-                if form and result is None:  # a word that the word list lost since: this says nothing about the answer
-                    continue
-                today = label(numbers.in_words(q["text"]) or q["text"], dictionary).ipa  # a list or a rule can correct a word later
-                agrees = result is not None and result[0].ipa in (q["certain"], today)
-                total["written"] += 1
-                right["written"] += agrees
-                if not agrees:
-                    review.append({"why": "control", "group": name, "text": q["text"], "answer": answer, "certain": q["certain"]})
     for name in ("word", "word-2"):
         for _, q, answer in answered(out, name):
             if "certain" in q:
                 total["word"] += 1
                 right["word"] += normalize_ipa(f"/{answer}/") == q["certain"]
-    rows = read(out / "questions.jsonl") + [row for row in written_rows(folder, dictionary)
-                                          if row["source"] != "llm-written" or total["written"] and right["written"] / total["written"] >= ACCURACY]
+    rows = read(out / "questions.jsonl") + written_rows(folder, dictionary)
     labelled, dropped = [], Counter()
     for row in rows:
         done = finish(row, accepted, dictionary)

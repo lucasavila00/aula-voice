@@ -1012,9 +1012,9 @@ def parser():
                    help="tracker (runs 0 to 3: pYIN or RMVPE labels, with tiny-voca's corrections of tracker errors: "
                         "the outlier test and fill of continuous_pitch, the 0.1 weight on untrusted voiced frames, "
                         "and the rule 'a vowel is voiced') or kokoro (run 4, issue #63: Kokoro's own F0 curve from a "
-                        "set made with --pitch-tracker kokoro, with none of these corrections; the unvoiced frames (pauses) "
+                        "set with Kokoro's F0 curve, with none of these corrections; the unvoiced frames (pauses) "
                         "keep the interpolated fill at weight 0.1, as in all runs), or exact (issue #143: the RMVPE pitch with the "
-                        "voicing from the phonemes of a set made with build --teacher ming, used as Kokoro's labels are)")
+                        "voicing from the phonemes of a set made with build, used as Kokoro's labels are)")
     p.add_argument("--source-phase", default="seeded", choices=SOURCE_PHASES,
                    help="--head convnext-src: the start phases of the source's harmonics: seeded, a fixed table "
                         "(Config.source_phase; the only choice left)")

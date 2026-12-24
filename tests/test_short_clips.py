@@ -47,7 +47,7 @@ def write(path, texts, prefix):
 
 def build(tmp_path, name, texts, prefix, **options):
     return ensure(tmp_path / name, write(tmp_path / f"{name}.jsonl", texts, prefix), options.pop("hours", None),
-                  None, tools=ShortTools(), testset=TestSet(chapter_cues(CHAPTER)), shard_size=4, device="cpu",
+                  None, tools=ShortTools(), testset=TestSet(chapter_cues(CHAPTER)), shard_size=4,
                   log=lambda _: None, pitch_tracker="kokoro", **options)
 
 

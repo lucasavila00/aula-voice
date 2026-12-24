@@ -70,8 +70,8 @@ class Clips:
     def __init__(self, root, split, config: Config = Config(), preload=True, pitch_labels="tracker"):
         """`pitch_labels`: "tracker" (runs 0 to 3: pYIN or RMVPE, with tiny-voca's corrections of tracker
         errors) or "kokoro" (run 4, issue #63: Kokoro's own F0 curve, used as it is; the set must be made
-        with `--pitch-tracker kokoro`) or "exact" (issue #143: the RMVPE pitch and phoneme voicing of a set made
-        with `build --teacher ming`, used as it is). These labels need `config.voiced_vowels` off."""
+        with Kokoro's F0 curve) or "exact" (issue #143: the RMVPE pitch and phoneme voicing of a set made
+        with `build`, used as it is). These labels need `config.voiced_vowels` off."""
         if pitch_labels not in PITCH_LABELS:
             raise ValueError(f"pitch_labels must be one of {PITCH_LABELS}")
         self.root, self.split, self.config, self.pitch_labels = Path(root), split, config, pitch_labels

@@ -44,3 +44,6 @@ node_modules/
 !listen/audio/**/*.flac
 listen/audio/pt-br-smoke/
 listen/audio/kokoro-pt/
+
+# The program of front/
+/front/target/

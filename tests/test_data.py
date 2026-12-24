@@ -164,7 +164,6 @@ def make(tmp_path, tools, hours):
         tools=tools,
         testset=test,
         shard_size=4,
-        device="cpu",
         log=lambda _: None,
     )
 

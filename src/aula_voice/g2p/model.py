@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from torch import nn
+from torch.utils.checkpoint import checkpoint
 
 from ..model import Stack, length_mask
 from .choice import Answer, Known, Shape, choose
@@ -54,6 +55,7 @@ class Config:
     kernel: int = 5
     layers: int = 5
     slot_layers: int = 1
+    loops: int = 1  # how many times the text goes through the same encoder layers
     dropout: float = 0.1
 
 
@@ -67,15 +69,27 @@ class G2P(nn.Module):
         self.register_buffer("slot_counts", torch.tensor(counts), persistent=False)
         self.characters = nn.Embedding(len(counts), config.channels, padding_idx=BLANK)
         self.encoder = Stack(config, config.layers)
+        if config.loops > 1:
+            self.passes = nn.Parameter(torch.zeros(config.loops, config.channels))  # added to the input of each pass
         self.slots = nn.Embedding(max(counts), config.channels)
         self.decoder = Stack(config, config.slot_layers)
         self.out = nn.Linear(config.channels, len(config.symbols) + 1)
+
+    def encode(self, hidden: torch.Tensor, mask: torch.Tensor | None) -> torch.Tensor:
+        if self.config.loops == 1:
+            return self.encoder(hidden, mask)
+        for n in range(self.config.loops):
+            if self.training and n < self.config.loops - 1:  # calculate it again for the gradient: half of the memory
+                hidden = checkpoint(self.encoder, hidden + self.passes[n], mask, use_reentrant=False)
+            else:
+                hidden = self.encoder(hidden + self.passes[n], mask)
+        return hidden
 
     def forward(self, characters: torch.Tensor, lengths: torch.Tensor | None = None):
         """Characters [B, N] to logits [B, S, symbols + 1] and the slots of each row [B]. `lengths` is None for
         one sentence, with no padding."""
         mask = None if lengths is None else length_mask(lengths, characters.shape[1])
-        hidden = self.encoder(self.characters(characters), mask)
+        hidden = self.encode(self.characters(characters), mask)
         counts = self.slot_counts[characters]
         if mask is not None:
             counts = counts * mask
@@ -123,7 +137,8 @@ def save_model(model: G2P, path: Path) -> None:
     weights = {name: value.detach().to("cpu", torch.float16).contiguous() for name, value in model.state_dict().items()}
     if len(model.known.table):
         weights["known"] = torch.from_numpy(model.known.table)
-    header = {"config": dataclasses.asdict(model.config), "readings": model.readings}
+    config = {name: value for name, value in dataclasses.asdict(model.config).items() if name != "loops" or value > 1}
+    header = {"config": config, "readings": model.readings}
     save_file(weights, path, metadata={k: json.dumps(v, ensure_ascii=False, separators=(",", ":")) for k, v in header.items()})
 
 

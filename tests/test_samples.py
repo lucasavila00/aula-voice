@@ -19,7 +19,7 @@ def model():
 
 @pytest.fixture(scope="module")
 def batch():
-    return samples.tokens({"end": samples.SENTENCES["end"]})["end"]
+    return samples.tokens()["end"]
 
 
 def test_the_plan_and_the_head_are_the_steps_of_synthesize(model, batch):
@@ -98,7 +98,7 @@ def test_the_same_audio_gives_the_same_bytes(model, batch, tmp_path):
 
 
 def test_each_sentence_is_one_batch_of_tokens():
-    batches = samples.tokens(samples.SENTENCES)
+    batches = samples.tokens()
     assert set(batches) == set(samples.SENTENCES)
     assert all(len(b["ids"]) == len(b["phonemes"]) > 10 for b in batches.values())
 

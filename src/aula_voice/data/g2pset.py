@@ -6,7 +6,7 @@
 Only the token ids and the durations change. The audio, the pitch, the voicing and the energy are hard links to
 the files of the old set, and each clip stays in its split. For each kept clip:
 
-1. The G2P reads the text (`g2p.read`).
+1. The G2P reads the text (`read_texts` of `g2p.evaluate`).
 2. **The audio decides between the two G2Ps.** A label must say what the voice says, and the two G2Ps do not give
    the same sounds for each word ("data", names, "read"). `differences` finds the words with another sound. A weak
    form and the spelling of an unstressed vowel do not count: they are the G2P's own way to write. The aligner
@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..g2p.sentences import TOKEN, clean, readings
+from ..g2p.sentences import TOKEN, WORDS, readings
 from ..g2p.symbols import PUNCTUATION, STRESS, VOWELS, normalize_ipa, well_formed
 from ..g2p.words import alike
 from ..text import tokenize
@@ -56,8 +56,8 @@ def convert(word: str) -> str:
 
 def unknown(text: str, new: str, dictionary: dict) -> set[int]:
     """The words of the G2P's phonemes `new` of `text` with a sound that no dictionary entry of the word has. When
-    the two do not have the same number of words (a number in digits), none is known to be wrong."""
-    tokens = [m for m in TOKEN.finditer(clean(text)) if m.lastgroup in ("word", "number", "other")]
+    the two do not have the same number of words, none is known to be wrong."""
+    tokens = [m for m in TOKEN.finditer(text) if m.lastgroup in WORDS]
     ours = _WORD.findall(new)
     if len(tokens) != len(ours):
         return set()
@@ -142,9 +142,9 @@ def choose(text: str, places: list[tuple[int, int, str]], fits: list[tuple[float
     return out, notes[::-1]
 
 
-def relabel_clip(row: dict, new: str, audio: np.ndarray, log_rms: np.ndarray, log_probs: np.ndarray, vocab: dict,
+def relabel_clip(row: dict, said: str, new: str, audio: np.ndarray, log_rms: np.ndarray, log_probs: np.ndarray, vocab: dict,
                  blank: int, dictionary: dict) -> tuple[np.ndarray, np.ndarray] | None:
-    """The ids and durations of one clip with the G2P's phonemes `new`. It writes the new fields of `row`. None: the
+    """The ids and durations of one clip with the G2P's phonemes `new`, which it gave for the text `said` (front.py). It writes the new fields of `row`. None: the
     clip is left out, with its `reason`."""
     row["misaki"], row["phonemes"] = row["phonemes"], new
     places = differences(new, row["misaki"])
@@ -152,7 +152,7 @@ def relabel_clip(row: dict, new: str, audio: np.ndarray, log_rms: np.ndarray, lo
     if fits is None:
         row["reason"] = "align"
         return None
-    row["phonemes"], notes = choose(new, places, fits, unknown(row["text"], new, dictionary))
+    row["phonemes"], notes = choose(new, places, fits, unknown(said, new, dictionary))
     if notes:
         row["sounds"] = notes
     if any(note["use"] == "left out" for note in notes):
@@ -173,7 +173,8 @@ def relabel(source: Path, g2p: Path, dictionary: dict, out: Path, device: str = 
     """Write the set `out`: `source` with the phonemes of the G2P file `g2p`. `dictionary`: `g2p.words.load`. `shards`: only the first ones (a test).
     `aligner`: an `align.Aligner` (a test gives its own)."""
     from ..g2p.model import load_model
-    from ..g2p.read import read_texts
+    from ..g2p.evaluate import read_texts
+    from ..g2p.front import inputs
 
     source, out = Path(source), Path(out)
     if source.resolve() == out.resolve():
@@ -201,8 +202,9 @@ def relabel(source: Path, g2p: Path, dictionary: dict, out: Path, device: str = 
         atomic_write(copy, data)
         rows = [r for name in todo for r in read_rows(source / name) if r["kept"]]
         began = time.time()
-        found = read_texts(load_model(copy).to(device), [r["text"] for r in rows])
-        phonemes = {r["id"]: p for r, p in zip(rows, found, strict=True)}
+        texts = [r["text"] for r in rows]
+        found = zip(inputs(texts, "en"), read_texts(load_model(copy).to(device), texts, "en"), strict=True)
+        phonemes = {r["id"]: (" ".join(said), p) for r, (said, p) in zip(rows, found, strict=True)}
         log(json.dumps({"g2p": len(rows), "wall_s": round(time.time() - began, 1)}))
         aligner = aligner or align.Aligner(device)
     excluded = set(manifest["excluded_ids"])
@@ -236,7 +238,7 @@ def relabel(source: Path, g2p: Path, dictionary: dict, out: Path, device: str = 
     return result
 
 
-def _shard(old: Path, new: Path, phonemes: dict[str, str], aligner, dictionary: dict, made: dict, log) -> None:
+def _shard(old: Path, new: Path, phonemes: dict[str, tuple[str, str]], aligner, dictionary: dict, made: dict, log) -> None:
     began = time.time()
     if new.exists():
         shutil.rmtree(new)
@@ -249,7 +251,7 @@ def _shard(old: Path, new: Path, phonemes: dict[str, str], aligner, dictionary: 
             continue
         wave = from_pcm(audio[slice(*row["audio"])])
         log_probs = aligner.log_probs(wave, SAMPLE_RATE)
-        labels = relabel_clip(row, phonemes[row["id"]], wave, prosody[slice(*row["frames"]), 2], log_probs, aligner.vocab,
+        labels = relabel_clip(row, *phonemes[row["id"]], wave, prosody[slice(*row["frames"]), 2], log_probs, aligner.vocab,
                               aligner.blank, dictionary)
         words.update(note["use"] for note in row.get("sounds", []))
         if labels is None:

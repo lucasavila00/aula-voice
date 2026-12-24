@@ -20,7 +20,7 @@ import torch
 from aula_voice.config import Config
 from aula_voice.dataset import Clips
 from aula_voice.g2p.model import load_model
-from aula_voice.g2p.read import read_texts
+from aula_voice.g2p.evaluate import read_texts
 from aula_voice.listen import LISTEN, load_probe_tokens, load_probes
 from aula_voice.model import Student
 from aula_voice.text import tokenize
@@ -58,7 +58,7 @@ def main():
         tokens |= {k: [batch["ids"] for batch in batches] for k, batches in load_probe_tokens(LISTEN, probes).items()}
         texts |= {probe["id"]: probe["text"] for probe in probes}
     if args.g2p:
-        found = read_texts(load_model(args.g2p), list(texts.values()))
+        found = read_texts(load_model(args.g2p), list(texts.values()), "en")
         tokens = {name: [tokenize(phonemes)] for name, phonemes in zip(texts, found, strict=True)}
         for name, phonemes in zip(texts, found, strict=True):
             print(f"{name}  {phonemes}")

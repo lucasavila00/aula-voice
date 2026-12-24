@@ -385,9 +385,6 @@ quem até foram desde entre sobre porque numa será seria""".split())
 STRONG = dict(pair.split("=") for pair in "o=ˈo a=ˈa os=ˈos as=ˈas e=ˈi é=ˈɛ de=dˈe do=dˈo no=nˈo nos=nˈos que=kˈe se=sˈi me=mˈi te=tˈe eu=ˈew para=pˈaɾɐ".split())
 # These keep their sound between two words before a comma, a colon, a dash or a bracket: "significa que, na prática,".
 JOINED = frozenset("que porque se de".split())
-NUMBER_SIGN = ""
-# These end in s as a plural does, but no number counts them.
-NOT_COUNTED = frozenset("mais menos depois antes três seis dois nós vós eles elas esses essas estes estas".split())
 IMPERATIVES: frozenset[str] = frozenset()
 # In capitals these are another word, or can be one ("IA", "PE").
 OTHER_IN_CAPITALS = frozenset({"us", "ou", "ok", "ex", "ai", "ia", "eu", "um", "ce", "si", "ei", "pe", "sp", "rs", "ti", "ir", "pt", "es", "ar", "uai"})
@@ -417,75 +414,13 @@ def join(sounds: str, following: str) -> str:
     return sounds[:-1] + "z" if sounds.endswith("s") and first and first not in "pbtkfsʃʧ" or sounds.endswith("s") and first == "b" else sounds
 
 
-# --- the numbers ------------------------------------------------------------------------------------------
+# --- what aula leaves for the G2P ----------------------------------------------------------------------------
 
-_LOW = "zero um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze dezesseis dezessete dezoito dezenove".split()
-_TENS = "- - vinte trinta quarenta cinquenta sessenta setenta oitenta noventa".split()
-_HUNDREDS = "- cento duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos".split()
+# The step of aula (front.py) says the numbers, the units and the money. These words stay as they are written.
+# The short forms that aula leaves as they are. It writes "Sr.", "Dr.", "nº" and others as words.
+SHORT = {"Srs.": "senhores", "Srta.": "senhorita", "pág.": "página", "págs.": "páginas", "a.C.": "antes de Cristo", "d.C.": "depois de Cristo",
+         "tel.": "telefone", "séc.": "século", "min.": "minutos", "Ltda.": "limitada", "Jr.": "júnior", "St.": "são", "etc": "etcétera", "Sto.": "santo",
+         "Sta.": "santa", "art.": "artigo", "fig.": "figura", "cap.": "capítulo"}
+DOT = "ponto"  # before the end of a file name
 MONTHS = "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split()
-ORDINALS = ("- primeiro segundo terceiro quarto quinto sexto sétimo oitavo nono".split(),
-            "- décimo vigésimo trigésimo quadragésimo quinquagésimo sexagésimo septuagésimo octogésimo nonagésimo".split())
-TERMS = {"comma": "vírgula", "point": "ponto", "minus": "menos", "and": "e", "to": "a", "of": "de", "first": "primeiro", "cents": "e", "v": "V",
-         "hour": "hora", "hours": "horas", "slash": "barra", "at": "arroba", "number": "número", "times": "vezes", "century": "século"}
-SCALES = ("milhão milhões", "bilhão bilhões", "trilhão trilhões")
-MONEY = {"R$": ("real", "reais", "centavo", "centavos"), "US$": ("dólar", "dólares", "centavo", "centavos"),
-         "$": ("dólar", "dólares", "centavo", "centavos"), "€": ("euro", "euros", "centavo", "centavos"), "£": ("libra", "libras", "centavo", "centavos")}
-UNITS = {"%": "por cento|por cento", "°C": "grau Celsius|graus Celsius", "ºC": "grau Celsius|graus Celsius", "°F": "grau Fahrenheit|graus Fahrenheit", "°": "grau|graus",
-         "KB": "quilobyte|quilobytes", "MB": "megabyte|megabytes", "GB": "gigabyte|gigabytes", "TB": "terabyte|terabytes", "Hz": "hertz|hertz",
-         "kHz": "quilohertz|quilohertz", "MHz": "megahertz|megahertz", "GHz": "gigahertz|gigahertz", "kbps": "quilobit por segundo|quilobits por segundo",
-         "Mbps": "megabit por segundo|megabits por segundo", "Gbps": "gigabit por segundo|gigabits por segundo",
-         "dB": "decibel|decibéis", "mm": "milímetro|milímetros", "cm": "centímetro|centímetros", "m": "metro|metros", "km": "quilômetro|quilômetros",
-         "m²": "metro quadrado|metros quadrados", "km²": "quilômetro quadrado|quilômetros quadrados", "m³": "metro cúbico|metros cúbicos",
-         "km/h": "quilômetro por hora|quilômetros por hora", "m/s": "metro por segundo|metros por segundo", "mg": "miligrama|miligramas",
-         "g": "grama|gramas", "kg": "quilo|quilos", "ml": "mililitro|mililitros", "mL": "mililitro|mililitros", "L": "litro|litros", "l": "litro|litros",
-         "ms": "milissegundo|milissegundos", "µs": "microssegundo|microssegundos", "ns": "nanossegundo|nanossegundos", "s": "segundo|segundos",
-         "min": "minuto|minutos", "h": "hora|horas", "px": "pixel|pixels", "fps": "quadro por segundo|quadros por segundo", "W": "watt|watts",
-         "kW": "quilowatt|quilowatts", "kWh": "quilowatt-hora|quilowatts-hora", "V": "volt|volts", "x": "vez|vezes"}
-FEMININE = {"hora", "horas", "vez", "vezes", "libra", "libras"}
-POWERS = {"²": "ao quadrado", "³": "ao cubo"}
-HALF_WORD = "meio"
-PARTS = {3: "terço", 4: "quarto", 5: "quinto", 6: "sexto", 8: "oitavo", 10: "décimo"}
-HUNDREDTH = "centésimo"
-SYMBOLS = {"+": "mais", "=": "igual a", "×": "vezes", "÷": "dividido por", "&": "e", "<": "menor que", ">": "maior que", "≤": "menor ou igual a",
-           "≥": "maior ou igual a", "≠": "diferente de", "->": "seta", "→": "seta"}
-# With the point: a short form is a word of the text only when it has one.
-SHORT = {"Sr.": "senhor", "Sra.": "senhora", "Srs.": "senhores", "Srta.": "senhorita", "Dr.": "doutor", "Dra.": "doutora", "Prof.": "professor",
-         "Profa.": "professora", "p. ex.": "por exemplo", "pág.": "página", "págs.": "páginas", "nº": "número", "n.º": "número", "Nº": "número", "av.": "avenida",
-         "Av.": "avenida", "a.C.": "antes de Cristo", "d.C.": "depois de Cristo", "tel.": "telefone", "séc.": "século", "min.": "minutos", "vs.": "versus",
-         "Ltda.": "limitada", "Jr.": "júnior", "St.": "são", "etc": "etcétera", "Sto.": "santo", "Sta.": "santa", "art.": "artigo", "fig.": "figura", "cap.": "capítulo"}
-
-
-def cardinal(value: int, gender: str = "m", noun: bool = True) -> str:
-    """The words of a whole number. `gender` is that of the noun that it counts."""
-    def small(n: int, gender: str) -> str:
-        if n == 100:
-            return "cem"
-        hundreds, rest = divmod(n, 100)
-        parts = [_HUNDREDS[hundreds][:-2] + "as" if gender == "f" and hundreds > 1 else _HUNDREDS[hundreds]] if hundreds else []
-        if rest >= 20:
-            parts.append(_TENS[rest // 10])
-            rest %= 10
-        if rest:
-            parts.append({1: "uma", 2: "duas"}.get(rest, _LOW[rest]) if gender == "f" else _LOW[rest])
-        return " e ".join(parts)
-
-    if value == 0:
-        return "zero"
-    parts, groups = [], []
-    while value:
-        value, group = divmod(value, 1000)
-        groups.append(group)
-    for n in range(len(groups) - 1, -1, -1):
-        if not groups[n]:
-            continue
-        if n == 0:
-            words = small(groups[0], gender)
-        elif n == 1:
-            words = "mil" if groups[1] == 1 else small(groups[1], gender) + " mil"
-        else:
-            words = small(groups[n], "m") + " " + SCALES[n - 2].split()[groups[n] > 1]
-        last = not any(groups[:n])
-        if parts:
-            parts.append("e" if last and (groups[n] < 100 or groups[n] % 100 == 0) else "")
-        parts.append(words)
-    return " ".join(part for part in parts if part)
+MONEY = ["R$", "US$", "$", "€", "£"]  # the signs that a frame can have

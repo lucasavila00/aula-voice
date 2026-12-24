@@ -33,9 +33,9 @@ from .choice import Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
-EVALUATION_SETS = ("words", "names", "sentences", "joined", "technical", "numbers", "letters", "corrections", "aula", "hard", "heteronyms")
+EVALUATION_SETS = ("words", "names", "new_words", "new_names", "sentences", "technical", "numbers", "letters", "corrections", "aula", "hard", "heteronyms")
 FREE = {"data", "out", "steps", "device", "precision", "save_minutes", "log_every", "evaluate_every", "evaluate_rows",
-        "milestone_every", "reserve_gb"}
+        "milestone_every", "reserve_gb", "loops"}  # `loops` is in the configuration of the model
 
 
 class Rows:
@@ -91,7 +91,7 @@ class Trainer:
         self.args, self.log = args, log
         manifest = json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))
         self.config = Config(characters=manifest["characters"], symbols=manifest["symbols"], channels=args.channels,
-                             feedforward=4 * args.channels, layers=args.layers, dropout=args.dropout)
+                             feedforward=4 * args.channels, layers=args.layers, loops=args.loops, dropout=args.dropout)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         if self.device.type == "cuda":  # the desktop uses the same card
@@ -100,13 +100,13 @@ class Trainer:
             torch.backends.cuda.matmul.allow_tf32 = True
         torch.manual_seed(args.seed)
         self.rows = Rows(read(args.data / "train.jsonl"), self.config, self.device,
-                         {"word": args.word_repeats, "number": args.number_repeats, "letters": args.letter_repeats, "corrected": args.letter_repeats})
+                         {"word": args.word_repeats, "letters": args.letter_repeats, "corrected": args.letter_repeats})
         self.sets = {name: read(path)[: args.evaluate_rows] for name in EVALUATION_SETS
                      if (path := args.data / f"{name}.jsonl").exists()}
         self.model = G2P(self.config).to(self.device)
         if args.start:
             state = torch.load(args.start, map_location="cpu", weights_only=True)
-            if state["config"] != dataclasses.asdict(self.config):
+            if Config(**state["config"]) != self.config:
                 raise SystemExit(f"{args.start} has other characters, symbols or sizes than the set in {args.data}")
             self.model.load_state_dict(state["model"])
         self.optimizer = torch.optim.AdamW(self.model.parameters(), lr=args.learning_rate, betas=(0.9, 0.98),
@@ -136,7 +136,7 @@ class Trainer:
         for path in reversed(checkpoints(self.args.out)):
             state = torch.load(path, map_location="cpu", weights_only=True)
             changed = sorted(k for k in self.recipe if state["recipe"].get(k) != self.recipe[k])
-            if changed or state["config"] != dataclasses.asdict(self.config):
+            if changed or Config(**state["config"]) != self.config:
                 raise SystemExit(f"{path} has other settings or data ({changed}). Use a new --out for a new run")
             self.model.load_state_dict(state["model"])
             self.optimizer.load_state_dict(state["optimizer"])
@@ -276,10 +276,10 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--steps", type=int, default=40_000)
     p.add_argument("--channels", type=int, default=192)
     p.add_argument("--layers", type=int, default=5)
+    p.add_argument("--loops", type=int, default=1, help="run the encoder layers this many times, with the same weights")
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--batch-slots", type=int, default=50_000)
     p.add_argument("--word-repeats", type=int, default=3, help="a word alone is short: it is in an epoch this many times")
-    p.add_argument("--number-repeats", type=int, default=1, help="the same for the rows of rare numbers (source `number`)")
     p.add_argument("--letter-repeats", type=int, default=1, help="the same for the made rows of letters and the rows with a corrected label")
     p.add_argument("--start", type=Path, help="a checkpoint of another run: this run starts from its weights")
     p.add_argument("--learning-rate", type=float, default=1e-3)

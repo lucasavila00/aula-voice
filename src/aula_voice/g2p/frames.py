@@ -1,8 +1,8 @@
 """Sentences with certain labels: a frame ("Open {file} in the editor.") with a value in each slot.
 
 Claude wrote the frames (scripts/g2p_label.py, group `frame`). `fill` puts random values in: tool names, file names, web
-addresses, packages, versions, amounts and abbreviations. The rules of sentences.py and numbers.py then give the phonemes,
-so one frame teaches many values. The frames of `texts/g2p/readings_en.tsv` also give the pronunciation of one word. Those of
+addresses, packages, versions, amounts and abbreviations. aula's step then gives the text of the model (front.py), and the rules of
+sentences.py give its phonemes, so one frame teaches many values. The frames of `texts/g2p/readings_en.tsv` also give the pronunciation of one word. Those of
 `texts/g2p/frames_en.tsv` have a slot for one letter: "Turn to page {letter}."
 """
 
@@ -10,9 +10,9 @@ import random
 import re
 from collections import ChainMap
 
-from . import numbers
+from .front import inputs
 from .inflect import add_s
-from .sentences import clean, label
+from .sentences import label
 from .symbols import STRESS, VOWELS, one_main_stress
 from .words import LETTERS, read_hand, spell
 
@@ -20,7 +20,6 @@ SLOT = re.compile(r"(?:\b(a/an|A/An|A/an) )?\{(\w+)\}")
 ENDINGS = ("ts js tsx jsx mjs md html css rs yml txt png svg pdf exe sh csv tsv json jsonl toml yaml py wasm wit mp3 mp4 jpg gif wav zip "
            "lock env d.ts config.ts config.js test.ts log bin").split()
 SITES = "com com com org org net dev io ai app co.uk uk eu gov".split()
-SPELLED = "js ts jsx css html yml txt png svg pdf csv tsv rs md".split()
 SMALL = "KB MB GB TB".split()
 PLACES = ("lift room gate door zone field tent bus table window camera pump engine pipe line track bay ward flat house ship section class "
           "group team box tank seat bed step level layer card part plan area court pool desk bridge tower truck boat stand block unit road").split()
@@ -76,7 +75,7 @@ class Values:
         if slot == "site":
             return rng.choice(("", "", "", "docs.", "blog.", "api.")) + f"{self.name(rng)}.{rng.choice(SITES)}"
         if slot == "package":
-            return f"@{rng.choice(self.names)}/{self.name(rng)}" if rng.random() < 0.3 else self.name(rng)
+            return self.name(rng)
         if slot == "version":
             parts = [str(rng.choice((rng.randint(0, 9), rng.randint(0, 30)))) for _ in range(rng.choice((2, 3, 3)))]
             return ("v" if rng.random() < 0.3 else "") + ".".join(parts)
@@ -96,19 +95,47 @@ class Values:
         raise ValueError(f"no slot {slot!r}")
 
 
-def fill(frame: str, values: Values, rng: random.Random, word: str = "", reading: str = "") -> dict | None:
-    """The frame with a value in each slot, and its phonemes, or None when one word of it is not certain. `reading` is the
-    pronunciation of `word` in this frame."""
+def fill(frames: list[tuple[str, str, str]], values: Values, rng: random.Random) -> list[dict]:
+    """A row for each (frame, word, reading): the frame with a value in each slot, as aula gives it to the model, and its phonemes. A
+    frame with a word that is not certain gives no row. `reading` is the pronunciation of `word` in the frame, or both are empty."""
+    drafts = [_draft(frame, values, rng, word, reading) for frame, word, reading in frames]
+    # The first sound of the value after "a/an".
+    said = inputs((value for _, _, articles in drafts for value in articles), "en")
+    first = iter(said)
+    texts = []
+    for text, added, articles in drafts:
+        for _ in articles:
+            sounds = label(" ".join(next(first)), ChainMap(added, values.dictionary)).ipa or ""
+            article = "an" if sounds.lstrip(STRESS)[:1] in tuple(VOWELS) else "a"
+            text = re.sub("{([aA])}", lambda m: article.capitalize() if m[1] == "A" else article, text, count=1)
+        texts.append(text)
+    out = []
+    for (frame, *_), (_, added, _), found in zip(frames, drafts, inputs(texts, "en"), strict=True):
+        if len(found) != 1:
+            continue
+        new = label(found[0], ChainMap(added, values.dictionary))
+        if "{letter}" in frame:
+            for token in new.tokens:
+                if token.text == "I":  # the letter, not the pronoun
+                    token.ipa = LETTERS["I"]
+        if new.ipa:
+            out.append({"text": found[0], "ipa": new.ipa, "source": "frame"})
+    return out
+
+
+def _draft(frame: str, values: Values, rng: random.Random, word: str, reading: str) -> tuple[str, dict[str, dict], list[str]]:
+    """The frame with its values, the words that they add to the dictionary, and the value after each "a/an", which is "{a}" in the text."""
     added: dict[str, dict] = {}
+    articles: list[str] = []
+
+    def teach(word: str, sounds: str) -> None:
+        added[word] = {"readings": [{"ipa": sounds, "pos": [], "gloss": ""}], "sure": True, "derived": False, "hand": True}
+
     if word:
-        entry = {"readings": [{"ipa": reading, "pos": [], "gloss": ""}], "sure": True, "derived": False}
-        added.update({word: entry, word.capitalize(): entry})
-    dictionary = ChainMap(added, values.dictionary)
+        teach(word, reading)
+        teach(word.capitalize(), reading)
 
     def put(match: re.Match) -> str:
-        def teach(word: str, sounds: str) -> None:
-            added[word] = {"readings": [{"ipa": sounds, "pos": [], "gloss": ""}], "sure": True, "derived": False, "hand": True}
-
         value, way = values.value(match[2], rng), rng.random()
         if match[2] == "letters" and way < 0.2 and frame[: match.start()][-1:] in ("", " "):
             value = values.letter_names(rng)
@@ -119,32 +146,10 @@ def fill(frame: str, values: Values, rng: random.Random, word: str = "", reading
         elif match[2] in ("package", "tool") and way < 0.2:
             value, sounds = values.joined(rng)
             teach(value, sounds)
-        elif match[2] == "file" and way < 0.15:  # "chapter dot c s v"
-            ending = rng.choice(SPELLED)
-            value = f"{values.name(rng)} dot {' '.join(ending)}"
-            for letter in ending:
-                teach(letter, spell(letter))
         if not match[1]:
             return value
-        first = label(_speak(value), dictionary).ipa or ""
-        article = "an" if first.lstrip(STRESS)[:1] in tuple(VOWELS) else "a"
-        return f"{article.capitalize() if match[1][0] == 'A' else article} {value}"
+        articles.append(value)
+        return f"{{{match[1][0]}}} {value}"
 
-    text = clean(SLOT.sub(put, frame))
-    if frame.startswith("{place}"):
-        text = text[0].upper() + text[1:]
-    if "{" in text or "a/an" in text.lower():
-        return None
-    found = label(_speak(text), dictionary)
-    if "{letter}" in frame:
-        for token in found.tokens:
-            if token.text == "I":  # the letter, not the pronoun
-                token.ipa = LETTERS["I"]
-    ipa = found.ipa
-    return {"text": text, "ipa": ipa, "source": "frame"} if ipa else None
-
-
-def _speak(text: str) -> str:
-    """The sentence with its numbers and the marks of a package ("@aula/core") in words."""
-    text = re.sub(r"@([a-z-]+)/([a-z-]+)", r"at \1 slash \2", text)
-    return numbers.in_words(text) or text
+    text = SLOT.sub(put, frame)
+    return text[0].upper() + text[1:] if frame.startswith("{place}") else text, added, articles

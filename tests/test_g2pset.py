@@ -13,7 +13,7 @@ from aula_voice.data.build import ensure
 from aula_voice.data.testset import TestSet
 from aula_voice.dataset import Clips
 from aula_voice.g2p import model as g2p_model
-from aula_voice.g2p import read
+from aula_voice.g2p import evaluate
 from aula_voice.g2p.start import START, start_rows
 from aula_voice.g2p.symbols import SYMBOLS
 from aula_voice.text import VOCAB, VOCAB_SIZE, tokenize
@@ -36,19 +36,13 @@ def test_each_symbol_of_the_g2p_has_a_token():
     assert len(tokenize(letters)) == len(letters)
 
 
-def test_a_text_is_read_one_sentence_at_a_time():
-    assert read.cut("It works. Does it? “Yes,” e.g. the first.") == ["It works.", "Does it?", "“Yes,” e.g. the first."]
-    assert read.cut("O art. é novo… ótimo! Ótimo. 2 vezes. ¿Qué?") == ["O art. é novo… ótimo!", "Ótimo.", "2 vezes.", "¿Qué?"]
-    assert read.cut("La figura No. 5. No. Sí.") == ["La figura No. 5.", "No.", "Sí."]
-
-
 def test_the_texts_keep_their_order_and_join_their_sentences():
     torch.manual_seed(0)
     config = g2p_model.Config(characters="abcdefghijklmnopqrstuvwxyzT .", symbols=SYMBOLS, channels=32, feedforward=64,
                               layers=1, heads=2)
     model = g2p_model.G2P(config).eval()
-    one, two = read.read_texts(model, ["The cat.", "The dog."])
-    assert read.read_texts(model, ["The dog. The cat.", "The cat."]) == [f"{two} {one}", one]
+    one, two = evaluate.read_texts(model, ["The cat.", "The dog."], "en")
+    assert evaluate.read_texts(model, ["The dog. The cat.", "The cat."], "en") == [f"{two} {one}", one]
 
 
 def test_a_diphthong_of_two_tokens_has_the_window_of_its_one_letter():
@@ -121,8 +115,10 @@ def test_the_start_changes_only_the_rows_of_the_new_sounds():
 
 def test_the_new_set_keeps_the_audio_and_the_split_and_resumes(tmp_path, monkeypatch):
     old, new = tmp_path / "old", tmp_path / "new"
-    first = ensure(old, _render(tmp_path, monkeypatch), None, None, tools=FakeMingTools(tmp_path / "render"),
-                   testset=TestSet([]), shard_size=2, device="cpu", log=lambda _: None, teacher="ming")
+    texts = _render(tmp_path, monkeypatch)
+    tools = FakeMingTools(tmp_path / "render")
+    first = ensure(old, texts, None, None, tools=tools,
+                   testset=TestSet([]), shard_size=2, log=lambda _: None, teacher=tools.settings())
     before = {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
     said = "ðə kˈæt sˈæt."
 
@@ -133,7 +129,7 @@ def test_the_new_set_keeps_the_audio_and_the_split_and_resumes(tmp_path, monkeyp
             return spoken(said, len(audio) // 480)
 
     monkeypatch.setattr("aula_voice.g2p.model.load_model", lambda path: torch.nn.Identity())
-    monkeypatch.setattr(read, "read_texts", lambda model, texts: [said] * len(texts))
+    monkeypatch.setattr(evaluate, "read_texts", lambda model, texts, language: [said] * len(texts))
     monkeypatch.setattr(g2pset, "differences", lambda new, old: [])
     (tmp_path / "g2p").write_bytes(b"one")
     run = lambda: g2pset.relabel(old, tmp_path / "g2p", {}, new, "cpu", FakeAligner(), log=lambda _: None)  # noqa: E731

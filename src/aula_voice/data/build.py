@@ -17,10 +17,9 @@ smaller `hours` gives a prefix of a larger one, and a later call with more hours
 For each text of a shard, in order:
 1. refuse it if it is a repeat of a text before it in the list, or too close to the test set
    (the cues of aula's `projects/`);
-2. get its Kokoro token ids from aula's own text code (`aula tokens` of the pinned npm package,
-   aula_text.py; one Node process for the shard); refuse it if aula would speak it in more than
-   one Kokoro run (above 510 tokens);
-3. run Kokoro: the audio and each token's duration; refuse clips outside 1-15 s;
+2. get its phonemes from the tools: our G2P for George (teacher.py), the text list for Dora
+   (romance.py); refuse it above 510 tokens;
+3. get the audio and each token's duration from the teacher; refuse clips outside 1-15 s;
 4. screen it with Whisper: refuse it above 15% word error rate, after the fixed comparison of
    screen.py (one error is allowed in a text of fewer than 7 words). With `exact_words` N (the short
    clips of issue #111), a text of N words or fewer must match its transcript with no error;
@@ -78,7 +77,6 @@ from pathlib import Path
 import numpy as np
 
 from ..config import LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, Config
-from .. import aula_text
 from . import pins
 from .pack import pack, tar_path
 from .screen import MAX_WER, NORMALIZATION, NORMALIZATION_ES, NORMALIZATION_PT, SHORT_WORDS, refused
@@ -229,7 +227,6 @@ def settings(
         },
         "whisper": {"repo": pins.WHISPER_REPO, "revision": pins.WHISPER_REVISION},
         "audio": AUDIO,
-        "text": {"aula": aula_text.PIN},
         **({"pitch": pitch} if pitch else {}),
     }
     if language == LANGUAGE_EN and voice == pins.KOKORO_VOICE:
@@ -248,19 +245,15 @@ def settings(
     elif language == LANGUAGE_ES:
         made["normalization"] = NORMALIZATION_ES
         made["whisper"] = {"repo": pins.WHISPER_ES_REPO, "revision": pins.WHISPER_ES_REVISION}
-    if language != LANGUAGE_EN:
-        # The checkout that runs `aula tokens --language pt-BR` or `--language es-419`. Unset in a
-        # unit test, so the test does not depend on a machine path. A data build sets AULA_CLI, and
-        # the shard hash then includes this revision.
-        revision = aula_text.local_aula_revision()
-        if revision is not None:
-            made["text"] = {**made["text"], "aula_tokens": revision}
     return made
 
 
 class Tools:
     """Kokoro, Whisper and the pitch tracker, loaded on first use: a call to `ensure` that finds
-    every shard done loads none of them and needs no GPU."""
+    every shard done loads none of them and needs no GPU. A subclass adds `tokens(texts)`: for each text
+    its runs, one `{"phonemes", "ids"}` each, the ids without the pads."""
+
+    text = {"phonemes": "of the text list"}  # where the phonemes come from, for the shard settings
 
     def __init__(
         self,
@@ -290,12 +283,6 @@ class Tools:
         included), and more fields for the row (a "reason" refuses the clip). Kokoro: `speak`."""
         audio, frames = self.speak(ids, speed)
         return audio, 2 * frames, {}
-
-    def tokens(self, texts: list[str]) -> list[list[dict]]:
-        """aula's Kokoro batches of each text (aula_text.py)."""
-        if self.language == LANGUAGE_EN:
-            return aula_text.token_batches(texts)
-        return aula_text.token_batches(texts, language=self.language)
 
     def speak(self, ids: list[int], speed: float) -> tuple[np.ndarray, np.ndarray]:
         if self._kokoro is None:
@@ -549,64 +536,41 @@ def ensure(
     texts: Path,
     hours: float | None,
     aula: Path,
-    kokoro_dir: Path = Path("data/kokoro"),
-    device: str = "cuda",
+    tools: Tools,
     shard_size: int = SHARD_SIZE,
     min_seconds: float = 1.0,
     max_seconds: float = 15.0,
-    workers: int | None = None,
-    batch: int = 32,
-    tools: Tools | None = None,
     testset: TestSet | None = None,
     log=print,
     pitch_tracker: str = "pyin",
-    rmvpe_dir: Path = Path("data/rmvpe"),
     exact_words: int = 0,
     language: str | None = None,
     voice: str | None = None,
-    teacher: str = "kokoro",
-    render: Path | None = None,
+    teacher: dict | None = None,
 ) -> dict:
     """Make sure `out` holds the first `hours` of kept clips of `texts` (None: every text); return
     the manifest."""
     out = Path(out)
     rows = read_texts(Path(texts))
     testset = testset or TestSet.from_aula(Path(aula))
-    own_tools = tools is None
-    if teacher == "ming":
-        from .teacher import MingTools
-
-        tools = tools or MingTools(Path(render), device, batch, Path(rmvpe_dir))
-        made = settings(min_seconds, max_seconds, shard_size, exact_words=exact_words, teacher=tools.settings())
-    else:
-        language = language or LANGUAGE_EN
-        if voice is None:
-            voice = pins.default_voice(language)
-        made = settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words, language, voice)
-        tools = tools or Tools(
-            Path(kokoro_dir), device, workers, batch, pitch_tracker, Path(rmvpe_dir), language, voice
-        )
+    made = {**settings(min_seconds, max_seconds, shard_size, pitch_tracker, exact_words, language, voice, teacher), "text": tools.text}
     goal = float("inf") if hours is None else hours * 3600
     shards, total, made_now = [], 0.0, 0
-    try:
-        for number, start in enumerate(range(0, len(rows), shard_size)):
-            if total >= goal:
-                break
-            part = rows[start : start + shard_size]
-            texts_sha = shard_texts_sha(part)
-            directory = shard_dir(out, number)
-            done = read_done(directory, made, texts_sha)
-            if done is None:
-                earlier = {normalize(r["text"]) for r in rows[:start]}
-                done = make_shard(directory, number, part, earlier, testset, tools, made, texts_sha, log)
-                made_now += 1
-            shards.append((number, directory, done))
-            if made_now:
-                log(source_report([d for _, _, d in shards]))
-            total += kept_seconds(directory, testset)
-    finally:
-        if own_tools:
-            tools.close()
+    for number, start in enumerate(range(0, len(rows), shard_size)):
+        if total >= goal:
+            break
+        part = rows[start : start + shard_size]
+        texts_sha = shard_texts_sha(part)
+        directory = shard_dir(out, number)
+        done = read_done(directory, made, texts_sha)
+        if done is None:
+            earlier = {normalize(r["text"]) for r in rows[:start]}
+            done = make_shard(directory, number, part, earlier, testset, tools, made, texts_sha, log)
+            made_now += 1
+        shards.append((number, directory, done))
+        if made_now:
+            log(source_report([d for _, _, d in shards]))
+        total += kept_seconds(directory, testset)
     manifest = write_manifest(out, shards, goal, made, testset, made_now)
     log(json.dumps({k: manifest[k] for k in ("hours", "complete", "shards", "made_now", "clips", "refused")}))
     log(source_report([d for _, _, d in shards]))

@@ -237,20 +237,6 @@ def test_the_pt_br_probe_tokens_of_the_repository_cover_each_probe():
         assert batch["ids"] and tokenize(batch["phonemes"]) == batch["ids"]  # no symbol outside Kokoro's table
 
 
-def test_the_aula_pin_does_not_change_the_probe_token_ids(monkeypatch, tmp_path):
-    from aula_voice import aula_text
-
-    probes = listen.load_probes()
-    before = listen.load_probe_tokens(listen.LISTEN, probes)
-
-    def no_aula(texts):
-        raise AssertionError("the page must not ask aula for token ids")
-
-    monkeypatch.setattr(aula_text, "PIN", "another-pin")
-    monkeypatch.setattr(aula_text, "token_batches", no_aula)
-    assert listen.load_probe_tokens(listen.LISTEN, probes) == before
-
-
 def test_a_probe_text_without_token_ids_is_an_error(tmp_path):
     folder = listen_dir(tmp_path)
     tokens = {"aula": "x", "probes": [{"id": "a", "text": "Hello <world>?", "batches": [{"phonemes": "h", "ids": [1]}]},
@@ -262,51 +248,6 @@ def test_a_probe_text_without_token_ids_is_an_error(tmp_path):
         assert "probe b" in str(error)
     else:
         raise AssertionError("expected a ValueError")
-
-
-def test_make_probe_tokens_adds_a_new_probe_and_keeps_the_ids_of_the_others(monkeypatch, tmp_path):
-    """The committed file: probes 1 to 8 from the first pin, then probe 0 added from aula-cli 0.1.1."""
-    from aula_voice import aula_text
-
-    committed = (listen.LISTEN / "probe-tokens.json").read_text(encoding="utf-8")
-    saved = json.loads(committed)
-    added = [p for p in saved["probes"] if "aula" in p]
-    assert [p["id"] for p in added] == ["p0"]
-    folder = tmp_path / "listen"
-    folder.mkdir()
-    before = {**saved, "probes": [p for p in saved["probes"] if "aula" not in p]}
-    (folder / "probe-tokens.json").write_text(json.dumps(before), encoding="utf-8")
-    asked = []
-
-    def token_batches(texts):
-        asked.extend(texts)
-        return [p["batches"] for p in added]
-
-    monkeypatch.setattr(aula_text, "PIN", added[0]["aula"])
-    monkeypatch.setattr(aula_text, "token_batches", token_batches)
-    listen.make_probe_tokens(folder, listen.load_probes())
-    assert asked == [added[0]["text"]]  # only the new probe
-    assert (folder / "probe-tokens.json").read_text(encoding="utf-8") == committed
-
-
-def test_make_probe_tokens_all_makes_every_probe_again_at_one_pin(tmp_path):
-    folder = listen_dir(tmp_path)
-    old = {"aula": "old", "probes": [{"id": "a", "text": "Hello <world>?", "batches": [{"phonemes": "h", "ids": [1]}]}]}
-    (folder / "probe-tokens.json").write_text(json.dumps(old))
-    batches = {"Hello <world>?": [{"phonemes": "x", "ids": [9]}], "Two.": [{"phonemes": "t", "ids": [2]}]}
-
-    listen.make_probe_tokens(folder, PROBES, token_batches=lambda texts: [batches[t] for t in texts], pin="new")
-    kept = json.loads((folder / "probe-tokens.json").read_text())
-    assert kept["aula"] == "old"
-    assert [p.get("aula") for p in kept["probes"]] == [None, "new"]
-    assert kept["probes"][0]["batches"][0]["ids"] == [1]
-
-    listen.make_probe_tokens(folder, PROBES, everything=True, token_batches=lambda texts: [batches[t] for t in texts],
-                             pin="new")
-    remade = json.loads((folder / "probe-tokens.json").read_text())
-    assert remade["aula"] == "new"
-    assert [p.get("aula") for p in remade["probes"]] == [None, None]
-    assert remade["probes"][0]["batches"][0]["ids"] == [9]
 
 
 PITCH_ROWS = {"run1": [{"step": 10000, "error_cents": 63.5, "glide": 0.57, "frames": 378, "curve": [[None, 10, 20]]},

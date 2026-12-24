@@ -1,7 +1,5 @@
 """The data pipeline. See build.py.
 
-    uv run --frozen python -m aula_voice.data build --texts texts.jsonl --aula ../aula --out data/sets/full \\
-        --hours 25 --kokoro data/kokoro
     uv run --frozen python -m aula_voice.data verify --out <set> --count 50 --device cpu
     uv run --frozen python -m aula_voice.data pack --set data/full --out data/full.tar
 
@@ -9,15 +7,10 @@
 first clips again and compares their hashes: the labels (token ids and durations) and the audio.
 `pack` writes one plain tar of a finished set and its SHA-256 (see pack.py).
 
-    uv run --frozen python -m aula_voice.data build --texts data/texts/train.jsonl --aula <aula clone> \
-        --out data/sets/full-kokoro-f0 --hours 25 --pitch-tracker kokoro
-
-makes the set with the pitch and voicing of Kokoro's own F0 curve (issue #63).
-
     uv run --frozen python -m aula_voice.data phonevoice --set data/sets/full-011-kokoro-f0 \
         --out data/sets/full-011-kokoro-f0-phonevoice
 
-copies a set made with `--pitch-tracker kokoro` with the voicing from the phonemes (run 5, see
+copies a set with Kokoro's F0 curve (`phonemes`) with the voicing from the phonemes (run 5, see
 phonevoice.py). The pitch values, the energy, the audio, the ids and the durations stay the same.
 
     uv run --frozen python -m aula_voice.data durfix --set data/sets/full-011-kokoro-f0-phonevoice \
@@ -31,21 +24,11 @@ The Ming-3.0-tts teacher (issue #143, `UK_George`): render the texts in Ming's e
 
     MING_DTYPE=bf16 <ming venv>/bin/python src/aula_voice/data/ming.py --texts data/texts/train.jsonl \
         --out data/george/render-train --ming-code <ming>/code --ming-weights <ming>/weights
-    uv run --frozen python -m aula_voice.data build --teacher ming --render data/george/render-train \
+    uv run --frozen python -m aula_voice.data build --render data/george/render-train --g2p <g2p.safetensors> \
         --texts data/texts/train.jsonl --aula <aula clone> --out data/sets/full-014-george-base --max-seconds 20
 
-The short clips of issue #111 (single words, headings, phrases of 2 to 4 words; scripts/short_texts.py):
-make them as their own set with no minimum length and an exact match for 1 or 2 words, give them the
-same labels, then join them to the base set (see merge.py):
-
-    uv run --frozen python -m aula_voice.data build --texts data/texts/short.jsonl --aula <aula clone> \
-        --out data/sets/short-013-kokoro-f0 --pitch-tracker kokoro --min-seconds 0 --exact-words 2
-    uv run --frozen python -m aula_voice.data phonevoice --set data/sets/short-013-kokoro-f0 \
-        --out data/sets/short-013-kokoro-f0-phonevoice
-    uv run --frozen python -m aula_voice.data durfix --set data/sets/short-013-kokoro-f0-phonevoice \
-        --out data/sets/short-013-kokoro-f0-phonevoice-durfix
-    uv run --frozen python -m aula_voice.data merge --set data/sets/full-012-kokoro-f0-phonevoice-durfix \
-        --part data/sets/short-013-kokoro-f0-phonevoice-durfix --out data/sets/full-013-...
+The short clips (single words, headings, phrases of 2 to 4 words; scripts/short_texts.py) are their own
+set: `build` with `--min-seconds 0 --exact-words 2`. `merge` joins them to the base set (see merge.py).
 """
 
 import argparse
@@ -85,56 +68,36 @@ def verify(args):
     print(json.dumps({**result, "max_abs_difference": worst}))
 
 
-def add_tracker(parser):
-    from .prosody import TRACKERS
-
-    parser.add_argument("--pitch-tracker", choices=TRACKERS, default="pyin",
-                        help="pyin (CPU, the default), rmvpe (neural, on --device; issue #33), or kokoro "
-                        "(Kokoro's own F0 curve, from the same Kokoro run; issue #63)")
-    parser.add_argument("--rmvpe", type=Path, default=Path("data/rmvpe"), help="the pinned RMVPE weights (downloaded)")
-
-
 def main():
     parser = argparse.ArgumentParser(
         prog="python -m aula_voice.data", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    build = commands.add_parser("build", help="make the missing shards of a data set (idempotent)")
+    build = commands.add_parser("build", help="make the missing shards of a George set (idempotent)")
     build.add_argument("--texts", type=Path, required=True, help="JSONL text list: id, text, source, optional speed")
     build.add_argument("--aula", type=Path, required=True, help="a clone of aula: its projects/ are the test set")
     build.add_argument("--out", type=Path, required=True)
     build.add_argument("--hours", type=float,
                        help="make shards until the kept clips reach this (left out: every text of the list)")
-    build.add_argument("--kokoro", type=Path, default=Path("data/kokoro"), help="the pinned Kokoro files (downloaded)")
     build.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     build.add_argument("--shard-size", type=int, default=256, help="texts per shard")
     build.add_argument("--min-seconds", type=float, default=1.0)
     build.add_argument("--max-seconds", type=float, default=15.0)
     build.add_argument("--batch", type=int, default=32, help="clips per Whisper batch")
-    build.add_argument("--workers", type=int, help="processes for the pitch tracker (default: CPUs - 2)")
     build.add_argument("--exact-words", type=int, default=0,
                        help="a text of this many words or fewer must match its transcript exactly (issue #111; "
                        "0: off, the word error rate rule only)")
-    build.add_argument("--language", choices=("en-GB", "pt-BR", "es-419"), default="en-GB",
-                       help="en-GB is English and is not written in the set. pt-BR writes the language, "
-                            "the voice pf_dora, and the Portuguese Whisper screen. es-419 writes the "
-                            "language, the voice ef_dora, and the Spanish Whisper screen.")
-    build.add_argument("--voice", default=None,
-                       help="the Kokoro voice. The default is bf_emma, pf_dora when the language is "
-                            "pt-BR, or ef_dora when it is es-419.")
-    add_tracker(build)
-    build.add_argument("--teacher", choices=("kokoro", "ming"), default="kokoro",
-                       help="kokoro (the default) or ming: read the Ming-3.0-tts render of --render, align it and "
-                       "label it with RMVPE (issue #143, teacher.py); --pitch-tracker and --kokoro do not apply")
-    build.add_argument("--render", type=Path, help="with --teacher ming: the render folder of ming.py")
+    build.add_argument("--render", type=Path, required=True, help="the render folder of ming.py")
+    build.add_argument("--g2p", type=Path, required=True, help="the g2p.safetensors of a finished G2P run: it gives the phonemes")
+    build.add_argument("--rmvpe", type=Path, default=Path("data/rmvpe"), help="the pinned RMVPE weights (downloaded)")
     phones = commands.add_parser("phonevoice", help="copy a Kokoro-F0 set with the voicing from the phonemes (run 5)")
-    phones.add_argument("--set", type=Path, required=True, help="a finished set made with --pitch-tracker kokoro")
+    phones.add_argument("--set", type=Path, required=True, help="a finished set of `phonemes`")
     phones.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
     fix = commands.add_parser("durfix", help="copy a set with durations on their own sound (issue #81)")
     fix.add_argument("--set", type=Path, required=True, help="a finished set with Kokoro's durations")
     fix.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
     neural = commands.add_parser("g2p", help="copy a George set with the phonemes of the neural G2P (issue #189)")
-    neural.add_argument("--set", type=Path, required=True, help="a finished set made with --teacher ming")
+    neural.add_argument("--set", type=Path, required=True, help="a finished set of `build` with the phonemes of misaki")
     neural.add_argument("--g2p", type=Path, required=True, help="the g2p.safetensors of a finished G2P run")
     neural.add_argument("--dictionary", type=Path, required=True, help="the G2P's data folder, with dictionary.jsonl")
     neural.add_argument("--out", type=Path, required=True, help="the new set folder (not the same as --set)")
@@ -199,27 +162,11 @@ def main():
         print(pack(args.set, args.out))
     elif args.command == "build":
         from .build import ensure
+        from .teacher import MingTools
 
-        ensure(
-            args.out,
-            args.texts,
-            args.hours,
-            args.aula,
-            args.kokoro,
-            args.device,
-            args.shard_size,
-            args.min_seconds,
-            args.max_seconds,
-            args.workers,
-            args.batch,
-            pitch_tracker=args.pitch_tracker,
-            rmvpe_dir=args.rmvpe,
-            exact_words=args.exact_words,
-            language=args.language,
-            voice=args.voice,
-            teacher=args.teacher,
-            render=args.render,
-        )
+        tools = MingTools(args.render, args.g2p, args.device, args.batch, args.rmvpe)
+        ensure(args.out, args.texts, args.hours, args.aula, tools, args.shard_size, args.min_seconds, args.max_seconds,
+               exact_words=args.exact_words, teacher=tools.settings())
     else:
         verify(args)
 
