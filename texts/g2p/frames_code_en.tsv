@@ -1,5 +1,5 @@
 # Sentences with a name from code (technical.py). {file} "main.config.ts" or "src/main.rs", {dotted} "os.path.join", {kebab} "no-cache",
-# {snake} "max_depth", {camel} "getValue", {pascal} "TreeMap", {package} "@scope/name", {flag} "--no-cache", {module} "std::vec",
+# {snake} "max_depth", {camel} "getValue", {pascal} "TreeMap", {flag} "--no-cache", {module} "std::vec",
 # {letters} "HTTP", {plural} "APIs", {digits} "EC2", {pair} "TCP/IP", {version} "1.32", {tool} a tool of words_en.tsv,
 # {command} "ls".
 # "a/an" becomes the article that fits.
@@ -41,10 +41,6 @@ Make a new {pascal} for each request.
 Every {pascal} holds one value.
 Put the {pascal} in the cache.
 This function returns a/an {pascal}.
-Import the helper from {package}.	Import=ɪmpˈɔːt
-The version of {package} is too old.
-Add {package} to the project.
-{package} has no types.
 Run the command with the flag {flag}.
 Add the option {flag} to the script.
 Without the flag {flag}, the test takes an hour.
@@ -89,10 +85,8 @@ The course explains {pair} in one hour.
 Our {pair} pipeline takes four minutes.
 Set up {pair} before you deploy.
 Update to version {version} of {kebab}.	Update=ʌpdˈeɪt
-Version {version} of {package} is broken.
 {tool} writes the result to {file}.
 {tool} calls {camel} for each row.	row=ɹˈəʊ
-The {tool} plugin needs {package}.
 {tool} talks to the {letters} server.
 Type {command} to see them.
 The command {command} is in every shell.

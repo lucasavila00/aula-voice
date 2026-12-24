@@ -53,6 +53,7 @@ The test loads frame.png and compares each pixel.
 Drop logo.svg into the public folder.
 A wrong path in tsconfig.json breaks the build.
 The clip is in voice.wav, next to music.mp3.
+Type the types into index.d.ts.
 Vite reads vite.config.ts at the start.
 The secret is in local.env, not in Git.
 The rows are in train.jsonl, one on each line.

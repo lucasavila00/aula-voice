@@ -336,14 +336,14 @@ def test_the_accuracy_of_a_heteronym_is_its_place_only():
 
 
 @pytest.mark.parametrize(("text", "wanted"), [
-    ("Install node dot js.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˌeɪˈɛs."),
+    ("Install node dot json.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˈeɪsən."), ("Install node dot J S.", "ɪnstˈɔːl nˈəʊd dˈɒt ʤˌeɪˈɛs."),
     ("Install node.js.", None), ("Install node.", "ɪnstˈɔːl nˈəʊd."),
-    ("Node at two p.m. sat.", "nˈəʊd ət tˈuː pˈiː ˈɛm. sˈæt."), ("The U.S.", "ðə jˈuː ˈɛs."),
-    ("Node No. two sat.", "nˈəʊd nˈʌmbə tˈuː sˈæt."), ("Node: no. Two sat.", "nˈəʊd: nˈəʊ. tˈuː sˈæt."),
+    ("The U.S.", "ðə jˈuː ˈɛs."),
+    ("Node: no. Two sat.", "nˈəʊd: nˈəʊ. tˈuː sˈæt."),
 ])
 def test_the_end_of_a_file_name_and_the_points_of_a_short_form(text, wanted):
     known = {"install": entry(("ɪnstˈɔːl", "verb")), "node": entry(("nˈəʊd", "noun")), "demo": entry(("dˈɛməʊ", "noun")),
-             ".js": entry(("ʤˌeɪˈɛs", "")), "dot": entry(("dˈɒt", "noun")), "No.": entry(("nˈʌmbə", "")), "no": entry(("nˈəʊ", "")), "two": entry(("tˈuː", "num")), "sat": entry(("sˈæt", "verb"))}
+             ".json": entry(("ʤˈeɪsən", "")), "dot": entry(("dˈɒt", "noun")), "no": entry(("nˈəʊ", "")), "two": entry(("tˈuː", "num")), "sat": entry(("sˈæt", "verb"))}
     assert label(text, known).ipa == wanted
 
 

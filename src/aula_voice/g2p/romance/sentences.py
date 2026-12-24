@@ -85,8 +85,8 @@ def rows(language: Language) -> Rows:
         """A final s before `join`."""
         return sound[:-1] + "s" if module.join("s", "a") == "z" and sound.endswith("z") else sound
 
-    signs = {sign: tuple(word and label(word, language).ipa for word in words) for sign, words in module.SIGNS.items()}
-    return Rows(module.CODE, functools.partial(label, language=language), functools.partial(settle, module=module), language.readings, signs, base)
+    never = re.compile(rf"\b{module.DOT} [b-df-hj-np-tv-xz]{{1,5}}\b|\bwww\b")  # aula writes "ponto T S", and leaves "www" out
+    return Rows(module.CODE, functools.partial(label, language=language), functools.partial(settle, module=module), language.readings, never, base)
 
 
 def _by_context(readings: list[dict], words: list[str], module) -> list[dict]:

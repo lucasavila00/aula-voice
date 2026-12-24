@@ -20,7 +20,6 @@ SLOT = re.compile(r"(?:\b(a/an|A/An|A/an) )?\{(\w+)\}")
 ENDINGS = ("ts js tsx jsx mjs md html css rs yml txt png svg pdf exe sh csv tsv json jsonl toml yaml py wasm wit mp3 mp4 jpg gif wav zip "
            "lock env d.ts config.ts config.js test.ts log bin").split()
 SITES = "com com com org org net dev io ai app co.uk uk eu gov".split()
-SPELLED = "js ts jsx css html yml txt png svg pdf csv tsv rs md".split()
 SMALL = "KB MB GB TB".split()
 PLACES = ("lift room gate door zone field tent bus table window camera pump engine pipe line track bay ward flat house ship section class "
           "group team box tank seat bed step level layer card part plan area court pool desk bridge tower truck boat stand block unit road").split()
@@ -76,7 +75,7 @@ class Values:
         if slot == "site":
             return rng.choice(("", "", "", "docs.", "blog.", "api.")) + f"{self.name(rng)}.{rng.choice(SITES)}"
         if slot == "package":
-            return f"@{rng.choice(self.names)}/{self.name(rng)}" if rng.random() < 0.3 else self.name(rng)
+            return self.name(rng)
         if slot == "version":
             parts = [str(rng.choice((rng.randint(0, 9), rng.randint(0, 30)))) for _ in range(rng.choice((2, 3, 3)))]
             return ("v" if rng.random() < 0.3 else "") + ".".join(parts)
@@ -106,7 +105,7 @@ def fill(frames: list[tuple[str, str, str]], values: Values, rng: random.Random)
     texts = []
     for text, added, articles in drafts:
         for _ in articles:
-            sounds = label(_speak(" ".join(next(first))), ChainMap(added, values.dictionary)).ipa or ""
+            sounds = label(" ".join(next(first)), ChainMap(added, values.dictionary)).ipa or ""
             article = "an" if sounds.lstrip(STRESS)[:1] in tuple(VOWELS) else "a"
             text = re.sub("{([aA])}", lambda m: article.capitalize() if m[1] == "A" else article, text, count=1)
         texts.append(text)
@@ -114,7 +113,7 @@ def fill(frames: list[tuple[str, str, str]], values: Values, rng: random.Random)
     for (frame, *_), (_, added, _), found in zip(frames, drafts, inputs(texts, "en"), strict=True):
         if len(found) != 1:
             continue
-        new = label(_speak(found[0]), ChainMap(added, values.dictionary))
+        new = label(found[0], ChainMap(added, values.dictionary))
         if "{letter}" in frame:
             for token in new.tokens:
                 if token.text == "I":  # the letter, not the pronoun
@@ -147,11 +146,6 @@ def _draft(frame: str, values: Values, rng: random.Random, word: str, reading: s
         elif match[2] in ("package", "tool") and way < 0.2:
             value, sounds = values.joined(rng)
             teach(value, sounds)
-        elif match[2] == "file" and way < 0.15:  # "chapter dot c s v"
-            ending = rng.choice(SPELLED)
-            value = f"{values.name(rng)} dot {' '.join(ending)}"
-            for letter in ending:
-                teach(letter, spell(letter))
         if not match[1]:
             return value
         articles.append(value)
@@ -159,8 +153,3 @@ def _draft(frame: str, values: Values, rng: random.Random, word: str, reading: s
 
     text = SLOT.sub(put, frame)
     return text[0].upper() + text[1:] if frame.startswith("{place}") else text, added, articles
-
-
-def _speak(text: str) -> str:
-    """The sentence with the marks of a package ("@aula/core") in words."""
-    return re.sub(r"@([a-z-]+)/([a-z-]+)", r"at \1 slash \2", text)

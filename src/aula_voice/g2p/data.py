@@ -150,14 +150,15 @@ def read_sentences(data: Path, texts: Path):
                 yield "common-voice", text
 
 
-SIGNS = {"/": ("slˈæʃ", ""), "_": ("ˈʌndəskˌɔː",), "@": ("ˈæt", "ət"), "+": ("plˈʌs",), "#": ("nˈʌmbə", "hˈæʃ"),
-         ".": ("dˈɒt", "")}  # "p.m." has a silent one
+# aula writes these in capitals ("dot T S", "nine AM", "seven PM") or leaves them out ("www").
+NEVER = re.compile(r"\bdot (?:[b-df-hj-np-tv-xz]{1,5}|[a-z](?: [a-z])+)\b|\bwww\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+                   r"fifteen|twenty|thirty|forty|fifty) [ap]m\b|\b[ap]\. ?m\b")
 
 
 def english(dictionary: dict) -> Rows:
     linked = {"ð": "ð", "ðə": "ð", "ði": "ð", "t": "t", "tə": "t", "tu": "t"}
     return Rows("en", functools.partial(label, dictionary=dictionary), lambda found, answers: found.settle(answers),
-                functools.partial(readings, dictionary=dictionary), SIGNS, lambda sound: linked.get(sound, sound))
+                functools.partial(readings, dictionary=dictionary), NEVER, lambda sound: linked.get(sound, sound))
 
 
 def hard_cases(path: Path, dictionary: dict) -> list[dict]:

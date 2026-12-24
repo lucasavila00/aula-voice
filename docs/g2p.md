@@ -19,7 +19,7 @@ The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses
 
 ## The text that the model gets
 
-aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot js costs five dollars.": the numbers, the units and the signs are words, and each sentence is one text of the model. The training texts, the tests, the labels and the listening pages must have the same form.
+aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot J S costs five dollars.": the numbers, the units and the signs are words, and each sentence is one text of the model. The training texts, the tests, the labels and the listening pages must have the same form.
 
 - **`front/` is aula's own code**: a small Rust program with the crate of aula at one pinned commit (`rev` in `front/Cargo.toml`). [tools.md](tools.md#dependencies) has the rule of the pin.
 - **`src/aula_voice/g2p/front.py` is the only way to it.** `inputs(texts, language)` gives the texts of the model for each text. No other code here cuts a text or puts a number in words.
@@ -27,7 +27,7 @@ aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot j
 - **A builder stops when a text of a set is not one that aula gives**, for example a text with a digit. `evaluate` refuses such a set too.
 - To read a text with a model, call `read_texts(model, texts, language)` of `evaluate.py`.
 
-These characters never come to the model: the digits and `£ ° ² ³ × ÷ π € − √`. Rare, but possible: `$ % & + = # @ / _ >`.
+A set has only letters and the marks of a sentence. aula leaves a digit or a sign in a word that it cannot read ("@a/b", "24/7") and warns the author, so a row with one goes out. A row with a form that aula writes in another way ("dot ts", "nine am") goes out too (`NEVER` of `data.py`).
 
 When the pin changes, make the sets again:
 

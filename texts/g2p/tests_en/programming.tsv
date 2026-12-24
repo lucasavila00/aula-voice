@@ -5,12 +5,12 @@ ESRI assigned it the bug report number CQ zero zero three one two four nine one.
 Is the Phar archive signed before the release?	ɪz ðə fˈɑː ˈɑːkˌaɪv sˈaɪnd bɪfˈɔː ðə ɹɪlˈiːs?	new
 There's Inkscape plugin InkRasterPerspective which claims it can do it.	ðɛəz ˈɪŋkskeɪp plˈʌɡɪn ˌɪŋkɹˌæstəpəspˈɛktɪv wɪʧ klˈeɪmz ɪt kən dˈuː ɪt.	new
 The freezeAccount() function is working well on Remix IDE but the Error: Invalid JSON RPC response: "" error returned When I execute the setFreezeAccount() function.	ðə fɹˌiːzəkˈaʊnt() fˈʌŋkʃən ɪz wˈɜːkɪŋ wˈɛl ɒn ɹˈiːmˌɪks ˌaɪdˌiːˈiː bət ði ˈɛɹə: ɪnvˈælɪd ʤˈeɪsən ˌɑːpˌiːsˈiː ɹɪspˈɒns: "" ˈɛɹə ɹɪtˈɜːnd wɛn aɪ ˈɛksɪkjˌuːt ðə sˌɛtfɹˌiːzəkˈaʊnt() fˈʌŋkʃən.	new
-Another TypeInfo could be used to give details about the this pointer if a class/struct method is being used.	ənˈʌðə tˌaɪpˈɪnfəʊ kʊd bi jˈuːzd tə ɡˈɪv dˈiːteɪlz əbˈaʊt ðə ðˈɪs pˈɔɪntə ɪf ə klˈɑːs slˈæʃ stɹˈʌkt mˈɛθəd ɪz bˈiːɪŋ jˈuːzd.	new
+Another TypeInfo could be used to give details about the this pointer if a class struct method is being used.	ənˈʌðə tˌaɪpˈɪnfəʊ kʊd bi jˈuːzd tə ɡˈɪv dˈiːteɪlz əbˈaʊt ðə ðˈɪs pˈɔɪntə ɪf ə klˈɑːs stɹˈʌkt mˈɛθəd ɪz bˈiːɪŋ jˈuːzd.	new
 From experience with some of ESRI's other templates, I tried adding in fields to the InfoPopupFieldsCollection such as isDate or variations on Format but none worked.	fɹəm ɪkspˈɪəɹiəns wɪð sˈʌm əv ˈɛzɹiz ˈʌðə tˈɛmpleɪts, aɪ tɹˈaɪd ˈædɪŋ ɪn fˈiːldz tə ði ˌɪnfəʊpˌɒpʌpfˌiːldzkəlˈɛkʃən sˈʌʧ əz ˌɪzdˈeɪt ɔː vˌɛəɹɪˈeɪʃənz ɒn fˈɔːmˌæt bət nˈʌn wˈɜːkt.	new
 Problem with capturing GPS locations in EXIF header for JPEG photo using Esri's ArcPad and its ImageBox control.	pɹˈɒbləm wɪð kˈæpʧəɹɪŋ ʤˌiːpˌiːˈɛs ləʊkˈeɪʃənz ɪn ˈɛksɪf hˈɛdə fə ʤˈeɪpɛɡ fˈəʊtˌəʊ jˈuːzɪŋ ˈɛzɹiz ˌɑːkpˈæd ənd ɪts ˌɪmɪʤbˈɒks kəntɹˈəʊl.	new
 A system such as Zendesk handles email ticketing, as well as voice, social media, and chat.	ə sˈɪstəm sˈʌʧ əz zˈɛndɛsk hˈændəlz ˈiːmeɪl tˈɪkɪtɪŋ, əz wˈɛl əz vˈɔɪs, sˈəʊʃəl mˈiːdiə, ənd ʧˈæt.	new
 It is passed as the idAgent parameter of the struct Agent, so each agent is guaranteed to have a unique identifier.	ɪt ɪz pˈɑːst əz ði ˌaɪdˌiːˈeɪʤənt pəɹˈæmɪtə əv ðə stɹˈʌkt ˈeɪʤənt, sˈəʊ ˈiːʧ ˈeɪʤənt ɪz ɡˌæɹəntˈiːd tə hˈæv ə juːnˈiːk aɪdˈɛntɪfˌaɪə.	new
-First you can use the built-in SDL_ttf function TTF_RenderText_BlendedWrapped to render your given text string (which must first be converted into a char array) into an SDL_Surface.	fˈɜːst ju kən jˈuːz ðə bˈɪlt ɪn ˌɛsdˌiːˈɛl tˌiːtˌiːˈɛf fˈʌŋkʃən tˌiːtˌiːˈɛf ɹˌɛndətˈɛkst blˌɛndɪdɹˈæpt tə ɹˈɛndə jɔː ɡˈɪvən tˈɛkst stɹˈɪŋ (wɪʧ məst fˈɜːst bi kənvˈɜːtɪd ˈɪntə ə ʧˈɑː əɹˈeɪ) ˈɪntə ən ˌɛsdˌiːˈɛl sˈɜːfɪs.	new
+First you can use the built-in SDL ttf function TTF RenderText BlendedWrapped to render your given text string (which must first be converted into a char array) into an SDL Surface.	fˈɜːst ju kən jˈuːz ðə bˈɪlt ɪn ˌɛsdˌiːˈɛl tˌiːtˌiːˈɛf fˈʌŋkʃən tˌiːtˌiːˈɛf ɹˌɛndətˈɛkst blˌɛndɪdɹˈæpt tə ɹˈɛndə jɔː ɡˈɪvən tˈɛkst stɹˈɪŋ (wɪʧ məst fˈɜːst bi kənvˈɜːtɪd ˈɪntə ə ʧˈɑː əɹˈeɪ) ˈɪntə ən ˌɛsdˌiːˈɛl sˈɜːfɪs.	new
 In your RPC request, you are specifying disableMemory: false.	ɪn jɔː ˌɑːpˌiːsˈiː ɹɪkwˈɛst, ju ɑː spˈɛsɪfˌaɪɪŋ dɪsˌeɪbəlmˈɛməɹi: fˈɔːls.	new
 There is a channel on YouTube called AppStudioForArcGIS at Esri, there are some tutorial videos out there.	ðɛə ɪz ə ʧˈænəl ɒn jˈuːtjuːb kˈɔːld ˌæpstjˌuːdɪˌəʊfˌɔːˌɑːkʤˌiːˌaɪˈɛs ət ˈɛzɹi, ðɛə ɑː sˈʌm ʧuːtˈɔːɹiəl vˈɪdiəʊz ˈaʊt ðˈɛə.	new
 JaCoCo adds a coverage bar to your build report.	ʤəkˈəʊkəʊ ˈædz ə kˈʌvəɹɪʤ bˈɑː tə jɔː bˈɪld ɹɪpˈɔːt.	new
@@ -24,7 +24,7 @@ I am playing on a PS three but a XBoX solution would be as well.	aɪ əm plˈeɪ
 Can you check the nvm version before you install?	kən ju ʧˈɛk ði ˌɛnvˌiːˈɛm vˈɜːʒən bɪfˈɔː ju ɪnstˈɔːl?	new
 You would use that onChange event handler to instead of setting a value on the sliderValue domNode you would add or remove a tiled service from the esri dot Map.	ju wʊd jˈuːz ðˈæt ˌɒnʧˈeɪnʤ ɪvˈɛnt hˈændlə tu ɪnstˈɛd əv sˈɛtɪŋ ə vˈæljuː ɒn ðə slˌaɪdəvˈæljuː dˌɒmnˈəʊd ju wʊd ˈæd ɔː ɹɪmˈuːv ə tˈaɪld sˈɜːvɪs fɹəm ði ˈɛzɹi dˈɒt mˈæp.	new
 IPython gives you a better shell than the default one.	ˌaɪpˈaɪθən ɡˈɪvz ju ə bˈɛtə ʃˈɛl ðən ðə dɪfˈɒlt wˈʌn.	new
-It does the same thing as find_transactions, except it then converts the trytes that the IRI sends back into proper iota dot transaction dot base dot Transaction objects.	ɪt dˈʌz ðə sˈeɪm θˈɪŋ əz fˈaɪnd tɹænzˈækʃənz, ɪksˈɛpt ɪt ðˈɛn kənvˈɜːts ðə tɹˈaɪts ðət ði ˌaɪˌɑːˈaɪ sˈɛndz bˈæk ˈɪntə pɹˈɒpə aɪˈəʊtə dˈɒt tɹænzˈækʃən dˈɒt bˈeɪs dˈɒt tɹænzˈækʃən ˈɒbʤɛkts.	new
+It does the same thing as find transactions, except it then converts the trytes that the IRI sends back into proper iota dot transaction dot base dot Transaction objects.	ɪt dˈʌz ðə sˈeɪm θˈɪŋ əz fˈaɪnd tɹænzˈækʃənz, ɪksˈɛpt ɪt ðˈɛn kənvˈɜːts ðə tɹˈaɪts ðət ði ˌaɪˌɑːˈaɪ sˈɛndz bˈæk ˈɪntə pɹˈɒpə aɪˈəʊtə dˈɒt tɹænzˈækʃən dˈɒt bˈeɪs dˈɒt tɹænzˈækʃən ˈɒbʤɛkts.	new
 The support team answers tickets in Zendesk all day.	ðə səpˈɔːt tˈiːm ˈɑːnsəz tˈɪkɪts ɪn zˈɛndɛsk ˈɔːl dˈeɪ.	new
 Use jcmd to send a command to a running JVM.	jˈuːz ʤˌeɪsˌiːˌɛmdˈiː tə sˈɛnd ə kəmˈɑːnd tu ə ɹˈʌnɪŋ ʤˌeɪvˌiːˈɛm.	new
 Use Podman if you cannot install Docker.	jˈuːz pˈɒdmæn ɪf ju kˈænɒt ɪnstˈɔːl dˈɒkə.	new
@@ -33,7 +33,7 @@ Lock the vertex buffer, memcpy the visibleParticles vector into the buffer, and 
 Update AndroidX to the newest version in the build file.	ʌpdˈeɪt ˌændɹɔɪdˈɛks tə ðə njˈuːɪst vˈɜːʒən ɪn ðə bˈɪld fˈaɪl.	new
 TCO lets a recursive loop reuse its frame, so the stack does not grow.	tˌiːsˌiːˈəʊ lˈɛts ə ɹɪkˈɜːsɪv lˈuːp ɹiːjˈuːs ɪts fɹˈeɪm, sˈəʊ ðə stˈæk dəz nˈɒt ɡɹˈəʊ.	new
 Encrypt your email with PGP before you send it.	ɪnkɹˈɪpt jɔː ˈiːmeɪl wɪð pˌiːʤˌiːpˈiː bɪfˈɔː ju sˈɛnd ɪt.	new
-You'll also need to call TTF_CloseFont in your destructor to free up the memory when the font is no longer needed, depending on how you've implemented all of this.	jul ˈɔːlsəʊ nˈiːd tə kˈɔːl tˌiːtˌiːˈɛf klˌəʊzfˈɒnt ɪn jɔː dɪstɹˈʌktə tə fɹˈiː ˈʌp ðə mˈɛməɹi wɛn ðə fˈɒnt ɪz nˈəʊ lˈɒŋɡə nˈiːdɪd, dɪpˈɛndɪŋ ɒn hˈaʊ juv ˈɪmplɪmˌɛntɪd ˈɔːl əv ðˈɪs.	new
+You'll also need to call TTF CloseFont in your destructor to free up the memory when the font is no longer needed, depending on how you've implemented all of this.	jul ˈɔːlsəʊ nˈiːd tə kˈɔːl tˌiːtˌiːˈɛf klˌəʊzfˈɒnt ɪn jɔː dɪstɹˈʌktə tə fɹˈiː ˈʌp ðə mˈɛməɹi wɛn ðə fˈɒnt ɪz nˈəʊ lˈɒŋɡə nˈiːdɪd, dɪpˈɛndɪŋ ɒn hˈaʊ juv ˈɪmplɪmˌɛntɪd ˈɔːl əv ðˈɪs.	new
 That is one of the simpler ways to make ambient look better, and was used often in PS two and XBOX one games.	ðˈæt ɪz wˈʌn əv ðə sˈɪmplə wˈeɪz tə mˈeɪk ˈæmbiənt lˈʊk bˈɛtə, ənd wəz jˈuːzd ˈɒfən ɪn pˌiːˈɛs tˈuː ənd ˈɛksbɒks wˈʌn ɡˈeɪmz.	new
 Make the file executable with chmod plus x.	mˈeɪk ðə fˈaɪl ɪɡzˈɛkjʊtəbəl wɪð ʧˈɒmɒd plˈʌs ˈɛks.	known
 As you are using OSX, you should try the Home Brew from which you can easily get libLas by doing the following command in your terminal window.	əz ju ɑː jˈuːzɪŋ ˌəʊˌɛsˈɛks, ju ʃʊd tɹˈaɪ ðə hˈəʊm bɹˈuː fɹəm wɪʧ ju kən ˈiːzɪli ɡˈɛt lˌɪblˈɑːz baɪ dˈuːɪŋ ðə fˈɒləʊɪŋ kəmˈɑːnd ɪn jɔː tˈɜːmɪnəl wˈɪndəʊ.	new
@@ -54,7 +54,7 @@ Can you point me to any documentation on this address dot value()(args) syntax?	
 The TV is Toshiba (I'm not sure about the model) and Xbox detect it automatically, setting the remote control code to T fifteen twenty four.	ðə tˌiːvˈiː ɪz təʊʃˈiːbə (aɪm nˈɒt ʃˈɔː əbˈaʊt ðə mˈɒdəl) ənd ˈɛksbɒks dɪtˈɛkt ɪt ˌɔːtəmˈætɪkli, sˈɛtɪŋ ðə ɹɪmˈəʊt kəntɹˈəʊl kˈəʊd tə tˈiː fˈɪftiːn twˈɛnti fˈɔː.	new
 Those are the keys labelled for example OEM one and OEM two in Windows.	ðˈəʊz ɑː ðə kˈiːz lˈeɪbəld fə ɪɡzˈɑːmpəl ˌəʊˌiːˈɛm wˈʌn ənd ˌəʊˌiːˈɛm tˈuː ɪn wˈɪndəʊz.	new
 Karp's algorithm finds the minimum mean cycle.	kˈɑːps ˈælɡəɹˌɪðəm fˈaɪndz ðə mˈɪnɪməm mˈiːn sˈaɪkəl.	new
-Also, while mesh dot get_aabb() returns a correct-looking AABB, mesh dot get_faces() returns an empty list.	ˈɔːlsəʊ, wˈaɪl mˈɛʃ dˈɒt ɡˈɛt ˌeɪˌeɪbˌiːbˈiː() ɹɪtˈɜːnz ə kəɹˈɛkt lˈʊkɪŋ ˌeɪˌeɪbˌiːbˈiː, mˈɛʃ dˈɒt ɡˈɛt fˈeɪsɪz() ɹɪtˈɜːnz ən ˈɛmpti lˈɪst.	new
+Also, while mesh dot get aabb() returns a correct-looking AABB, mesh dot get faces() returns an empty list.	ˈɔːlsəʊ, wˈaɪl mˈɛʃ dˈɒt ɡˈɛt ˌeɪˌeɪbˌiːbˈiː() ɹɪtˈɜːnz ə kəɹˈɛkt lˈʊkɪŋ ˌeɪˌeɪbˌiːbˈiː, mˈɛʃ dˈɒt ɡˈɛt fˈeɪsɪz() ɹɪtˈɜːnz ən ˈɛmpti lˈɪst.	new
 memcpy copies the bytes from one buffer to another.	mˈɛmkɒpi kˈɒpiz ðə bˈaɪts fɹəm wˈʌn bˈʌfə tu ənˈʌðə.	new
 The asyncio loop runs your tasks one after another without blocking.	ði eɪsˌɪŋkaɪˈəʊ lˈuːp ɹˈʌnz jɔː tˈɑːsks wˈʌn ˈɑːftə ənˈʌðə wɪðˈaʊt blˈɒkɪŋ.	new
 Can you expand your three letter acronyms (TLAs)?	kən ju ɪkspˈænd jɔː θɹˈiː lˈɛtə ˈækɹənɪmz (tˌiːˌɛlˈeɪz)?	new
@@ -102,7 +102,7 @@ A CRDT lets two copies of the data merge without a conflict.	ə sˌiːˌɑːdˌi
 As a developer you can not guarantee HIPPA implementation at all.	əz ə dɪvˈɛləpə ju kən nˈɒt ɡˌæɹəntˈiː hˈɪpə ˌɪmplɪmɛntˈeɪʃən ət ˈɔːl.	new
 From this Wikipedia article on raster to vector conversion software, WiseImage is another product that looks like it could work (has both GIS format support and text recognition (OCR) support).	fɹəm ðˈɪs wˌɪkɪpˈiːdiə ˈɑːtɪkəl ɒn ɹˈæstə tə vˈɛktə kənvˈɜːʃən sˈɒftwˌɛə, wˌaɪzˈɪmɪʤ ɪz ənˈʌðə pɹˈɒdʌkt ðət lˈʊks lˈaɪk ɪt kʊd wˈɜːk (hˈæz bˈəʊθ ʤˌiːˌaɪˈɛs fˈɔːmˌæt səpˈɔːt ənd tˈɛkst ɹˌɛkəɡnˈɪʃən (ˌəʊsˌiːˈɑː) səpˈɔːt).	new
 Include iostream before you use cout.	ɪnklˈuːd ˌaɪəʊstɹˈiːm bɪfˈɔː ju jˈuːz sˈiːaʊt.	new
-This likely is a bug between dojo (suggesting a one size fits all) with the parentConstrainedMoveable and the esri logic for the map node/container.	ðˈɪs lˈaɪkli ɪz ə bˈʌɡ bɪtwˈiːn dˈəʊʤəʊ (səʤˈɛstɪŋ ə wˈʌn sˈaɪz fˈɪts ˈɔːl) wɪð ðə pˌɛəɹəntkənstɹˌeɪndmˈuːvəbəl ənd ði ˈɛzɹi lˈɒʤɪk fə ðə mˈæp nˈəʊd slˈæʃ kəntˈeɪnə.	new
+This likely is a bug between dojo (suggesting a one size fits all) with the parentConstrainedMoveable and the esri logic for the map node container.	ðˈɪs lˈaɪkli ɪz ə bˈʌɡ bɪtwˈiːn dˈəʊʤəʊ (səʤˈɛstɪŋ ə wˈʌn sˈaɪz fˈɪts ˈɔːl) wɪð ðə pˌɛəɹəntkənstɹˌeɪndmˈuːvəbəl ənd ði ˈɛzɹi lˈɒʤɪk fə ðə mˈæp nˈəʊd kəntˈeɪnə.	new
 Run ifconfig to see the network interfaces.	ɹˈʌn ˌɪfkˈɒnfɪɡ tə sˈiː ðə nˈɛtwˌɜːk ˈɪntəfˌeɪsɪz.	new
 Write the result to stdout, not to stderr.	ɹˈaɪt ðə ɹɪzˈʌlt tə stˌændədˈaʊt, nˈɒt tə stˌændədˈɛɹə.	new
 CSRF attacks trick a browser into sending a forged request.	sˌiːˌɛsˌɑːˈɛf ətˈæks tɹˈɪk ə bɹˈaʊzə ˈɪntə sˈɛndɪŋ ə fˈɔːʤd ɹɪkwˈɛst.	new
@@ -115,7 +115,7 @@ The LayerOption enum in the ESRI dot ArcGIS dot Client dot Tasks namespace allow
 One of the reasons why I'm very invested in this is because of cases like these (barring AJs and NVZs answers).	wˈʌn əv ðə ɹˈiːzənz wˈaɪ aɪm vˈɛɹi ɪnvˈɛstɪd ɪn ðˈɪs ɪz bɪkˈɒz əv kˈeɪsɪz lˈaɪk ðˈiːz (bˈɑːɹɪŋ ˌeɪʤˈeɪz ənd ˌɛnvˌiːzˈɛdz ˈɑːnsəz).	new
 Upload the file to Colab and connect a GPU runtime.	ˌʌplˈəʊd ðə fˈaɪl tə kˈəʊlæb ənd kənˈɛkt ə ʤˌiːpˌiːjˈuː ɹˈʌntaɪm.	new
 Set the flag so that ASan and UBSan both run.	sˈɛt ðə flˈæɡ sˈəʊ ðət ˈeɪsæn ənd jˌuːbˈiːsæn bˈəʊθ ɹˈʌn.	new
-Can i just change the g_ESRI_variable one name to the same line as the network iso script and copy the MXD file over as well?	kən aɪ ʤˈʌst ʧˈeɪnʤ ðə ʤˈiː ˈɛzɹi vˈɛəɹiəbəl wˈʌn nˈeɪm tə ðə sˈeɪm lˈaɪn əz ðə nˈɛtwˌɜːk ˈaɪsəʊ skɹˈɪpt ənd kˈɒpi ði ˌɛmˌɛksdˈiː fˈaɪl ˈəʊvə əz wˈɛl?	new
+Can i just change the g ESRI variable one name to the same line as the network iso script and copy the MXD file over as well?	kən aɪ ʤˈʌst ʧˈeɪnʤ ðə ʤˈiː ˈɛzɹi vˈɛəɹiəbəl wˈʌn nˈeɪm tə ðə sˈeɪm lˈaɪn əz ðə nˈɛtwˌɜːk ˈaɪsəʊ skɹˈɪpt ənd kˈɒpi ði ˌɛmˌɛksdˈiː fˈaɪl ˈəʊvə əz wˈɛl?	new
 The TCO pass turns the tail call into a loop.	ðə tˌiːsˌiːˈəʊ pˈɑːs tˈɜːnz ðə tˈeɪl kˈɔːl ˈɪntə ə lˈuːp.	new
 Yes a degree from RISD is outstanding but if that person has low-quality work, just having a degree from a good school or lots of certifications doesn't sway me.	jˈɛs ə dɪɡɹˈiː fɹəm ɹˈɪzdiː ɪz ˌaʊtstˈændɪŋ bət ɪf ðˈæt pˈɜːsən hˈæz lˈəʊ kwˈɒlɪti wˈɜːk, ʤˈʌst hˈævɪŋ ə dɪɡɹˈiː fɹəm ə ɡˈʊd skˈuːl ɔː lˈɒts əv sˌɜːtɪfɪkˈeɪʃənz dˈʌzənt swˈeɪ mi.	new
 Grid zero one under "ESRI:fifty four thousand seventeen" is still Grid zero one under "EPSG:forty three twenty six".	ɡɹˈɪd zˈɪəɹəʊ wˈʌn ˈʌndə "ˈɛzɹi:fˈɪfti fˈɔː θˈaʊzənd sˈɛvəntiːn" ɪz stˈɪl ɡɹˈɪd zˈɪəɹəʊ wˈʌn ˈʌndə "ˌiːpˌiːˌɛsʤˈiː:fˈɔːti θɹˈiː twˈɛnti sˈɪks".	new
@@ -127,9 +127,9 @@ Most of our services are written in Golang.	mˈəʊst əv aʊə sˈɜːvɪsɪz �
 Golang compiles to one static binary that you can copy anywhere.	ɡˈəʊlæŋ kəmpˈaɪlz tə wˈʌn stˈætɪk bˈaɪnəɹi ðət ju kən kˈɒpi ˈɛnɪwˌɛə.	new
 As for the various types of buffers, GPUs and their drivers often have optimizations for UBOs that don't apply to buffer textures or SSBOs.	əz fə ðə vˈɛəɹiəs tˈaɪps əv bˈʌfəz, ʤˌiːpˌiːjˈuːz ənd ðɛə dɹˈaɪvəz ˈɒfən hˈæv ˌɒptɪmaɪzˈeɪʃənz fə jˌuːbˌiːˈəʊz ðət dˈəʊnt əplˈaɪ tə bˈʌfə tˈɛksʧəz ɔː ˌɛsˌɛsbˌiːˈəʊz.	new
 I used the ArcGIS Pro SDK to create my Add-In project and to create the DockPane but the Esri Brushes don't show up as Dynamic Resources.	aɪ jˈuːzd ði ˌɑːkʤˌiːˌaɪˈɛs pɹˈəʊ ˌɛsdˌiːkˈeɪ tə kɹiːˈeɪt maɪ ˈæd ɪn pɹˈɒʤɛkt ənd tə kɹiːˈeɪt ðə dˌɒkpˈeɪn bət ði ˈɛzɹi bɹˈʌʃɪz dˈəʊnt ʃˈəʊ ˈʌp əz daɪnˈæmɪk ɹˈiːsɔːsɪz.	new
-They have account_new JSON-RPC command to create an account.	ðeɪ hˈæv əkˈaʊnt njˈuː ʤˈeɪsən ˌɑːpˌiːsˈiː kəmˈɑːnd tə kɹiːˈeɪt ən əkˈaʊnt.	new
+They have account new JSON-RPC command to create an account.	ðeɪ hˈæv əkˈaʊnt njˈuː ʤˈeɪsən ˌɑːpˌiːsˈiː kəmˈɑːnd tə kɹiːˈeɪt ən əkˈaʊnt.	new
 I have an SFxT Fight stick that is for the Xbox three hundred sixty, but works with PC because its for the three hundred sixty (Microsoft).	aɪ hˈæv ən ˌɛsˌɛfˌɛkstˈiː fˈaɪt stˈɪk ðət ɪz fə ði ˈɛksbɒks θɹˈiː hˈʌndɹəd sˈɪksti, bət wˈɜːks wɪð pˌiːsˈiː bɪkˈɒz ɪts fə ðə θɹˈiː hˈʌndɹəd sˈɪksti (mˈaɪkɹəsˌɒft).	new
-As CK one says, getting a darker variant of a colour using HSB/HSV and HSL (Hue, Saturation, Brightness/Value or Lightness) scales is easy.	əz sˌiːkˈeɪ wˈʌn sˈɛz, ɡˈɛtɪŋ ə dˈɑːkə vˈɛəɹiənt əv ə kˈʌlə jˈuːzɪŋ ˌeɪʧˌɛsbˈiː ˌeɪʧˌɛsvˈiː ənd ˌeɪʧˌɛsˈɛl (hjˈuː, sˌæʧəɹˈeɪʃən, bɹˈaɪtnəs slˈæʃ vˈæljuː ɔː lˈaɪtnəs) skˈeɪlz ɪz ˈiːzi.	new
+As CK one says, getting a darker variant of a colour using HSB HSV and HSL (Hue, Saturation, Brightness Value or Lightness) scales is easy.	əz sˌiːkˈeɪ wˈʌn sˈɛz, ɡˈɛtɪŋ ə dˈɑːkə vˈɛəɹiənt əv ə kˈʌlə jˈuːzɪŋ ˌeɪʧˌɛsbˈiː ˌeɪʧˌɛsvˈiː ənd ˌeɪʧˌɛsˈɛl (hjˈuː, sˌæʧəɹˈeɪʃən, bɹˈaɪtnəs vˈæljuː ɔː lˈaɪtnəs) skˈeɪlz ɪz ˈiːzi.	new
 Physical therapists (PTs) and physical therapy assistants (PTAs) treat patients of all ages with physical impairments and functional limitations as a result of a medical condition or injury.	fˈɪzɪkəl θˈɛɹəpɪsts (pˌiːtˈiːz) ənd fˈɪzɪkəl θˈɛɹəpi əsˈɪstənts (pˌiːtˌiːˈeɪz) tɹˈiːt pˈeɪʃənts əv ˈɔːl ˈeɪʤɪz wɪð fˈɪzɪkəl ɪmpˈɛəmənts ənd fˈʌŋkʃənəl lˌɪmɪtˈeɪʃənz əz ə ɹɪzˈʌlt əv ə mˈɛdɪkəl kəndˈɪʃən ɔː ˈɪnʤəɹi.	new
 The ALSA driver sends sound to the card.	ði ˈælsə dɹˈaɪvə sˈɛndz sˈaʊnd tə ðə kˈɑːd.	new
 I've been doing some research and I think I need to add AndroidX to my gradle dot properties file but not exactly sure how to go about it?	aɪv bɪn dˈuːɪŋ sˈʌm ɹˈiːsɜːʧ ənd aɪ θˈɪŋk aɪ nˈiːd tu ˈæd ˌændɹɔɪdˈɛks tə maɪ ɡɹˈeɪdəl dˈɒt pɹˈɒpətiz fˈaɪl bət nˈɒt ɪɡzˈæktli ʃˈɔː hˈaʊ tə ɡˈəʊ əbˈaʊt ɪt?	new
@@ -141,7 +141,7 @@ This makes it a ton easier to generate texture fonts from my own TTFs.	ðˈɪs m
 LangChain links the prompt, the model and the tools.	lˈæŋʧeɪn lˈɪŋks ðə pɹˈɒmpt, ðə mˈɒdəl ənd ðə tˈuːlz.	new
 Run Turborepo from the top folder of the monorepo.	ɹˈʌn tˈɜːbəʊɹˌiːpəʊ fɹəm ðə tˈɒp fˈəʊldə əv ðə mˈɒnəʊɹˌiːpəʊ.	new
 Phar files pack many PHP files into one archive.	fˈɑː fˈaɪlz pˈæk mˈɛni pˌiːˌeɪʧpˈiː fˈaɪlz ˈɪntə wˈʌn ˈɑːkˌaɪv.	new
-When I do this I just wrap a bunch of calls to psql -c "copy some_table from some_csv csv" db_name in the shell.	wɛn aɪ dˈuː ðˈɪs aɪ ʤˈʌst ɹˈæp ə bˈʌnʧ əv kˈɔːlz tə pˌiːˌɛskjˌuːˈɛl sˈiː "kˈɒpi sˈʌm tˈeɪbəl fɹəm sˈʌm sˌiːˌɛsvˈiː sˌiːˌɛsvˈiː" dˌiːbˈiː nˈeɪm ɪn ðə ʃˈɛl.	new
+When I do this I just wrap a bunch of calls to psql -c "copy some table from some csv csv" db name in the shell.	wɛn aɪ dˈuː ðˈɪs aɪ ʤˈʌst ɹˈæp ə bˈʌnʧ əv kˈɔːlz tə pˌiːˌɛskjˌuːˈɛl sˈiː "kˈɒpi sˈʌm tˈeɪbəl fɹəm sˈʌm sˌiːˌɛsvˈiː sˌiːˌɛsvˈiː" dˌiːbˈiː nˈeɪm ɪn ðə ʃˈɛl.	new
 If you create a session, you can then go through the style manager and load the ESRI dot style file, which is there, and it's fine.	ɪf ju kɹiːˈeɪt ə sˈɛʃən, ju kən ðˈɛn ɡˈəʊ θɹˈuː ðə stˈaɪl mˈænɪʤə ənd lˈəʊd ði ˈɛzɹi dˈɒt stˈaɪl fˈaɪl, wɪʧ ɪz ðˈɛə, ənd ɪts fˈaɪn.	new
 The original example will work in these circumstances because the HTML and its supporting data files are already hosted on the ipython dot org server.	ði əɹˈɪʤɪnəl ɪɡzˈɑːmpəl wɪl wˈɜːk ɪn ðˈiːz sˈɜːkəmstˌɑːnsɪz bɪkˈɒz ði ˌeɪʧtˌiːˌɛmˈɛl ənd ɪts səpˈɔːtɪŋ dˈeɪtə fˈaɪlz ɑː ɔːlɹˈɛdi hˈəʊstɪd ɒn ði ˌaɪpˈaɪθən dˈɒt ˈɔːɡ sˈɜːvə.	new
 What about NextNextGen XBOX ten eighty or PS four?	wˈɒt əbˈaʊt nˌɛkstnˌɛkstʤˈɛn ˈɛksbɒks tˈɛn ˈeɪti ɔː pˌiːˈɛs fˈɔː?	new
@@ -152,8 +152,8 @@ Turn on ASan to catch use after free bugs.	tˈɜːn ɒn ˈeɪsæn tə kˈæʧ j�
 Enable AppArmor for the web server, not for every app.	ɛnˈeɪbəl ˈæpˌɑːmə fə ðə wˈɛb sˈɜːvə, nˈɒt fə ˈɛvəɹi ˈæp.	new
 All I can find online is a mention of an update for the PC version, and a six gigabytes update for the Xbox One two.	ˈɔːl aɪ kən fˈaɪnd ˈɒnlˌaɪn ɪz ə mˈɛnʃən əv ən ˈʌpdˌeɪt fə ðə pˌiːsˈiː vˈɜːʒən, ənd ə sˈɪks ɡˈɪɡəbˌaɪts ˈʌpdˌeɪt fə ði ˈɛksbɒks wˈʌn tˈuː.	new
 Set the DAP adapter in the launch file.	sˈɛt ðə dˌiːˌeɪpˈiː ədˈæptə ɪn ðə lˈɔːnʧ fˈaɪl.	new
-"world_azimuthal_equidistant" looks like an Esri-defined coordinate reference system.	"wˈɜːld ˌæzəmˈuːθəl ˌɛkwɪdˈɪstənt" lˈʊks lˈaɪk ən ˈɛzɹi dɪfˈaɪnd kəʊˈɔːdɪnɪt ɹˈɛfəɹəns sˈɪstəm.	new
-I played around with OpenSSL too, as it sounded promising for ecVerify, but I never got a Ethereum key in/out from PEM format.	aɪ plˈeɪd əɹˈaʊnd wɪð ˌəʊpənˌɛsˌɛsˈɛl tˈuː, əz ɪt sˈaʊndɪd pɹˈɒmɪsɪŋ fə ˌiːsˌiːvˈɛɹɪfˌaɪ, bət aɪ nˈɛvə ɡˈɒt ə ɪθˈɪəɹiəm kˈiː ˈɪn slˈæʃ ˈaʊt fɹəm pˈɛm fˈɔːmˌæt.	new
+"world azimuthal equidistant" looks like an Esri-defined coordinate reference system.	"wˈɜːld ˌæzəmˈuːθəl ˌɛkwɪdˈɪstənt" lˈʊks lˈaɪk ən ˈɛzɹi dɪfˈaɪnd kəʊˈɔːdɪnɪt ɹˈɛfəɹəns sˈɪstəm.	new
+I played around with OpenSSL too, as it sounded promising for ecVerify, but I never got a Ethereum key in out from PEM format.	aɪ plˈeɪd əɹˈaʊnd wɪð ˌəʊpənˌɛsˌɛsˈɛl tˈuː, əz ɪt sˈaʊndɪd pɹˈɒmɪsɪŋ fə ˌiːsˌiːvˈɛɹɪfˌaɪ, bət aɪ nˈɛvə ɡˈɒt ə ɪθˈɪəɹiəm kˈiː ˈɪn ˈaʊt fɹəm pˈɛm fˈɔːmˌæt.	new
 We've come across a strange problem where the ESRI dot style doesn't load.	wiv kˈʌm əkɹˈɒs ə stɹˈeɪnʤ pɹˈɒbləm wɛə ði ˈɛzɹi dˈɒt stˈaɪl dˈʌzənt lˈəʊd.	new
 AABBs are used for bounding, thus the properties describe the bounds, and so are called UpperBound and LowerBound.	ˌeɪˌeɪbˌiːbˈiːz ɑː jˈuːzd fə bˈaʊndɪŋ, ðˈʌs ðə pɹˈɒpətiz dɪskɹˈaɪb ðə bˈaʊndz, ənd sˈəʊ ɑː kˈɔːld ˌʌpəbˈaʊnd ənd lˌəʊəbˈaʊnd.	new
 MPI sends messages between the nodes of a cluster.	ˌɛmpˌiːˈaɪ sˈɛndz mˈɛsɪʤɪz bɪtwˈiːn ðə nˈəʊdz əv ə klˈʌstə.	new
@@ -168,7 +168,7 @@ Tried to apply GC and UnloadUnusedAssets, did not help.	tɹˈaɪd tu əplˈaɪ �
 Nope, tons of healthy people (including doctors) have DNRs.	nˈəʊp, tˈʌnz əv hˈɛlθi pˈiːpəl (ɪnklˈuːdɪŋ dˈɒktəz) hˈæv dˌiːˌɛnˈɑːz.	new
 Set the ZFS pool to keep two copies of each file.	sˈɛt ðə zˌɛdˌɛfˈɛs pˈuːl tə kˈiːp tˈuː kˈɒpiz əv ˈiːʧ fˈaɪl.	new
 I have licensed ArcStorm from Esri but have no idea what the product is.	aɪ həv lˈaɪsənst ˌɑːkstˈɔːm fɹəm ˈɛzɹi bət hˈæv nˈəʊ aɪdˈɪə wˈɒt ðə pɹˈɒdʌkt ˈɪz.	new
-If/when you do create a five-in-a-row match and obtain a HyperCube, you should use it ASAP, on the color that you see the most of.	ˈɪf slˈæʃ wˈɛn ju dˈuː kɹiːˈeɪt ə fˈaɪv ɪn ə ɹˈəʊ mˈæʧ ənd əbtˈeɪn ə hˌaɪpəkjˈuːb, ju ʃʊd jˈuːz ɪt ˈeɪsæp, ɒn ðə kˈʌlə ðət ju sˈiː ðə mˈəʊst ɒv.	new
+If when you do create a five-in-a-row match and obtain a HyperCube, you should use it ASAP, on the color that you see the most of.	ˈɪf wˈɛn ju dˈuː kɹiːˈeɪt ə fˈaɪv ɪn ə ɹˈəʊ mˈæʧ ənd əbtˈeɪn ə hˌaɪpəkjˈuːb, ju ʃʊd jˈuːz ɪt ˈeɪsæp, ɒn ðə kˈʌlə ðət ju sˈiː ðə mˈəʊst ɒv.	new
 Set the umask to restrict new file permissions.	sˈɛt ðə jˈuːmɑːsk tə ɹɪstɹˈɪkt njˈuː fˈaɪl pəmˈɪʃənz.	new
 I am trying to use ethersJs to handle multiple RPCs with a fallback mechanism, to ensure we always get a response.	aɪ əm tɹˈaɪɪŋ tə jˈuːz ˌiːθəzʤˈeɪz tə hˈændəl mˈʌltɪpəl ˌɑːpˌiːsˈiːz wɪð ə fˈɔːlbæk mˈɛkənˌɪzəm, tu ɛnʃˈɔː wi ˈɔːlwˌeɪz ɡˈɛt ə ɹɪspˈɒns.	new
 I've noticed that this has happened to multiple people, including MonsterXRainbow on XBOX support forums.	aɪv nˈəʊtɪst ðət ðˈɪs həz hˈæpənd tə mˈʌltɪpəl pˈiːpəl, ɪnklˈuːdɪŋ mˌɒnstəˌɛksɹˈeɪnbˌəʊ ɒn ˈɛksbɒks səpˈɔːt fˈɔːɹəmz.	new
@@ -181,14 +181,14 @@ When using Remix, I pass the String value output by the println, however in the 
 Is MSAA on, or do you use a post effect?	ɪz ˌɛmˌɛsˌeɪˈeɪ ˈɒn, ɔː du ju jˈuːz ə pˈəʊst ɪfˈɛkt?	new
 jsdom gives your unit tests a fake browser without a window.	ʤˌeɪˌɛsdˈɒm ɡˈɪvz jɔː jˈuːnɪt tˈɛsts ə fˈeɪk bɹˈaʊzə wɪðˈaʊt ə wˈɪndəʊ.	new
 I have a bunch of Motorola Radius SM fifty UHF wideband commercial radio's and I am wondering if they would work?	aɪ hˈæv ə bˈʌnʧ əv mˌəʊtəɹˈəʊlə ɹˈeɪdiəs ˌɛsˈɛm fˈɪfti jˌuːˌeɪʧˈɛf wˈaɪdbænd kəmˈɜːʃəl ɹˈeɪdɪˌəʊz ənd aɪ əm wˈʌndəɹɪŋ ɪf ðeɪ wʊd wˈɜːk?	new
-Again, about the same time, EPSG deprecated (made obsolete) thirty seven eighty five in favor of thirty eight fifty seven, which again similarly to ESRI::one hundred two thousand one hundred, uses the standard WGS eighty four, and a new Mercator algorithm.	əɡˈɛn, əbˈaʊt ðə sˈeɪm tˈaɪm, ˌiːpˌiːˌɛsʤˈiː dˈɛpɹɪkeɪtɪd (mˈeɪd ˈɒbsəliːt) θˈɜːti sˈɛvən ˈeɪti fˈaɪv ɪn fˈeɪvə əv θˈɜːti ˈeɪt fˈɪfti sˈɛvən, wɪʧ əɡˈɛn sˈɪmɪləli tu ˈɛzɹi wˈʌn hˈʌndɹəd tˈuː θˈaʊzənd wˈʌn hˈʌndɹəd, jˈuːzɪz ðə stˈændəd dˌʌbəljuːʤˌiːˈɛs ˈeɪti fˈɔː, ənd ə njˈuː mˌɜːkˈeɪtə ˈælɡəɹˌɪðəm.	new
-If you made the circuit, SPI_Mode pin ten or twelve (depending on ic package) is not a data input; it's either high or low to enable or disable SPI, respectively.	ɪf ju mˈeɪd ðə sˈɜːkɪt, ˌɛspˌiːˈaɪ mˈəʊd pˈɪn tˈɛn ɔː twˈɛlv (dɪpˈɛndɪŋ ɒn ˌaɪsˈiː pˈækɪʤ) ɪz nˈɒt ə dˈeɪtə ˈɪnpˌʊt; ɪts ˈaɪðə hˈaɪ ɔː lˈəʊ tu ɛnˈeɪbəl ɔː dɪsˈeɪbəl ˌɛspˌiːˈaɪ, ɹɪspˈɛktɪvli.	new
+Again, about the same time, EPSG deprecated (made obsolete) thirty seven eighty five in favor of thirty eight fifty seven, which again similarly to ESRI one hundred two thousand one hundred, uses the standard WGS eighty four, and a new Mercator algorithm.	əɡˈɛn, əbˈaʊt ðə sˈeɪm tˈaɪm, ˌiːpˌiːˌɛsʤˈiː dˈɛpɹɪkeɪtɪd (mˈeɪd ˈɒbsəliːt) θˈɜːti sˈɛvən ˈeɪti fˈaɪv ɪn fˈeɪvə əv θˈɜːti ˈeɪt fˈɪfti sˈɛvən, wɪʧ əɡˈɛn sˈɪmɪləli tu ˈɛzɹi wˈʌn hˈʌndɹəd tˈuː θˈaʊzənd wˈʌn hˈʌndɹəd, jˈuːzɪz ðə stˈændəd dˌʌbəljuːʤˌiːˈɛs ˈeɪti fˈɔː, ənd ə njˈuː mˌɜːkˈeɪtə ˈælɡəɹˌɪðəm.	new
+If you made the circuit, SPI Mode pin ten or twelve (depending on ic package) is not a data input; it's either high or low to enable or disable SPI, respectively.	ɪf ju mˈeɪd ðə sˈɜːkɪt, ˌɛspˌiːˈaɪ mˈəʊd pˈɪn tˈɛn ɔː twˈɛlv (dɪpˈɛndɪŋ ɒn ˌaɪsˈiː pˈækɪʤ) ɪz nˈɒt ə dˈeɪtə ˈɪnpˌʊt; ɪts ˈaɪðə hˈaɪ ɔː lˈəʊ tu ɛnˈeɪbəl ɔː dɪsˈeɪbəl ˌɛspˌiːˈaɪ, ɹɪspˈɛktɪvli.	new
 PBR Metalness Implementation: specColor at Value one?	pˌiːbˌiːˈɑː mˈɛtəlnəs ˌɪmplɪmɛntˈeɪʃən: spˌɛkkˈʌlə ət vˈæljuː wˈʌn?	new
 ALZ, NRJ and SACQ are on the list.	ˌeɪˌɛlzˈɛd, ˌɛnˌɑːʤˈeɪ ənd ˌɛsˌeɪsˌiːkjˈuː ɑː ɒn ðə lˈɪst.	new made
 Each device has a GDMI address.	ˈiːʧ dɪvˈaɪs hˈæz ə ʤˌiːdˌiːˌɛmˈaɪ ədɹˈɛs.	new made
 UFR, YGT and HGO are on the list.	jˌuːˌɛfˈɑː, wˌaɪʤˌiːtˈiː ənd ˌeɪʧʤˌiːˈəʊ ɑː ɒn ðə lˈɪst.	new made
 The CPZK reads the HCTF from memory.	ðə sˌiːpˌiːzˌɛdkˈeɪ ɹˈiːdz ði ˌeɪʧsˌiːtˌiːˈɛf fɹəm mˈɛməɹi.	new made
-LGGYQ/FVT is the base of the network.	ˌɛlʤˌiːʤˌiːwˌaɪkjˈuː ˌɛfvˌiːtˈiː ɪz ðə bˈeɪs əv ðə nˈɛtwˌɜːk.	new made
+LGGYQ FVT is the base of the network.	ˌɛlʤˌiːʤˌiːwˌaɪkjˈuː ˌɛfvˌiːtˈiː ɪz ðə bˈeɪs əv ðə nˈɛtwˌɜːk.	new made
 How fast is the DGN on this machine?	hˈaʊ fˈɑːst ɪz ðə dˌiːʤˌiːˈɛn ɒn ðˈɪs məʃˈiːn?	new made
 eprintln calls lateralBishop for each row.	ˌiːpɹˈɪntlaɪn kˈɔːlz lˌætəɹəlbˈɪʃəp fə ˈiːʧ ɹˈəʊ.	new made
 List all the ACZMDs of the project.	lˈɪst ˈɔːl ði ˌeɪsˌiːzˌɛdˌɛmdˈiːz əv ðə pɹˈɒʤɛkt.	new made
@@ -221,17 +221,17 @@ Store the files in HHW twenty twenty seven.	stˈɔː ðə fˈaɪlz ɪn ˌeɪʧˌ
 T twenty twenty five is faster than RNX six hundred forty one s.	tˈiː twˈɛnti twˈɛnti fˈaɪv ɪz fˈɑːstə ðən ˌɑːˌɛnˈɛks sˈɪks hˈʌndɹəd fˈɔːti wˈʌn ˈɛs.	new made
 The ODX reads the NW from memory.	ði ˌəʊdˌiːˈɛks ɹˈiːdz ði ˌɛndˈʌbəljuː fɹəm mˈɛməɹi.	new made
 An IDO twenty twenty instance costs less.	ən ˌaɪdˌiːˈəʊ twˈɛnti twˈɛnti ˈɪnstəns kˈɒsts lˈɛs.	new made
-Dask writes the result to length/filter dot jpg.	dˈæsk ɹˈaɪts ðə ɹɪzˈʌlt tə lˈɛŋθ slˈæʃ fˈɪltə dˈɒt ʤˈeɪpɛɡ.	new made
-ODR/IAM is the base of the network.	ˌəʊdˌiːˈɑː ˌaɪˌeɪˈɛm ɪz ðə bˈeɪs əv ðə nˈɛtwˌɜːk.	new made
+Dask writes the result to length filter dot J P G.	dˈæsk ɹˈaɪts ðə ɹɪzˈʌlt tə lˈɛŋθ fˈɪltə dˈɒt ʤˌeɪpˌiːʤˈiː.	new made
+ODR IAM is the base of the network.	ˌəʊdˌiːˈɑː ˌaɪˌeɪˈɛm ɪz ðə bˈeɪs əv ðə nˈɛtwˌɜːk.	new made
 ERD, AVIS and ZDPO are on the list.	ˌiːˌɑːdˈiː, ˌeɪvˌiːˌaɪˈɛs ənd zˌɛddˌiːpˌiːˈəʊ ɑː ɒn ðə lˈɪst.	new made
 We need a PBR key for this call.	wi nˈiːd ə pˌiːbˌiːˈɑː kˈiː fə ðˈɪs kˈɔːl.	new made
 Turn off RBZO in the settings.	tˈɜːn ˈɒf ˌɑːbˌiːzˌɛdˈəʊ ɪn ðə sˈɛtɪŋz.	new made
 Send the request over MBR, not over XLU.	sˈɛnd ðə ɹɪkwˈɛst ˈəʊvə ˌɛmbˌiːˈɑː, nˈɒt ˈəʊvə ˌɛksˌɛljˈuː.	new made
 Compare the QCU with the GLT of last year.	kəmpˈɛə ðə kjˌuːsˌiːjˈuː wɪð ðə ʤˌiːˌɛltˈiː əv lˈɑːst jˈɪə.	new made
-Our MWGI/WMU pipeline takes four minutes.	aʊə ˌɛmdˌʌbəljuːʤˌiːˈaɪ dˌʌbəljuːˌɛmjˈuː pˈaɪplˌaɪn tˈeɪks fˈɔː mˈɪnɪts.	new made
-Set up FSNC/TSRR before you deploy.	sˈɛt ˈʌp ˌɛfˌɛsˌɛnsˈiː tˌiːˌɛsˌɑːˈɑː bɪfˈɔː ju dɪplˈɔɪ.	new made
+Our MWGI WMU pipeline takes four minutes.	aʊə ˌɛmdˌʌbəljuːʤˌiːˈaɪ dˌʌbəljuːˌɛmjˈuː pˈaɪplˌaɪn tˈeɪks fˈɔː mˈɪnɪts.	new made
+Set up FSNC TSRR before you deploy.	sˈɛt ˈʌp ˌɛfˌɛsˌɛnsˈiː tˌiːˌɛsˌɑːˈɑː bɪfˈɔː ju dɪplˈɔɪ.	new made
 Each device has an LPAUJ address.	ˈiːʧ dɪvˈaɪs hˈæz ən ˌɛlpˌiːˌeɪjˌuːʤˈeɪ ədɹˈɛs.	new made
-Our ZVVK/ES pipeline takes four minutes.	aʊə zˌɛdvˌiːvˌiːkˈeɪ ˌiːˈɛs pˈaɪplˌaɪn tˈeɪks fˈɔː mˈɪnɪts.	new made
+Our ZVVK ES pipeline takes four minutes.	aʊə zˌɛdvˌiːvˌiːkˈeɪ ˌiːˈɛs pˈaɪplˌaɪn tˈeɪks fˈɔː mˈɪnɪts.	new made
 Check the PCB for a short between the two rails.	ʧˈɛk ðə pˌiːsˌiːbˈiː fə ə ʃˈɔːt bɪtwˈiːn ðə tˈuː ɹˈeɪlz.	known
 Flink reads from Kafka and writes the results to Redpanda.	flˈɪŋk ɹˈiːdz fɹəm kˈæfkə ənd ɹˈaɪts ðə ɹɪzˈʌlts tə ɹˈɛdpændə.	known
 Sign the token with ECDSA.	sˈaɪn ðə tˈəʊkən wɪð ˌiːsˌiːdˌiːˌɛsˈeɪ.	known
@@ -254,7 +254,7 @@ Read the user's input from cin.	ɹˈiːd ðə jˈuːzəz ˈɪnpˌʊt fɹəm sˈi
 Playwright opens a real browser and clicks each button for you.	plˈeɪɹaɪt ˈəʊpənz ə ɹˈɪəl bɹˈaʊzə ənd klˈɪks ˈiːʧ bˈʌtən fə ju.	known
 Docker builds the image from the file.	dˈɒkə bˈɪldz ði ˈɪmɪʤ fɹəm ðə fˈaɪl.	known
 glibc is the C library that most programs use.	ʤˌiːlˌɪbsˈiː ɪz ðə sˈiː lˈaɪbɹəɹi ðət mˈəʊst pɹˈəʊɡɹˌæmz jˈuːz.	known
-The new HTTP/two connection sends many files at once.	ðə njˈuː ˌeɪʧtˌiːtˌiːpˈiː slˈæʃ tˈuː kənˈɛkʃən sˈɛndz mˈɛni fˈaɪlz ət wˈʌns.	known
+The new HTTP two connection sends many files at once.	ðə njˈuː ˌeɪʧtˌiːtˌiːpˈiː tˈuː kənˈɛkʃən sˈɛndz mˈɛni fˈaɪlz ət wˈʌns.	known
 Save the logo as a PNG with a transparent background.	sˈeɪv ðə lˈəʊɡəʊ əz ə pˌiːˌɛnʤˈiː wɪð ə tɹænspˈæɹənt bˈækɡɹˌaʊnd.	known
 Would golint flag this name in the public API?	wʊd ɡˈəʊlɪnt flˈæɡ ðˈɪs nˈeɪm ɪn ðə pˈʌblɪk ˌeɪpˌiːˈaɪ?	known
 Kerberos tickets expire after ten hours.	kˈɜːbəɹɒs tˈɪkɪts ɪkspˈaɪə ˈɑːftə tˈɛn ˈaʊəz.	known
@@ -316,9 +316,9 @@ This technique is also sometimes called a "LineRenderer" or "TrailRender".	ðˈ�
 If you look at minecraft, there are a lot of weird quirks that have to do with not updating all the blocks, such as "BUDs".	ɪf ju lˈʊk ət mˈaɪnkɹˌɑːft, ðɛə ɑː ə lˈɒt əv wˈɪəd kwˈɜːks ðət hˈæv tə dˈuː wɪð nˈɒt ʌpdˈeɪtɪŋ ˈɔːl ðə blˈɒks, sˈʌʧ əz "bˈʌdz".	known
 But you can check inside WaitForChangeScene if it is still true by the time your wait is over and only then load the scene.	bət ju kən ʧˈɛk ɪnsˈaɪd wˌeɪtfˌɔːʧˌeɪnʤsˈiːn ɪf ɪt ɪz stˈɪl tɹˈuː baɪ ðə tˈaɪm jɔː wˈeɪt ɪz ˈəʊvə ənd ˈəʊnli ðˈɛn lˈəʊd ðə sˈiːn.	known
 I developed a plugin that pulls data from an oracle (oci eight) database.	aɪ dɪvˈɛləpt ə plˈʌɡɪn ðət pˈʊlz dˈeɪtə fɹəm ən ˈɒɹəkəl (ˌəʊsˌiːˈaɪ ˈeɪt) dˈeɪtəbˌeɪs.	known
-You will need to adjust the fields variable at the top of the script, as well as adjust the "test_table" name in the update cursor on line three.	ju wɪl nˈiːd tu əʤˈʌst ðə fˈiːldz vˈɛəɹiəbəl ət ðə tˈɒp əv ðə skɹˈɪpt, əz wˈɛl əz əʤˈʌst ðə "tˈɛst tˈeɪbəl" nˈeɪm ɪn ði ˈʌpdˌeɪt kˈɜːsə ɒn lˈaɪn θɹˈiː.	known
+You will need to adjust the fields variable at the top of the script, as well as adjust the "test table" name in the update cursor on line three.	ju wɪl nˈiːd tu əʤˈʌst ðə fˈiːldz vˈɛəɹiəbəl ət ðə tˈɒp əv ðə skɹˈɪpt, əz wˈɛl əz əʤˈʌst ðə "tˈɛst tˈeɪbəl" nˈeɪm ɪn ði ˈʌpdˌeɪt kˈɜːsə ɒn lˈaɪn θɹˈiː.	known
 I tried to remove view menu using removeAction().	aɪ tɹˈaɪd tə ɹɪmˈuːv vjˈuː mˈɛnjuː jˈuːzɪŋ ɹɪmˌuːvˈækʃən().	known
-If you want to stick with your current request/response paradigm, you can try a pair of NetworkMessages.	ɪf ju wˈɒnt tə stˈɪk wɪð jɔː kˈʌɹənt ɹɪkwˈɛst slˈæʃ ɹɪspˈɒns pˈæɹədˌaɪm, ju kən tɹˈaɪ ə pˈɛə əv nˌɛtwˌɜːkmˈɛsɪʤɪz.	known
+If you want to stick with your current request response paradigm, you can try a pair of NetworkMessages.	ɪf ju wˈɒnt tə stˈɪk wɪð jɔː kˈʌɹənt ɹɪkwˈɛst ɹɪspˈɒns pˈæɹədˌaɪm, ju kən tɹˈaɪ ə pˈɛə əv nˌɛtwˌɜːkmˈɛsɪʤɪz.	known
 Ancestry dot com and FamilySearch dot com are two I am using.	ˈænsɛstɹi dˈɒt kˈɒm ənd fˌæməlisˈɜːʧ dˈɒt kˈɒm ɑː tˈuː aɪ əm jˈuːzɪŋ.	known
 I used BetterTouchTool to do it quickly.	aɪ jˈuːzd bˌɛtətˌʌʧtˈuːl tə dˈuː ɪt kwˈɪkli.	known
 As you see, Node dot go has a property is p two p dot Server.	əz ju sˈiː, nˈəʊd dˈɒt ɡˈəʊ hˈæz ə pɹˈɒpəti ɪz pˈiː tˈuː pˈiː dˈɒt sˈɜːvə.	known
@@ -329,39 +329,39 @@ Davis: "The Circus Age: Culture and Society under the American Big Top", Univers
 I've tried sending wei to the masterMinter and owner addresses but the configureMinter call still fails.	aɪv tɹˈaɪd sˈɛndɪŋ wˈeɪ tə ðə mˌɑːstəmˈɪntə ənd ˈəʊnə ədɹˈɛsɪz bət ðə kənfˌɪɡəmˈɪntə kˈɔːl stˈɪl fˈeɪlz.	known
 I am using setLayerDefinitions to filter the existing layer (ArcGISDynamicServiceLayer).	aɪ əm jˈuːzɪŋ sˌɛtlˌeɪədˌɛfɪnˈɪʃənz tə fˈɪltə ði ɪɡzˈɪstɪŋ lˈeɪə (ˌɑːkʤˌiːˌaɪˌɛsdaɪnˌæmɪksˌɜːvɪslˈeɪə).	known
 In fact the function originalSymbolForFeature only work for some symbology types (Strange behaviour yet nothing about it in documentation).	ɪn fˈækt ðə fˈʌŋkʃən əɹˌɪʤɪnəlsˌɪmbəlfˌɔːfˈiːʧə ˈəʊnli wˈɜːk fə sˈʌm sɪmbˈɒləʤi tˈaɪps (stɹˈeɪnʤ bɪhˈeɪvjə jˈɛt nˈʌθɪŋ əbˈaʊt ɪt ɪn dˌɒkjʊmɛntˈeɪʃən).	known
-OK, are you sure that "contour_f_ten thousand three hundred sixteen_ten thousand three hundred forty four" contains areas?	ˌəʊkˈeɪ, ɑː ju ʃˈɔː ðət "kˈɒntuə ˈɛf tˈɛn θˈaʊzənd θɹˈiː hˈʌndɹəd sˈɪkstiːn tˈɛn θˈaʊzənd θɹˈiː hˈʌndɹəd fˈɔːti fˈɔː" kəntˈeɪnz ˈɛəɹiəz?	known
+OK, are you sure that "contour f ten thousand three hundred sixteen ten thousand three hundred forty four" contains areas?	ˌəʊkˈeɪ, ɑː ju ʃˈɔː ðət "kˈɒntuə ˈɛf tˈɛn θˈaʊzənd θɹˈiː hˈʌndɹəd sˈɪkstiːn tˈɛn θˈaʊzənd θɹˈiː hˈʌndɹəd fˈɔːti fˈɔː" kəntˈeɪnz ˈɛəɹiəz?	known
 I haven't worked with the LVs enough to be certain; but I'd try toggling it off.	aɪ hˈævənt wˈɜːkt wɪð ði ˌɛlvˈiːz ɪnˈʌf tə bi sˈɜːtən; bət aɪd tɹˈaɪ tˈɒɡəlɪŋ ɪt ˈɒf.	known
 Is it possible to change the default color of Godot's NavigationMesh three D in the editor?	ɪz ɪt pˈɒsɪbəl tə ʧˈeɪnʤ ðə dɪfˈɒlt kˈʌlə əv ɡˈɒdəʊz nˌævɪɡˌeɪʃənmˈɛʃ θɹˈiː dˈiː ɪn ði ˈɛdɪtə?	known
 I read the FCC frequency allocation table and saw that it is something called MedRadio.	aɪ ɹˈɛd ði ˌɛfsˌiːsˈiː fɹˈiːkwənsi ˌæləkˈeɪʃən tˈeɪbəl ənd sˈɔː ðət ɪt ɪz sˈʌmθɪŋ kˈɔːld mˌɛdɹˈeɪdɪˌəʊ.	known
-So I create my form in QT designer and add a "WebView" and associate it with the "photo_link" field.	sˈəʊ aɪ kɹiːˈeɪt maɪ fˈɔːm ɪn kjˌuːtˈiː dɪzˈaɪnə ənd ˈæd ə "wˌɛbvjˈuː" ənd əsˈəʊʃɪˌeɪt ɪt wɪð ðə "fˈəʊtˌəʊ lˈɪŋk" fˈiːld.	known
+So I create my form in QT designer and add a "WebView" and associate it with the "photo link" field.	sˈəʊ aɪ kɹiːˈeɪt maɪ fˈɔːm ɪn kjˌuːtˈiː dɪzˈaɪnə ənd ˈæd ə "wˌɛbvjˈuː" ənd əsˈəʊʃɪˌeɪt ɪt wɪð ðə "fˈəʊtˌəʊ lˈɪŋk" fˈiːld.	known
 Also, I don't know if NDK support C eleven either; yes, C also has "latest and greatest features" that aren't supported everywhere.	ˈɔːlsəʊ, aɪ dˈəʊnt nˈəʊ ɪf ˌɛndˌiːkˈeɪ səpˈɔːt sˈiː ɪlˈɛvən ˈaɪðə; jˈɛs, sˈiː ˈɔːlsəʊ hˈæz "lˈeɪtɪst ənd ɡɹˈeɪtɪst fˈiːʧəz" ðət ˈɑːnt səpˈɔːtɪd ˈɛvɹɪwˌɛə.	known
 White color represents Jnana (BrahmaJnana).	wˈaɪt kˈʌlə ɹˌɛpɹɪzˈɛnts ʤənˈɑːnə (bɹˌɑːməʤənˈɑːnə).	known
 A copy of TemplateGDB is made in the output folder and takes its name from InputGDB (using inline variables).	ə kˈɒpi əv tˌɛmpleɪtʤˌiːdˌiːbˈiː ɪz mˈeɪd ɪn ði ˈaʊtpˌʊt fˈəʊldə ənd tˈeɪks ɪts nˈeɪm fɹəm ˌɪnpˌʊtʤˌiːdˌiːbˈiː (jˈuːzɪŋ ˈɪnlaɪn vˈɛəɹiəbəlz).	known
 I was able to simulate it only by returning false from IsLicensed.	aɪ wəz ˈeɪbəl tə sˈɪmjʊlˌeɪt ɪt ˈəʊnli baɪ ɹɪtˈɜːnɪŋ fˈɔːls fɹəm ˌɪzlˈaɪsənst.	known
-In my render loop my engine buffers sprite positions and cellIDs as Instance objects in a std::vector.	ɪn maɪ ɹˈɛndə lˈuːp maɪ ˈɛnʤɪn bˈʌfəz spɹˈaɪt pəzˈɪʃənz ənd sˌɛlˌaɪdˈiːz əz ˈɪnstəns ˈɒbʤɛkts ɪn ə ˌɛstˌiːdˈiː vˈɛktə.	known
+In my render loop my engine buffers sprite positions and cellIDs as Instance objects in a std vector.	ɪn maɪ ɹˈɛndə lˈuːp maɪ ˈɛnʤɪn bˈʌfəz spɹˈaɪt pəzˈɪʃənz ənd sˌɛlˌaɪdˈiːz əz ˈɪnstəns ˈɒbʤɛkts ɪn ə ˌɛstˌiːdˈiː vˈɛktə.	known
 I'm summarizing years of discussion on history dot meta about what we do well, and what we don't — what generates answers and what generates discussion.	aɪm sˈʌməɹˌaɪzɪŋ jˈɪəz əv dɪskˈʌʃən ɒn hˈɪstəɹi dˈɒt mˈɛtə əbˈaʊt wˈɒt wi dˈuː wˈɛl, ənd wˈɒt wi dˈəʊnt — wˈɒt ʤˈɛnəɹˌeɪts ˈɑːnsəz ənd wˈɒt ʤˈɛnəɹˌeɪts dɪskˈʌʃən.	known
 I am using VsCode in windows, I was facing issue in version zero point zero point one hundred thirty six and the solidity extension is offered by Juan Blanco.	aɪ əm jˈuːzɪŋ vˌiːˌɛskˈəʊd ɪn wˈɪndəʊz, aɪ wəz fˈeɪsɪŋ ˈɪʃuː ɪn vˈɜːʒən zˈɪəɹəʊ pˈɔɪnt zˈɪəɹəʊ pˈɔɪnt wˈʌn hˈʌndɹəd θˈɜːti sˈɪks ənd ðə səlˈɪdɪti ɪkstˈɛnʃən ɪz ˈɒfəd baɪ wˈɑːn blˈæŋkəʊ.	known
 I'd like to also note that the code I posted only has what is needed to explain the UpdateComponent concept.	aɪd lˈaɪk tu ˈɔːlsəʊ nˈəʊt ðət ðə kˈəʊd aɪ pˈəʊstɪd ˈəʊnli hˈæz wˈɒt ɪz nˈiːdɪd tu ɪksplˈeɪn ði ʌpdˌeɪtkəmpˈəʊnənt kˈɒnsɛpt.	known
-It involved creating a new folder at the site root and having an index dot php and path dot php file that redirected to the main installation.	ɪt ɪnvˈɒlvd kɹiːˈeɪtɪŋ ə njˈuː fˈəʊldə ət ðə sˈaɪt ɹˈuːt ənd hˈævɪŋ ən ˈɪndɛks dˈɒt pˌiːˌeɪʧpˈiː ənd pˈɑːθ dˈɒt pˌiːˌeɪʧpˈiː fˈaɪl ðət ɹˌiːdɪɹˈɛktɪd tə ðə mˈeɪn ˌɪnstəlˈeɪʃən.	known
+It involved creating a new folder at the site root and having an index dot P H P and path dot P H P file that redirected to the main installation.	ɪt ɪnvˈɒlvd kɹiːˈeɪtɪŋ ə njˈuː fˈəʊldə ət ðə sˈaɪt ɹˈuːt ənd hˈævɪŋ ən ˈɪndɛks dˈɒt pˌiːˌeɪʧpˈiː ənd pˈɑːθ dˈɒt pˌiːˌeɪʧpˈiː fˈaɪl ðət ɹˌiːdɪɹˈɛktɪd tə ðə mˈeɪn ˌɪnstəlˈeɪʃən.	known
 I tested again with AreaOnArea Overlay and filtered on one of the planning overlays that wasn't appearing and it appears against the test property.	aɪ tˈɛstɪd əɡˈɛn wɪð ˌɛəɹiəˌɒnˈɛəɹiə ˈəʊvəlˌeɪ ənd fˈɪltəd ɒn wˈʌn əv ðə plˈænɪŋ ˈəʊvəlˌeɪz ðət wˈɒzənt əpˈɪəɹɪŋ ənd ɪt əpˈɪəz əɡˈɛnst ðə tˈɛst pɹˈɒpəti.	known
 Wait, so when I do the import, it'll list all save points from a particular career that have QuestCompletion set to Lived to Fight Again?	wˈeɪt, sˈəʊ wɛn aɪ dˈuː ði ˈɪmpˌɔːt, ɪtəl lˈɪst ˈɔːl sˈeɪv pˈɔɪnts fɹəm ə pətˈɪkjʊlə kəɹˈɪə ðət hˈæv kwˌɛstkəmplˈiːʃən sˈɛt tə lˈɪvd tə fˈaɪt əɡˈɛn?	known
 I'm aware of these tips and of this, both helpful when you need a lot of iron… but not so much when you need an insane amount of it two.	aɪm əwˈɛə əv ðˈiːz tˈɪps ənd əv ðˈɪs, bˈəʊθ hˈɛlpfəl wɛn ju nˈiːd ə lˈɒt əv ˈaɪən… bət nˈɒt sˈəʊ mˈʌʧ wɛn ju nˈiːd ən ɪnsˈeɪn əmˈaʊnt əv ɪt tˈuː.	known
 When I started doing this, there wasn't a GeoOrigin node, so I used to use a basic transform, which always worked well enough.	wɛn aɪ stˈɑːtɪd dˈuːɪŋ ðˈɪs, ðˈɛə wˈɒzənt ə ʤˌiːəʊˈɒɹɪʤɪn nˈəʊd, sˈəʊ aɪ jˈuːst tə jˈuːz ə bˈeɪsɪk tɹˈænsfˌɔːm, wɪʧ ˈɔːlwˌeɪz wˈɜːkt wˈɛl ɪnˈʌf.	known
 Is there any sense of what is "best practice" — is using EnhancedTouch and the UI input module together discouraged for any reason?	ɪz ðˈɛə ˈɛni sˈɛns əv wˈɒt ɪz "bˈɛst pɹˈæktɪs" — ɪz jˈuːzɪŋ ɪnhˌɑːnsttˈʌʧ ənd ðə jˌuːˈaɪ ˈɪnpˌʊt mˈɒʤuːl təɡˈɛðə dɪskˈʌɹɪʤd fə ˈɛni ɹˈiːzən?	known
 If I choose a field where just Numbers are stored (doesn't matter which type…double, float, integer) and I type in for the inputValue a Number, I get results.	ɪf aɪ ʧˈuːz ə fˈiːld wɛə ʤˈʌst nˈʌmbəz ɑː stˈɔːd (dˈʌzənt mˈætə wɪʧ tˈaɪp…dˈʌbəl, flˈəʊt, ˈɪntɪʤə) ənd aɪ tˈaɪp ɪn fə ði ˌɪnpˌʊtvˈæljuː ə nˈʌmbə, aɪ ɡˈɛt ɹɪzˈʌlts.	known
-You need to add the GDAL path in this string, simply add : plus gdal_path.	ju nˈiːd tu ˈæd ðə ɡˈiːdæl pˈɑːθ ɪn ðˈɪs stɹˈɪŋ, sˈɪmpli ˈæd : plˈʌs ɡˈiːdæl pˈɑːθ.	known
+You need to add the GDAL path in this string, simply add : plus gdal path.	ju nˈiːd tu ˈæd ðə ɡˈiːdæl pˈɑːθ ɪn ðˈɪs stɹˈɪŋ, sˈɪmpli ˈæd : plˈʌs ɡˈiːdæl pˈɑːθ.	known
 We disabled many shaders and transparency effects on iPhone four and iPad one, judging that they were too expensive for the hardware.	wi dɪsˈeɪbəld mˈɛni ʃˈeɪdəz ənd tɹænspˈæɹənsi ɪfˈɛkts ɒn ˈaɪfəʊn fˈɔː ənd ˈaɪpæd wˈʌn, ʤˈʌʤɪŋ ðət ðeɪ wə tˈuː ɪkspˈɛnsɪv fə ðə hˈɑːdwˌɛə.	known
 I have my ICommand Sub that calls my CreateStick Sub with the new ByRef Cursor As ICursor exception.	aɪ hˈæv maɪ ˌaɪkəmˈɑːnd sˈʌb ðət kˈɔːlz maɪ kɹiːˌeɪtstˈɪk sˈʌb wɪð ðə njˈuː bˌaɪɹˈɛf kˈɜːsə əz ˌaɪkˈɜːsə ɪksˈɛpʃən.	known
-But either using aggregate with subset or sf_dissolve, as suggested by Jeffrey Evan, both fit the bill.	bət ˈaɪðə jˈuːzɪŋ ˈæɡɹɪɡɪt wɪð sˈʌbsˌɛt ɔː ˌɛsˈɛf dɪzˈɒlv, əz səʤˈɛstɪd baɪ ʤˈɛfɹi ˈɛvən, bˈəʊθ fˈɪt ðə bˈɪl.	known
-I'm having a hard time installing grid_renderer on Ubuntu Maverick (ten point one).	aɪm hˈævɪŋ ə hˈɑːd tˈaɪm ɪnstˈɔːlɪŋ ɡɹˈɪd ɹˈɛndəɹə ɒn ʊbˈʊntuː mˈævəɹɪk (tˈɛn pˈɔɪnt wˈʌn).	known
+But either using aggregate with subset or sf dissolve, as suggested by Jeffrey Evan, both fit the bill.	bət ˈaɪðə jˈuːzɪŋ ˈæɡɹɪɡɪt wɪð sˈʌbsˌɛt ɔː ˌɛsˈɛf dɪzˈɒlv, əz səʤˈɛstɪd baɪ ʤˈɛfɹi ˈɛvən, bˈəʊθ fˈɪt ðə bˈɪl.	known
+I'm having a hard time installing grid renderer on Ubuntu Maverick (ten point one).	aɪm hˈævɪŋ ə hˈɑːd tˈaɪm ɪnstˈɔːlɪŋ ɡɹˈɪd ɹˈɛndəɹə ɒn ʊbˈʊntuː mˈævəɹɪk (tˈɛn pˈɔɪnt wˈʌn).	known
 The function will be used for storing the values of the PlayerUUID NBT in the item to a scoreboard objective.	ðə fˈʌŋkʃən wɪl bi jˈuːzd fə stˈɔːɹɪŋ ðə vˈæljuːz əv ðə plˌeɪəjˌuːjˌuːˌaɪdˈiː ˌɛnbˌiːtˈiː ɪn ði ˈaɪtəm tu ə skˈɔːbɔːd əbʤˈɛktɪv.	known
 I'm trying to create a Layout window in Vb six using MapInfo twenty twenty one but the Layout function in this version seems to not be functioning as the older versions.	aɪm tɹˈaɪɪŋ tə kɹiːˈeɪt ə lˈeɪˌaʊt wˈɪndəʊ ɪn vˌiːbˈiː sˈɪks jˈuːzɪŋ mˌæpˈɪnfəʊ twˈɛnti twˈɛnti wˈʌn bət ðə lˈeɪˌaʊt fˈʌŋkʃən ɪn ðˈɪs vˈɜːʒən sˈiːmz tə nˈɒt bi fˈʌŋkʃənɪŋ əz ði ˈəʊldə vˈɜːʒənz.	known
-Try commenting out the line that transforms m_vecPosition.	tɹˈaɪ kˈɒmɛntɪŋ ˈaʊt ðə lˈaɪn ðət tɹænsfˈɔːmz ˈɛm vˌɛkpəzˈɪʃən.	known
+Try commenting out the line that transforms m vecPosition.	tɹˈaɪ kˈɒmɛntɪŋ ˈaʊt ðə lˈaɪn ðət tɹænsfˈɔːmz ˈɛm vˌɛkpəzˈɪʃən.	known
 A mutation M four hundred fifty eight is found in Europeans but is not found at all in Asians.	ə mjuːtˈeɪʃən ˈɛm fˈɔː hˈʌndɹəd fˈɪfti ˈeɪt ɪz fˈaʊnd ɪn jˌʊəɹəpˈiːənz bət ɪz nˈɒt fˈaʊnd ət ˈɔːl ɪn ˈeɪʒənz.	known
 But after you set everything up, all you have to do is invoke run on the mainMenu and let it do its thing.	bət ˈɑːftə ju sˈɛt ˈɛvɹɪθˌɪŋ ˈʌp, ˈɔːl ju hˈæv tə dˈuː ɪz ɪnvˈəʊk ɹˈʌn ɒn ðə mˌeɪnmˈɛnjuː ənd lˈɛt ɪt dˈuː ɪts θˈɪŋ.	known
 I am doing my letter placement with both GetABCWidth and GetKerningPairs.	aɪ əm dˈuːɪŋ maɪ lˈɛtə plˈeɪsmənt wɪð bˈəʊθ ɡˌɛtˌeɪbˌiːsˌiːwˈɪdθ ənd ɡˌɛtkˌɜːnɪŋpˈɛəz.	known
 I also have another HP StorageWorks X fourteen hundred G two Network Storage System based on DL three hundred twenty G six which has plenty of available storage but not much horsepower.	aɪ ˈɔːlsəʊ hˈæv ənˈʌðə ˌeɪʧpˈiː stˌɔːɹɪʤwˈɜːks ˈɛks fˈɔːtiːn hˈʌndɹəd ʤˈiː tˈuː nˈɛtwˌɜːk stˈɔːɹɪʤ sˈɪstəm bˈeɪst ɒn dˌiːˈɛl θɹˈiː hˈʌndɹəd twˈɛnti ʤˈiː sˈɪks wɪʧ hˈæz plˈɛnti əv əvˈeɪləbəl stˈɔːɹɪʤ bət nˈɒt mˈʌʧ hˈɔːspˌaʊə.	known
-Is there an algorithm where I could define my preferences for the road type (in table ways class_id column class_id which represents road type or in table osm_way_types)?	ɪz ðˈɛə ən ˈælɡəɹˌɪðəm wɛə aɪ kʊd dɪfˈaɪn maɪ pɹˈɛfəɹənsɪz fə ðə ɹˈəʊd tˈaɪp (ɪn tˈeɪbəl wˈeɪz klˈɑːs ˌaɪdˈiː kˈɒləm klˈɑːs ˌaɪdˈiː wɪʧ ɹˌɛpɹɪzˈɛnts ɹˈəʊd tˈaɪp ɔː ɪn tˈeɪbəl ˈɔːsəm wˈeɪ tˈaɪps)?	known
+Is there an algorithm where I could define my preferences for the road type (in table ways class id column class id which represents road type or in table osm way types)?	ɪz ðˈɛə ən ˈælɡəɹˌɪðəm wɛə aɪ kʊd dɪfˈaɪn maɪ pɹˈɛfəɹənsɪz fə ðə ɹˈəʊd tˈaɪp (ɪn tˈeɪbəl wˈeɪz klˈɑːs ˌaɪdˈiː kˈɒləm klˈɑːs ˌaɪdˈiː wɪʧ ɹˌɛpɹɪzˈɛnts ɹˈəʊd tˈaɪp ɔː ɪn tˈeɪbəl ˈɔːsəm wˈeɪ tˈaɪps)?	known
 In my opinion, for testing the staking function, before testing it, we have to run the setPoolExtension function first.	ɪn maɪ əpˈɪnjən, fə tˈɛstɪŋ ðə stˈeɪkɪŋ fˈʌŋkʃən, bɪfˈɔː tˈɛstɪŋ ɪt, wi hˈæv tə ɹˈʌn ðə sˌɛtpˌuːlɪkstˈɛnʃən fˈʌŋkʃən fˈɜːst.	known
 By pressing buttons on my controller I add or subtract ninety to these variables (rotX, rotY, rotZ).	baɪ pɹˈɛsɪŋ bˈʌtənz ɒn maɪ kəntɹˈəʊlə aɪ ˈæd ɔː səbtɹˈækt nˈaɪnti tə ðˈiːz vˈɛəɹiəbəlz (ɹˌɒtˈɛks, ɹˌɒtwˈaɪ, ɹˌɒtzˈɛd).	known
 The pledge function is supposed to update the pledged property and the numberOfInvestors property.	ðə plˈɛʤ fˈʌŋkʃən ɪz səpˈəʊzd tu ʌpdˈeɪt ðə plˈɛʤd pɹˈɒpəti ənd ðə nˌʌmbəˌɒvɪnvˈɛstəz pɹˈɒpəti.	known
@@ -370,20 +370,20 @@ Here, the pid is created by the dot push method in the poolInfo array.	hˈɪə, 
 Did you mean to have a "than" in between luaBind and if?	dɪd ju mˈiːn tə hˈæv ə "ðən" ɪn bɪtwˈiːn lˌuːəbˈaɪnd ənd ˈɪf?	known
 Is it just to create invisible collider objects that set an offLimits bool to true, or is there a preferable way?	ɪz ɪt ʤˈʌst tə kɹiːˈeɪt ɪnvˈɪzɪbəl kəlˈaɪdə ˈɒbʤɛkts ðət sˈɛt ən ˌɒflˈɪmɪts bˈuːl tə tɹˈuː, ɔː ɪz ðˈɛə ə pɹˈɛfəɹəbəl wˈeɪ?	known
 How do I make function calls to example dot sol from ProxyAdmin?	hˈaʊ du aɪ mˈeɪk fˈʌŋkʃən kˈɔːlz tu ɪɡzˈɑːmpəl dˈɒt sˈɒl fɹəm pɹˌɒksiˈædmɪn?	known
-Yep, I had it when I was testing but had to merge my test with your field_ids and missed that one.	jˈɛp, aɪ hˈæd ɪt wɛn aɪ wəz tˈɛstɪŋ bət hˈæd tə mˈɜːʤ maɪ tˈɛst wɪð jɔː fˈiːld ˌaɪdˈiːz ənd mˈɪst ðˈæt wˈʌn.	known
-While mask_all() seems to add cloud, shadow, cirrus bands, these get masked together with the rest of the image.	wˈaɪl mˈɑːsk ˈɔːl() sˈiːmz tu ˈæd klˈaʊd, ʃˈædˌəʊ, sˈɪɹəs bˈændz, ðˈiːz ɡˈɛt mˈɑːskt təɡˈɛðə wɪð ðə ɹˈɛst əv ði ˈɪmɪʤ.	known
-From looking at the code in CodeIgniter dot php, it looks like the missing functions are all in Common dot php, which is included at the top of the file.	fɹəm lˈʊkɪŋ ət ðə kˈəʊd ɪn kˌəʊdɪɡnˈaɪtə dˈɒt pˌiːˌeɪʧpˈiː, ɪt lˈʊks lˈaɪk ðə mˈɪsɪŋ fˈʌŋkʃənz ɑː ˈɔːl ɪn kˈɒmən dˈɒt pˌiːˌeɪʧpˈiː, wɪʧ ɪz ɪnklˈuːdɪd ət ðə tˈɒp əv ðə fˈaɪl.	known
+Yep, I had it when I was testing but had to merge my test with your field ids and missed that one.	jˈɛp, aɪ hˈæd ɪt wɛn aɪ wəz tˈɛstɪŋ bət hˈæd tə mˈɜːʤ maɪ tˈɛst wɪð jɔː fˈiːld ˌaɪdˈiːz ənd mˈɪst ðˈæt wˈʌn.	known
+While mask all() seems to add cloud, shadow, cirrus bands, these get masked together with the rest of the image.	wˈaɪl mˈɑːsk ˈɔːl() sˈiːmz tu ˈæd klˈaʊd, ʃˈædˌəʊ, sˈɪɹəs bˈændz, ðˈiːz ɡˈɛt mˈɑːskt təɡˈɛðə wɪð ðə ɹˈɛst əv ði ˈɪmɪʤ.	known
+From looking at the code in CodeIgniter dot P H P, it looks like the missing functions are all in Common dot P H P, which is included at the top of the file.	fɹəm lˈʊkɪŋ ət ðə kˈəʊd ɪn kˌəʊdɪɡnˈaɪtə dˈɒt pˌiːˌeɪʧpˈiː, ɪt lˈʊks lˈaɪk ðə mˈɪsɪŋ fˈʌŋkʃənz ɑː ˈɔːl ɪn kˈɒmən dˈɒt pˌiːˌeɪʧpˈiː, wɪʧ ɪz ɪnklˈuːdɪd ət ðə tˈɒp əv ðə fˈaɪl.	known
 We are a team currently using a multi-signature wallet to manage assets in dHedge.	wi ɑː ə tˈiːm kˈʌɹəntli jˈuːzɪŋ ə mˈʌlti sˈɪɡnəʧə wˈɒlɪt tə mˈænɪʤ ˈæsˌɛts ɪn dˌiːhˈɛʤ.	known
 In the E-B style, you could define an InteractionUI interface that multiple components implement.	ɪn ði ˈiː bˈiː stˈaɪl, ju kʊd dɪfˈaɪn ən ˌɪntəɹˌækʃənjˌuːˈaɪ ˈɪntəfˌeɪs ðət mˈʌltɪpəl kəmpˈəʊnənts ˈɪmplɪmˌɛnt.	known
 I mentioned the one RedBull did.	aɪ mˈɛnʃənd ðə wˈʌn ɹˌɛdbˈʊl dˈɪd.	known
 Based on the information given, they seem to have been requested by the client, and user one million four hundred twenty eight thousand seven hundred sixteen is looking for a reason not use them.	bˈeɪst ɒn ði ˌɪnfəmˈeɪʃən ɡˈɪvən, ðeɪ sˈiːm tə həv bɪn ɹɪkwˈɛstɪd baɪ ðə klˈaɪənt, ənd jˈuːzə wˈʌn mˈɪljən fˈɔː hˈʌndɹəd twˈɛnti ˈeɪt θˈaʊzənd sˈɛvən hˈʌndɹəd sˈɪkstiːn ɪz lˈʊkɪŋ fə ə ɹˈiːzən nˈɒt jˈuːz ðɛm.	known
 I want to import some three d models to my javaFX application.	aɪ wˈɒnt tu ɪmpˈɔːt sˈʌm θɹˈiː dˈiː mˈɒdəlz tə maɪ ʤˌɑːvəˌɛfˈɛks ˌæplɪkˈeɪʃən.	known
-You change key word from Road to Road_Reserves.	ju ʧˈeɪnʤ kˈiː wˈɜːd fɹəm ɹˈəʊd tə ɹˈəʊd ɹɪzˈɜːvz.	known
+You change key word from Road to Road Reserves.	ju ʧˈeɪnʤ kˈiː wˈɜːd fɹəm ɹˈəʊd tə ɹˈəʊd ɹɪzˈɜːvz.	known
 In this example, Lets assume the total supply of rewardingToken is one hundred thousand tokens.	ɪn ðˈɪs ɪɡzˈɑːmpəl, lˈɛts əsjˈuːm ðə tˈəʊtəl səplˈaɪ əv ɹɪwˌɔːdɪŋtˈəʊkən ɪz wˈʌn hˈʌndɹəd θˈaʊzənd tˈəʊkənz.	known
 Intel Pentium n five thousand is an SoC (System on Chip) and is an Atom-based processor.	ˈɪntɛl pˈɛntiəm ˈɛn fˈaɪv θˈaʊzənd ɪz ən ˌɛsˌəʊsˈiː (sˈɪstəm ɒn ʧˈɪp) ənd ɪz ən ˈætəm bˈeɪst pɹˈəʊsˌɛsə.	known
 As DAO one said it depends a lot on the bigger picture, but using images as a checkbox in general will not be easy to make usable, especially with random images.	əz dˈaʊ wˈʌn sˈɛd ɪt dɪpˈɛndz ə lˈɒt ɒn ðə bˈɪɡə pˈɪkʧə, bət jˈuːzɪŋ ˈɪmɪʤɪz əz ə ʧˈɛkbɒks ɪn ʤˈɛnəɹəl wɪl nˈɒt bi ˈiːzi tə mˈeɪk jˈuːzəbəl, ɪspˈɛʃəli wɪð ɹˈændəm ˈɪmɪʤɪz.	known
 Minecraft blocks are singleton instances: there is only one instance of the BlockDirt class, one instance of the BlockChest, only one BlockStone, and so on.	mˈaɪnkɹˌɑːft blˈɒks ɑː sˈɪŋɡəltən ˈɪnstənsɪz: ðɛə ɪz ˈəʊnli wˈʌn ˈɪnstəns əv ðə blˌɒkdˈɜːt klˈɑːs, wˈʌn ˈɪnstəns əv ðə blˌɒkʧˈɛst, ˈəʊnli wˈʌn blˌɒkstˈəʊn, ənd sˈəʊ ˈɒn.	known
-Where my_field_name is the name that you have called the field.	wɛə mˈaɪ fˈiːld nˈeɪm ɪz ðə nˈeɪm ðət ju həv kˈɔːld ðə fˈiːld.	known
+Where my field name is the name that you have called the field.	wɛə mˈaɪ fˈiːld nˈeɪm ɪz ðə nˈeɪm ðət ju həv kˈɔːld ðə fˈiːld.	known
 Whenever a LoadedStar triggers the OnTriggerExit event, replace it with an UnloadedStar.	wɛnˈɛvə ə lˌəʊdɪdstˈɑː tɹˈɪɡəz ði ˌɒntɹˌɪɡəˈɛksɪt ɪvˈɛnt, ɹɪplˈeɪs ɪt wɪð ən ʌnlˌəʊdɪdstˈɑː.	known
 Essentially, the FrameSize is the Width and Height of each frame.	ɪsˈɛnʃəli, ðə fɹˌeɪmsˈaɪz ɪz ðə wˈɪdθ ənd hˈaɪt əv ˈiːʧ fɹˈeɪm.	known
 The autoUpdater will fire while creating as well as updating any feature with the feature class.	ði ˌɔːtəʊʌpdˈeɪtə wɪl fˈaɪə wˈaɪl kɹiːˈeɪtɪŋ əz wˈɛl əz ʌpdˈeɪtɪŋ ˈɛni fˈiːʧə wɪð ðə fˈiːʧə klˈɑːs.	known
@@ -391,7 +391,7 @@ The printers that I'm using are a HP LaserJet P three thousand five n and a HP L
 If you set a break point at ReturnMessage is it hit twice?	ɪf ju sˈɛt ə bɹˈeɪk pˈɔɪnt ət ɹɪtˌɜːnmˈɛsɪʤ ɪz ɪt hˈɪt twˈaɪs?	known
 If you want to upgrade, you must call ProxyAdmin with initialOwner.	ɪf ju wˈɒnt tu ʌpɡɹˈeɪd, ju məst kˈɔːl pɹˌɒksiˈædmɪn wɪð ɪnˌɪʃəlˈəʊnə.	known
 Result is displayed at setProjection function.	ɹɪzˈʌlt ɪz dɪsplˈeɪd ət sˌɛtpɹəʤˈɛkʃən fˈʌŋkʃən.	known
-If I ever need to detach from ISO, I will turn it to auto-increment and add iso_numeric field for reference.	ɪf aɪ ˈɛvə nˈiːd tə dɪtˈæʧ fɹəm ˌaɪˌɛsˈəʊ, aɪ wɪl tˈɜːn ɪt tu ˈɔːtəʊ ˈɪŋkɹɪmənt ənd ˈæd ˈaɪsəʊ njuːmˈɛɹɪk fˈiːld fə ɹˈɛfəɹəns.	known
+If I ever need to detach from ISO, I will turn it to auto-increment and add iso numeric field for reference.	ɪf aɪ ˈɛvə nˈiːd tə dɪtˈæʧ fɹəm ˌaɪˌɛsˈəʊ, aɪ wɪl tˈɜːn ɪt tu ˈɔːtəʊ ˈɪŋkɹɪmənt ənd ˈæd ˈaɪsəʊ njuːmˈɛɹɪk fˈiːld fə ɹˈɛfəɹəns.	known
 There is a list on GameRevolution which has more detailed descriptions for some of the awards.	ðɛə ɪz ə lˈɪst ɒn ɡˌeɪmɹˌɛvəlˈuːʃən wɪʧ hˈæz mˈɔː dˈiːteɪld dɪskɹˈɪpʃənz fə sˈʌm əv ði əwˈɔːdz.	known
 I have a wallet, and two smart contracts(BankMediator and Bank).	aɪ hˈæv ə wˈɒlɪt, ənd tˈuː smˈɑːt kˈɒntɹˌækts(bˌæŋkmˈiːdieɪtə ənd bˈæŋk).	known
 The map is drawn with mapRenderer dot render() and if I'm not mistake, this is the class responsible for getting the corresponding animation.	ðə mˈæp ɪz dɹˈɔːn wɪð mˌæpɹˈɛndəɹə dˈɒt ɹˈɛndə() ənd ɪf aɪm nˈɒt mɪstˈeɪk, ðˈɪs ɪz ðə klˈɑːs ɹɪspˈɒnsɪbəl fə ɡˈɛtɪŋ ðə kˌɒɹɪspˈɒndɪŋ ˌænɪmˈeɪʃən.	known
@@ -401,9 +401,9 @@ Anyway, I forked your code and created positionToUser(x,y) translating function.
 Checkout MyDataMerge if you're on Mac.	ʧˈɛkˌaʊt mˌaɪdˌeɪtəmˈɜːʤ ɪf jɔː ɒn mˈæk.	known
 I usually consider a standard matrix from the major browser stylesheets by creating a skeleton of an HTML file with the basic h one, h two, h three, h four, h five, h six, paragraph, footer.	aɪ jˈuːʒuəli kənsˈɪdə ə stˈændəd mˈeɪtɹɪks fɹəm ðə mˈeɪʤə bɹˈaʊzə stˈaɪlʃiːts baɪ kɹiːˈeɪtɪŋ ə skˈɛlɪtən əv ən ˌeɪʧtˌiːˌɛmˈɛl fˈaɪl wɪð ðə bˈeɪsɪk ˈeɪʧ wˈʌn, ˈeɪʧ tˈuː, ˈeɪʧ θɹˈiː, ˈeɪʧ fˈɔː, ˈeɪʧ fˈaɪv, ˈeɪʧ sˈɪks, pˈæɹəɡɹˌɑːf, fˈʊtə.	known
 IndianScriptures is a great site to get any scriptures in both English and Sanskrit.	ˌɪndiənskɹˈɪpʧəz ɪz ə ɡɹˈeɪt sˈaɪt tə ɡˈɛt ˈɛni skɹˈɪpʧəz ɪn bˈəʊθ ˈɪŋɡlɪʃ ənd sˈænskɹɪt.	known
-But when I trying to map on the "new collection" another function for charting the new band (b one_one) against some other pre-existing band, the new one doesn't exist anymore.	bət wɛn aɪ tɹˈaɪɪŋ tə mˈæp ɒn ðə "njˈuː kəlˈɛkʃən" ənˈʌðə fˈʌŋkʃən fə ʧˈɑːtɪŋ ðə njˈuː bˈænd (bˈiː wˈʌn wˈʌn) əɡˈɛnst sˈʌm ˈʌðə pɹˈiː ɪɡzˈɪstɪŋ bˈænd, ðə njˈuː wˈʌn dˈʌzənt ɪɡzˈɪst ˌɛnɪmˈɔː.	known
+But when I trying to map on the "new collection" another function for charting the new band (b one one) against some other pre-existing band, the new one doesn't exist anymore.	bət wɛn aɪ tɹˈaɪɪŋ tə mˈæp ɒn ðə "njˈuː kəlˈɛkʃən" ənˈʌðə fˈʌŋkʃən fə ʧˈɑːtɪŋ ðə njˈuː bˈænd (bˈiː wˈʌn wˈʌn) əɡˈɛnst sˈʌm ˈʌðə pɹˈiː ɪɡzˈɪstɪŋ bˈænd, ðə njˈuː wˈʌn dˈʌzənt ɪɡzˈɪst ˌɛnɪmˈɔː.	known
 The following raster (with our overlay) was snapped from GoogleEarthPro (I believe that Google Earth is using EPSG forty three twenty six, not WebMercator as is GoogleMaps).	ðə fˈɒləʊɪŋ ɹˈæstə (wɪð aʊə ˈəʊvəlˌeɪ) wəz snˈæpt fɹəm ɡˌuːɡəlˌɜːθpɹˈəʊ (aɪ bɪlˈiːv ðət ɡˈuːɡəl ˈɜːθ ɪz jˈuːzɪŋ ˌiːpˌiːˌɛsʤˈiː fˈɔːti θɹˈiː twˈɛnti sˈɪks, nˈɒt wˌɛbmˌɜːkˈeɪtə əz ɪz ɡˌuːɡəlmˈæps).	known
-In code C, condition_two will be evaluated regardless of whether condition_one is true or not.	ɪn kˈəʊd sˈiː, kəndˈɪʃən tˈuː wɪl bi ɪvˈæljʊˌeɪtɪd ɹɪɡˈɑːdlɪs əv wˈɛðə kəndˈɪʃən wˈʌn ɪz tɹˈuː ɔː nˈɒt.	known
+In code C, condition two will be evaluated regardless of whether condition one is true or not.	ɪn kˈəʊd sˈiː, kəndˈɪʃən tˈuː wɪl bi ɪvˈæljʊˌeɪtɪd ɹɪɡˈɑːdlɪs əv wˈɛðə kəndˈɪʃən wˈʌn ɪz tɹˈuː ɔː nˈɒt.	known
 The idea is to transform the mesh's vertices by that matrix, so you should replace it with vec four(VertexPosition, one point oh).	ði aɪdˈɪə ɪz tə tɹænsfˈɔːm ðə mˈɛʃɪz vˈɜːtɪsˌiːz baɪ ðˈæt mˈeɪtɹɪks, sˈəʊ ju ʃʊd ɹɪplˈeɪs ɪt wɪð vˈɛk fˈɔː(vˌɜːtˌɛkspəzˈɪʃən, wˈʌn pˈɔɪnt ˈəʊ).	known
 I tried authenticating without sudo but still get a PermissionError after pasting in the verification code.	aɪ tɹˈaɪd ɒθˈɛntɪkeɪtɪŋ wɪðˈaʊt sˈuːduː bət stˈɪl ɡˈɛt ə pəmˌɪʃənˈɛɹə ˈɑːftə pˈeɪstɪŋ ɪn ðə vˌɛɹɪfɪkˈeɪʃən kˈəʊd.	known
 The following code works for some symbologies, but some types the originalSymbolForFeature return None.	ðə fˈɒləʊɪŋ kˈəʊd wˈɜːks fə sˈʌm sɪmbˈɒləʤiz, bət sˈʌm tˈaɪps ði əɹˌɪʤɪnəlsˌɪmbəlfˌɔːfˈiːʧə ɹɪtˈɜːn nˈʌn.	known
@@ -417,9 +417,9 @@ The Aurora RDS is configured as Serverless v two (sixty four — one hundred twe
 The smart contract basically has two functions one is getAccess and other is grantAccess.	ðə smˈɑːt kˈɒntɹˌækt bˈeɪsɪkli hˈæz tˈuː fˈʌŋkʃənz wˈʌn ɪz ɡˌɛtˈæksˌɛs ənd ˈʌðə ɪz ɡɹˌɑːntˈæksˌɛs.	known
 Edited return to reflect data received from validateDoc.	ˈɛdɪtɪd ɹɪtˈɜːn tə ɹɪflˈɛkt dˈeɪtə ɹɪsˈiːvd fɹəm vˌælɪdeɪtdˈɒk.	known
 Find the Extent of all the features we want to remove and then call RemoveData with those extents.	fˈaɪnd ði ɪkstˈɛnt əv ˈɔːl ðə fˈiːʧəz wi wˈɒnt tə ɹɪmˈuːv ənd ðˈɛn kˈɔːl ɹɪmˌuːvdˈeɪtə wɪð ðˈəʊz ɪkstˈɛnts.	known
-Aside from this, we will need a scoreboard to track damage_dealt and damage_taken.	əsˈaɪd fɹəm ðˈɪs, wi wɪl nˈiːd ə skˈɔːbɔːd tə tɹˈæk dˈæmɪʤ dˈɛlt ənd dˈæmɪʤ tˈeɪkən.	known
+Aside from this, we will need a scoreboard to track damage dealt and damage taken.	əsˈaɪd fɹəm ðˈɪs, wi wɪl nˈiːd ə skˈɔːbɔːd tə tɹˈæk dˈæmɪʤ dˈɛlt ənd dˈæmɪʤ tˈeɪkən.	known
 What cosmetic was removed in MoreCompany one point five point zero?	wˈɒt kɒzmˈɛtɪk wəz ɹɪmˈuːvd ɪn mˌɔːkˈʌmpəni wˈʌn pˈɔɪnt fˈaɪv pˈɔɪnt zˈɪəɹəʊ?	known
-QGIS will open this mosaic dot vrt raster.	kjˌuːʤˌiːˌaɪˈɛs wɪl ˈəʊpən ðˈɪs məʊzˈeɪɪk dˈɒt vˌiːˌɑːtˈiː ɹˈæstə.	known
+QGIS will open this mosaic dot V R T raster.	kjˌuːʤˌiːˌaɪˈɛs wɪl ˈəʊpən ðˈɪs məʊzˈeɪɪk dˈɒt vˌiːˌɑːtˈiː ɹˈæstə.	known
 Or other places in your code are manipulating directly the isOnWall state of your bool.	ɔː ˈʌðə plˈeɪsɪz ɪn jɔː kˈəʊd ɑː mənˈɪpjʊlˌeɪtɪŋ dɪɹˈɛktli ði ˌɪzˌɒnwˈɔːl stˈeɪt əv jɔː bˈuːl.	known
 The alternative was just to set ParkName to the value of ParkName.	ði ɔːltˈɜːnətɪv wəz ʤˈʌst tə sˈɛt pˌɑːknˈeɪm tə ðə vˈæljuː əv pˌɑːknˈeɪm.	known
 You can configure the toolbar button to add or remove the interaction using addInteraction()or removeInteraction() but this method still needs the default shift key to activate.	ju kən kənfˈɪɡə ðə tˈuːlbˌɑː bˈʌtən tu ˈæd ɔː ɹɪmˈuːv ði ˌɪntəɹˈækʃən jˈuːzɪŋ ˌædˌɪntəɹˈækʃən()ɔː ɹɪmˌuːvˌɪntəɹˈækʃən() bət ðˈɪs mˈɛθəd stˈɪl nˈiːdz ðə dɪfˈɒlt ʃˈɪft kˈiː tu ˈæktɪvˌeɪt.	known
@@ -432,11 +432,11 @@ I don't know why variable "totalItems" doesn't get incremented after my function
 I also used getTheAbi() to obtain the ABI of the contract.	aɪ ˈɔːlsəʊ jˈuːzd ɡˌɛtðˌiːˌeɪbˌiːˈaɪ() tu əbtˈeɪn ði ˌeɪbˌiːˈaɪ əv ðə kˈɒntɹˌækt.	known
 However, even if I specify the outFields to include the field I need to report back on, all I get back is the result of the outStatistics.	hˌaʊˈɛvə, ˈiːvən ɪf aɪ spˈɛsɪfˌaɪ ði ˌaʊtfˈiːldz tu ɪnklˈuːd ðə fˈiːld aɪ nˈiːd tə ɹɪpˈɔːt bˈæk ɒn, ˈɔːl aɪ ɡˈɛt bˈæk ɪz ðə ɹɪzˈʌlt əv ði ˌaʊtstətˈɪstɪks.	known
 I had the same problem as you when using the MapProcessor in the TiledLib example.	aɪ hˈæd ðə sˈeɪm pɹˈɒbləm əz ju wɛn jˈuːzɪŋ ðə mˌæppɹˈəʊsˌɛsə ɪn ðə tˌaɪldlˈɪb ɪɡzˈɑːmpəl.	known
-When I call the requestRandomWords the transaction goes through successfully and but when I try to get the requested random number by s_randomWords with index zero remix show execution reverted.	wɛn aɪ kˈɔːl ðə ɹɪkwˌɛstɹˌændəmwˈɜːdz ðə tɹænzˈækʃən ɡˈəʊz θɹˈuː səksˈɛsfəli ənd bət wɛn aɪ tɹˈaɪ tə ɡˈɛt ðə ɹɪkwˈɛstɪd ɹˈændəm nˈʌmbə baɪ ˈɛs ɹˌændəmwˈɜːdz wɪð ˈɪndɛks zˈɪəɹəʊ ɹˈiːmˌɪks ʃˈəʊ ˌɛksɪkjˈuːʃən ɹɪvˈɜːtɪd.	known
+When I call the requestRandomWords the transaction goes through successfully and but when I try to get the requested random number by s randomWords with index zero remix show execution reverted.	wɛn aɪ kˈɔːl ðə ɹɪkwˌɛstɹˌændəmwˈɜːdz ðə tɹænzˈækʃən ɡˈəʊz θɹˈuː səksˈɛsfəli ənd bət wɛn aɪ tɹˈaɪ tə ɡˈɛt ðə ɹɪkwˈɛstɪd ɹˈændəm nˈʌmbə baɪ ˈɛs ɹˌændəmwˈɜːdz wɪð ˈɪndɛks zˈɪəɹəʊ ɹˈiːmˌɪks ʃˈəʊ ˌɛksɪkjˈuːʃən ɹɪvˈɜːtɪd.	known
 In addition instead of using VolatileImages, you could try GraphicsConfiguration dot createCompatibleImage to create accelerated BufferedImages.	ɪn ədˈɪʃən ɪnstˈɛd əv jˈuːzɪŋ vˌɒlətˌaɪlˈɪmɪʤɪz, ju kʊd tɹˈaɪ ɡɹˌæfɪkskənfˌɪɡjʊɹˈeɪʃən dˈɒt kɹiːˌeɪtkəmpˌætɪbəlˈɪmɪʤ tə kɹiːˈeɪt æksˈɛləɹˌeɪtɪd bˌʌfədˈɪmɪʤɪz.	known
 I'm considering a Vision Fitness X sixty one hundred HR Folding Elliptical.	aɪm kənsˈɪdəɹɪŋ ə vˈɪʒən fˈɪtnɪs ˈɛks sˈɪksti wˈʌn hˈʌndɹəd ˌeɪʧˈɑː fˈəʊldɪŋ ɪlˈɪptɪkəl.	known
 I removed this code, because I am not working with crossOrigin but with CorsFilter in my other code.	aɪ ɹɪmˈuːvd ðˈɪs kˈəʊd, bɪkˈɒz aɪ əm nˈɒt wˈɜːkɪŋ wɪð kɹˌɒsˈɒɹɪʤɪn bət wɪð kˌɔːzfˈɪltə ɪn maɪ ˈʌðə kˈəʊd.	known
-Using gdal_translate I'm able to remove some of the GeoPDF layers such as "Map_Collar" but for some GeoPDFs the "Image" layer apparently cannot be removed.	jˈuːzɪŋ ɡˈiːdæl tɹˌænslˈeɪt aɪm ˈeɪbəl tə ɹɪmˈuːv sˈʌm əv ðə ʤˌiːəʊpˌiːdˌiːˈɛf lˈeɪəz sˈʌʧ əz "mˈæp kˈɒlə" bət fə sˈʌm ʤˌiːəʊpˌiːdˌiːˌɛfˈɛs ði "ˈɪmɪʤ" lˈeɪə əpˈɛəɹəntli kˈænɒt bi ɹɪmˈuːvd.	known
+Using gdal translate I'm able to remove some of the GeoPDF layers such as "Map Collar" but for some GeoPDFs the "Image" layer apparently cannot be removed.	jˈuːzɪŋ ɡˈiːdæl tɹˌænslˈeɪt aɪm ˈeɪbəl tə ɹɪmˈuːv sˈʌm əv ðə ʤˌiːəʊpˌiːdˌiːˈɛf lˈeɪəz sˈʌʧ əz "mˈæp kˈɒlə" bət fə sˈʌm ʤˌiːəʊpˌiːdˌiːˌɛfˈɛs ði "ˈɪmɪʤ" lˈeɪə əpˈɛəɹəntli kˈænɒt bi ɹɪmˈuːvd.	known
 The RemoveLayers is there because say the program is run once and the layer is added to the map.	ðə ɹɪmˌuːvlˈeɪəz ɪz ðˈɛə bɪkˈɒz sˈeɪ ðə pɹˈəʊɡɹˌæm ɪz ɹˈʌn wˈʌns ənd ðə lˈeɪə ɪz ˈædɪd tə ðə mˈæp.	known
 You can see Bitcoin as a decentralized payment system, and Ethereum as a SuperComputer to power dApps on top of that.	ju kən sˈiː bˈɪtkɔɪn əz ə diːsˈɛntɹəlaɪzd pˈeɪmənt sˈɪstəm, ənd ɪθˈɪəɹiəm əz ə sˌuːpəkəmpjˈuːtə tə pˈaʊə dˌiːˈæps ɒn tˈɒp əv ðˈæt.	known
 After that you have to add the StandaloneTable to the map by casting IMap to IStandaloneTableCollection.	ˈɑːftə ðət ju hˈæv tu ˈæd ðə stˌændəlˌəʊntˈeɪbəl tə ðə mˈæp baɪ kˈɑːstɪŋ ˌaɪmˈæp tu ˌaɪstˌændəlˌəʊntˌeɪbəlkəlˈɛkʃən.	known
@@ -448,10 +448,10 @@ I tried changing it to test one and test one dot get(i) but it did not work.	aɪ
 SGs are phenomenally accurate and can mow down most classes in one-two seconds.	ˌɛsʤˈiːz ɑː fɪnˈɒmɪnəli ˈækjʊɹɪt ənd kən mˈəʊ dˈaʊn mˈəʊst klˈɑːsɪz ɪn wˈʌn tˈuː sˈɛkəndz.	known
 First time I see SpatialLinesLengths.	fˈɜːst tˈaɪm aɪ sˈiː spˌeɪʃəllˌaɪnzlˈɛŋθs.	known
 The AsyncExecutor that submits it seems to just have one method (dispose()) that kills all the AsyncTasks that it handles after they've all managed to complete their runs.	ði ˌeɪsɪŋkɪɡzˈɛkjʊtə ðət səbmˈɪts ɪt sˈiːmz tə ʤˈʌst hˈæv wˈʌn mˈɛθəd (dɪspˈəʊz()) ðət kˈɪlz ˈɔːl ði ˌeɪsɪŋktˈɑːsks ðət ɪt hˈændəlz ˈɑːftə ðeɪv ˈɔːl mˈænɪʤd tə kəmplˈiːt ðɛə ɹˈʌnz.	known
-It seems like you haven't defined the API_URL environment variable in your dot env file.	ɪt sˈiːmz lˈaɪk ju hˈævənt dɪfˈaɪnd ði ˌeɪpˌiːˈaɪ jˌuːˌɑːˈɛl ɪnvˈaɪɹənmənt vˈɛəɹiəbəl ɪn jɔː dˈɒt ˈɛnv fˈaɪl.	known
+It seems like you haven't defined the API URL environment variable in your dot env file.	ɪt sˈiːmz lˈaɪk ju hˈævənt dɪfˈaɪnd ði ˌeɪpˌiːˈaɪ jˌuːˌɑːˈɛl ɪnvˈaɪɹənmənt vˈɛəɹiəbəl ɪn jɔː dˈɒt ˈɛnv fˈaɪl.	known
 I assumed as "HiDeg one", "MiDeg two" and "NoDeg three" properties in your Feature Collection, respectively, as "perimeter", "min" and "max" in my collection.	aɪ əsjˈuːmd əz "hˌaɪdˈɛɡ wˈʌn", "mˌiːdˈɛɡ tˈuː" ənd "nˌəʊdˈɛɡ θɹˈiː" pɹˈɒpətiz ɪn jɔː fˈiːʧə kəlˈɛkʃən, ɹɪspˈɛktɪvli, əz "pɪɹˈɪmɪtə", "mˈɪn" ənd "mˈæks" ɪn maɪ kəlˈɛkʃən.	known
 You set activeIndex to zero, but then increment it immediately.	ju sˈɛt ˌæktɪvˈɪndɛks tə zˈɪəɹəʊ, bət ðˈɛn ˈɪŋkɹɪmənt ɪt ɪmˈiːdiətli.	known
-I don't see any reasons from my criteria (road_class, slope) why it does this detour.	aɪ dˈəʊnt sˈiː ˈɛni ɹˈiːzənz fɹəm maɪ kɹaɪtˈɪəɹiə (ɹˈəʊd klˈɑːs, slˈəʊp) wˈaɪ ɪt dˈʌz ðˈɪs dˈiːtuə.	known
+I don't see any reasons from my criteria (road class, slope) why it does this detour.	aɪ dˈəʊnt sˈiː ˈɛni ɹˈiːzənz fɹəm maɪ kɹaɪtˈɪəɹiə (ɹˈəʊd klˈɑːs, slˈəʊp) wˈaɪ ɪt dˈʌz ðˈɪs dˈiːtuə.	known
 Add a definition query that filters only the unique group name from step four.	ˈæd ə dˌɛfɪnˈɪʃən kwˈɪəɹi ðət fˈɪltəz ˈəʊnli ðə juːnˈiːk ɡɹˈuːp nˈeɪm fɹəm stˈɛp fˈɔː.	known
 So I'm using the formaTrend() function in Google Earth Engine to detect differences in forest cover over time (via long-trend).	sˈəʊ aɪm jˈuːzɪŋ ðə fˌɔːmətɹˈɛnd() fˈʌŋkʃən ɪn ɡˈuːɡəl ˈɜːθ ˈɛnʤɪn tə dɪtˈɛkt dˈɪfəɹənsɪz ɪn fˈɒɹɪst kˈʌvə ˈəʊvə tˈaɪm (vˈaɪə lˈɒŋ tɹˈɛnd).	known
 Can I put the pixel data into a texture, then copy it using RenderCopy?	kən aɪ pˈʊt ðə pˈɪksəl dˈeɪtə ˈɪntə ə tˈɛksʧə, ðˈɛn kˈɒpi ɪt jˈuːzɪŋ ɹˌɛndəkˈɒpi?	known
@@ -475,10 +475,10 @@ The clock is one hundred MHz.	ðə klˈɒk ɪz wˈʌn hˈʌndɹəd mˈɛɡəhɜ�
 The ROC-AUC improved.	ðə ɹˈɒk ˌeɪjˌuːsˈiː ɪmpɹˈuːvd.	fault
 ResNet-fifty is still a good baseline.	ɹˈɛznɛt fˈɪfti ɪz stˈɪl ə ɡˈʊd bˈeɪslˌaɪn.	fault
 NADH gives up electrons.	ˌɛnˌeɪdˌiːˈeɪʧ ɡˈɪvz ˈʌp ɪlˈɛktɹɒnz.	fault
-It is a win/lose game.	ɪt ɪz ə wˈɪn slˈæʃ lˈuːz ɡˈeɪm.	fault
-Pick two/five now.	pˈɪk tˈuː slˈæʃ fˈaɪv nˈaʊ.	fault
+It is a win lose game.	ɪt ɪz ə wˈɪn lˈuːz ɡˈeɪm.	fault
+Pick two five now.	pˈɪk tˈuː fˈaɪv nˈaʊ.	fault
 It uses PCIe lanes.	ɪt jˈuːzɪz pˌiːsˌiːˌaɪˈiː lˈeɪnz.	fault
-The url_title is empty.	ðə jˌuːˌɑːˈɛl tˈaɪtəl ɪz ˈɛmpti.	fault
+The url title is empty.	ðə jˌuːˌɑːˈɛl tˈaɪtəl ɪz ˈɛmpti.	fault
 It uses ipc for this.	ɪt jˈuːzɪz ˌaɪpˌiːsˈiː fə ðˈɪs.	fault
 It costs uint two hundred fifty six gas.	ɪt kˈɒsts jˈuːɪnt tˈuː hˈʌndɹəd fˈɪfti sˈɪks ɡˈæs.	fault
 The APY is high.	ði ˌeɪpˌiːwˈaɪ ɪz hˈaɪ.	fault

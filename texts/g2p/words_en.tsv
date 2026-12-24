@@ -300,24 +300,8 @@ MVP	letters	letters
 LTS	letters	letters
 PhD	pˌiːˌeɪʧdˈiː	letters
 # The end of a file name or a web address: the point is "dot"
-.js	letters	ending
-.ts	letters	ending
-.tsx	letters	ending
-.jsx	letters	ending
-.mjs	letters	ending
-.md	letters	ending
-.html	letters	ending
-.css	letters	ending
-.rs	letters	ending
 .yml	letters	ending
-.txt	letters	ending
-.png	letters	ending
-.svg	letters	ending
-.pdf	letters	ending
 .exe	letters	ending
-.sh	letters	ending
-.csv	letters	ending
-.tsv	letters	ending
 .io	letters	ending
 .ai	letters	ending
 .uk	letters	ending
@@ -329,8 +313,6 @@ PhD	pˌiːˌeɪʧdˈiː	letters
 .py	pˈaɪ	ending
 .wasm	wˈæzəm	ending
 .wit	wˈɪt	ending
-.mp	letters	ending
-.jpg	ʤˈeɪpɛɡ	ending
 .gif	ɡˈɪf	ending
 .wav	wˈæv	ending
 .zip	zˈɪp	ending
@@ -343,7 +325,6 @@ PhD	pˌiːˌeɪʧdˈiː	letters
 .app	ˈæp	ending
 .co	kˈəʊ	ending
 .gov	ɡˈʌv	ending
-.d	dˈiː	ending
 .config	kˈɒnfɪɡ	ending
 .test	tˈɛst	ending
 .log	lˈɒɡ	ending
@@ -659,7 +640,6 @@ reusing	ɹˌiːjˈuːzɪŋ	reading
 purified	pjˈʊəɹɪfaɪd	reading
 nos.	nˈʌmbəz	reading
 Nos.	nˈʌmbəz	reading
-No.	nˈʌmbə	reading
 eau de vie	ˌəʊ də vˈiː	reading
 update	ˈʌpdˌeɪt	noun
 update	ʌpdˈeɪt	verb

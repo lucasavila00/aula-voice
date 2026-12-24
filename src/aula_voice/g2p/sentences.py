@@ -6,7 +6,7 @@ word. Only these depend on the sentence:
 
 - A function word has no stress, and some have a weak vowel ("of" /əv/). Alone, it is strong: "What?" /wˈɒt/.
 - "the" is /ðə/ before a consonant and /ði/ before a vowel. "to" is /tə/ and /tu/.
-- After "dot", the ending of a file name has its own reading: "D three dot js", "page dot tsx".
+- After "dot", the ending of a file name has its own reading: "data dot json", "main dot py".
 - A heteronym takes the reading of its part of speech, where the words next to it leave only one.
 - "A" is the article or the letter: `_capital_a`. Letters with spaces ("A P I") are one word: `are_letters`.
 
@@ -70,17 +70,15 @@ _TO_UPDATE = set("please never not always also automatically then now just and o
 _AUXILIARY = {"have": "həv", "has": "həz", "had": "həd", "do": "du", "does": "dəz", "did": "dɪd"}
 
 _HAND = sorted((w for w in read_hand() if not w.isalpha()), key=len, reverse=True)
-_NAMES = "|".join(re.escape(w) for w in _HAND if w[0] != "." and w != "No.")
-# These stand only before another ending ("index dot d dot ts").
-_MIDDLE = (".d", ".test", ".config")
+_NAMES = "|".join(re.escape(w) for w in _HAND if w[0] != ".")
+# These stand only before another ending ("vite dot config dot T S").
+_MIDDLE = (".test", ".config")
 _ENDINGS = "|".join(re.escape(w[1:]) + ("(?= dot )" if w in _MIDDLE else "") for w in _HAND if w[0] == ".")
-# "No. five", but not "No. Five came."
-_NUMBER = "No\\.(?= (?:zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[a-z]+teen|[a-z]+ty)\\b)"
-TOKEN = re.compile(rf"(?P<name>(?<![\w.])(?:{_NUMBER}|(?:{_NAMES})(?!\w)))|(?P<ending>(?<=\bdot )(?:{_ENDINGS})(?!\w))"
+TOKEN = re.compile(rf"(?P<name>(?<![\w.])(?:{_NAMES})(?!\w))|(?P<ending>(?<=\bdot )(?:{_ENDINGS})(?!\w))"
                    r"|(?P<spelled>(?<![\w.'])[A-Z](?: [A-Z])+(?![\w']| [A-Z]s\b))"  # "C P U" is one word
                    r"|(?P<word>[^\W\d_]+(?:'[^\W\d_]+)*)|(?P<space>\s+)"
                    r"|(?P<hyphen>-)|(?P<joined>(?<=\w)\.(?=\w))|(?P<mark>[" + re.escape(PUNCTUATION) + r"])|(?P<other>.)")
-INITIALS = re.compile(r"(?<![\w.])(?:[A-Z](?:\.[A-Z])+|[ap]\.m)(?!\w)")  # "U.S.", "p.m."
+INITIALS = re.compile(r"(?<![\w.])[A-Z](?:\.[A-Z])+(?!\w)")  # "U.S."
 WORDS = ("word", "other", "name", "ending", "spelled")
 
 

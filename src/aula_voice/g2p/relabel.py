@@ -12,9 +12,8 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 from .choice import WORD
-from .front import inputs, refuse
+from .front import MARKS, WORDS, inputs, refuse, stay
 
-MARKS = ";:,.!?—…\"()“”¿¡"
 SOUND = re.compile(f"[^ {re.escape(MARKS)}]+")
 
 
@@ -24,7 +23,7 @@ class Rows:
     label: Callable  # (text) -> Label
     settle: Callable  # (Label, {token: phonemes}) -> Label
     readings: Callable  # (word) -> the pronunciations that it can have
-    signs: dict[str, tuple[str, ...]]  # the sounds that a sign can have: "/" is "slash", or nothing ("24/7")
+    never: re.Pattern  # a form that aula writes in another way: "dot ts" is "dot T S"
     base: Callable  # (a sound) -> its form without the effect of the next word: "ðə" and "ði" are "ð"
 
     def through(self, rows: list[dict]) -> tuple[list[dict], Counter]:
@@ -34,25 +33,36 @@ class Rows:
         stable = self.stable(new)
         counts["out: the same but for its numbers, or a repeat"] = copies
         counts["out: aula changes it again"] = len(new) - len(stable)
+        counts["the same"] = len(same)
         counts["new"] = len(stable)
         return same + stable, counts
 
     def sentences(self, rows: list[dict]) -> tuple[list[dict], list[dict], Counter]:
-        """The rows that aula does not change, and one row for each sentence of the others. Out: a sentence with an open word that
-        the old label does not decide."""
+        """The rows that aula does not change, and one row for each sentence of the others. Out: a sentence with a digit or a sign,
+        with a form that aula does not write, or with an open word that the old label does not decide."""
         same, new, counts = [], [], Counter()
         for row, texts in zip(rows, inputs([row["text"] for row in rows], self.language), strict=True):
             if texts == [row["text"]]:
-                same.append(row)
+                if why := self.why_not(row["text"]):
+                    counts[why] += 1
+                else:
+                    same.append(row)
                 continue
             counts["changed"] += 1
             counts["cut in more sentences"] += len(texts) > 1
             for text, ipa in zip(texts, self.carry(texts, row["text"], row["ipa"]), strict=True):
-                if ipa is None:
+                if why := self.why_not(text):
+                    counts[why] += 1
+                elif ipa is None:
                     counts["out: no certain label"] += 1
                 else:
                     new.append({**row, "text": text, "ipa": ipa, **places(row, ipa)})
         return same, new, counts
+
+    def why_not(self, text: str) -> str | None:
+        if not WORDS.fullmatch(text):
+            return "out: a digit or a sign that aula cannot read"
+        return "out: a form that aula does not write" if self.never.search(text) else None
 
     def test(self, rows: list[dict]) -> list[dict]:
         """The rows of a test with the texts of the model."""
@@ -60,7 +70,7 @@ class Rows:
         return same + self.stable(new)
 
     def stable(self, rows: list[dict]) -> list[dict]:
-        return [row for row, texts in zip(rows, inputs([row["text"] for row in rows], self.language), strict=True) if texts == [row["text"]]]
+        return [row for row, good in zip(rows, stay((row["text"] for row in rows), self.language), strict=True) if good]
 
     def refuse(self, rows: list[dict]) -> None:
         refuse((row["text"] for row in rows), self.language)
@@ -105,8 +115,8 @@ class Rows:
             word with no known sound takes it when the old text has that word too."""
             place, n, sure = item
             token = labels[place].tokens[n]
-            can = self.signs.get(token.text, ()) if token.kind == "other" else self.readings(token.text)
-            if sound in can or sure is None and token.kind != "other" and not can and token.text in words:
+            can = self.readings(token.text)
+            if sound in can or sure is None and not can and token.text in words:
                 answers[place][n] = sound
             return sure is not None or n in answers[place]
 
@@ -122,16 +132,11 @@ class Rows:
                     a, c = a + 1, c + 1
                 while a < b and c < d and new[d - 1][2] is None and take(new[d - 1], old[b - 1]):
                     b, d = b - 1, d - 1
-        for place, n, sure in new:
-            token = labels[place].tokens[n]
-            if sure is None and token.kind == "other" and "" in self.signs.get(token.text, ()):
-                answers[place].setdefault(n, "")
         out = []
         for found, given in zip(labels, answers, strict=True):
             done = all(n in given for _, n, _ in found.reasons)
             for n, sound in given.items():
-                given[n] = f" {sound} " if found.tokens[n].kind == "other" else sound
-                found.tokens[n].ipa = given[n]
+                found.tokens[n].ipa = sound
             out.append(self.settle(found, given).ipa if done else None)
         return out
 

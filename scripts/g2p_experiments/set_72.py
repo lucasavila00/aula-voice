@@ -24,10 +24,10 @@ import g2p_reader as reader
 
 from aula_voice.data.testset import TestSet
 from aula_voice.g2p import technical, words
-from aula_voice.g2p.data import family, spoken_words, stems
-from aula_voice.g2p.frames import Values
+from aula_voice.g2p.data import NEVER, family, spoken_words, stems
+from aula_voice.g2p.frames import ENDINGS, Values
 from aula_voice.g2p.model import fits
-from aula_voice.g2p.front import inputs, refuse
+from aula_voice.g2p.front import inputs, refuse, stay
 from aula_voice.g2p.symbols import right_shape
 
 HERE = Path(__file__).parents[2]
@@ -37,9 +37,8 @@ REAL, EACH = 40_000, 60  # the sentences of Stack Exchange, and those of one nam
 MADE = 60_000
 # Read badly by v0.0.3 in aula: they are in the training, also when the rule of `held_out` takes them.
 TAUGHT = {"chmod", "PCIe", "README", "ResNet", "ROC", "uptime", "CET", "APY", "ETH", "NADH", "ipc", "uint", "gitignore", "Makefile", "makefile"}
-# aula writes these itself, as letters or as words: a file ending ("dot T S"), "9am", "www.", "e.g.".
-LETTER_ENDINGS = {word[1:] for word, readings in words.read_hand().items() if word[0] == "." and re.search("ˌ.*ˈ", readings[0][0])} - {"jsonl"}
-WRITTEN_BY_AULA = re.compile(rf"\bdot (?:{'|'.join(sorted(LETTER_ENDINGS))}|exe|xz|gz|msi)\b|\bwww\b|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|thirty) [ap]m\b|\b(?:etc|vs|No|Dr|Mr|Mrs)\.|e\.g\.|i\.e\.")
+# The file endings that aula writes as letters ("dot T S"): those with no vowel.
+LETTER_ENDINGS = {part for ending in ENDINGS for part in ending.split(".") if part.isalpha() and not re.search("[aeiouy]", part)}
 SENTENCE = re.compile(r"[A-Z\"][A-Za-z0-9 ,;:'\"—\-/_.@+#()]{12,200}[a-z0-9)\"][.!?]")
 NAME = re.compile(r"[A-Za-z]*[a-z][A-Z]\w*|\w+_\w+|\b[A-Z]{2,5}s?\b|\w+\.[a-z]\w+|\b[A-Za-z]{1,4}\d+\b|@\w+/\w+|\w+::\w+")
 
@@ -244,10 +243,10 @@ def make_set() -> None:
     new = [{**row, "source": "corrected"} for row in reader.read(WORK / "rows.jsonl")]
     new += [{**row, "source": "letters"} for row in made(MADE, 72)]  # the trainer repeats `letters` and `corrected`
     new += [{"text": word, "ipa": _dictionary[word]["readings"][0]["ipa"], "source": "corrected"} for word in sorted(_new)]
-    for row, found in zip(new, inputs([row["text"] for row in new], "en"), strict=True):
+    for row, good in zip(new, stay((row["text"] for row in new), "en"), strict=True):
         text = row["text"]
         why = next((k for k, bad in (
-            ("not a text of aula", found != [text]), ("there", text in seen), ("aula writes it", text in LETTER_ENDINGS | {"www"} or bool(WRITTEN_BY_AULA.search(text))), ("held out", out_of_training(row, held, known)), ("characters", not characters.issuperset(text)),
+            ("not a text of aula", not good), ("there", text in seen), ("aula writes it", text in LETTER_ENDINGS | {"www"} or bool(NEVER.search(text))), ("held out", out_of_training(row, held, known)), ("characters", not characters.issuperset(text)),
             ("shape", not right_shape(row["ipa"])), ("fits", not fits(text, row["ipa"])),
             ("a word of the other tests", any(not families.isdisjoint(stems(w)) for w in spoken_words(text))),
             ("near a test", " " in text and bool(never.match(text)))) if bad), "taken")
