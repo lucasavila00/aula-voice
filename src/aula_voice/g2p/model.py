@@ -130,6 +130,14 @@ class Codec:
         return "".join(self.symbols[n - 1] for n in best[keep])
 
 
+SCALE = ".scale"
+
+
+def is_table(name: str) -> bool:
+    """True for the weights that have the channel on the last axis. The others have the output channel on the first."""
+    return name in ("characters.weight", "slots.weight")
+
+
 def save_model(model: G2P, path: Path) -> None:
     """The weights in fp16 (safetensors), with the configuration and the list of pronunciations in the header."""
     from safetensors.torch import save_file
@@ -152,6 +160,10 @@ def load_model(path: Path) -> G2P:
         tensors = {name: stream.get_tensor(name) for name in stream.keys()}  # noqa: SIM118
     if "known" in tensors:
         model.known = Known(tensors.pop("known").numpy())
+    for name in [name for name in tensors if name.endswith(SCALE)]:  # an int8 file (int8.py)
+        weight = name.removesuffix(SCALE)
+        scale = tensors.pop(name)
+        tensors[weight] = tensors[weight].float() * (scale if is_table(weight) else scale.reshape(-1, *[1] * (tensors[weight].dim() - 1)))
     model.load_state_dict({name: value.float() for name, value in tensors.items()})
     return model.eval()
 

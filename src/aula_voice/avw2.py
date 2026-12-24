@@ -49,13 +49,19 @@ def _pad(data):
     return data + bytes(-len(data) % 16)
 
 
-def quantize_i8(values):
-    """The bytes of an "i8" tensor: the scales of the output channels (the last axis), then the codes."""
+def scales_and_codes(values):
+    """The scales (f32) of the output channels (the last axis) of `values`, and its codes (int8). The G2P files have them too."""
     channels = values.shape[-1]
     rows = values.reshape(-1, channels)
     scales = (np.abs(rows).max(axis=0) / np.float32(127)).astype("<f4")
     safe = np.where(scales > 0, scales, np.float32(1))
     codes = np.clip(np.rint(rows / safe), -127, 127).astype(np.int8)
+    return scales, codes.reshape(values.shape)
+
+
+def quantize_i8(values):
+    """The bytes of an "i8" tensor: the scales, then the codes."""
+    scales, codes = scales_and_codes(values)
     return scales.tobytes() + codes.tobytes()
 
 
