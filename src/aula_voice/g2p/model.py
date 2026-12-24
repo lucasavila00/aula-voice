@@ -74,13 +74,16 @@ class G2P(nn.Module):
         self.decoder = Stack(config, config.slot_layers)
         self.out = nn.Linear(config.channels, len(config.symbols) + 1)
 
+    def encode(self, hidden: torch.Tensor, mask: torch.Tensor | None) -> torch.Tensor:
+        for n in range(self.config.loops):
+            hidden = self.encoder(hidden if self.config.loops == 1 else hidden + self.passes[n], mask)
+        return hidden
+
     def forward(self, characters: torch.Tensor, lengths: torch.Tensor | None = None):
         """Characters [B, N] to logits [B, S, symbols + 1] and the slots of each row [B]. `lengths` is None for
         one sentence, with no padding."""
         mask = None if lengths is None else length_mask(lengths, characters.shape[1])
-        hidden = self.characters(characters)
-        for n in range(self.config.loops):
-            hidden = self.encoder(hidden if self.config.loops == 1 else hidden + self.passes[n], mask)
+        hidden = self.encode(self.characters(characters), mask)
         counts = self.slot_counts[characters]
         if mask is not None:
             counts = counts * mask

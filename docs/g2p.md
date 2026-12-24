@@ -117,6 +117,9 @@ An American transcription is used only when it gives the British vowel. The vowe
 | Sentences | Common Voice 17 | CC0 |
 | Sentences | LibriTTS-R | CC BY 4.0 |
 | Sentences | `texts/` of this repository | ours |
+| Sentences with a heteronym | Wikipedia | CC BY-SA 3.0 and GFDL |
+| Sentences with a heteronym | Stack Exchange (Common Pile) | CC BY-SA 3.0 and 4.0 |
+| Sentences with a heteronym | Project Gutenberg (Common Pile) | public domain |
 
 - **Two lists have the words that a person chose.** They take the place of the dictionary. `texts/g2p/words_en.tsv` has the tools, the technical words, the abbreviations, the endings of file names, and corrected readings. `texts/g2p/one_reading_en.tsv` has the words whose two pronunciations do not differ in meaning ("syringes"), with the one that stays.
 - **A sentence label is made from the word list, and only when each word is certain.** If one word can have two sounds and the rules of `sentences.py` do not decide, the sentence goes to `unsure.jsonl`.
@@ -164,6 +167,7 @@ No training row has these sentences or words. The sentences in `$D/<folder>/test
 | `letters.jsonl` | the letters of `texts/g2p/letters_en.tsv`: "A" and "I" after a noun, in a group and as the article |
 | `corrections.jsonl` | the sentences of `texts/g2p/corrections_en.tsv`: words and rules whose old label was wrong |
 | `words.jsonl`, `names.jsonl` | words that no training row has in any form. This is a small test: one family of words in 1,500, and one in 180 for the names |
+| `new_words.jsonl`, `new_names.jsonl` | 1,000 words and 500 names that no training row has in any form. Each is rare in the sentences, and two sources give it the same pronunciation (`new_words()` of `data.py`) |
 
 ### The copies on R2
 
@@ -225,6 +229,23 @@ Do the groups in this order. Each `plan` uses the answers of the groups before i
 - `accept` writes `review.jsonl` (answers that differ), `readings.tsv` (the sentences of each reading) and `wrong.jsonl` (certain sentences where Claude does not agree with the rules; they are not in the training set).
 - The labelled sentences come on top of the certain ones. A label that breaks the rule for numbers with a point goes out.
 - Our own texts are never sent.
+
+## The labels from an encoder for English
+
+`scripts/g2p_reader.py` gives labels at no cost. It trains a pretrained encoder, [DeBERTa v3 base](https://huggingface.co/microsoft/deberta-v3-base) (MIT), on the labels that we have. The encoder reads a sentence and gives a chance to each pronunciation that the dictionary has for a word. It never writes phonemes. It is a tool for the data: aula does not get it.
+
+| Step | What it does |
+| --- | --- |
+| `rows`, `train` | The questions with an answer from the training set, and the training on the GPU |
+| `measure` | The held-out tests, and the lowest chance of each word from which 99% of its answers are right |
+| `relabel` | New labels for the words of `LIKE`, which had one pronunciation in the dictionary ("deserts") |
+| `correct` | Changes a training label when the encoder is sure of another one |
+| `texts`, `label` | New sentences with a heteronym from the open sources, and their labels |
+
+- The encoder is right for 98% of the heteronyms of the test, and for 99.9% of those where it is sure. A row with an answer that is not sure goes out.
+- The rare pronunciation of a word comes first. The common one gets at most four times its rows.
+- No sentence that is close to a test sentence is in a step.
+- "Invalid" and "learned" get only their usual pronunciation (`ONLY`). The encoder gives the other one too often.
 
 ## A voice that reads it
 
