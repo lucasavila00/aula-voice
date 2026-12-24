@@ -6,6 +6,8 @@ A set with heteronyms (`heteronyms.jsonl`) also gives the accuracy of each heter
 is none of their readings ("router" as /ɹˈauːtə/). `malformed` is the part of all words that no word can sound like: a
 vowel or a consonant is lost or doubled. `doubts` says how many wrong words the model marks as `new` or `unsure` (choice.py).
 
+A set with a text that aula does not give to the model is an error (front.py).
+
 The phoneme error is the edits between the output and the label, divided by the symbols of the label (stress,
 spaces and punctuation are symbols). The word error is the same with whole words, so a wrong stress is a wrong word.
 """
@@ -20,6 +22,7 @@ import numpy as np
 import torch
 
 from .choice import Answer, Shape
+from .front import inputs, refuse
 from .model import Codec, answer, load_model
 
 
@@ -117,6 +120,14 @@ def outputs(model, texts: list[str]) -> list[str]:
     return [found.ipa for found in answers(model, texts)]
 
 
+def read_texts(model, texts: list[str], language: str) -> list[str]:
+    """The phonemes of each text that a person wrote, as aula reads it: one sentence at a time. Each different sentence is read once."""
+    parts = inputs(texts, language)
+    different = sorted({part for sentences in parts for part in sentences})
+    found = dict(zip(different, outputs(model, different), strict=True))
+    return [" ".join(found[part] for part in sentences) for sentences in parts]
+
+
 def read(path: Path) -> list[dict]:
     with path.open(encoding="utf-8") as stream:
         return [json.loads(line) for line in stream]
@@ -129,6 +140,7 @@ def main(argv=None):
     parser.add_argument("--show", type=int, default=0, help="print this many wrong outputs")
     args = parser.parse_args(argv)
     rows = read(args.set)
+    refuse((row["text"] for row in rows), json.loads((args.set.parent / "manifest.json").read_text(encoding="utf-8"))["language"])
     model = load_model(args.model)
     shape = Shape(model.config.symbols)
     full = answers(model, [row["text"] for row in rows])

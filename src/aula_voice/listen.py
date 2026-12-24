@@ -29,15 +29,8 @@ folder. scripts/listen_step.py adds the audio of new steps to listen/ from local
 checkpoints. The runs of the page are finished: their audio and chart rows are
 in listen/.
 
-The token ids of the probes are fixed in listen/probe-tokens.json, so that each
-step gets the same input. A change of the aula pin does not change them. They
-were made by aula's own text code (`aula tokens`, aula_voice.aula_text) at the
-pin in the file (an entry with its own "aula" key was made at that pin). `tokens`
-adds the probes that have no ids (a new probe) from the current pin, and keeps the
-ids of the others, so a new probe does not change the other steps. If the ids of all
-probes must change (`tokens --all`), make all steps of the page again in the same PR.
-
-    uv run --frozen python -m aula_voice.listen tokens --root /path/to/aula-voice   # needs aula
+The token ids of the probes are fixed in listen/probe-tokens.json, so that each step gets the same
+input. They are misaki's phonemes, which the voices of the page read.
 
 Probe p0 is the pitch stress test (docs/model.md). Its numbers are in listen/pitch/:
 kokoro.json (Kokoro's durations and F0 curve) and <run>.jsonl (one row for each step).
@@ -108,37 +101,8 @@ def load_probe_tokens(listen, probes):
     for probe in probes:
         entry = tokens.get(probe["id"])
         if entry is None or entry["text"] != probe["text"]:
-            raise ValueError(f"probe {probe['id']}: no token ids for its text in probe-tokens.json "
-                             "(run `tokens`, then make all steps of the page again)")
+            raise ValueError(f"probe {probe['id']}: no token ids for its text in probe-tokens.json")
     return {p["id"]: tokens[p["id"]]["batches"] for p in probes}
-
-
-def make_probe_tokens(listen, probes, everything=False, token_batches=None, pin=None):
-    """Write listen/probe-tokens.json from aula's text code at the current pin. Only the probes that
-    have no ids for their text get new ids (with the pin in their entry), unless `everything`."""
-    if token_batches is None:
-        from . import aula_text
-
-        token_batches, pin = aula_text.token_batches, aula_text.PIN
-    path = Path(listen) / "probe-tokens.json"
-    saved = {"aula": pin, "probes": []} if everything or not path.is_file() else json.loads(path.read_text("utf-8"))
-    kept = {p["id"]: p for p in saved["probes"]}
-    new = [p for p in probes if p["id"] not in kept or kept[p["id"]]["text"] != p["text"]]
-    found = dict(zip([p["id"] for p in new], token_batches([p["text"] for p in new]))) if new else {}
-    entries = []
-    for probe in probes:
-        if probe["id"] not in found:
-            entries.append(kept[probe["id"]])
-            continue
-        if not found[probe["id"]]:
-            raise ValueError(f"probe {probe['id']} has no phonemes")
-        own = {} if saved["aula"] == pin else {"aula": pin}
-        entries.append({"id": probe["id"], **own, "text": probe["text"],
-                        "batches": [{"phonemes": b["phonemes"], "ids": b["ids"]} for b in found[probe["id"]]]})
-    text = json.dumps({"aula": saved["aula"], "probes": entries}, ensure_ascii=False, indent=1)
-    # One line for each list of ids.
-    text = re.sub(r"\[\s*(\d+(?:,\s*\d+)*)\s*\]", lambda m: "[" + ", ".join(re.findall(r"\d+", m.group(1))) + "]", text)
-    (Path(listen) / "probe-tokens.json").write_text(text + "\n", encoding="utf-8")
 
 
 def scan(audio, probes, runs=None, kokoro_folder="kokoro"):
@@ -736,12 +700,43 @@ def write_flac(path, audio, sample_rate):
     os.replace(temporary, path)
 
 
+# aula's `pauseAfter`: the silence after a batch (not the last) that ends with a sentence or a clause mark.
+SENTENCE_MARKS, CLAUSE_MARKS = ".!?…", ",;:"
+SENTENCE_PAUSE, CLAUSE_PAUSE = 0.25, 0.1
+
+
+def trim_span(audio) -> tuple[int, int]:
+    """The non-silent span of `audio`: aula's `trimSpan` (librosa's `trim`, 60 dB, frames of 2048,
+    hop 512, centred)."""
+    import numpy as np
+
+    frame, hop = 2048, 512
+    count = 1 + len(audio) // hop
+    padded = np.pad(audio.astype(np.float64), (frame // 2, frame // 2 + hop))
+    rms = np.array([np.sqrt(np.mean(padded[f * hop : f * hop + frame] ** 2)) for f in range(count)])
+    db = 20 * np.log10(np.maximum(rms, 1e-5))
+    loud = np.nonzero(db - db.max() > -60)[0]
+    if not len(loud):
+        return 0, 0
+    return int(loud[0] * hop), int(min(len(audio), (loud[-1] + 1) * hop))
+
+
+def pause_after(phonemes: str) -> float:
+    """aula's `pauseAfter`: seconds of silence after a batch that ends with these phonemes."""
+    last = phonemes.rstrip()[-1:]
+    if last and last in SENTENCE_MARKS:
+        return SENTENCE_PAUSE
+    if last and last in CLAUSE_MARKS:
+        return CLAUSE_PAUSE
+    return 0.0
+
+
 def join_batches(batches, speak):
     """aula's way to join the batches of a cue: the silence at both ends of each
     batch is cut, and the pause that the last mark of a batch calls for follows it."""
     import numpy as np
 
-    from .evaluate.systems import SAMPLE_RATE, pause_after, trim_span
+    from .data.build import SAMPLE_RATE
 
     pieces = []
     for number, batch in enumerate(batches):
@@ -830,8 +825,7 @@ def write_site(site, listen=LISTEN, language=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["site", "tokens", "pitch"])
-    parser.add_argument("--all", action="store_true", help="tokens: new ids for all probes, not only the new ones")
+    parser.add_argument("command", choices=["site", "pitch"])
     parser.add_argument("--root", type=Path, default=Path.cwd(),
                         help="the aula-voice checkout with runs/")
     parser.add_argument("--listen", type=Path, default=LISTEN, help="the inputs of the page (default: listen/ of this repo)")
@@ -845,16 +839,6 @@ def main(argv=None):
     default_site = (root / "runs/listen-pt-br/site" if portuguese else root / "runs/listen-es-419/site"
                     if spanish else root / "runs/listen/site")
     site = (args.site or default_site).resolve()
-    if args.command == "tokens":
-        if portuguese:
-            raise SystemExit(
-                "The Portuguese probe tokens are already in listen/probe-tokens-pt-br.json. "
-                "This command writes the English probe-tokens.json."
-            )
-        make_probe_tokens(args.listen, load_probes(args.listen), everything=args.all)
-        print(f"Wrote {args.listen / 'probe-tokens.json'}" + (": make all steps of the page again" if args.all else ""),
-              file=sys.stderr)
-        return
     if args.command == "pitch":
         if portuguese:
             reference, rows = read_pitch(args.listen, PT_BR_RUNS, "kokoro-pt-br.json")

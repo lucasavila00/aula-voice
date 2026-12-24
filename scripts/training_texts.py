@@ -7,7 +7,6 @@ Common Voice Portuguese 30% (CC0, a pinned commit), examples-style narration 19%
 The length estimate uses eSpeak NG `pt-br` and the English seconds fit. `--language es-419` writes the Spanish
 list (neutral Latin American, eSpeak NG `es-419`), with the same shares and the Common Voice Spanish sentences
 at `CV_ES_COMMIT`. `--language es-419 --extra` writes the disjoint extra list. The English list does not change.
-The tokens of the data build come from a local aula (`AULA_CLI`, aula#1423), not from the npm pin.
 
 The list is the same on each run: it comes only from pinned inputs and fixed seeds.
 
@@ -174,7 +173,7 @@ LIBRITTS_SHARDS = [
 #
 # The length estimate of the list counts the tokens of the old eSpeak NG front end (a port of
 # aula's old `phonemize.ts`, before misaki). The list and its SHA-256 come from these counts, so
-# they stay. The data pipeline and everything else take their tokens from aula (`aula tokens`).
+# they stay.
 
 _MARKS = ';:,!?¡¿—…"«»“”(){}[]'
 # A full stop is punctuation, but not a decimal point between digits.
@@ -250,7 +249,7 @@ def frozen_phonemes(text: str, language: str = "en-gb") -> str:
 
 
 # Kokoro `bf_emma` at speed 1, on the CPU: seconds = A + tokens / B (tokens: Kokoro's ids of the
-# text, with stress marks, spaces and punctuation; no pads). Fitted by scripts/text_report.py --fit.
+# text, with stress marks, spaces and punctuation; no pads).
 A_SECONDS = 0.96
 B_TOKENS_PER_SECOND = 19.3
 

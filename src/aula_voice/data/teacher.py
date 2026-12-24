@@ -1,11 +1,12 @@
 """The labels of the Ming-3.0-tts audio (issue #143): the second half of the data job.
 
-    uv run --frozen python -m aula_voice.data build --teacher ming --render <render folder> \\
+    uv run --frozen python -m aula_voice.data build --render <render folder> --g2p <g2p.safetensors> \\
         --texts data/texts/train.jsonl --aula <aula clone> --out data/sets/full-014-george
 
-ming.py renders the audio in Ming's own environment. `build --teacher ming` reads it and makes the
+ming.py renders the audio in Ming's own environment. `build` reads it and makes the
 usual shards (build.py), with these changes for each clip:
 
+- the phonemes are those of our G2P (`--g2p`), which reads the text as aula gives it (g2p/front.py);
 - the audio is the stored render (24 kHz), padded with silence to a whole frame of 300 samples;
 - the speed is 1 for every clip: Ming has no speed control for its built-in voice;
 - the pitch is RMVPE's (rmvpe.py) and the energy the RMS of prosody.py;
@@ -26,17 +27,22 @@ from pathlib import Path
 import numpy as np
 
 from . import align, ming, phonevoice
-from .build import SAMPLE_RATE, Tools, from_pcm, pitch_settings, to_pcm
+from .build import SAMPLE_RATE, Tools, from_pcm, pitch_settings, sha256, to_pcm
 from ..config import Config
+from ..g2p import front
+from ..g2p.evaluate import read_texts
+from ..g2p.model import load_model
+from ..text import tokenize
 
 
 class MingTools(Tools):
     """Tools that read the Ming render, align it and label it with RMVPE."""
 
-    def __init__(self, render: Path, device: str = "cuda", batch: int = 32, rmvpe_dir: Path = Path("data/rmvpe"),
+    def __init__(self, render: Path, g2p: Path, device: str = "cuda", batch: int = 32, rmvpe_dir: Path = Path("data/rmvpe"),
                  dtype: str | None = None):
         super().__init__(Path("."), device, 1, batch, "rmvpe", rmvpe_dir)
-        self.render = Path(render)
+        self.render, self.g2p = Path(render), Path(g2p)
+        self.text = {"g2p": sha256(self.g2p.read_bytes()), "aula": front.pin()}
         self.dtype = dtype
         self._where = None
         self._aligner = None
@@ -61,6 +67,10 @@ class MingTools(Tools):
 
     def speed(self, row: dict) -> float:
         return 1.0
+
+    def tokens(self, texts: list[str]) -> list[list[dict]]:
+        said = read_texts(load_model(self.g2p).to(self.device), texts, "en")
+        return [[{"phonemes": ipa, "ids": tokenize(ipa)}] for ipa in said]
 
     def _find(self, clip_id: str) -> tuple[Path, int]:
         if self._where is None:

@@ -8,6 +8,7 @@ The first use builds the program with cargo.
 import json
 import subprocess
 import sys
+import tomllib
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -21,6 +22,11 @@ def inputs(texts: Iterable[str], language: str) -> list[list[str]]:
     command = ["cargo", "run", "--quiet", "--release", "--locked"]
     done = subprocess.run(command, cwd=FOLDER, input=lines.encode(), stdout=subprocess.PIPE, check=True)
     return [json.loads(line) for line in done.stdout.decode().split("\n")[:-1]]
+
+
+def pin() -> str:
+    """The commit of aula that the program has."""
+    return tomllib.loads((FOLDER / "Cargo.toml").read_text(encoding="utf-8"))["dependencies"]["aula-voice-g2p"]["rev"]
 
 
 def refuse(texts: Iterable[str], language: str) -> None:

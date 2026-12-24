@@ -121,8 +121,10 @@ def test_the_start_changes_only_the_rows_of_the_new_sounds():
 
 def test_the_new_set_keeps_the_audio_and_the_split_and_resumes(tmp_path, monkeypatch):
     old, new = tmp_path / "old", tmp_path / "new"
-    first = ensure(old, _render(tmp_path, monkeypatch), None, None, tools=FakeMingTools(tmp_path / "render"),
-                   testset=TestSet([]), shard_size=2, device="cpu", log=lambda _: None, teacher="ming")
+    texts = _render(tmp_path, monkeypatch)
+    tools = FakeMingTools(tmp_path / "render")
+    first = ensure(old, texts, None, None, tools=tools,
+                   testset=TestSet([]), shard_size=2, log=lambda _: None, teacher=tools.settings())
     before = {p: p.read_bytes() for p in old.rglob("*") if p.is_file()}
     said = "ðə kˈæt sˈæt."
 

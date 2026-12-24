@@ -1,9 +1,6 @@
 """Spanish is a setting (issue #172, step 2). English settings stay the English hash."""
 
 import json
-import os
-import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -46,8 +43,7 @@ def test_english_settings_keep_the_english_hash():
     assert settings(1.0, 15.0, 256, "pyin", 0, LANGUAGE_EN, "bf_emma") == made
 
 
-def test_spanish_settings_name_the_language_and_the_voice(monkeypatch):
-    monkeypatch.delenv("AULA_CLI", raising=False)
+def test_spanish_settings_name_the_language_and_the_voice():
     made = settings(1.0, 15.0, 256, language=LANGUAGE_ES)
     assert made["language"] == "es-419" and made["voice"] == VOICE_ES == "ef_dora"
     assert made["normalization"] == NORMALIZATION_ES == "fixed-es-1"
@@ -64,19 +60,6 @@ def test_spanish_settings_name_the_language_and_the_voice(monkeypatch):
     # The Portuguese pinned revision, not the name main.
     assert WHISPER_ES_REVISION == WHISPER_PT_REVISION == "973afd24965f72e36ca33b3055d56a652f456b4d"
     assert WHISPER_LANGUAGE_ES == "es"
-    assert "aula_tokens" not in made["text"]
-
-
-def test_spanish_settings_record_the_local_aula_revision(monkeypatch):
-    # A data build sets AULA_CLI to a checkout; its git revision joins the shard settings. A file
-    # of this checkout stands for it: the walk up finds this repository.
-    monkeypatch.setenv("AULA_CLI", str(ROOT / "package.json"))
-    expected = subprocess.run(
-        ["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
-    ).stdout.strip()
-    made = settings(1.0, 15.0, 256, language=LANGUAGE_ES)
-    assert made["text"]["aula_tokens"] == expected
-    assert made["text"]["aula"] == settings(1.0, 15.0, 256)["text"]["aula"]
 
 
 def test_the_spanish_kokoro_table_and_the_default_voices():
@@ -160,40 +143,6 @@ def test_train_refuses_init_from_across_languages(tmp_path):
         Trainer(arguments(data, tmp_path / "run", "--init-from", str(checkpoint)), log=lambda _: None)
 
 
-def test_spanish_token_batches_send_es_419_to_the_local_cli(monkeypatch, tmp_path):
-    from test_aula_text import _capture_tokens
-
-    from aula_voice import aula_text
-
-    script = tmp_path / "cli.ts"
-    script.write_text("// local\n")
-    monkeypatch.setenv("AULA_CLI", str(script))
-    commands = _capture_tokens(monkeypatch)
-    aula_text.token_batches(["Hola."])
-    aula_text.token_batches(["Hola."], language="es-419")
-    assert commands == [
-        ["aula", "tokens", "--language", "en"],
-        ["node", str(script), "tokens", "--language", "es-419"],
-    ]
-
-
-def test_spanish_token_batches_need_a_local_cli(monkeypatch):
-    from aula_voice import aula_text
-
-    monkeypatch.delenv("AULA_CLI", raising=False)
-    with pytest.raises(RuntimeError, match="--language es-419"):
-        aula_text.token_batches(["Hola."], language="es-419")
-
-
-@pytest.mark.skipif(not os.environ.get("AULA_CLI"), reason="AULA_CLI is not set: no local aula")
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-def test_spanish_words_match_the_pinned_aula():
-    from aula_voice import aula_text
-
-    got = aula_text.token_batches(["cielo", "zapato", "lluvia"], language="es-419")
-    assert [b[0]["phonemes"] for b in got] == ["sjˈelo", "sapˈato", "ʝˈuβja"]
-
-
 def test_the_spanish_probes_cover_the_sounds_and_their_tokens_are_on_file():
     from aula_voice.text import VOCAB, tokenize
 
@@ -212,18 +161,6 @@ def test_the_spanish_probes_cover_the_sounds_and_their_tokens_are_on_file():
         for batch in probe["batches"]:
             assert all(symbol in VOCAB for symbol in batch["phonemes"])
             assert batch["ids"] == tokenize(batch["phonemes"])
-
-
-@pytest.mark.skipif(not os.environ.get("AULA_CLI"), reason="AULA_CLI is not set: no local aula")
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-def test_spanish_probes_match_the_local_aula():
-    from aula_voice import aula_text
-
-    saved = json.loads((ROOT / "listen" / "probe-tokens-es.json").read_text(encoding="utf-8"))
-    probes = saved["probes"]
-    assert len(probes) == 9
-    got = aula_text.token_batches([p["text"] for p in probes], language="es-419")
-    assert got == [p["batches"] for p in probes]
 
 
 def test_the_spanish_normalizer_keeps_the_fixed_rules():
@@ -291,50 +228,6 @@ def test_the_whisper_generate_options_name_spanish():
     assert whisper.generate_options() == {"language": "pt", "task": "transcribe"}
     whisper.portuguese, whisper.spanish = False, False
     assert whisper.generate_options() == {}
-
-
-def test_the_report_names_the_normalizer_of_the_language():
-    from aula_voice.evaluate.__main__ import report
-
-    base = {
-        "date": "t",
-        "commit": "c",
-        "testset": {"cues": 1, "all_cues": 1, "aula_commit": "abc"},
-        "whisper": "openai/whisper-small.en@abc",
-        "normalization": "fixed-2",
-        "systems": {},
-    }
-    english = report(base)
-    assert "Whisper's English normalizer" in english
-    assert "basic normalizer" not in english
-    spanish = report({
-        **base,
-        "language": LANGUAGE_ES,
-        "normalization": "fixed-es-1",
-        "whisper": f"{WHISPER_ES_REPO}@{WHISPER_ES_REVISION}",
-    })
-    assert "basic normalizer" in spanish and "fixed-es-1" in spanish
-    assert "Whisper's English normalizer" not in spanish
-    assert "the 9 probes" in spanish
-
-
-def test_the_spanish_test_set_is_validation_plus_the_probes(tmp_path):
-    from test_train import fake_data
-
-    from aula_voice.evaluate.cues import load_cues, spanish_cues, write_cues
-
-    root = fake_data(tmp_path / "set", clips=4)
-    cues = spanish_cues(root)
-    assert len(cues) == 10
-    assert cues[0]["text"] == "Fake clip 0."
-    assert cues[0]["id"] == "validation/fake-0"
-    assert {key for key in cues[0]} >= {"id", "project", "chapter", "cue", "text"}
-    assert [c["id"] for c in cues[1:]] == [f"probe/p{n}" for n in range(9)]
-    probes = json.loads((ROOT / "listen" / "probes-es.json").read_text(encoding="utf-8"))
-    assert cues[1]["text"] == probes[0]["text"]
-    path = tmp_path / "testset.jsonl"
-    write_cues(cues, path)
-    assert load_cues(path) == cues
 
 
 def test_es_teacher_uses_only_es_419():

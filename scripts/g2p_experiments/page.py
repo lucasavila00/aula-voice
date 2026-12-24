@@ -9,7 +9,7 @@ from difflib import SequenceMatcher
 import torch
 from aula_voice.config import Config
 from aula_voice.g2p.model import load_model
-from aula_voice.g2p.read import read_texts
+from aula_voice.g2p.evaluate import read_texts
 from aula_voice.model import Student
 from aula_voice.text import tokenize
 from aula_voice.train import write_wav
@@ -54,7 +54,7 @@ def choose(models):
                 n += 1
 
     def say(group):
-        said = [read_texts(m, [r["text"] for r in group]) for m in models]
+        said = [read_texts(m, [r["text"] for r in group], "en") for m in models]
         return [{**r, "said": [s[n] for s in said]} for n, r in enumerate(group)]
 
     def differ(r):
@@ -72,7 +72,7 @@ def choose(models):
 
         take(f"“{word}”", het, apart, 1)
     take("v0.0.3 is right, a new model is wrong", het, lambda r: good(r)[0] and not all(good(r)[1:]), 3)
-    base = read_texts(models[0], [FRAME.format("X")])[0]
+    base = read_texts(models[0], [FRAME.format("X")], "en")[0]
     for name, kind in (("new_words", "Rare word"), ("new_names", "Rare name")):
         framed = [{"text": FRAME.format(r["text"]), "ipa": base.replace("ˈɛks", r["ipa"])} for r in rows(name)[:150]]
         framed = say(framed)
@@ -88,7 +88,7 @@ if __name__ == "__main__":
     if not (H / "texts.json").exists():
         (H / "texts.json").write_text(json.dumps(choose(models), ensure_ascii=False, indent=1))
     texts = json.loads((H / "texts.json").read_text())
-    said = [read_texts(m, [t["text"] for t in texts]) for m in models]
+    said = [read_texts(m, [t["text"] for t in texts], "en") for m in models]
     state = torch.load(R / "53-listen/voices/44-george-new-g2p.pt", map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"] | {"breath_noise": True})
     voice = Student(config).eval()

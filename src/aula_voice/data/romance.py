@@ -5,8 +5,7 @@
     .venv/bin/python -m aula_voice.data symbols --set <a set with own-sound durations> --out data/sets/<new set>
 
 `phonemes` makes a set from texts that already have their phonemes (scripts/intonation_romance.py). It is `build.ensure`
-with Kokoro's F0 curve, on the CPU. Only the source of the token ids is new: the field `teacher` of the text list, not
-`aula tokens`. Give the result to `phonevoice` and `durfix` as any Kokoro set.
+with Kokoro's F0 curve, on the CPU. The token ids are those of the field `teacher` of the text list. Give the result to `phonevoice` and `durfix` as any Kokoro set.
 
 `symbols` copies a set with the labels in the symbols of the G2P (g2p/romance/espeak.py). The label says what the
 teacher read, so the table changes letters only and no G2P runs. The ids and the durations change. The audio, the
@@ -76,8 +75,8 @@ def _some_shards(numbers: list[int], texts: Path, aula: Path, kokoro: Path, out:
 
     torch.set_num_threads(threads)
     rows, size = build.read_texts(texts), build.SHARD_SIZE
-    made = build.settings(0.0, 15.0, size, "kokoro", exact_words, language)
     tools, testset = _tools(rows, kokoro, language), TestSet.from_aula(aula)
+    made = {**build.settings(0.0, 15.0, size, "kokoro", exact_words, language), "text": tools.text}
     for number in numbers:
         part, directory = rows[number * size : (number + 1) * size], build.shard_dir(out, number)
         texts_sha = build.shard_texts_sha(part)
@@ -100,7 +99,7 @@ def render(texts: Path, aula: Path, kokoro: Path, out: Path, language: str, work
         job.join()
     if any(job.exitcode for job in jobs):
         raise RuntimeError("a process failed: see its error above")
-    return build.ensure(out, texts, None, aula, kokoro, "cpu", min_seconds=0.0, tools=_tools(rows, kokoro, language),
+    return build.ensure(out, texts, None, aula, _tools(rows, kokoro, language), min_seconds=0.0,
                         pitch_tracker="kokoro", exact_words=exact_words, language=language)
 
 
@@ -137,8 +136,7 @@ def relabel(source: Path, out: Path, log=print) -> dict:
     old = manifest["settings"]
     if "g2p" in old["text"] or "durations" not in old:
         raise ValueError(f"{source} must have the phonemes of eSpeak NG and own-sound durations")
-    # `aula tokens` made the phonemes of the old recordings, and the text list those of the new ones. The labels of both
-    # now come from the table, so the settings name only the table.
+    # The labels now come from the table, so the settings name only the table.
     made = {**old, "text": {"g2p": table_sha256()}}
     began, clips, hours, reasons, shard_sha = time.time(), Counter(), Counter(), Counter(), {}
     excluded = set(manifest["excluded_ids"])

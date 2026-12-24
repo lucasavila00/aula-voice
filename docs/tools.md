@@ -39,7 +39,7 @@ aula downloads a quantized weight file, not `model.safetensors`. Put it in the s
 Each dependency has one version, in the lock file of its tool. Do not install a package outside the lock files.
 
 - Python: `pyproject.toml` and `uv.lock`. Install with `uv sync --locked`, and run with `uv run --frozen`. The groups `cpu` (the default), `gpu` (CUDA 13) and `gpu-cu12` (CUDA 12) hold torch and ONNX Runtime. Use one of them, for example `uv sync --locked --no-default-groups --group gpu --group dev`. The group `pitch` has matplotlib for `docs/arch/plot_metrics.py`. Its torchcrepe and the group `run0` (tiny-voca and dizione) have no user now; they stay because a change of the groups changes the lock of the others.
-- Node: `package.json` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 26 or newer). This also installs aula's text code, the npm package `@beff/aula-cli`, for `aula tokens`.
+- Node: `package.json` and `pnpm-lock.yaml`. Install with `pnpm install --frozen-lockfile` (Node 26 or newer).
 - aula: a commit SHA, never a released version: `rev` in `front/Cargo.toml`. A change to the text step goes into aula with a PR, not here. Pin the head of that PR and use it at once. When it is merged, pin its commit on `main`.
 - The test set comes from a clone of aula at a commit SHA (`--aula`).
 - GitHub Actions: each `uses:` names a commit SHA, with the version in a comment.

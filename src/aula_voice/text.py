@@ -1,5 +1,4 @@
-"""Kokoro v1.0's token table. The phonemes come from aula's own text code (`aula tokens`, in
-aula_text.py): misaki's British G2P with eSpeak NG, as Kokoro's own pipeline reads English.
+"""Kokoro v1.0's token table. The voices with the phonemes of our G2P use its ids too.
 
 The table is the vocabulary of the pinned Kokoro export (aula's `packages/aula-narration/src/model.ts`).
 Id 0 (`$`) is the pad token that Kokoro puts at both ends of each batch. Stress marks, spaces and

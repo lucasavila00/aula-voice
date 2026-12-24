@@ -1,6 +1,6 @@
 """Voicing from the phonemes (run 5, issue #69). Kokoro's one-token lag: issue #70.
 
-A set made with `--pitch-tracker kokoro` (run 4, issue #63) calls a frame voiced when Kokoro's F0 is
+A set with Kokoro's F0 curve (run 4, issue #63) calls a frame voiced when Kokoro's F0 is
 above 10 Hz. Kokoro keeps its sine source on in most consonants, so that label calls about 60% of the
 frames of unvoiced consonants voiced. Here the voicing comes from the tokens and Kokoro's durations
 instead. The pitch values and the energy stay the same; only the voicing (and the pitch on the frames
@@ -153,7 +153,7 @@ def relabel(source: Path, out: Path, quiet: float = QUIET, log=print) -> dict:
     manifest = json.loads((source / "manifest.json").read_text())
     pitch = manifest["settings"].get("pitch") or {}
     if pitch.get("tracker") != "kokoro" or "voicing" in pitch:
-        raise ValueError(f"{source} is not a set with Kokoro's F0 voicing (build --pitch-tracker kokoro)")
+        raise ValueError(f"{source} is not a set with Kokoro's F0 voicing")
     made = {**manifest["settings"], "pitch": {**pitch, "voicing": settings(quiet)}}
     shard_sha, made_now = {}, 0
     for name in manifest["shard_dirs"]:

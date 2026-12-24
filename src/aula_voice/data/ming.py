@@ -8,7 +8,7 @@ This file runs in Ming's own environment (Python 3.10, torch 2.6, transformers 4
 numpy and torch. `setup_ming.sh` in scripts/ makes that environment, the Ming clone at `MING_COMMIT`
 (with `ming_dtype.patch`) and the weights at `MING_REVISION`.
 
-The render is the first half of the data job. The second half (`build --teacher ming`, teacher.py)
+The render is the first half of the data job. The second half (`build`, teacher.py)
 aligns, screens and labels the clips, and writes the usual shards.
 
 For each text, in the shards of `build` (shard k: texts [k * shard_size, (k + 1) * shard_size)):

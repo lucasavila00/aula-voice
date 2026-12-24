@@ -93,7 +93,7 @@ class FakeKokoroTools(FakeTools):
 
 def test_build_with_kokoro_f0(tmp_path):
     manifest = ensure(tmp_path / "set", write_texts(tmp_path / "texts.jsonl"), 1.0, None, tools=FakeKokoroTools(),
-                      testset=TestSet(chapter_cues(CHAPTER)), shard_size=4, device="cpu", log=lambda _: None,
+                      testset=TestSet(chapter_cues(CHAPTER)), shard_size=4, log=lambda _: None,
                       pitch_tracker="kokoro")
     assert manifest["settings"]["pitch"] == {"tracker": "kokoro", "tensor": F0_TENSOR, "hop": 300,
                                              "voicing_threshold_hz": 10.0}
@@ -106,7 +106,7 @@ def test_build_with_kokoro_f0(tmp_path):
         assert np.array_equal(labels[:, 1] > 0.5, expected_voiced)
         assert np.allclose(labels[expected_voiced, 0], np.log((150.0 + np.arange(n))[expected_voiced] / 200))
     # The other settings are those of a pYIN set: only the pitch changes.
-    assert {k: v for k, v in manifest["settings"].items() if k != "pitch"} == settings(1.0, 15.0, 4)
+    assert {k: v for k, v in manifest["settings"].items() if k not in ("pitch", "text")} == settings(1.0, 15.0, 4)
 
 
 def test_config_keeps_old_checkpoints():

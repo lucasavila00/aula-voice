@@ -1,16 +1,17 @@
 #!/bin/bash
 # The intonation texts of issue #183 spoken by Ming-3.0-tts UK_George, joined to full-014-george: full-015-george.
-#   bash scripts/george_intonation.sh <work folder> <Ming folder of setup_ming.sh> <aula clone at the test-set commit>
+#   bash scripts/george_intonation.sh <work folder> <Ming folder of setup_ming.sh> <aula clone at the test-set commit> <g2p.safetensors>
 # The work folder holds train.jsonl, short.jsonl (the texts of full-014-george) and full-014-george. The step
-# writes intonation.jsonl (scripts/intonation_texts.py), renders it (ming.py), makes its set (build --teacher ming,
+# writes intonation.jsonl (scripts/intonation_texts.py), renders it (ming.py), makes its set (build,
 # with the rules of the short set: no length floor, a text of 2 words or fewer heard exactly), joins it to
 # full-014-george (merge), packs full-015-george.tar and uploads it and the render to new R2 paths
 # (rclone copy --ignore-existing: never overwrite). Every step resumes after a stop: run the same command again.
 # MING_DTYPE: fp32 on the RTX 2070 (fp16 gives NaN), the default here. The log ends with GEORGE015 DONE.
 set -euo pipefail
-W=$(realpath "${1:?usage: bash scripts/george_intonation.sh <work folder> <ming folder> <aula clone>}")
+W=$(realpath "${1:?usage: bash scripts/george_intonation.sh <work folder> <ming folder> <aula clone> <g2p.safetensors>}")
 M=$(realpath "${2:?}")
 AULA=$(realpath "${3:?}")
+G2P=$(realpath "${4:?}")
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 export MING_DTYPE=${MING_DTYPE:-fp32} PYTHONUNBUFFERED=1 PYTHONPATH="$HERE/src"
 PY=${PY:-$HERE/.venv/bin/python}; RMVPE=${RMVPE:-$HERE/data/rmvpe}
@@ -24,7 +25,7 @@ log "RENDER intonation"
 "$M/venv/bin/python" "$HERE/src/aula_voice/data/ming.py" --texts "$W/intonation.jsonl" --out "$W/render-intonation" \
   --ming-code "$M/code" --ming-weights "$M/weights" 2>&1 | { grep --line-buffered -v "INFO\|it/s\]\|it\]$" || true; }
 log "RENDER_DONE"
-"$PY" -m aula_voice.data build --teacher ming --render "$W/render-intonation" --texts "$W/intonation.jsonl" --aula "$AULA" \
+"$PY" -m aula_voice.data build --g2p "$G2P" --render "$W/render-intonation" --texts "$W/intonation.jsonl" --aula "$AULA" \
   --out "$W/intonation-015-george" --min-seconds 0 --max-seconds 20 --exact-words 2 --device cuda --rmvpe "$RMVPE"
 "$PY" -m aula_voice.data merge --set "$W/full-014-george" --part "$W/intonation-015-george" --out "$W/full-015-george"
 log "PACK"

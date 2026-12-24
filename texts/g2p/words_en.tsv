@@ -299,21 +299,6 @@ SVD	letters	letters
 MVP	letters	letters
 LTS	letters	letters
 PhD	pˌiːˌeɪʧdˈiː	letters
-# Names with a digit
-MP3	ˌɛmpˌiːθɹˈiː	digit
-MP4	ˌɛmpˌiːfˈɔː	digit
-B2B	bˌiːtəbˈiː	digit
-2D	tˌuːdˈiː	digit
-3D	θɹˌiːdˈiː	digit
-4K	fˌɔːkˈeɪ	digit
-4G	fˌɔːʤˈiː	digit
-5G	fˌaɪvʤˈiː	digit
-S3	ˌɛsθɹˈiː	digit
-R2	ˌɑːtˈuː	digit
-D1	dˌiːwˈʌn	digit
-A4	ˌeɪfˈɔː	digit
-UTF-8	jˌuːtˌiːˌɛfˈeɪt	digit
-H.264	ˌeɪʧ tˈuː sˈɪks fˈɔː	digit
 # The end of a file name or a web address: the point is "dot"
 .js	letters	ending
 .ts	letters	ending
@@ -344,8 +329,7 @@ H.264	ˌeɪʧ tˈuː sˈɪks fˈɔː	digit
 .py	pˈaɪ	ending
 .wasm	wˈæzəm	ending
 .wit	wˈɪt	ending
-.mp3	ˌɛmpˌiːθɹˈiː	ending
-.mp4	ˌɛmpˌiːfˈɔː	ending
+.mp	letters	ending
 .jpg	ʤˈeɪpɛɡ	ending
 .gif	ɡˈɪf	ending
 .wav	wˈæv	ending
@@ -446,12 +430,15 @@ gigabytes	ɡˈɪɡəbˌaɪts	word
 terabyte	tˈɛɹəbˌaɪt	word
 terabytes	tˈɛɹəbˌaɪts	word
 hertz	hˈɜːts	word
+Hz	hˈɜːts	word
+kHz	kˈɪləhˌɜːts	word
+MHz	mˈɛɡəhˌɜːts	word
+GHz	ɡˈɪɡəhˌɜːts	word
 kilohertz	kˈɪləhˌɜːts	word
 megahertz	mˈɛɡəhˌɜːts	word
 gigahertz	ɡˈɪɡəhˌɜːts	word
 kilowatt	kˈɪləwˌɒt	word
 kilowatts	kˈɪləwˌɒts	word
-D3	dˌiːθɹˈiː	digit
 npmjs	ˌɛnpˌiːˌɛmʤˌeɪˈɛs	tool
 nodejs	nˌəʊdʤˌeɪˈɛs	tool
 restart	ɹˌiːstˈɑːt	reading
@@ -676,6 +663,7 @@ reusing	ɹˌiːjˈuːzɪŋ	reading
 purified	pjˈʊəɹɪfaɪd	reading
 nos.	nˈʌmbəz	reading
 Nos.	nˈʌmbəz	reading
+No.	nˈʌmbə	reading
 eau de vie	ˌəʊ də vˈiː	reading
 update	ˈʌpdˌeɪt	noun
 update	ʌpdˈeɪt	verb

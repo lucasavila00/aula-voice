@@ -107,7 +107,7 @@ def test_relabel_clip_gates():
 
 def kokoro_set(tmp_path):
     return ensure(tmp_path / "set", write_texts(tmp_path / "texts.jsonl"), 1.0, None, tools=FakeKokoroTools(),
-                  testset=TestSet(chapter_cues(CHAPTER)), shard_size=4, device="cpu", log=lambda _: None,
+                  testset=TestSet(chapter_cues(CHAPTER)), shard_size=4, log=lambda _: None,
                   pitch_tracker="kokoro")
 
 

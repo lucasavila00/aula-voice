@@ -6,7 +6,7 @@ word. Only these depend on the sentence:
 
 - A function word has no stress, and some have a weak vowel ("of" /əv/). Alone, it is strong: "What?" /wˈɒt/.
 - "the" is /ðə/ before a consonant and /ði/ before a vowel. "to" is /tə/ and /tu/.
-- A point inside a name is "dot": "Node.js", "example.com". A list has the endings, so a missing space is no name.
+- After "dot", the ending of a file name has its own reading: "D three dot js", "page dot tsx".
 - A heteronym takes the reading of its part of speech, where the words next to it leave only one.
 - "A" is the article or the letter: `_capital_a`. Letters with spaces ("A P I") are one word: `are_letters`.
 
@@ -14,9 +14,9 @@ A reason is `(kind, position, options)`. scripts/g2p_label.py gives the sentence
 """
 
 import re
-import unicodedata
 from collections.abc import Collection
 from dataclasses import dataclass
+from itertools import accumulate
 
 from .inflect import add_s
 from .symbols import PUNCTUATION, STRESS, VOWELS
@@ -70,18 +70,18 @@ _TO_UPDATE = set("please never not always also automatically then now just and o
 _AUXILIARY = {"have": "həv", "has": "həz", "had": "həd", "do": "du", "does": "dəz", "did": "dɪd"}
 
 _HAND = sorted((w for w in read_hand() if not w.isalpha()), key=len, reverse=True)
-_NAMES = "|".join(re.escape(w) for w in _HAND if w[0] != ".")
-# These stand only before another ending ("index.d.ts").
+_NAMES = "|".join(re.escape(w) for w in _HAND if w[0] != "." and w != "No.")
+# These stand only before another ending ("index dot d dot ts").
 _MIDDLE = (".d", ".test", ".config")
-_ENDINGS = "|".join(re.escape(w) + (r"(?=\.\w)" if w in _MIDDLE else "") for w in _HAND if w[0] == ".")
-TOKEN = re.compile(rf"(?P<name>(?<![\w.])(?:{_NAMES})(?!\w))|(?P<ending>(?<=\w)(?:{_ENDINGS})(?!\w))"
-                   # The other points of the same name: "demo.example.dev".
-                   rf"|(?P<dot>(?<=\w)\.(?=[a-z][a-z0-9-]*(?:{_ENDINGS})(?!\w)))"
+_ENDINGS = "|".join(re.escape(w[1:]) + ("(?= dot )" if w in _MIDDLE else "") for w in _HAND if w[0] == ".")
+# "No. five", but not "No. Five came."
+_NUMBER = "No\\.(?= (?:zero|oh|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[a-z]+teen|[a-z]+ty)\\b)"
+TOKEN = re.compile(rf"(?P<name>(?<![\w.])(?:{_NUMBER}|(?:{_NAMES})(?!\w)))|(?P<ending>(?<=\bdot )(?:{_ENDINGS})(?!\w))"
                    r"|(?P<spelled>(?<![\w.'])[A-Z](?: [A-Z])+(?![\w']| [A-Z]s\b))"  # "C P U" is one word
-                   r"|(?P<word>[^\W\d_]+(?:'[^\W\d_]+)*)|(?P<number>[£$€]?\d+(?:[.,:/]\d+)*(?:%|[a-z]+)?)|(?P<space>\s+)"
-                   r"|(?P<hyphen>-)|(?P<mark>[" + re.escape(PUNCTUATION) + r"])|(?P<other>.)")
-_TITLES = re.compile(r"\b(Mr|Mrs|Ms)\.(?=\s)")
-WORDS = ("word", "number", "other", "name", "ending", "spelled")
+                   r"|(?P<word>[^\W\d_]+(?:'[^\W\d_]+)*)|(?P<space>\s+)"
+                   r"|(?P<hyphen>-)|(?P<joined>(?<=\w)\.(?=\w))|(?P<mark>[" + re.escape(PUNCTUATION) + r"])|(?P<other>.)")
+INITIALS = re.compile(r"(?<![\w.])(?:[A-Z](?:\.[A-Z])+|[ap]\.m)(?!\w)")  # "U.S.", "p.m."
+WORDS = ("word", "other", "name", "ending", "spelled")
 
 
 @dataclass
@@ -114,17 +114,6 @@ class Label:
         self.reasons = []
         _join(self.tokens)
         return self
-
-
-def clean(text: str) -> str:
-    """`text` with one way to write each mark, as the model reads it."""
-    text = unicodedata.normalize("NFC", text)
-    for old, new in (("’", "'"), ("‘", "'"), ("´", "'"), ("`", "'"), ("...", "…"), ("\u00ad", ""), ("\u200b", "")):
-        text = text.replace(old, new)
-    text = re.sub(r"(?<!\w)'(?=\w)([^\"]*?[\w.,!?…])'(?!\w)", r'"\1"', text)  # 'quoted' words, not the end of "boys'"
-    text = re.sub(r"\s+[-–—]+\s+|–|—|--", "—", text)
-    text = re.sub(r"\s*—\s*", " — ", text)
-    return _TITLES.sub(r"\1", " ".join(text.split()))
 
 
 def _lookup(word: str, first: bool, dictionary: dict) -> list[dict] | None:
@@ -215,7 +204,7 @@ def _function_word(word: str, before: str, after: str, question: bool, opens: bo
         full = {"have": "hˈæv", "has": "hˈæz", "had": "hˈæd"}[word]
         if after in PARTICIPLES or participle:
             return _AUXILIARY[word]
-        if not opens and (after in DETERMINERS | QUANTITIES or after[:1].isdigit()):
+        if not opens and after in DETERMINERS | QUANTITIES:
             return full
         return _AUXILIARY[word] if opens and after in PRONOUNS else [_AUXILIARY[word], full]
     if word in ("do", "does", "did"):
@@ -274,17 +263,20 @@ def _join(tokens: list[Token]) -> None:
 
 
 def label(text: str, dictionary: dict) -> Label:
-    """The phonemes of `text` (`clean` text), or why they are not certain."""
-    tokens = [Token(m.group(0), m.lastgroup) for m in TOKEN.finditer(text)]
+    """The phonemes of `text`, as aula gives it to the G2P (front.py), or why they are not certain."""
+    tokens = [Token(m.group(0), "other" if m.lastgroup == "joined" else m.lastgroup) for m in TOKEN.finditer(text)]
+    initials = [n for m in INITIALS.finditer(text) for n, at in enumerate(accumulate((len(t.text) for t in tokens), initial=0)) if m.start() <= at < m.end()]
     words = [n for n, t in enumerate(tokens) if t.kind in WORDS]
     marks = {n for n, t in enumerate(tokens) if t.kind == "mark" and t.text not in '"“”'}  # a quote is no pause
     reasons = []
     question = text.rstrip("\"”)").endswith("?")
     for place, n in enumerate(words):
         token = tokens[n]
+        if n in initials:
+            token.ipa = " " if token.text == "." else spell(token.text.upper())
+            continue
         if token.kind in ("name", "ending"):
-            sounds = dictionary[token.text]["readings"][0]["ipa"]
-            token.ipa = sounds if token.kind == "name" else f" dˈɒt {sounds}"
+            token.ipa = dictionary["." * (token.kind == "ending") + token.text]["readings"][0]["ipa"]
             continue
         if token.kind not in ("word", "spelled"):
             reasons.append(("spoken", n, []))
@@ -352,6 +344,4 @@ def label(text: str, dictionary: dict) -> Label:
             token.ipa = " "
         elif token.kind == "mark":
             token.ipa = token.text
-        elif token.kind == "dot":
-            token.ipa = " dˈɒt "
     return Label(tokens, reasons)

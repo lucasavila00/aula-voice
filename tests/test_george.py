@@ -78,7 +78,8 @@ class FakeAligner:
 
 class FakeMingTools(MingTools):
     def __init__(self, render):
-        super().__init__(render, "cpu", batch=2)
+        super().__init__(render, __file__, "cpu", batch=2)  # any file is the G2P: `tokens` is a fake
+        self.text = {}
         self._aligner = FakeAligner()
 
     def _prosody_now(self, audio, frames):
@@ -163,8 +164,9 @@ def test_the_george_shards_hold_each_text_once():
 
 def test_build_from_the_render_trains_with_exact_labels(tmp_path, monkeypatch):
     texts = _render(tmp_path, monkeypatch)
-    manifest = ensure(tmp_path / "set", texts, None, None, tools=FakeMingTools(tmp_path / "render"),
-                      testset=TestSet([]), shard_size=2, device="cpu", log=lambda _: None, teacher="ming")
+    tools = FakeMingTools(tmp_path / "render")
+    manifest = ensure(tmp_path / "set", texts, None, None, tools=tools,
+                      testset=TestSet([]), shard_size=2, log=lambda _: None, teacher=tools.settings())
     assert manifest["complete"] and manifest["settings"]["teacher"]["voice"] == "UK_George"
     assert "kokoro" not in manifest["settings"] and manifest["settings"]["pitch"]["labels"] == "exact"
     # The long text is far from its tokens (the fake distance 0.6): refused.
