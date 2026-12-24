@@ -1,10 +1,11 @@
 """The listening page: George (v0.0.4-george) reads each text with each G2P. On the CPU:
-    CUDA_VISIBLE_DEVICES= PYTHONPATH=src .venv/bin/python scripts/g2p_experiments/page.py
-It writes runs/60-listen/wav/ again. columns.json there has the models. The texts are chosen one time, by the rule on the page, and
+    CUDA_VISIBLE_DEVICES= PYTHONPATH=src .venv/bin/python scripts/g2p_experiments/page.py [<short name of a column>…]
+It writes the page in runs/60-listen/wav/ again, and the sounds of the given columns (of all, with no name). columns.json there has the models. The texts are chosen one time, by the rule on the page, and
 stay in texts.json (page_texts.json here is a copy)."""
 
 import html
 import json
+import sys
 from difflib import SequenceMatcher
 import torch
 from aula_voice.config import Config
@@ -22,6 +23,7 @@ H = R / "60-listen"
 W = H / "wav"
 D = R.parent / "data/g2p-en-63/en-GB"
 COLUMNS = json.loads((H / "columns.json").read_text())  # [[name, short name, model file under runs/]]
+MAKE = sys.argv[1:] or [short for _, short, _ in COLUMNS]
 WORDS = ("read", "lead", "bass", "live", "export", "record")
 FRAME = "She wrote about {} in her letter."
 
@@ -101,10 +103,11 @@ if __name__ == "__main__":
         for (name, short, _), lines in zip(COLUMNS, said):
             ids = tokenize(lines[n])
             row = torch.tensor([[0, *ids, 0]])
-            with torch.inference_mode():
-                wave = voice.synthesize(row, torch.tensor([row.shape[1]]), torch.tensor([0]))[0][0]
             file = f"en-{n + 1:02d}--{short}.wav"
-            write_wav(W / file, wave.numpy(), config.sample_rate)
+            if short in MAKE:
+                with torch.inference_mode():
+                    wave = voice.synthesize(row, torch.tensor([row.shape[1]]), torch.tensor([0]))[0][0]
+                write_wav(W / file, wave.numpy(), config.sample_rate)
             bad, _ = wrong(t["ipa"], lines[n])
             shown = " ".join(
                 f"<b>{html.escape(w)}</b>" if k in bad else html.escape(w) for k, w in enumerate(bare(lines[n]))
@@ -119,18 +122,16 @@ if __name__ == "__main__":
                 short,
                 "|",
                 "right" if not bad else "wrong",
-                "|",
-                round(len(wave) / config.sample_rate, 2),
-                round(float(wave.abs().max()), 2),
             )
         body += f"<tr><td class=k>{html.escape(t['kind'])}</td><td class=t>{html.escape(given[n])}<br><code>{html.escape(t['ipa'])}</code></td>{cells}</tr>"
     head = "".join(f"<th>{html.escape(name)}</th>" for name, *_ in COLUMNS)
     (
         W / "index.html"
-    ).write_text(f"""<!doctype html><html lang=en><meta charset=utf-8><title>English G2P: v0.0.3 and the release candidate</title>
+    ).write_text(f"""<!doctype html><html lang=en><meta charset=utf-8><title>English G2P: v0.0.3, the release candidate and the big model</title>
 <style>body{{font:16px sans-serif;margin:2em}}td,th{{padding:8px;text-align:left;border-bottom:1px solid #ddd;vertical-align:middle}}
 .t{{max-width:380px}}.k{{color:#555;max-width:150px}}audio{{width:260px}}code{{color:#777;font-size:13px}}code b{{color:#c00}}</style>
-<h1>English G2P: v0.0.3 and the release candidate</h1>
+<h1>English G2P: v0.0.3, the release candidate and the big model</h1>
+<p><strong>The big model did not get the last training. The new small model did.</strong></p>
 <p>George (v0.0.4-george) reads each text. Only the G2P changes. The right phonemes are under the text. A word in red has other phonemes than the right ones.</p>
 <p>The texts are in the form that aula gives to the G2P. A text and its phonemes can be learned rows: the rare words and names, and the texts of one letter or one word.</p>
 <p>The groups "Fault of #196 or #213" are the texts of those issues. "New technical text" has texts that were written for this page.</p>
