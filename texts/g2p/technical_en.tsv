@@ -1,4 +1,4 @@
-# 200 technical sentences: the evaluation set `technical` of aula_voice.g2p.data. They are never in a training set.
+# Technical sentences: the evaluation set `technical` of aula_voice.g2p.data. They are never in a training set.
 # A tab between the columns: the sentence, and the answers that the rules do not give (hard_en.tsv has the format).
 Install Node.js before you open the project.
 The build needs Node.js 22.3 and pnpm 9.1.
@@ -8,16 +8,16 @@ Vue.js and Svelte take another road.
 Our server is a small Express.js app.
 D3.js turns the table into bars.
 Pi starts with 3.14 and never ends.
-The loss fell from 0.52 to 0.09 in one night.	0.52=zero point five two 0.09=zero point zero nine
+The loss fell from 0.52 to 0.09 in one night.
 A ratio of 1.618 looks calm to most people.
 The gain is 2.75 for the left channel.
 Set the speed to 1.25 for a quick review.
-The score rose from 91.9 to 93.6 percent.	91.9=ninety-one point nine
+The score rose from 91.9 to 93.6 percent.
 This voice is 30.5 times faster than real time.
 The error is 0.001 at most.
-Multiply the width by 0.75 to get the height.	Multiply=mˈʌltɪplaɪ 0.75=zero point seven five
+Multiply the width by 0.75 to get the height.	Multiply=mˈʌltɪplaɪ
 The table lists 4.05 where the paper has 4.5.
-The answer is 42.0 and not 42.	42.0=forty-two point zero 42=forty-two
+The answer is 42.0 and not 42.
 Version 3.12 is faster than version 3.9.
 We tagged version 0.48.0 this morning.
 Python 3.12 changed the error messages.
@@ -84,7 +84,7 @@ A clip at 44.1 kHz fills the disk faster.
 The voice plays at 24 kHz.
 The processor runs at 3.6 GHz.
 Each frame takes 16.7 ms to draw.
-The image is 1,920 pixels wide.	1,920=one thousand nine hundred and twenty
+The image is 1,920 pixels wide.
 Leave 8 GB free for the build.
 The call took 250 ms on the first run.
 A 2 TB disk holds the whole set.
