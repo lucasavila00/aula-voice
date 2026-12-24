@@ -1,12 +1,12 @@
-"""Sentences with names from code: abbreviations, file names, `snake_case`, `camelCase`, `@scope/package`, `std::vec`.
+"""Sentences with names from code: abbreviations, file names, `snake_case`, `camelCase`, `std::vec`.
 
 `rows` fills the frames of `texts/g2p/frames_code_en.tsv` with random names. The names are written as a person writes them ("EC2",
-"main.rs"). Then the text goes through the text step of aula, as each text for the G2P: "EC two", "main dot rs".
+"main.rs"). Then the text goes through the text step of aula, as each text for the G2P: "EC two", "main dot R S".
 
 How a name is read:
 
 - 2 to 5 capitals are letters, unless the word lists have them as a word (JSON).
-- `_`, `-` and `::` are a space. `/` is "slash" in a path and a space between two abbreviations (TCP/IP).
+- aula writes `_` and `::` as a space, and `/` as "slash" in a path or a space between two abbreviations (TCP/IP). `-` is a space.
 - The words of `camelCase` are one word, with one main stress on the last one.
 """
 
@@ -50,7 +50,14 @@ class Names:
         self.words = {word: SMALL.get(word) or dictionary[word]["readings"][0]["ipa"] for word in [*SMALL, *CODE, *values.names]
                       if word in SMALL or word in dictionary and len(dictionary[word]["readings"]) == 1}
         self.code = [word for word in [*CODE, *SMALL] if word in self.words]
+        # aula writes "sort_by" as "sort by": in a name of parts, a word has the sound that it has in a sentence.
+        self.plain = [word for word in self.words if label(f"the {word} table", dictionary).ipa == f"ðə {self.words[word]} tˈeɪbəl"]
+        self.plain_code = [word for word in self.plain if word in set(CODE)]
+        self.endings = [e for e in ENDINGS if not re.search(r"\d", e)]
+        said = inputs([f"file.{ending}" for ending in self.endings], "en")
+        self.endings = [(ending, self._ending(text.split(" dot ")[1:])) for ending, (text,) in zip(self.endings, said, strict=True)]
         self.digits = self.said([self._digits() for _ in range(20_000)])
+        self.hours = self.said([str(n) for n in range(1, 13)])
         self.versions = self.said([self._version() for _ in range(5_000)])
 
     def said(self, texts: list[str]) -> list[tuple[str, str]]:
@@ -59,6 +66,11 @@ class Names:
             return spell(word) if word.isupper() or len(word) == 1 else self.dictionary[word]["readings"][0]["ipa"]
 
         return [(text, " ".join(map(sounds, words.split()))) for text, (words,) in zip(texts, inputs(texts, "en"), strict=True)]
+
+    def _ending(self, parts: list[str]) -> str:
+        """The phonemes of the end of a file name as aula writes it: "T S" or "json"."""
+        return " dˈɒt ".join(spell(part.replace(" ", "")) if part.isupper() else self.dictionary.get("." + part, self.dictionary.get(part))["readings"][0]["ipa"]
+                            for part in parts)
 
     def _digits(self) -> str:
         """1 to 3 letters and a number: "S3", "EC2", "K8s"."""
@@ -88,7 +100,7 @@ class Names:
                 return word
 
     def parts(self, separator: str, counts=(2, 2, 2, 3), spoken: str = " ") -> tuple[str, str]:
-        words = [self.word() for _ in range(self.rng.choice(counts))]
+        words = [self.rng.choice(self.plain_code if self.rng.random() < 0.6 else self.plain) for _ in range(self.rng.choice(counts))]
         text = separator.join(words)
         return text, spoken.join(self.words[word] for word in words)
 
@@ -116,6 +128,14 @@ class Names:
         if slot == "command":
             word = rng.choice(COMMANDS)
             return word, self.dictionary[word]["readings"][0]["ipa"]
+        if slot == "hour":
+            text, sounds = rng.choice(self.hours)
+            half = rng.choice(("am", "pm"))
+            return f"{text}{rng.choice(('', ' '))}{half}", f"{sounds} {spell(half)}"
+        if slot == "etc":
+            return "etc.", f"ˈɛt {self.dictionary['cetera']['readings'][0]['ipa']}"
+        if slot == "versus":
+            return rng.choice(("vs.", "vs")), self.dictionary["versus"]["readings"][0]["ipa"]
         if slot == "pair":
             a, b = self.letters(), self.letters()
             return f"{a}/{b}", f"{spell(a)} {spell(b)}"
@@ -129,20 +149,16 @@ class Names:
             return self.cased(slot == "pascal")
         if slot == "flag":
             text, sounds = self.parts("-", (1, 1, 2, 2, 3))
-            return f"--{text}", f"— {sounds}"
-        if slot == "package":
-            scope, (name, sounds) = self.word(), self.parts("-", (1, 1, 2))
-            return f"@{scope}/{name}", f"ət {self.words[scope]} slˈæʃ {sounds}"
+            return f"--{text}", f"dˈæʃ dˈæʃ {sounds}"
         if slot == "dotted":
             names = [self.cased(False) if rng.random() < 0.25 else self.parts("_", (1, 1, 1, 2)) for _ in range(rng.choice((2, 2, 3)))]
         elif slot == "file":
             names = [rng.choice((lambda: self.parts("-", (1, 1, 2)), lambda: self.parts("_", (1, 1, 2)), lambda: self.cased(False),
                                  lambda: self.cased(True)))()]
             if rng.random() < 0.3:
-                folder = "src" if rng.random() < 0.4 else self.word()
+                folder = "src" if rng.random() < 0.4 else rng.choice(self.plain)
                 names[0] = (f"{folder}/{names[0][0]}", f"{spell('src') if folder == 'src' else self.words[folder]} slˈæʃ {names[0][1]}")
-            ending = rng.choice([e for e in ENDINGS if not re.search(r"\d", e) or e == "d.ts"])
-            names += [(part, self.dictionary["." + part]["readings"][0]["ipa"]) for part in ending.split(".")]
+            names.append(rng.choice(self.endings))
         else:
             raise ValueError(f"no slot {slot!r}")
         return ".".join(name[0] for name in names), " dˈɒt ".join(name[1] for name in names)
@@ -162,7 +178,7 @@ def _one(word: str, dictionary: dict) -> str | None:
 
 
 def read_name(name: str, dictionary: dict) -> str | None:
-    """The phonemes of a name from code in the text of aula ("@scope/max_depth", "std::vec", "getHTML", "TCP/IP"), or None when a part
+    """The phonemes of a name from code in the text of aula ("main dot R S", "std vec", "getHTML", "TCP/IP"), or None when a part
     of it is not certain."""
     if entry := dictionary.get(name):
         return entry["readings"][0]["ipa"] if entry["sure"] and len(entry["readings"]) == 1 else None
@@ -243,24 +259,30 @@ def fill(frame: str, fixed: dict[str, str], names: Names) -> dict | None:
 
     def put(match: re.Match) -> str:
         text, sounds = names.make(match[2])
-        mark, flag = f"Zq{'abcdefgh'[len(texts)]}", sounds.startswith("— ")
+        mark = f"Zq{'abcdefgh'[len(texts)]}"
         texts[mark] = text
         slots.append((match[2], text))
-        teach(mark, sounds.removeprefix("— "))
+        teach(mark, sounds)
         article = ""
         if match[1]:
             article = ("an " if sounds.lstrip(STRESS)[:1] in tuple(VOWELS) else "a ")
             article = article.capitalize() if match[1][0] == "A" else article
-        return article + "— " * flag + mark
+        return article + mark
 
     sentence = SLOT.sub(put, frame)
     found = label(sentence, ChainMap(added, names.dictionary)).ipa
     if found is None:
         return None
-    return {"text": re.sub(r"(?:— )?(Zq[a-h])", lambda m: texts[m[1]], sentence), "ipa": found, "source": "code", "names": slots}
+    return {"text": re.sub(r"(Zq[a-h])", lambda m: texts[m[1]], sentence), "ipa": found, "source": "code", "names": slots}
 
 
 def rows(values: Values, dictionary: dict, count: int, rng: random.Random) -> list[dict]:
     names, frames = Names(values, dictionary, rng), read_frames()
-    out = [row for _ in range(count) if (row := fill(*rng.choice(frames), names))]
-    return [{**row, "text": found[0]} for row, found in zip(out, inputs([row["text"] for row in out], "en"), strict=True) if len(found) == 1]
+    out = []
+    made = [row for _ in range(count) if (row := fill(*rng.choice(frames), names))]
+    for row, found in zip(made, inputs([row["text"] for row in made], "en"), strict=True):
+        # aula writes some abbreviations as words ("GB"), and some names have another reading in a sentence. Those rows go out.
+        if len(found) == 1 and all(name in found[0] for slot, name in row["names"] if slot in ("letters", "plural")):
+            if label_code(found[0], dictionary).ipa in (None, row["ipa"]):
+                out.append({**row, "text": found[0]})
+    return out
