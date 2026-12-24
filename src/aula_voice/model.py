@@ -22,6 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
+from .movement import movement_change
 from .text import VOWEL_IDS
 
 
@@ -424,6 +425,8 @@ class ConvNeXtSourceHead(SourcedHead):
     With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
     level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
     (noise_limit).
+
+    With Config.envelope_movement, both magnitudes of the voiced frames get the change of aula_voice.movement.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -474,13 +477,17 @@ class ConvNeXtSourceHead(SourcedHead):
         features, phasor = self.source_features(source)
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
-        total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase) * phasor
+        log_magnitude, aperiodic = log_magnitude.clamp(max=6.0), [part.clamp(max=6.0) for part in aperiodic]
+        if self.config.envelope_movement:
+            change = movement_change(self.config, log_magnitude, aperiodic[0], condition, mask)
+            log_magnitude, aperiodic = log_magnitude + change, [aperiodic[0] + change]
+        total = torch.polar(torch.exp(log_magnitude), phase) * phasor
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])
-            total = total + torch.exp(aperiodic[0].clamp(max=6.0)) * noise
+            total = total + torch.exp(aperiodic[0]) * noise
             if self.config.unvoiced_noise:
                 # The level of the two parts together: the root of the sum of their powers.
-                level = torch.exp(torch.logaddexp(2 * log_magnitude.clamp(max=6.0), 2 * aperiodic[0].clamp(max=6.0)) / 2)
+                level = torch.exp(torch.logaddexp(2 * log_magnitude, 2 * aperiodic[0]) / 2)
                 frequency = torch.arange(self.bins, device=total.device) * self.config.sample_rate / self.config.istft_fft
                 total = torch.where(frequency > noise_limit(self.config, condition, mask)[..., None], level * noise, total)
         if mask is not None:
