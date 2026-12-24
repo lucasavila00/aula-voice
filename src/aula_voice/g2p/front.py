@@ -6,6 +6,7 @@ The first use builds the program with cargo.
 """
 
 import json
+import re
 import subprocess
 import sys
 import tomllib
@@ -13,6 +14,8 @@ from collections.abc import Iterable
 from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parents[3] / "front"
+MARKS = ";:,.!?—…\"()“”¿¡"
+WORDS = re.compile(rf"(?:[^\W\d_]|[ '\-{re.escape(MARKS)}])*")  # no digit and no sign
 
 
 def inputs(texts: Iterable[str], language: str) -> list[list[str]]:
@@ -29,12 +32,19 @@ def pin() -> str:
     return tomllib.loads((FOLDER / "Cargo.toml").read_text(encoding="utf-8"))["dependencies"]["aula-voice-g2p"]["rev"]
 
 
-def refuse(texts: Iterable[str], language: str) -> None:
-    """An error when aula does not give one of `texts` to the model as it is: with a digit, a symbol or two sentences."""
+def stay(texts: Iterable[str], language: str) -> list[bool]:
+    """True for each text that aula gives to the model as it is, all in words. aula leaves a digit or a sign in a word that it cannot
+    read ("@a/b") and warns the author: no training and no test has such a text."""
     texts = list(texts)
-    wrong = [(text, found) for text, found in zip(texts, inputs(texts, language), strict=True) if found != [text]]
+    return [found == [text] and bool(WORDS.fullmatch(text)) for text, found in zip(texts, inputs(texts, language), strict=True)]
+
+
+def refuse(texts: Iterable[str], language: str) -> None:
+    """An error when one of `texts` does not `stay`: it has a digit, a symbol or two sentences."""
+    texts = list(texts)
+    wrong = [text for text, good in zip(texts, stay(texts, language), strict=True) if not good]
     if wrong:
-        shown = "\n".join(f"  {text!r}: aula gives {found}" for text, found in wrong[:20])
+        shown = "\n".join(f"  {text!r}" for text in wrong[:20])
         raise SystemExit(f"{len(wrong)} texts are not texts that aula gives to the G2P:\n{shown}")
 
 

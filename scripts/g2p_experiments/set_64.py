@@ -1,16 +1,17 @@
-"""The set of run 64: the base set, and the words of misaki's lists that our dictionary does not have, one row each."""
+"""set_64.py <base> <new>: the set data/<base> and the words of misaki's lists that our dictionary does not have, one row each."""
 
 import json
 import random
 import shutil
+import sys
 from aula_voice.g2p import words, data
 from aula_voice.g2p.symbols import one_main_stress, right_shape
 from aula_voice.g2p.model import fits
 from paths import ROOT
 
 B = ROOT / "data"
-D = B / "g2p-en-60"
-out = B / "g2p-en-64/en-GB"
+D = B / sys.argv[1]
+out = B / sys.argv[2] / "en-GB"
 out.mkdir(parents=True, exist_ok=True)
 d = words.load(D)
 m = words.read_misaki(D)
@@ -35,6 +36,9 @@ random.Random(64).shuffle(L)
 for f in (D / "en-GB").glob("*.jsonl"):
     if f.name not in ("train.jsonl", "unsure.jsonl"):
         shutil.copy(f, out / f.name)
+for name in ("dictionary.jsonl", "names.jsonl", "sources", "tests"):
+    if not (out.parent / name).exists():
+        (out.parent / name).symlink_to(f"../{D.name}/{name}")
 man["files"]["train"] = words.file_sha256(out / "train.jsonl")
 (out / "manifest.json").write_text(json.dumps(man, indent=1, ensure_ascii=False))
 print(len(rows), "rows more")

@@ -155,7 +155,7 @@ All I can find online is a mention of an update for the PC version, and a 6 GB u
 I know at least one place where you can get a hosting without this EULA.txt thing.	aɪ nˈəʊ ət lˈiːst wˈʌn plˈeɪs wɛə ju kən ɡˈɛt ə hˈəʊstɪŋ wɪðˈaʊt ðˈɪs jˈuːlə dˈɒt tˌiːˌɛkstˈiː θˈɪŋ.	new
 Set the DAP adapter in the launch file.	sˈɛt ðə dˌiːˌeɪpˈiː ədˈæptə ɪn ðə lˈɔːnʧ fˈaɪl.	new
 "world_azimuthal_equidistant" looks like an Esri-defined coordinate reference system.	"wˈɜːld ˌæzəmˈuːθəl ˌɛkwɪdˈɪstənt" lˈʊks lˈaɪk ən ˈɛzɹi dɪfˈaɪnd kəʊˈɔːdɪnɪt ɹˈɛfəɹəns sˈɪstəm.	new
-I played around with OpenSSL too, as it sounded promising for ecVerify, but I never got a Ethereum key in/out from PEM format.	aɪ plˈeɪd əɹˈaʊnd wɪð ˌəʊpənˌɛsˌɛsˈɛl tˈuː, əz ɪt sˈaʊndɪd pɹˈɒmɪsɪŋ fə ˌiːsˌiːvˈɛɹɪfˌaɪ, bət aɪ nˈɛvə ɡˈɒt ə ɪθˈɪəɹiəm kˈiː ɪn ˈaʊt fɹəm pˈɛm fˈɔːmˌæt.	new
+I played around with OpenSSL too, as it sounded promising for ecVerify, but I never got a Ethereum key in/out from PEM format.	aɪ plˈeɪd əɹˈaʊnd wɪð ˌəʊpənˌɛsˌɛsˈɛl tˈuː, əz ɪt sˈaʊndɪd pɹˈɒmɪsɪŋ fə ˌiːsˌiːvˈɛɹɪfˌaɪ, bət aɪ nˈɛvə ɡˈɒt ə ɪθˈɪəɹiəm kˈiː ˈɪn slˈæʃ ˈaʊt fɹəm pˈɛm fˈɔːmˌæt.	new
 We've come across a strange problem where the ESRI.style doesn't load.	wiv kˈʌm əkɹˈɒs ə stɹˈeɪnʤ pɹˈɒbləm wɛə ði ˈɛzɹi dˈɒt stˈaɪl dˈʌzənt lˈəʊd.	new
 AABBs are used for bounding, thus the properties describe the bounds, and so are called UpperBound and LowerBound.	ˌeɪˌeɪbˌiːbˈiːz ɑː jˈuːzd fə bˈaʊndɪŋ, ðˈʌs ðə pɹˈɒpətiz dɪskɹˈaɪb ðə bˈaʊndz, ənd sˈəʊ ɑː kˈɔːld ˌʌpəbˈaʊnd ənd lˌəʊəbˈaʊnd.	new
 MPI sends messages between the nodes of a cluster.	ˌɛmpˌiːˈaɪ sˈɛndz mˈɛsɪʤɪz bɪtwˈiːn ðə nˈəʊdz əv ə klˈʌstə.	new
@@ -217,17 +217,17 @@ EIO, UAP and EMRLO are on the list.	ˌiːˌaɪˈəʊ, jˌuːˌeɪpˈiː ənd ˌi
 Turn off SJE in the settings.	tˈɜːn ˈɒf ˌɛsʤˌeɪˈiː ɪn ðə sˈɛtɪŋz.	new made
 Send the request over WVXM, not over ZOUD.	sˈɛnd ðə ɹɪkwˈɛst ˈəʊvə dˌʌbəljuːvˌiːˌɛksˈɛm, nˈɒt ˈəʊvə zˌɛdˌəʊjˌuːdˈiː.	new made
 We moved from AVV three s to G forty six.	wi mˈuːvd fɹəm ˌeɪvˌiːvˈiː θɹˈiː ˈɛs tə ʤˈiː fˈɔːti sˈɪks.	new made
-gomock writes the result to asInherit dot config dot ts.	ɡˈəʊmɒk ɹˈaɪts ðə ɹɪzˈʌlt tu ˌæzɪnhˈɛɹɪt dˈɒt kˈɒnfɪɡ dˈɒt tˌiːˈɛs.	new made
+gomock writes the result to asInherit.config.ts.	ɡˈəʊmɒk ɹˈaɪts ðə ɹɪzˈʌlt tu ˌæzɪnhˈɛɹɪt dˈɒt kˈɒnfɪɡ dˈɒt tˌiːˈɛs.	new made
 The new chip has no LNV.	ðə njˈuː ʧˈɪp hˈæz nˈəʊ ˌɛlˌɛnvˈiː.	new made
 Support for IZ came later.	səpˈɔːt fə ˌaɪzˈɛd kˈeɪm lˈeɪtə.	new made
 An SPI error stops the job.	ən ˌɛspˌiːˈaɪ ˈɛɹə stˈɒps ðə ʤˈɒb.	new made
 gomock talks to the BJCP server.	ɡˈəʊmɒk tˈɔːks tə ðə bˌiːʤˌeɪsˌiːpˈiː sˈɜːvə.	new made
 Store the files in HHW twenty twenty seven.	stˈɔː ðə fˈaɪlz ɪn ˌeɪʧˌeɪʧdˈʌbəljuː twˈɛnti twˈɛnti sˈɛvən.	new made
 T twenty twenty five is faster than RNX six hundred forty one s.	tˈiː twˈɛnti twˈɛnti fˈaɪv ɪz fˈɑːstə ðən ˌɑːˌɛnˈɛks sˈɪks hˈʌndɹəd fˈɔːti wˈʌn ˈɛs.	new made
-PHPUnit writes the result to buffer/FetchCan dot mjs.	pˌiːˌeɪʧpˌiːjˈuːnɪt ɹˈaɪts ðə ɹɪzˈʌlt tə bˈʌfə fˌɛʧkˈæn dˈɒt ˌɛmʤˌeɪˈɛs.	new made
+PHPUnit writes the result to buffer/FetchCan.mjs.	pˌiːˌeɪʧpˌiːjˈuːnɪt ɹˈaɪts ðə ɹɪzˈʌlt tə bˈʌfə slˈæʃ fˌɛʧkˈæn dˈɒt ˌɛmʤˌeɪˈɛs.	new made
 The ODX reads the NW from memory.	ði ˌəʊdˌiːˈɛks ɹˈiːdz ði ˌɛndˈʌbəljuː fɹəm mˈɛməɹi.	new made
 An IDO twenty twenty instance costs less.	ən ˌaɪdˌiːˈəʊ twˈɛnti twˈɛnti ˈɪnstəns kˈɒsts lˈɛs.	new made
-Dask writes the result to length/filter dot jpg.	dˈæsk ɹˈaɪts ðə ɹɪzˈʌlt tə lˈɛŋθ fˈɪltə dˈɒt ʤˈeɪpɛɡ.	new made
+Dask writes the result to length/filter.jpg.	dˈæsk ɹˈaɪts ðə ɹɪzˈʌlt tə lˈɛŋθ slˈæʃ fˈɪltə dˈɒt ʤˌeɪpˌiːʤˈiː.	new made
 ODR/IAM is the base of the network.	ˌəʊdˌiːˈɑː ˌaɪˌeɪˈɛm ɪz ðə bˈeɪs əv ðə nˈɛtwˌɜːk.	new made
 ERD, AVIS and ZDPO are on the list.	ˌiːˌɑːdˈiː, ˌeɪvˌiːˌaɪˈɛs ənd zˌɛddˌiːpˌiːˈəʊ ɑː ɒn ðə lˈɪst.	new made
 We need a PBR key for this call.	wi nˈiːd ə pˌiːbˌiːˈɑː kˈiː fə ðˈɪs kˈɔːl.	new made

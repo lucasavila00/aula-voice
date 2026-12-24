@@ -177,6 +177,5 @@ SHORT = {"Sr.": "señor", "Sra.": "señora", "Sres.": "señores", "Srta.": "señ
          "a. m.": "A M", "p. m.": "P M", "a.m.": "A M", "p.m.": "P M", "art.": "artículo", "fig.": "figura", "cap.": "capítulo", "Fco.": "Francisco", "Mons.": "monseñor",
          "Mª": "María", "Dto.": "departamento"}
 DOT = "punto"  # before the end of a file name
-SIGNS = {"/": ("barra", ""), "@": ("arroba",), "+": ("más",), ".": ("punto", "")}
 MONTHS = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
 MONEY = ["US$", "$", "€", "£"]  # the signs that a frame can have

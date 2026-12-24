@@ -178,23 +178,16 @@ def _one(word: str, dictionary: dict) -> str | None:
 
 
 def read_name(name: str, dictionary: dict) -> str | None:
-    """The phonemes of a name from code in the text of aula ("main dot R S", "std vec", "getHTML", "TCP/IP"), or None when a part
+    """The phonemes of a name from code in the text of aula ("getHTML", "auto-indexLeft"), or None when a part
     of it is not certain."""
     if entry := dictionary.get(name):
         return entry["readings"][0]["ipa"] if entry["sure"] and len(entry["readings"]) == 1 else None
     if re.fullmatch("[A-Z]{2,}s", name):
         one = _one(name[:-1], dictionary) or (spell(name[:-1]) if len(name) == 3 or len(name) <= 6 and name[:-1].lower() not in dictionary else None)
         return one and add_s(one)
-    if name.startswith("@"):
-        rest = read_name(name[1:], dictionary) if "/" in name else None
-        return rest and f"ət {rest}"
-    for mark in ("::", "/", "-", "_"):
-        if mark in name.strip("_"):
-            parts = name.split(mark)
-            sounds = [part and read_name(part, dictionary) for part in parts]
-            if not all(sounds):
-                return None
-            return (" " if mark != "/" or all(part.isupper() for part in parts) else " slˈæʃ ").join(sounds)
+    if "-" in name:
+        sounds = [part and read_name(part, dictionary) for part in name.split("-")]
+        return " ".join(sounds) if all(sounds) else None
     if re.fullmatch("[a-z]+|[A-Z][a-z]+|[A-Z]+", name):
         return _one(name, dictionary)
     parts = _CAMEL.findall(name)
@@ -211,20 +204,19 @@ def label_code(text: str, dictionary: dict) -> Label:
 
     def put(match: re.Match) -> str:
         name = match[0]
-        flag = name.startswith("--")
-        if not flag and (name.isalpha() and (name in dictionary or name[1:].islower() or name.islower()) or not re.search("[A-Za-z]", name)):
+        if name.isalpha() and (name in dictionary or name[1:].islower() or name.islower()):
             return name
-        if not flag and re.fullmatch("[A-Za-z]+(-[A-Za-z]+)+", name) and not re.search("[a-z][A-Z]", name):
+        if re.fullmatch("[A-Za-z]+(-[A-Za-z]+)+", name) and not re.search("[a-z][A-Z]", name):
             return name  # "well-known": the hyphen is a space for `label`
-        sounds = read_name(name.removeprefix("--"), dictionary)
+        sounds = read_name(name, dictionary)
         if sounds is None:
             return name
         mark = "Zq" + "".join(chr(97 + int(d)) for d in str(len(added)))
         added[mark] = {"readings": [{"ipa": sounds, "pos": [], "gloss": ""}], "sure": True, "derived": False, "hand": True}
-        names[mark] = name.removeprefix("--")
-        return "— " * flag + mark
+        names[mark] = name
+        return mark
 
-    found = label(re.sub(r"(?<![\w@/:.-])(?:--)?@?[A-Za-z][\w/:@-]*\w|(?<![\w@/:.-])[A-Za-z]", put, text), ChainMap(added, dictionary))
+    found = label(re.sub(r"(?<![\w@/:.-])[A-Za-z](?:[\w-]*\w)?", put, text), ChainMap(added, dictionary))
     open_places = {n for _, n, _ in found.reasons}
     for n, token in enumerate(found.tokens):
         if n not in open_places and re.fullmatch("[A-Z]{2,}s", token.text) and token.text not in dictionary:

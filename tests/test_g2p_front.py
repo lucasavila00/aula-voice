@@ -8,9 +8,9 @@ from aula_voice.g2p.front import inputs, refuse
 def test_the_model_gets_the_texts_of_aula():
     texts = ["D3.js  costs $5... Mr. Smith has Python 3.12.", "—", "See No. 5, e.g. the last."]
     assert inputs(texts, "en-GB") == [
-        ["D three dot js costs five dollars…", "Mr Smith has Python three point one two."],
+        ["D three dot J S costs five dollars…", "Mr Smith has Python three point one two."],
         [],
-        ["See No. five, e.g. the last."],
+        ["See number five, for example the last."],
     ]
     assert inputs(["São R$ 20. Já?"], "pt-BR") == [["São vinte reais.", "Já?"]]
     assert inputs(["¿Son 2? Sí."], "es-419") == [["¿Son dos?", "Sí."]]

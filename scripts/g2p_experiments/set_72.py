@@ -24,10 +24,10 @@ import g2p_reader as reader
 
 from aula_voice.data.testset import TestSet
 from aula_voice.g2p import technical, words
-from aula_voice.g2p.data import family, spoken_words, stems
-from aula_voice.g2p.frames import Values
+from aula_voice.g2p.data import NEVER, family, spoken_words, stems
+from aula_voice.g2p.frames import ENDINGS, Values
 from aula_voice.g2p.model import fits
-from aula_voice.g2p.front import inputs, refuse
+from aula_voice.g2p.front import WORDS, inputs, refuse, stay
 from aula_voice.g2p.symbols import right_shape
 
 HERE = Path(__file__).parents[2]
@@ -37,11 +37,8 @@ REAL, EACH = 40_000, 60  # the sentences of Stack Exchange, and those of one nam
 MADE = 60_000
 # Read badly by v0.0.3 in aula: they are in the training, also when the rule of `held_out` takes them.
 TAUGHT = {"chmod", "PCIe", "README", "ResNet", "ROC", "uptime", "CET", "APY", "ETH", "NADH", "ipc", "uint", "gitignore", "Makefile", "makefile"}
-# aula writes these words itself: a file ending as letters, "www." as nothing.
-_ENDINGS = sorted(word[1:] for word in words.read_hand() if word[0] == "." and word[1:].isalpha())
-WRITTEN_BY_AULA = {e for e, (text, *_) in zip(_ENDINGS, inputs([f"file.{e}" for e in _ENDINGS], "en"), strict=True) if text != f"file dot {e}"} | {"www"}
-OLD_ENDING = re.compile(rf"\bdot (?:{'|'.join(sorted(WRITTEN_BY_AULA))})\b")
-SIGN = re.compile(r"[\d_]|[^\w\s.,;:!?…—–\-'’\"“”()]")  # no row has a digit or a sign after the step of aula
+# The file endings that aula writes as letters ("dot T S"): those with no vowel.
+LETTER_ENDINGS = {part for ending in ENDINGS for part in ending.split(".") if part.isalpha() and not re.search("[aeiouy]", part)}
 SENTENCE = re.compile(r"[A-Z\"][A-Za-z0-9 ,;:'\"—\-/_.@+#()]{12,200}[a-z0-9)\"][.!?]")
 NAME = re.compile(r"[A-Za-z]*[a-z][A-Z]\w*|\w+_\w+|\b[A-Z]{2,5}s?\b|\w+\.[a-z]\w+|\b[A-Za-z]{1,4}\d+\b|@\w+/\w+|\w+::\w+")
 
@@ -214,12 +211,17 @@ def make_test() -> None:
     (WORK / "test.tsv").write_text("\n".join(out) + "\n")
 
 
+def right_texts(rows: list[dict]) -> list[dict]:
+    """The rows whose texts have no digit, no sign and no form that aula writes in another way."""
+    return [row for row in rows if WORDS.fullmatch(row["text"]) and not NEVER.search(row["text"])]
+
+
 def make_set() -> None:
     """The training set: the rows of the base, the technical rows, and each word alone."""
     out = ROOT / "data" / sys.argv[3]
     _dictionary.update(words.load(BASE))
     _new.update(programming_words())
-    old = reader.read(BASE / "en-GB/train.jsonl")
+    old = right_texts(reader.read(BASE / "en-GB/train.jsonl"))
     held, known = kept_out(old), {w for w, e in _dictionary.items() if e.get("hand")}
     test = [line.split("\t") for line in (HERE / "texts/g2p/tests_en/programming.tsv").read_text(encoding="utf-8").splitlines() if line[0] != "#"]
     spoken = inputs([t[0] for t in test], "en")
@@ -235,12 +237,6 @@ def make_set() -> None:
     changed = changed_readings()
     train = []
     for row in old:
-        if OLD_ENDING.search(row["text"]):
-            counts["old: a file ending that aula writes as letters"] += 1
-            continue
-        if SIGN.search(row["text"]):
-            counts["old: a digit or a sign"] += 1
-            continue
         if again := changed.keys() & tokens(row["text"]):
             found = technical.label_code(row["text"], _dictionary).ipa
             if found is None:
@@ -256,10 +252,10 @@ def make_set() -> None:
     new = [{**row, "source": "corrected"} for row in reader.read(WORK / "rows.jsonl")]
     new += [{**row, "source": "letters"} for row in made(MADE, 72)]  # the trainer repeats `letters` and `corrected`
     new += [{"text": word, "ipa": _dictionary[word]["readings"][0]["ipa"], "source": "corrected"} for word in sorted(_new)]
-    for row, found in zip(new, inputs([row["text"] for row in new], "en"), strict=True):
+    for row, good in zip(new, stay((row["text"] for row in new), "en"), strict=True):
         text = row["text"]
         why = next((k for k, bad in (
-            ("not a text of aula", found != [text]), ("there", text in seen), ("aula writes it", text in WRITTEN_BY_AULA or bool(OLD_ENDING.search(text))), ("a digit or a sign", bool(SIGN.search(text))), ("held out", out_of_training(row, held, known)), ("characters", not characters.issuperset(text)),
+            ("not a text of aula", not good), ("there", text in seen), ("aula writes it", text in LETTER_ENDINGS | {"www"} or bool(NEVER.search(text))), ("held out", out_of_training(row, held, known)), ("characters", not characters.issuperset(text)),
             ("shape", not right_shape(row["ipa"])), ("fits", not fits(text, row["ipa"])),
             ("a word of the other tests", any(not families.isdisjoint(stems(w)) for w in spoken_words(text))),
             ("near a test", " " in text and bool(never.match(text)))) if bad), "taken")
@@ -275,11 +271,11 @@ def make_set() -> None:
     reader.write(folder / "programming.jsonl", [{"text": t, "ipa": i, "source": k} for t, i, k in test])
     for file in (BASE / "en-GB").glob("*.jsonl"):
         if file.name != "train.jsonl":
-            (folder / file.name).write_bytes(file.read_bytes())
+            reader.write(folder / file.name, right_texts(reader.read(file)))
     for name in ("dictionary.jsonl", "names.jsonl", "sources", "tests"):
         if not (out / name).exists():
             (out / name).symlink_to(f"../{BASE.name}/{name}")
-    manifest["files"] |= {name: words.file_sha256(folder / f"{name}.jsonl") for name in ("train", "programming")}
+    manifest["files"] |= {file.stem: words.file_sha256(file) for file in folder.glob("*.jsonl")}
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False))
     print(json.dumps(counts, indent=1), len(train), "rows")
 

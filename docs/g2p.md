@@ -19,7 +19,7 @@ The source files must be in `$D/g2p-45/sources/`. `words.py` has their addresses
 
 ## The text that the model gets
 
-aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot js costs five dollars.": the numbers, the units and the signs are words, and each sentence is one text of the model. The training texts, the tests, the labels and the listening pages must have the same form.
+aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot J S costs five dollars.": the numbers, the units and the signs are words, and each sentence is one text of the model. The training texts, the tests, the labels and the listening pages must have the same form.
 
 - **`front/` is aula's own code**: a small Rust program with the crate of aula at one pinned commit (`rev` in `front/Cargo.toml`). [tools.md](tools.md#dependencies) has the rule of the pin.
 - **`src/aula_voice/g2p/front.py` is the only way to it.** `inputs(texts, language)` gives the texts of the model for each text. No other code here cuts a text or puts a number in words.
@@ -27,7 +27,7 @@ aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot j
 - **A builder stops when a text of a set is not one that aula gives**, for example a text with a digit. `evaluate` refuses such a set too.
 - To read a text with a model, call `read_texts(model, texts, language)` of `evaluate.py`.
 
-These characters never come to the model: the digits and `£ ° ² ³ × ÷ π € − √`. Rare, but possible: `$ % & + = # @ / _ >`.
+A set has only letters and the marks of a sentence. aula leaves a digit or a sign in a word that it cannot read ("@a/b", "24/7") and warns the author, so a row with one goes out. A row with a form that aula writes in another way ("dot ts", "nine am") goes out too (`NEVER` of `data.py`).
 
 When the pin changes, make the sets again:
 
@@ -272,14 +272,15 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | --- | ---: | --- | --- |
 | `g2p-en-60` | 1,489,065 | The data of v0.0.3, without the words of `new_words` and `new_names` | `words.py`, then `data.py`, as for run 56 |
 | `g2p-en-63` | 1,736,642 | The base with the labels that the encoder corrects, and the new sentences that it labels | `g2p_reader.py correct` and `label`, then `set_63.py` |
-| `g2p-en-64` | 1,589,521 | The base and 100,456 rare words of misaki | `set_64.py` |
+| `g2p-en-64` | 1,589,521 | The base and 100,456 rare words of misaki | `set_64.py g2p-en-60 g2p-en-64` |
 | `g2p-en-65` | 1,837,098 | The sets 63 and 64 together | `set_65.py` |
-| `g2p-en-73-front` | 1,518,032 | The set 63 with the texts that aula gives to the model | `set_73_front.py g2p-en-73-front` |
-| `g2p-en-72` | 1,602,152 | The set `73-front` and technical language: programming words, abbreviations and names from code | `set_72.py rows`, then `set_72.py set g2p-en-73-front g2p-en-72` |
+| `g2p-en-74-front` | 1,517,148 | The set 63 with the texts that aula gives to the model | `set_73_front.py g2p-en-74-front` |
+| `g2p-en-75` | 1,599,188 | The set `74-front` and technical language: programming words, abbreviations and names from code | `set_72.py rows`, then `set_72.py set g2p-en-74-front g2p-en-75` |
+| `g2p-en-77` | 1,699,588 | The set 75 and the rare words of misaki | `set_64.py g2p-en-75 g2p-en-77` |
 
 The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
-`set_72.py set <base> <new>` adds the technical rows to any set whose texts are those of aula. One programming word in eight is only in the test `programming`. A form that aula writes itself is not in the technical rows: the letters of a file ending, "9am", "www", "e.g.".
+`set_72.py set <base> <new>` adds the technical rows to any set whose texts are those of aula. One programming word in eight is only in the test `programming`. Each row has the form that aula writes: "main dot R S", "nine AM", "for example". A row with a digit or a sign goes out.
 
 The sets are in `data/<set>/` on the computer that trains.
 

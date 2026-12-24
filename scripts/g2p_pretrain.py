@@ -24,10 +24,11 @@ import numpy as np
 from g2p_reader import OPEN_TEXTS, batches, cut, load_tests, read
 
 from aula_voice.g2p.data import family, spoken_words
+from aula_voice.g2p.front import WORDS, inputs
 
 HELD = ("words", "names", "new_words", "new_names")
 SENTENCES = 3_000_000  # of each source
-WORDS, LETTERS = 0.15, 0.05  # the part of the words, and of the other characters, that is hidden
+WORD_PART, LETTER_PART = 0.15, 0.05  # the part of the words, and of the other characters, that is hidden
 
 _tests: list = []
 _held: set[str] = set()
@@ -37,8 +38,8 @@ _family = functools.lru_cache(500_000)(family)
 
 def _found(texts: list[str]) -> tuple[list[bytes], int]:
     good, out = [], 0
-    for sentence in cut(texts):
-        if _code.keys() >= set(sentence) and not any(_family(w.lower()) in _held for w in spoken_words(sentence)) and not _tests[0].match(sentence):
+    for sentence in (text for found in inputs(cut(texts), "en") for text in found):  # as aula gives them to the model
+        if WORDS.fullmatch(sentence) and _code.keys() >= set(sentence) and not any(_family(w.lower()) in _held for w in spoken_words(sentence)) and not _tests[0].match(sentence):
             good.append(bytes(_code[c] for c in sentence))
         else:
             out += 1
@@ -77,8 +78,8 @@ def hide(codes, spaces, generator):
     import torch
 
     word = torch.cumsum(spaces, 1)
-    chosen = torch.rand((codes.shape[0], codes.shape[1] + 1), device=codes.device, generator=generator) < WORDS
-    single = torch.rand(codes.shape, device=codes.device, generator=generator) < LETTERS
+    chosen = torch.rand((codes.shape[0], codes.shape[1] + 1), device=codes.device, generator=generator) < WORD_PART
+    single = torch.rand(codes.shape, device=codes.device, generator=generator) < LETTER_PART
     return (chosen.gather(1, word) & ~spaces | single) & (codes > 0)
 
 

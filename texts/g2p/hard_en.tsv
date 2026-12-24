@@ -1,6 +1,6 @@
 # Hard sentences of the English G2P: the evaluation set `hard` of aula_voice.g2p.data. They are not in the training set, except the ones with one word.
 # A tab between the columns: the sentence, the answers that the rules do not give, and the support of the label.
-# An answer is phonemes, or the words that a number is read as. The rest of the sentence is from the word list.
+# An answer is phonemes. The rest of the sentence is from the word list.
 What?	What=wˈɒt	Wiktionary: strong form; alone it has the stress
 What? You sold it?	What=wˈɒt	Wiktionary: strong form; alone it has the stress
 And?	And=ˈænd	Wiktionary: strong form; alone it has the stress
@@ -52,16 +52,16 @@ I used to live here.	used=jˈuːst live=lˈɪv	Wiktionary: /juːst/ "in used to"
 A hammer is used to drive nails.	used=jˈuːzd	Wiktionary: past participle of use
 The estimate was wrong.	estimate=ˈɛstɪmɪt	Wiktionary: noun
 We estimate the cost first.	estimate=ˈɛstɪmˌeɪt	Wiktionary: verb
-It happened in 1984.	1984=nineteen eighty-four	British reading of a year
-The war ended in 1945.	1945=nineteen forty-five	British reading of a year
-In 2019 the price doubled.	2019=twenty nineteen	British reading of a year
-There are 365 days in a year.	365=three hundred and sixty-five	British reading: "and" after the hundred
-The room holds 120 people.	120=one hundred and twenty	British reading: "and" after the hundred
-About 5% of the users left.	5%=five percent	The reading of %
-It costs £20.	£20=twenty pounds	The unit is after the number
-The file has 1,000 lines.	1,000=one thousand	The comma is a thousands mark
-On the 21st of June the days are longest.	21st=twenty-first	The reading of an ordinal
-Pi is about 3.14.	3.14=three point one four	The digits after the point are read one by one
+It happened in 1984.		aula says the number
+The war ended in 1945.		aula says the number
+In 2019 the price doubled.		aula says the number
+There are 365 days in a year.		aula says the number
+The room holds 120 people.		aula says the number
+About 5% of the users left.		aula says the number
+It costs £20.		aula says the number
+The file has 1,000 lines.		aula says the number
+On the 21st of June the days are longest.		aula says the number
+Pi is about 3.14.		aula says the number
 The CPU is idle.		Britfone and Wiktionary
 The café serves croissants.		Wiktionary
 His résumé was short.	résumé=ɹˈɛzjʊmˌeɪ	Wiktionary: noun
