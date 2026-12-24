@@ -1,0 +1,95 @@
+# Sentences with a name from code (technical.py). {file} "main.config.ts" or "src/main.rs", {dotted} "os.path.join", {kebab} "no-cache",
+# {snake} "max_depth", {camel} "getValue", {pascal} "TreeMap", {package} "@scope/name", {flag} "--no-cache", {module} "std::vec",
+# {letters} "HTTP", {plural} "APIs", {digits} "EC2", {pair} "TCP/IP", {version} "1.32", {tool} a tool of words_en.tsv.
+# "a/an" becomes the article that fits.
+Open {file} in your editor.
+The bug is in {file}, near the end.
+Move the tests from {file} to {file}.
+We keep the settings in {file}.
+Delete {file} and start again.
+{file} is too long to read in one go.
+The build stops at {file} with an error.
+Add one line to {file}, then save it.
+Call {dotted} with two numbers.
+The function {dotted} returns a list.
+Use {dotted} for the slow part.	Use=jˈuːz
+{dotted} is empty on the first run.
+Check the value of {dotted} before the loop.
+The page loads {dotted} from the server.
+Rename the branch to {kebab}.
+The folder {kebab} holds the old code.
+Install {kebab} and run it once.
+{kebab} is a small package with no tests.
+We moved the service to {kebab} last week.
+Set the variable {snake} to zero.
+The column {snake} is never empty.
+{snake} takes the name of the file.
+Pass {snake} and {snake} to the model.
+Is {snake} the cause of the error?
+Read {snake} from the table.	Read=ɹˈiːd
+Call {camel} after the page loads.
+The hook {camel} runs on each change.
+{camel} needs two arguments.
+Rename {camel} to {camel}.
+Then {camel} gives the result.
+The method {camel} is slow on large lists.
+Use {camel} in place of {camel}.	Use=jˈuːz
+The class {pascal} has three methods.
+{pascal} is an interface with one method.
+Make a new {pascal} for each request.
+Every {pascal} holds one value.
+Put the {pascal} in the cache.
+This function returns a/an {pascal}.
+Import the helper from {package}.	Import=ɪmpˈɔːt
+The version of {package} is too old.
+Add {package} to the project.
+{package} has no types.
+Run the command with the flag {flag}.
+Add the option {flag} to the script.
+Without the flag {flag}, the test takes an hour.
+Give the option {flag}, then the option {flag}.
+Import {module} at the top of the file.	Import=ɪmpˈɔːt
+The error comes from {module}.
+{module} is part of the standard library.
+Look at {module} for an example.
+The {letters} server is down again.
+We need a/an {letters} key for this call.
+Send the request over {letters}, not over {letters}.
+Is {letters} the same as {letters}?
+{letters} is older than {letters}.
+Each device has a/an {letters} address.
+It is a/an {letters}, so keep it small.
+The {letters} reads the {letters} from memory.
+Turn off {letters} in the settings.
+Support for {letters} came later.
+A/An {letters} error stops the job.
+The new chip has no {letters}.
+Our team learned {letters} in a day.	learned=lˈɜːnd
+Compare the {letters} with the {letters} of last year.
+{letters}
+{letters}, {letters} and {letters} are on the list.
+How fast is the {letters} on this machine?
+Both {plural} use the same key.	use=jˈuːz
+The {plural} are full.
+{plural} are cheaper this year.
+Two {plural} share one cable.
+List all the {plural} of the project.
+Old {plural} do not have this problem.
+We tested six {plural} in one night.
+Store the files in {digits}.
+{digits} is faster than {digits}.
+The video uses {digits}.	uses=jˈuːzɪz
+We moved from {digits} to {digits}.
+A/An {digits} instance costs less.
+The team runs {digits} on ten machines.
+Plug it into the {digits} port.
+The course explains {pair} in one hour.
+{pair} is the base of the network.
+Our {pair} pipeline takes four minutes.
+Set up {pair} before you deploy.
+Update to version {version} of {kebab}.	Update=ʌpdˈeɪt
+Version {version} of {package} is broken.
+{tool} writes the result to {file}.
+{tool} calls {camel} for each row.	row=ɹˈəʊ
+The {tool} plugin needs {package}.
+{tool} talks to the {letters} server.

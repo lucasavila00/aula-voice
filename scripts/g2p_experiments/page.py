@@ -8,6 +8,7 @@ import json
 from difflib import SequenceMatcher
 import torch
 from aula_voice.config import Config
+from aula_voice.g2p.front import inputs
 from aula_voice.g2p.model import load_model
 from aula_voice.g2p.evaluate import read_texts
 from aula_voice.model import Student
@@ -88,7 +89,8 @@ if __name__ == "__main__":
     if not (H / "texts.json").exists():
         (H / "texts.json").write_text(json.dumps(choose(models), ensure_ascii=False, indent=1))
     texts = json.loads((H / "texts.json").read_text())
-    said = [read_texts(m, [t["text"] for t in texts], "en") for m in models]
+    given = [" ".join(found) for found in inputs([t["text"] for t in texts], "en")]  # as aula gives them to the G2P
+    said = [read_texts(m, given, "en") for m in models]
     state = torch.load(R / "53-listen/voices/44-george-new-g2p.pt", map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"] | {"breath_noise": True})
     voice = Student(config).eval()
@@ -121,7 +123,7 @@ if __name__ == "__main__":
                 round(len(wave) / config.sample_rate, 2),
                 round(float(wave.abs().max()), 2),
             )
-        body += f"<tr><td class=k>{html.escape(t['kind'])}</td><td class=t>{html.escape(t['text'])}<br><code>{html.escape(t['ipa'])}</code></td>{cells}</tr>"
+        body += f"<tr><td class=k>{html.escape(t['kind'])}</td><td class=t>{html.escape(given[n])}<br><code>{html.escape(t['ipa'])}</code></td>{cells}</tr>"
     head = "".join(f"<th>{html.escape(name)}</th>" for name, *_ in COLUMNS)
     (
         W / "index.html"
