@@ -148,7 +148,7 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 | Network | 4 transformer blocks with 128 channels, 0.77M parameters. The time of the flow sets a scale and a shift in each block |
 | Pitch and energy | Scaled to zero mean and unit variance. The pitch of an unvoiced part is a straight line between its neighbours |
 | Voicing | -1 or 1 in training. The output is voiced above 0 |
-| Sampling | 8 Euler steps, more of them near the noise (`SHIFT`) |
+| Sampling | 8 steps of DPM-Solver++ (2M), closer together at the start and at the end (`grid`). Each step calls the network once |
 | Noise | A hash of the tokens (`text_key`), so the same text gives the same audio on every run. One noise for all texts moves the start of each sentence in the same direction, by up to 2.4 semitones |
 
 `python -m aula_voice.learn_flow` trains it, and all the other weights stay as they are. Arm 84 is George. Its 60,000 steps take about 80 minutes on an RTX 2070:
@@ -159,7 +159,7 @@ bash scripts/arm84.sh data/sets/full-016-george-g2p runs/81-george-learns-rule/m
 
 The numbers are from the validation clips, with the teacher's durations. A sample does not have to be the contour of the recording, so its pitch error is not a defect.
 
-| Measure | Teacher | Arm 81 (average) | Arm 84, 8 steps | Arm 84, 32 steps |
+| Measure | Teacher | Arm 81 (average) | Arm 84, 8 Euler steps | Arm 84, 32 Euler steps |
 | --- | --- | --- | --- | --- |
 | Pitch detail under 38 ms, against the teacher | 1 | 0.88 | 0.75 | 0.85 |
 | Pitch detail under 212 ms, against the teacher | 1 | 0.96 | 0.97 | 1.00 |
@@ -168,6 +168,14 @@ The numbers are from the validation clips, with the teacher's durations. A sampl
 | Pitch jumps a minute | 4.8 | 3.3 | 2.2 | 3.8 |
 | Range of the pitch in a phrase, against the teacher | 1 | 1.00 | 0.97 | |
 | Questions that do not fall at the end | 19% | 9% | 18% | |
+
+DPM-Solver++ keeps the fast moves that 8 plain (Euler) steps make soft, in the same time. These are the 461 validation clips without a question, with arm 84 and one noise:
+
+| Against the teacher | 8 Euler steps | 32 Euler steps (arm 85) | DPM-Solver++, 8 steps | DPM-Solver++, 12 steps |
+| --- | --- | --- | --- | --- |
+| Pitch detail under 38 ms | 0.74 | 0.84 | 0.82 | 0.88 |
+| Pitch detail under 112 ms | 0.92 | 0.97 | 0.97 | 0.99 |
+| Median steepest step at a statement end | 0.78 | 0.86 | 0.85 | 0.88 |
 
 Arm 84 ends as many questions high as the teacher, but often not the same ones. The teacher lets 65% of his yes/no questions fall, so the network learns that they mostly fall.
 

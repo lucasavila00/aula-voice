@@ -11,7 +11,7 @@ from test_train import fake_data
 
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export
-from aula_voice.flow import FLOW_SEED, ProsodyFlow, noise, shift, text_key
+from aula_voice.flow import FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
 from aula_voice.learn_flow import flow_loss, main
 from aula_voice.model import Student, hash32
 from aula_voice.questions import falling, kinds
@@ -31,9 +31,14 @@ def test_the_noise_is_normal_and_comes_from_the_text():
     assert len({text_key(t, s) for t in ([0, 9, 5, 0], [0, 5, 9, 0], [0, 9, 0]) for s in (0, 1)}) == 6
 
 
-def test_the_steps_go_from_the_noise_to_the_contour():
-    times = shift(torch.linspace(0, 1, 9))
-    assert times[0] == 0 and times[-1] == 1 and (times.diff() > 0).all() and times[4] < 0.5
+def test_few_steps_reach_the_end_of_a_known_flow():
+    """A flow to a normal distribution (mean 1, standard deviation 0.5) has an exact answer: 1 + 0.5 * noise."""
+    assert grid(8)[0] == 0 and grid(8)[-1] == 1 and (np.diff(grid(8)) > 0).all()
+    flow = ProsodyFlow(VOICE)
+    flow.forward = lambda x, states, time, mask: 1 + 0.25 * time[0] / (0.25 * time[0] ** 2 + (1 - time[0]) ** 2) * (x - time[0])
+    flow.mean.zero_(), flow.scale.fill_(1)
+    got = flow.sample(torch.zeros(1, 500, VOICE.channels), torch.ones(1, 500, dtype=torch.bool), [7])[0]
+    assert (got[:, 0] - 1 - 0.5 * noise(500, 7)[:, 0]).abs().max() < 0.05   # plain steps at the same times: 0.28
 
 
 def test_a_voice_that_samples_says_the_setting_and_gives_the_same_audio_on_every_run():
