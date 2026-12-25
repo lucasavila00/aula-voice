@@ -328,7 +328,7 @@ $PY scripts/g2p_experiments/set_63.py
 
 ## A voice that reads it
 
-A voice reads the phonemes that it was trained on. [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george) reads the phonemes of this G2P: it is arm 44 at step 5,000, a fine-tune of v0.0.2-george. The other releases read misaki's phonemes.
+A voice reads the phonemes that it was trained on. [v0.0.3-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-george) reads the phonemes of this G2P: it is arm 44 at step 5,000, a fine-tune of v0.0.2-george. The later releases of George read them too. The other releases read misaki's phonemes.
 
 `student_config.g2p` in the `config.json` of a release says which phonemes the voice reads. `"aula-en"` is the symbols and the conventions of "The phonemes of English", and not a version of the G2P. A release without it reads misaki's. aula's engine refuses a name that it does not know.
 

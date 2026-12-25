@@ -1,7 +1,6 @@
 """The release files: the raw fp32 master weights, the settings to run them, and the ONNX reference graph.
 
     uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR [--no-onnx] [--g2p aula-en] [--breath-noise]
-        [--envelope-movement 3.5]
 
 It writes three files to OUT_DIR:
 
@@ -15,8 +14,7 @@ made here: aula makes them from these files (aula#433). A release has no f16 fil
 
 `student_config.g2p` of config.json is the kind of phonemes that the voice reads (Config.g2p). It is left out for
 misaki's. --g2p gives it for a checkpoint that does not have the setting (arm 44).
-In the same way, --breath-noise gives Config.breath_noise, which is left out when it is off, and
---envelope-movement gives Config.envelope_movement.
+In the same way, --breath-noise gives Config.breath_noise, which is left out when it is off.
 
 A checkpoint with `parts` "durations" writes only the tensors of `tokens`, `voices`, `encoder` and
 `duration`. Its model.onnx takes `input_ids` and `voice` and returns integer durations. A full student
@@ -56,7 +54,6 @@ def sha256(path):
 def _student_config(config):
     """The student settings of config.json. English omits `language`. The full student omits `parts`. A voice that
     reads misaki's phonemes omits `g2p`, and a voice without the noise rule of a breath omits `breath_noise`.
-    A voice without the rule of the envelope omits `envelope_movement`.
     `context` is always false: aula's engine checks it (the context encoder was removed, Config.REMOVED)."""
     value = asdict(config) | {"speakers": list(config.speakers), "context": False}
     if value.get("language") == LANGUAGE_EN:
@@ -67,8 +64,6 @@ def _student_config(config):
         value.pop("g2p", None)
     if not value["breath_noise"]:
         del value["breath_noise"]
-    if not value["envelope_movement"]:
-        del value["envelope_movement"]
     return value
 
 
@@ -139,15 +134,13 @@ def read_checkpoint(path):
     return config, weights, state.get("step")
 
 
-def release(checkpoint, out_dir, onnx=True, g2p=None, breath_noise=False, envelope_movement=0.0):
+def release(checkpoint, out_dir, onnx=True, g2p=None, breath_noise=False):
     """Write the release files of `checkpoint` to `out_dir`. Returns their paths."""
     config, weights, step = read_checkpoint(checkpoint)
     if g2p:
         config = replace(config, g2p=g2p)
     if breath_noise:
         config = replace(config, breath_noise=True)
-    if envelope_movement:
-        config = replace(config, envelope_movement=envelope_movement)
     if config.parts == "durations":
         weights = {k: v for k, v in weights.items() if k.split(".", 1)[0] in TIMING_MODULES}
     model = Student(config)
@@ -183,11 +176,9 @@ def main():
     parser.add_argument("--no-onnx", action="store_true", help="Do not write model.onnx")
     parser.add_argument("--g2p", choices=G2PS, help="The phonemes that the voice reads, when the checkpoint does not say it")
     parser.add_argument("--breath-noise", action="store_true", help="Config.breath_noise, when the checkpoint does not say it")
-    parser.add_argument("--envelope-movement", type=float, default=0.0, metavar="DB",
-                        help="Config.envelope_movement, when the checkpoint does not say it")
     args = parser.parse_args()
     for path in release(args.checkpoint, args.out_dir, onnx=not args.no_onnx, g2p=args.g2p,
-                        breath_noise=args.breath_noise, envelope_movement=args.envelope_movement):
+                        breath_noise=args.breath_noise):
         print(f"{sha256(path)}  {path.name}  {path.stat().st_size} bytes")
 
 

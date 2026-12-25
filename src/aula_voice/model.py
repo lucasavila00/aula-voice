@@ -22,7 +22,6 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .movement import movement_change
 from .text import VOWEL_IDS
 
 
@@ -425,8 +424,6 @@ class ConvNeXtSourceHead(SourcedHead):
     With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
     level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
     (noise_limit).
-
-    With Config.envelope_movement, both magnitudes of the voiced frames get the change of aula_voice.movement.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -472,15 +469,17 @@ class ConvNeXtSourceHead(SourcedHead):
                 phasor = torch.where(output, torch.ones_like(phasor), phasor)
             return features, phasor
 
-    def spectrum(self, hidden, condition, mask):
+    def parts(self, hidden, condition, mask):
+        """What the head says for each bin, before any rule: (log magnitude, phase on the source's phase, [log magnitude of
+        the aperiodic part] or [], phasor of the source)."""
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
-        log_magnitude, aperiodic = log_magnitude.clamp(max=6.0), [part.clamp(max=6.0) for part in aperiodic]
-        if self.config.envelope_movement:
-            change = movement_change(self.config, log_magnitude, aperiodic[0], condition, mask)
-            log_magnitude, aperiodic = log_magnitude + change, [aperiodic[0] + change]
+        return log_magnitude.clamp(max=6.0), phase, [part.clamp(max=6.0) for part in aperiodic], phasor
+
+    def spectrum(self, hidden, condition, mask):
+        log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask)
         total = torch.polar(torch.exp(log_magnitude), phase) * phasor
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])

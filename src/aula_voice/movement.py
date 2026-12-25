@@ -1,9 +1,8 @@
-"""The rule of Config.envelope_movement: the fast movement of the spectral envelope, made larger where it is too small.
+"""The rule that aula_voice.learn_rule teaches: the fast movement of the spectral envelope, made larger where it is too small.
 
 The head makes a mouth movement (from "i" to "o" in "With only") smoother than the teacher: the envelope moves too little
 from 12 to 25 times a second, and a glide sounds like a pitch corrector. The rule sees only the log magnitudes of the head
-and the voicing of each frame, and it changes only voiced frames. aula's engine has the same steps
-(crates/aula-voice-tts/src/movement.rs), and so has the ONNX graph.
+and the voicing of each frame, and it changes only voiced frames. No released voice runs it.
 
 Each run of voiced frames is alone. A filter that needs a frame before or after the run takes the first or the last one of
 the run.
@@ -11,7 +10,7 @@ the run.
 1. The level (dB) of the head in 36 bands, 86 Hz to 9.2 kHz.
 2. Its fast movement: a band-pass filter over 9 frames (KERNEL), less the mean of the bands below 4 kHz.
 3. The size of this movement: the root mean square over the bands below 4 kHz and 7 frames.
-4. Where the size is below Config.envelope_movement (dB), the movement gets larger, up to 3 times. The change is 6 dB at most.
+4. Where the size is below `smallest` (dB), the movement gets larger, up to 3 times. The change is 6 dB at most.
 5. The mean power of each band over the run stays, and the power of each frame stays.
 """
 
@@ -53,8 +52,7 @@ LOW_BANDS = sum(centre < LOW for centre in CENTRES)
 
 
 def bands(c):
-    """(down, up): the weights of the bins in each band [bins, BANDS], and of the bands in each bin [BANDS, bins]. They are
-    made as plain numbers, so the ONNX graph has two constants."""
+    """(down, up): the weights of the bins in each band [bins, BANDS], and of the bands in each bin [BANDS, bins]."""
     frequency = [k * c.sample_rate / c.istft_fft for k in range(c.istft_fft // 2 + 1)]
     down, up = [], [[0.0] * len(frequency) for _ in CENTRES]
     for centre in CENTRES:
@@ -86,7 +84,7 @@ def neighbours(voiced, reach):
     return sides[0][::-1] + [here] + sides[1]
 
 
-def movement_change(c, log_magnitude, aperiodic, condition, mask=None):
+def movement_change(c, smallest, log_magnitude, aperiodic, condition, mask=None):
     """What to add to both log magnitudes of the head [B, T, bins]: 0 in an unvoiced frame and in the padding."""
     voiced = condition[..., 1] >= 0.5
     if mask is not None:
@@ -101,7 +99,7 @@ def movement_change(c, log_magnitude, aperiodic, condition, mask=None):
     square = moved[..., :LOW_BANDS].square().mean(-1)
     first = REACH - SMOOTH_REACH
     size = torch.sqrt(sum(weight * square.gather(1, at) for weight, at in zip(SMOOTH, near[first:])) + 1e-12)
-    gain = (c.envelope_movement / size.clamp_min(QUIET) - 1).clamp(0.0, MOST)
+    gain = (smallest / size.clamp_min(QUIET) - 1).clamp(0.0, MOST)
     # The first and the last frames of a run change less: 1/3, 2/3, then all.
     before, after = near[REACH] - near[REACH - EDGE + 1], near[REACH + EDGE - 1] - near[REACH]
     gain = gain * (1 + torch.minimum(before, after)).to(gain.dtype) / EDGE
