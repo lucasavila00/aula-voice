@@ -174,6 +174,30 @@ The numbers are from the validation clips, with the teacher's durations and one 
 
 Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.31 with the teacher's, with the solver above. The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
 
+**Portuguese and Spanish.** Arm 87 (Portuguese) and arm 88 (Spanish) have the same training as arm 84:
+
+```bash
+bash scripts/arm84.sh data/sets/pt-br-002-kokoro-g2p runs/82-dora-pt-learns-rule/milestone-00005000.pt runs/87-dora-pt-flow
+bash scripts/arm84.sh data/sets/es-419-002-kokoro-g2p runs/83-dora-es-learns-rule/milestone-00005000.pt runs/88-dora-es-flow
+```
+
+Their teacher, Kokoro, says a text in the same way each time. The average of one way is that way, so arms 82 and 83 are already near the teacher, and the gain is smaller than George's. The numbers of arms 87 and 88 are the mean of 8 noises:
+
+| Measure | Teacher, Portuguese | Arm 82 (average) | Arm 87 | Teacher, Spanish | Arm 83 (average) | Arm 88 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Pitch error, semitones | 0 | 0.90 | 0.80 | 0 | 0.61 | 0.65 |
+| Pitch detail under 38 ms, against the teacher | 1 | 0.93 | 0.95 | 1 | 0.91 | 0.95 |
+| Pitch detail under 212 ms, against the teacher | 1 | 1.02 | 0.99 | 1 | 0.92 | 0.99 |
+| Mean largest step at a statement end, semitones a frame | 10.07 | 7.76 | 7.88 | 9.27 | 8.55 | 7.52 |
+| Mean largest step at a question end, semitones a frame | 6.91 | 4.56 | 5.79 | 5.57 | 4.36 | 4.49 |
+| Peak at a statement end, against the teacher | 0 | -3 ms | -1 ms | 0 | -9 ms | 0 ms |
+| Peak at a question end, against the teacher | 0 | 13 ms | 5 ms | 0 | -8 ms | -4 ms |
+| Pitch jumps a minute | 4.8 | 1.8 | 3.5 | 4.8 | 2.9 | 4.0 |
+| Flicker of the voicing a minute | 3.6 | 3.2 | 4.3 | 3.0 | 2.3 | 3.1 |
+| Range of the pitch in a phrase, against the teacher | 1 | 1.02 | 0.99 | 1 | 1.03 | 1.00 |
+| Questions that do not fall at the end | 21% | 21% | 24% | 19% | 25% | 23% |
+| Level at the end of a question, correlation with the teacher (one noise) | 1 | 0.87 | 0.74 | 1 | 0.97 | 0.95 |
+
 ### The lengths
 
 The duration predictor also gives an average, so George's vowels differ less in length than the teacher's. `Config.durations` "flow" puts a network of the same kind in its place (`DurationFlow`; [issue #224](https://github.com/lucasavila00/aula-voice/issues/224)). It uses the blocks and the solver of the network above, on tokens and not on frames.
@@ -204,6 +228,24 @@ These are the validation clips, with 8 samples of each text:
 | Pause at a comma, frames: mean and spread | 21.6, 11.8 | 20.8, 8.8 | 23.0, 12.3 |
 
 The ONNX graph and aula's engine make the noise from the token ids, as for the pitch. The release from v0.0.9-george has this network.
+
+Arm 90 (Portuguese) and arm 91 (Spanish) have the same training. Their validation loss is the lowest at the last step, 20,000:
+
+```bash
+bash scripts/arm89.sh data/sets/pt-br-002-kokoro-g2p runs/87-dora-pt-flow/milestone-00060000.pt runs/90-dora-pt-durations
+bash scripts/arm89.sh data/sets/es-419-002-kokoro-g2p runs/88-dora-es-flow/milestone-00060000.pt runs/91-dora-es-durations
+```
+
+Kokoro has one timing for a text, so the average is already near it, and the gain is smaller than George's. A nasal vowel and its tilde count as one sound:
+
+| Measure | Teacher, Portuguese | Arm 87 (average) | Arm 90 | Teacher, Spanish | Arm 88 (average) | Arm 91 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Spread of the vowel lengths, against the teacher | 1 | 0.96 | 1.02 | 1 | 0.94 | 1.03 |
+| The same, inside a clip | 1 | 0.96 | 1.02 | 1 | 0.95 | 1.03 |
+| Frames for each phoneme, against the average | 1.02 | 1 | 1.02 | 1.02 | 1 | 1.02 |
+| Vowels of 1 frame | 0.02% | 0.00% | 0.43% | 0.01% | 0.01% | 0.46% |
+| Consonants of 1 frame | 0.04% | 0.03% | 0.41% | 0.01% | 0.01% | 0.41% |
+| Pause at a comma, frames: mean and spread | 7.9, 5.7 | 8.0, 5.4 | 8.2, 6.0 | 11.5, 6.7 | 11.5, 6.4 | 12.0, 7.0 |
 
 ## The George recipe
 
