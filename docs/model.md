@@ -169,7 +169,38 @@ The numbers are from the validation clips, with the teacher's durations. A sampl
 | Range of the pitch in a phrase, against the teacher | 1 | 1.00 | 0.97 | |
 | Questions that do not fall at the end | 19% | 9% | 18% | |
 
-Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.27 with the teacher's (0.63 on the training clips). The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
+Arm 84 ends as many questions high as the teacher, but often not the same ones. The teacher lets 65% of his yes/no questions fall, so the network learns that they mostly fall.
+
+### Questions that must not fall
+
+`--without-falling-questions` leaves out the training clips where a question falls that must not (`src/aula_voice/questions.py`). The files of the set do not change. The text gives the kind of each question. A question falls when the end of its last word is 3 semitones or more below the highest point of that word. These are the training clips of full-016-george-g2p:
+
+| Kind | Example | Questions | They fall | Falling ones |
+| --- | --- | --- | --- | --- |
+| Yes/no | "Is it ready?" | 1,338 | 877 | Left out |
+| One word | "What?" | 69 | 50 | Left out |
+| Other | "Your forest?" | 382 | 211 | Left out |
+| Tag | "It works, doesn't it?" | 202 | 67 | Stay |
+| Question word | "Why is it late?" | 1,812 | 1,692 | Stay |
+
+It leaves out 1,119 of 18,369 clips. Arm 85 trains arm 84 on without them, for 20,000 steps (about 27 minutes on an RTX 2070):
+
+```bash
+bash scripts/arm85.sh data/sets/full-016-george-g2p runs/84-george-flow/milestone-00060000.pt runs/85-george-questions
+```
+
+The share that does not fall, on the validation clips (8 samples of each text). There are only a few one-word, other and tag questions:
+
+| Kind | Clips | Teacher | Arm 81 | Arm 84 | Arm 85 |
+| --- | --- | --- | --- | --- | --- |
+| Yes/no | 45 | 29% | 11% | 24% | 40% |
+| One word | 4 | 50% | 25% | 16% | 28% |
+| Other | 9 | 56% | 33% | 46% | 60% |
+| Tag | 3 | 33% | 25% | 44% | 44% |
+| Question word | 45 | 2% | 4% | 7% | 8% |
+| Statement | 668 | 12% | 7% | 9% | 9% |
+
+Most yes/no questions of arm 85 still fall, although no falling one is in its training. The states of the prosody stack are the probable cause. They learned to predict the pitch of the same clips, so on a training clip they show if the teacher raised that question. Arm 85 raises 79% of the training questions that stayed, but 31% of those that were left out. On a new text the states mostly predict a fall, and the network follows them.
 
 ## The George recipe
 
