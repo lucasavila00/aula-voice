@@ -44,7 +44,7 @@ from ..data.testset import TestSet, chapter_cues, normalize
 from . import words
 from .choice import WORD
 from .frames import Values, fill
-from .front import inputs
+from .front import inputs, whole
 from .model import fits
 from .relabel import Rows
 from .sentences import LETTER_WORDS, label, readings
@@ -351,7 +351,7 @@ def build(data: Path, texts: Path, aula: Path, before: Path | None = None) -> di
     never = {normalize(row["text"]) for row in hard + technical + letters + corrections + tests["sentences"] + tests["heteronyms"]}
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
     sentences = list(read_sentences(data, texts))
-    said = inputs([raw for _, raw in sentences], LANGUAGE)
+    said = whole([raw for _, raw in sentences], LANGUAGE)
     for source, text in ((source, text) for (source, _), found in zip(sentences, said, strict=True) for text in found):
         counts[f"{source}: read"] += 1
         key = normalize(text) + text[-1:]

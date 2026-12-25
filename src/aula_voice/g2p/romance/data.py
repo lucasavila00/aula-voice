@@ -22,7 +22,7 @@ from ..choice import STRESS, WORD, Shape
 from ..data import (CAPITAL_WORDS, CAPITALS, COMMON, HELD_OUT_WORDS, MAX_CHARACTERS, SEED, TRAIN_SENTENCES, alphabet, bucket, capitals,
                     letter_rows, phoneme_tests, mark_corrected)
 from ..model import fits
-from ..front import inputs
+from ..front import inputs, whole
 from . import corpora, dictionary, lists
 from .frames import SLOT, SLOTS, Values, fill
 from .sentences import Language, label, letter_words, load, settle
@@ -142,7 +142,7 @@ def build(data: Path, code: str, aula: Path, before: Path | None = None, process
     counts: Counter = Counter()
     seen, kept, certain, unsure, frequency = set(), [], [], [], Counter()
     read = [*own_texts(code), *corpora.read_sentences(data, code)]
-    for source, text in [(source, text) for (source, _), texts in zip(read, inputs((raw for _, raw in read), code), strict=True) for text in texts]:
+    for source, text in [(source, text) for (source, _), texts in zip(read, whole((raw for _, raw in read), code), strict=True) for text in texts]:
         counts[f"{source}: read"] += 1
         key = normalize(text) + text[-1:]
         if key in seen or len(text) > MAX_CHARACTERS:

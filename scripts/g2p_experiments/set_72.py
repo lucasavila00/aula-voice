@@ -27,7 +27,7 @@ from aula_voice.g2p import technical, words
 from aula_voice.g2p.data import NEVER, family, spoken_words, stems
 from aula_voice.g2p.frames import ENDINGS, Values
 from aula_voice.g2p.model import fits
-from aula_voice.g2p.front import WORDS, inputs, refuse, stay
+from aula_voice.g2p.front import inputs, refuse, stay, whole
 from aula_voice.g2p.symbols import right_shape
 
 HERE = Path(__file__).parents[2]
@@ -174,7 +174,7 @@ def make_rows() -> None:
                     real.append({"written": text, "names": names, "source": "code-real"})
         print("Stack Exchange", len(real), "names", len(taken), flush=True)
         given += list({row["written"]: row for row in real}.values())
-        for row, found in zip(given, inputs([row["written"] for row in given], "en"), strict=True):
+        for row, found in zip(given, whole([row["written"] for row in given], "en"), strict=True):
             row["text"] = found[0] if len(found) == 1 else ""
         given = [row for row in given if row["text"]]
         sure = [row for row in pool.imap(labelled, given, 500) if row]
@@ -302,8 +302,9 @@ def make_test() -> None:
 
 
 def right_texts(rows: list[dict]) -> list[dict]:
-    """The rows whose texts have no digit, no sign and no form that aula writes in another way."""
-    return [row for row in rows if WORDS.fullmatch(row["text"]) and not NEVER.search(row["text"])]
+    """The rows whose texts aula gives as they are, with no form that aula writes in another way."""
+    good = stay((row["text"] for row in rows), "en")
+    return [row for row, kept in zip(rows, good, strict=True) if kept and not NEVER.search(row["text"])]
 
 
 def make_set() -> None:

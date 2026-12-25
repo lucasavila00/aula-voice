@@ -9,7 +9,7 @@ import math
 import random
 import re
 
-from ..front import inputs
+from ..front import whole
 from . import lists
 from .sentences import Language, label
 
@@ -126,7 +126,7 @@ def fill(frames: list[str], values: Values, rng: random.Random) -> list[dict]:
     """A row for each frame with a value in each slot, as aula gives it to the G2P. A frame with a word that is not certain gives no row."""
     drafts = [_draft(frame, values, rng) for frame in frames]
     words, out = values.language.words, []
-    for (_, added), found in zip(drafts, inputs((text for text, _ in drafts), values.module.CODE), strict=True):
+    for (_, added), found in zip(drafts, whole((text for text, _ in drafts), values.module.CODE), strict=True):
         kept = {word: words[word] for word in added if word in words}
         words.update(added)
         if len(found) == 1 and (ipa := label(found[0], values.language).ipa):

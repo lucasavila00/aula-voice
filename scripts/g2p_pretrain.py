@@ -24,7 +24,7 @@ import numpy as np
 from g2p_reader import OPEN_TEXTS, batches, cut, load_tests, read
 
 from aula_voice.g2p.data import family, spoken_words
-from aula_voice.g2p.front import WORDS, inputs
+from aula_voice.g2p.front import whole
 
 HELD = ("words", "names", "new_words", "new_names")
 SENTENCES = 3_000_000  # of each source
@@ -38,8 +38,8 @@ _family = functools.lru_cache(500_000)(family)
 
 def _found(texts: list[str]) -> tuple[list[bytes], int]:
     good, out = [], 0
-    for sentence in (text for found in inputs(cut(texts), "en") for text in found):  # as aula gives them to the model
-        if WORDS.fullmatch(sentence) and _code.keys() >= set(sentence) and not any(_family(w.lower()) in _held for w in spoken_words(sentence)) and not _tests[0].match(sentence):
+    for sentence in (text for found in whole(cut(texts), "en") for text in found):  # as aula gives them to the model
+        if _code.keys() >= set(sentence) and not any(_family(w.lower()) in _held for w in spoken_words(sentence)) and not _tests[0].match(sentence):
             good.append(bytes(_code[c] for c in sentence))
         else:
             out += 1

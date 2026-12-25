@@ -1,11 +1,18 @@
 //! The texts that the G2P gets in aula. Each line of stdin is `["<language>", "<text>"]`, with `en`, `pt` or `es`. Each line
-//! of stdout is the list of the texts that the model reads for it, in order: the numbers and the symbols are words, each mark has
-//! one form, and each sentence is one text. All the rules are in aula (`aula_voice_g2p::neural::inputs`).
+//! of stdout is `[<texts>, <unread>]`:
+//!
+//! - The texts that the model reads for it, in order: the numbers and the symbols are words, each mark has one form, and each
+//!   sentence is one text.
+//! - The written words that no rule of aula reads whole (the note `unread` of `aula check`): aula says only their numbers and
+//!   letters.
+//!
+//! All the rules are in aula (`neural::inputs` and `spoken::read` of `aula_voice_g2p`).
 
 use std::io::{Read, Write};
 use std::thread;
 
-use aula_voice_g2p::{neural::inputs, spoken::Language};
+use aula_voice_g2p::neural::inputs;
+use aula_voice_g2p::spoken::{Language, Sure, read};
 
 const THREADS: usize = 6;
 
@@ -17,7 +24,10 @@ fn front(line: &str) -> String {
         "es" => Language::Spanish,
         _ => panic!("no language {language:?}: use en, pt or es"),
     };
-    serde_json::to_string(&inputs(&text, language)).expect("a list of texts") + "\n"
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let said = read(&words, language);
+    let unread: Vec<&str> = words.iter().zip(&said).filter(|(_, said)| said.sure == Sure::Unread).map(|(word, _)| *word).collect();
+    serde_json::to_string(&(inputs(&text, language), unread)).expect("texts and words") + "\n"
 }
 
 fn main() {

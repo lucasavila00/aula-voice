@@ -17,7 +17,7 @@ from collections import ChainMap
 from pathlib import Path
 
 from .frames import ENDINGS, Values
-from .front import inputs
+from .front import inputs, whole
 from .inflect import add_s
 from .sentences import Label, label
 from .symbols import STRESS, VOWELS, one_main_stress
@@ -272,7 +272,7 @@ def rows(values: Values, dictionary: dict, count: int, rng: random.Random, path:
     names, frames = Names(values, dictionary, rng), read_frames(path)
     out = []
     made = [row for _ in range(count) if (row := fill(*rng.choice(frames), names))]
-    for row, found in zip(made, inputs([row["text"] for row in made], "en"), strict=True):
+    for row, found in zip(made, whole([row["text"] for row in made], "en"), strict=True):
         # aula writes some abbreviations as words ("GB"), and some names have another reading in a sentence. Those rows go out.
         if len(found) == 1 and all(name in found[0] for slot, name in row["names"] if slot in ("letters", "plural")):
             if label_code(found[0], dictionary).ipa in (None, row["ipa"]):

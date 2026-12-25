@@ -2,7 +2,7 @@
 
 import pytest
 
-from aula_voice.g2p.front import inputs, refuse
+from aula_voice.g2p.front import inputs, read, refuse, whole
 
 
 def test_the_model_gets_the_texts_of_aula():
@@ -14,6 +14,12 @@ def test_the_model_gets_the_texts_of_aula():
     ]
     assert inputs(["São R$ 20. Já?"], "pt-BR") == [["São vinte reais.", "Já?"]]
     assert inputs(["¿Son 2? Sí."], "es-419") == [["¿Son dos?", "Sí."]]
+
+
+def test_a_word_that_aula_does_not_read_whole_is_named():
+    texts = ["Open 24/7, at @a/b.", "It has 20 bars."]
+    assert read(texts, "en") == [(["Open twenty four seven, at a b."], ["24/7,", "@a/b."]), (["It has twenty bars."], [])]
+    assert whole(texts, "en") == [[], ["It has twenty bars."]]
 
 
 def test_a_text_that_aula_does_not_give_is_an_error():
