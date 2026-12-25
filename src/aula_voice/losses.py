@@ -74,6 +74,37 @@ class NoiseRegion:
         return (~self.inside(value, fft, hop)).float()
 
 
+AGREEMENT_BANDS = (0, 1000, 2500, 5000, 8000, 12001)   # Hz
+
+
+def frame_agreement(asked, given, mask, limit, sample_rate):
+    """How much the frames of the head disagree in their overlap (issue #228): in each band of AGREEMENT_BANDS, the power of
+    the difference between the spectrum that the head asks for in a frame (`asked` [B, T, bins], its harmonic part) and the
+    STFT of the sound of all the frames (`given`), as a share of the power of the frame. 0: each frame is a piece of one
+    sound. About 0.5: the phases of two frames have nothing in common, and the sound is doubled.
+
+    It is a share, so a lower level does not make it smaller. A frame counts by the square root of its power in the band
+    (no gradient): a silent frame does not count. A bin counts only when it is not noise by a rule (`limit` [B, T], in Hz:
+    model.noise_limit) in the frame and in the two beside it. Returns the share of each band."""
+    bins = asked.shape[-1]
+    frequency = torch.arange(bins, device=asked.device) * sample_rate / (2 * (bins - 1))
+    real = F.pad(mask, (1, 1))
+    counted = (real[:, 1:-1] & real[:, :-2] & real[:, 2:])[..., None]
+    if limit is not None:
+        lowest = -F.max_pool1d(-F.pad(limit, (1, 1), value=math.inf)[:, None], 3, stride=1)[:, 0]
+        counted = counted & (frequency <= lowest[..., None])
+    power = lambda value: value.real.square() + value.imag.square()   # noqa: E731
+    wrong, whole = power(asked - given) * counted, power(asked) * counted
+    shares = []
+    for low, high in zip(AGREEMENT_BANDS[:-1], AGREEMENT_BANDS[1:], strict=True):
+        band = (frequency >= low) & (frequency < high)
+        level = whole[..., band].sum(-1)
+        weight = level.detach().sqrt()
+        share = wrong[..., band].sum(-1) / (level + 1e-6 * level.detach().amax().clamp_min(1e-9))
+        shares.append((share * weight).sum() / weight.sum().clamp_min(1e-9))
+    return torch.stack(shares)
+
+
 class SpectralLoss(nn.Module):
     """Multi-resolution STFT and log-mel distances over whole utterances.
 

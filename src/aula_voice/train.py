@@ -52,8 +52,8 @@ from torch.utils.checkpoint import checkpoint
 from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss, discriminator_loss,
-                     generator_gan_loss, masked_mean)
+from .losses import (AGREEMENT_BANDS, Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss,
+                     discriminator_loss, frame_agreement, generator_gan_loss, masked_mean)
 from .model import Student, noise_limit
 
 CHECKPOINT_FORMAT = 1
@@ -68,7 +68,7 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
         "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise", "init_critics",
-        "switch_data")
+        "critics_from", "switch_data")
 # `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit`, `source_fade`, `unvoiced_noise` and
 # `breath_noise` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
@@ -159,8 +159,13 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False):
+                 freeze_predictors=False, short_windows=False, agreement=0.0, head_only=False):
         super().__init__()
+        # The weight of the loss on the frames that clash (`--agreement`, issue #228); 0: off.
+        self.agreement = agreement
+        # `--head-only`: the head trains, on the labels. All other weights of the voice stay, so a voice that samples its pitch
+        # trains too.
+        self.head_only = head_only
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
         self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -185,7 +190,15 @@ class TrainingSystem(nn.Module):
             self.short_phase = PhaseLoss(resolutions=SHORT_PHASE)
         self.frame_mel = FrameMel(config.sample_rate, config.hop, config.n_fft, config.n_mels)
 
+    def train(self, mode=True):
+        super().train(mode)
+        if self.head_only:   # no dropout in what stays
+            self.model.eval()
+        return self
+
     def trainable(self):
+        if self.head_only:
+            return list(self.model.head.parameters())
         if self.freeze_predictors:
             return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
         return [p for name, p in self.named_parameters()]
@@ -194,7 +207,9 @@ class TrainingSystem(nn.Module):
         """Loss on whole utterances. Returns ``(loss, terms, auxiliary)``."""
         if self.model.config.parts == "durations":
             return self._duration_objective(batch)
-        m, c = self.model, self.model.config
+        if self.head_only:
+            return self._head_objective(batch, weights)
+        m = self.model
         # The speed rule is duration_loss. The frames below still use the real durations of the clip.
         duration, hidden, token_mask, speeds = duration_loss(m, batch)
         frames, frame_mask, lengths, owner = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
@@ -237,9 +252,55 @@ class TrainingSystem(nn.Module):
         mel_target = (self.frame_mel(batch["wave"], frame_mask.shape[1]) - MEL_MEAN) / MEL_SCALE
         mel_head = masked_mean((self.mel_head(acoustic).float() - mel_target).abs().mean(-1), frame_mask)
         head_condition = condition if self.stored_condition else target
-        wave = m.head(acoustic, head_condition, frame_mask)
-        noise = (NoiseRegion(noise_limit(c, head_condition, frame_mask), c.hop, c.sample_rate)
-                 if c.unvoiced_noise else None)
+        terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy, mel_head=mel_head)
+        loss, wave, reconstruction = self._sound(batch, acoustic, head_condition, frame_mask, lengths, terms, weights)
+        with torch.no_grad():
+            predicted_frames = m.predict_durations(hidden, token_mask, speeds).sum(1)
+            terms.update(
+                base_loss=loss.detach(), teacher_fraction=teacher.float().mean(),
+                pitch_error_semitones=SEMITONES * masked_mean((prediction[..., 0] - target[..., 0]).abs(), sung),
+                pitch_spread_ratio=masked_mean(predicted_spread / recorded_spread.clamp_min(1e-3), enough),
+                voicing_accuracy=masked_mean(((prediction[..., 1] > 0) == target[..., 1].bool()).float(), frame_mask),
+                duration_length_ratio=(predicted_frames / lengths).mean(),
+                duration_length_error=((predicted_frames - lengths).abs() / lengths).mean())
+        # The prosody critic's inputs: the recorded and the predicted contour on the recorded voicing, and the
+        # frame states of the text (no gradient through the condition).
+        voiced = target[..., 1] * frame_mask
+        auxiliary = {"wave": wave, "reconstruction": reconstruction,
+                     "contour_real": contour(target[..., 0], voiced), "contour_fake": contour(prediction[..., 0], voiced),
+                     "contour_frames": frames.detach(), "frame_mask": frame_mask}
+        with torch.no_grad():
+            # How steep the predicted pitch moves are against the recorded ones (1: as steep; the per-frame L1
+            # loss alone gives about 0.6 at phrase ends).
+            pairs = sung[:, 1:] * sung[:, :-1]
+            terms["pitch_step_ratio"] = masked_mean(step_spread(prediction[..., 0], pairs)
+                                                    / step_spread(target[..., 0], pairs).clamp_min(1e-3), enough)
+        return loss, terms, auxiliary
+
+    def _head_objective(self, batch, weights):
+        """The losses of the sound, on the labels. Only the head has a gradient."""
+        m = self.model
+        with torch.no_grad():
+            hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+            frames, frame_mask, lengths, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
+            condition = batch["prosody"]
+            states = m.prosody_stack(frames, frame_mask)
+            acoustic = m.acoustic_stack((states + m.prosody_projection(condition.to(states.dtype))) * frame_mask[..., None], frame_mask)
+        terms = {}
+        loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)
+        terms["base_loss"] = loss.detach()
+        return loss, terms, {"wave": wave, "reconstruction": reconstruction}
+
+    def _sound(self, batch, acoustic, head_condition, frame_mask, lengths, terms, weights):
+        """The sound of the head and its losses. It adds them to `terms`, and returns (the sum of all the terms, the sound, the
+        part of the loss that sets the adversarial scale)."""
+        m, c = self.model, self.model.config
+        limit = noise_limit(c, head_condition, frame_mask) if c.unvoiced_noise else None
+        if self.agreement:
+            wave, asked, given = m.head.with_frames(acoustic, head_condition, frame_mask)
+        else:
+            wave = m.head(acoustic, head_condition, frame_mask)
+        noise = NoiseRegion(limit, c.hop, c.sample_rate) if limit is not None else None
 
         def compare(module):
             """A loss of the audio. With a noise region, it is computed again in the backward pass (checkpoint):
@@ -248,8 +309,7 @@ class TrainingSystem(nn.Module):
             return module(*inputs) if noise is None else checkpoint(module, *inputs, use_reentrant=False)
 
         stft, mel = compare(self.spectral)
-        terms = dict(duration=duration, pitch=pitch, pitch_spread=pitch_spread, voicing=voicing, energy=energy,
-                     mel_head=mel_head, stft=stft, mel=mel)
+        terms.update(stft=stft, mel=mel)
         loss = sum(weights[name] * value for name, value in terms.items())
         if self.phase_loss:
             # Not in `reconstruction`: the adversarial scale stays as without the phase loss.
@@ -270,28 +330,13 @@ class TrainingSystem(nn.Module):
                                                 use_reentrant=False)
                 terms.update(phase_short=(short_if + short_gd) / 2)
                 loss = loss + self.phase_loss * terms["phase_short"] * len(SHORT_PHASE) / len(self.phase.resolutions)
-        with torch.no_grad():
-            predicted_frames = m.predict_durations(hidden, token_mask, speeds).sum(1)
-            terms.update(
-                base_loss=loss.detach(), teacher_fraction=teacher.float().mean(),
-                pitch_error_semitones=SEMITONES * masked_mean((prediction[..., 0] - target[..., 0]).abs(), sung),
-                pitch_spread_ratio=masked_mean(predicted_spread / recorded_spread.clamp_min(1e-3), enough),
-                voicing_accuracy=masked_mean(((prediction[..., 1] > 0) == target[..., 1].bool()).float(), frame_mask),
-                duration_length_ratio=(predicted_frames / lengths).mean(),
-                duration_length_error=((predicted_frames - lengths).abs() / lengths).mean())
-        # The prosody critic's inputs: the recorded and the predicted contour on the recorded voicing, and the
-        # frame states of the text (no gradient through the condition).
-        voiced = target[..., 1] * frame_mask
-        auxiliary = {"wave": wave, "reconstruction": weights["stft"] * stft + weights["mel"] * mel,
-                     "contour_real": contour(target[..., 0], voiced), "contour_fake": contour(prediction[..., 0], voiced),
-                     "contour_frames": frames.detach(), "frame_mask": frame_mask}
-        with torch.no_grad():
-            # How steep the predicted pitch moves are against the recorded ones (1: as steep; the per-frame L1
-            # loss alone gives about 0.6 at phrase ends).
-            pairs = sung[:, 1:] * sung[:, :-1]
-            terms["pitch_step_ratio"] = masked_mean(step_spread(prediction[..., 0], pairs)
-                                                    / step_spread(target[..., 0], pairs).clamp_min(1e-3), enough)
-        return loss, terms, auxiliary
+        if self.agreement:
+            # Not in `reconstruction`: the adversarial scale stays as without it.
+            shares = frame_agreement(asked, given, frame_mask, limit, c.sample_rate)
+            terms["clash"] = shares.mean()
+            terms.update({f"clash_{low}": share.detach() for low, share in zip(AGREEMENT_BANDS, shares)})
+            loss = loss + self.agreement * terms["clash"]
+        return loss, wave, weights["stft"] * stft + weights["mel"] * mel
 
     def _duration_objective(self, batch):
         """The duration loss alone, at weight 1. The batch needs tokens, durations, lengths, speakers, speeds."""
@@ -432,8 +477,12 @@ class Trainer:
             refuse_duration_flags(args)
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
-        if args.init_critics and not args.init_from:
-            raise ValueError("--init-critics needs --init-from")
+        if (args.init_critics or args.critics_from or args.head_only) and not args.init_from:
+            raise ValueError("--init-critics, --critics-from and --head-only need --init-from")
+        if args.head_only and (args.prosody_critic or args.stored_condition):
+            raise ValueError("--head-only trains no predictor: no --prosody-critic and no --stored-condition")
+        if args.agreement and args.head != "convnext-src":
+            raise ValueError("--agreement is for the head convnext-src")
         of_set = manifest_settings(args.data)
         language = of_set.get("language", LANGUAGE_EN)
         voice = set_voice(of_set)
@@ -450,6 +499,13 @@ class Trainer:
                                  speakers=(voice,),
                                  language=language,
                                  parts=args.parts)
+        if args.head_only:   # the voice as it is, with its networks that sample
+            voice = Config.from_dict(torch.load(args.init_from, map_location="cpu", weights_only=True, mmap=True)["config"])
+            head = ("head", "source_phase", "head_fft", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise")
+            wrong = [name for name in (*head, "g2p", "language") if getattr(voice, name) != getattr(c, name)]
+            if wrong:
+                raise ValueError(f"the voice has other settings: {wrong}")
+            self.config = c = voice
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -468,7 +524,8 @@ class Trainer:
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
-                                     short_windows=args.short_windows).to(self.device)
+                                     short_windows=args.short_windows, agreement=args.agreement,
+                                     head_only=args.head_only).to(self.device)
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
@@ -504,7 +561,8 @@ class Trainer:
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
-        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic"):   # the same: written only when on
+        for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
+                     "agreement", "head_only"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -524,7 +582,9 @@ class Trainer:
             refuse_other_language(args.data, state)
             fresh = load_matching(self.system.model, state["model"])
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
-            if args.init_critics:
+            if args.critics_from:
+                state = torch.load(args.critics_from, map_location="cpu", weights_only=True)
+            if args.init_critics or args.critics_from:
                 self.system.mel_head.load_state_dict({k.removeprefix("mel_head."): v for k, v in state["system"].items()
                                                       if k.startswith("mel_head.")})
                 self.critics.load_state_dict(state["critics"])
@@ -810,10 +870,10 @@ class Trainer:
             for start in range(0, len(order), batch_size):
                 batch = collate([clips[i] for i in order[start:start + batch_size]], self.device)
                 size = len(batch["frame_lengths"])
-                for name, probability in (("teacher_forced", 1.0), ("predicted", 0.0)):
+                for name, probability in (("teacher_forced", 1.0), ("predicted", 0.0))[:1 if self.args.head_only else 2]:
                     with self.autocast():
                         _, metrics, _ = system.objective(batch, probability, self.recipe["weights"])
-                    for key in ("mel", "stft", "phase"):
+                    for key in ("mel", "stft", "phase", "clash", *(f"clash_{low}" for low in AGREEMENT_BANDS)):
                         if key in metrics:
                             totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
                 for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "pitch_step_ratio", "voicing_accuracy",
@@ -1047,6 +1107,13 @@ def parser():
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
+    p.add_argument("--agreement", type=float, default=0.0,
+                   help="The weight of the loss on the frames of the head that clash in their overlap (losses.frame_agreement, "
+                        "issue #228). 0: off")
+    p.add_argument("--head-only", action="store_true",
+                   help="Train only the head, on the labels. All other weights stay as in --init-from, so it also takes a voice "
+                        "that samples its pitch and its lengths. The head flags must be those of the voice")
+    p.add_argument("--critics-from", help="With --init-from: the critics of this checkpoint, for a voice that was saved without them")
     p.add_argument("--init-critics", action="store_true",
                    help="With --init-from: also load the critics and the auxiliary mel head of the checkpoint. The "
                         "optimizers and the schedules start fresh")
