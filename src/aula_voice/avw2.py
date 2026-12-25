@@ -34,6 +34,7 @@ MAGIC = b"AVW2"
 F16 = re.compile(r"model\.head\.(out|source_in|embed|blocks\.\d+\.(expand|project))\.weight")
 # The matrices of the acoustic stack. The network that samples the pitch (`model.prosody_flow`) stays f32: with i8 its
 # F0 moves by 1.7 cents on average (up to 42), and with f16 by 0.03 cents, which already moves the phase too much.
+# The network that samples the lengths (`model.duration_flow`) stays f32 too: a small error can move a length to the next frame.
 I8 = re.compile(r"model\.acoustic_stack\.blocks\.\d+\.(attention\.qkv|attention\.out|expand|project)\.weight")
 
 
