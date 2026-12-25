@@ -291,7 +291,10 @@ class TrainingSystem(nn.Module):
             if self.through_vocos:
                 through, head = self.teacher
                 with torch.autocast(device_type=acoustic.device.type, enabled=False):
-                    wave = through(head(acoustic.float(), condition, frame_mask))
+                    wave = head(acoustic.float(), condition, frame_mask)
+                    if head.config.unvoiced_noise:
+                        wave = vocos.quiet_s(wave, head, condition, frame_mask)   # in the target only: the voice has no such rule
+                    wave = through(wave)
                 batch["wave"] = wave * length_mask(lengths * m.config.hop, wave.shape[1])   # for the critics too
         terms = {}
         loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)
@@ -1112,7 +1115,8 @@ def parser():
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
     p.add_argument("--through-vocos", default=None, metavar="CHECKPOINT",
                    help="With --head-only: the target is not the recording. It is the sound of this voice, with a wave that Vocos "
-                        "(aula_voice.vocos) makes from its mel (issue #228). Only its head can differ from the voice that trains")
+                        "(aula_voice.vocos) makes from its mel, after vocos.quiet_s took the buzz out of its \"s\" (issue #228). Only its "
+                        "head can differ from the voice that trains")
     p.add_argument("--head-only", action="store_true",
                    help="Train only the head, on the labels. All other weights stay as in --init-from, so it also takes a voice "
                         "that samples its pitch and its lengths. The head flags must be those of the voice")

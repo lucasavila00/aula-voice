@@ -7,6 +7,8 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .model import hann, istft_crop, noise_limit
+
 REPOSITORY, REVISION = "charactr/vocos-mel-24khz", "0feb3fdd929bcd6649e0e7c5a688cf7dd012ef21"
 SIZE, HOP, MELS, WIDTH, INNER, BLOCKS = 1024, 256, 100, 512, 1536, 8
 
@@ -65,3 +67,28 @@ def load():
     model = Vocos()
     model.load_state_dict(own)
     return model.eval().requires_grad_(False)
+
+
+NOISE_FROM = 1500.0   # Hz. Chosen by ear (issue #228): from 4,000 Hz the "s" has a metallic buzz, and from 500 Hz or 0 it has pops
+AREA = (3, 9)   # the frames and the bins of the mean that gives the noise its level
+
+
+def quiet_s(wave, head, condition, mask):
+    """`wave` [B, samples] of a voice with Config.unvoiced_noise, with only noise from NOISE_FROM in the frames with no voice, and
+    not from 4,000 Hz. Each new bin has the mean power that the sound has around it (AREA, over the frames of that kind only). The
+    power of the head's own bins is not the right level: its two parts and its frames that overlap cancel in part."""
+    c = head.config
+    size, pad = c.istft_fft, (c.istft_fft - c.hop) // 2
+    window = hann(size, wave.device)
+    spectrum = torch.fft.rfft(F.pad(wave, (pad, pad)).unfold(-1, size, c.hop)[:, :mask.shape[1]] * window)
+    limit = noise_limit(c, condition, mask)[..., None]
+    rows = ((limit == c.unvoiced_noise) & mask[..., None]).to(wave.dtype)
+
+    def around(value):
+        return F.avg_pool2d(value[:, None], AREA, stride=1, padding=(AREA[0] // 2, AREA[1] // 2))[:, 0]
+
+    power = (around(spectrum.abs().square() * rows) / around(rows.expand(spectrum.shape)).clamp_min(1e-9)).clamp_min(0.0)
+    noise = head.noise_rows(mask.shape[1]) * power.sqrt()
+    frequency = torch.arange(head.bins, device=wave.device) * c.sample_rate / size
+    changed = (rows > 0) & (frequency >= NOISE_FROM) & (frequency <= c.unvoiced_noise)
+    return istft_crop(torch.fft.irfft(torch.where(changed, noise, spectrum), n=size), window, c.hop, mask.shape[1], mask)
