@@ -56,7 +56,7 @@ def sha256(path):
 def _student_config(config):
     """The student settings of config.json. English omits `language`. The full student omits `parts`. A voice that
     reads misaki's phonemes omits `g2p`, and a voice without the noise rule of a breath omits `breath_noise`,
-    and a voice without an equalizer omits `eq`.
+    a voice without an equalizer omits `eq`, and a voice that does not sample omits `prosody`.
     `context` is always false: aula's engine checks it (the context encoder was removed, Config.REMOVED)."""
     value = asdict(config) | {"speakers": list(config.speakers), "context": False}
     if value.get("language") == LANGUAGE_EN:

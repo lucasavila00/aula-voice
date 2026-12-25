@@ -10,7 +10,7 @@ from test_breath_noise import BREATH
 from test_train import fake_data
 
 from aula_voice.config import FLOW, Config
-from aula_voice.export import export
+from aula_voice.export import export, flow_noise_graph
 from aula_voice.flow import FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
 from aula_voice.learn_flow import flow_loss, main
 from aula_voice.model import Student, hash32
@@ -54,8 +54,24 @@ def test_a_voice_that_samples_says_the_setting_and_gives_the_same_audio_on_every
     alone = model.predict_prosody(frames[1:, :25], mask[1:, :25], tokens[1:, :3])[1]
     assert torch.allclose(both[1, :25], alone[0], atol=1e-4)   # the text beside it and the padding do not count
     assert not torch.allclose(both, model.predict_prosody(frames * mask[..., None], mask, tokens, seed=1)[1])
-    with pytest.raises(ValueError, match="flow"):
-        export(model, "unused.onnx")
+
+
+def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(tmp_path):
+    onnxruntime = pytest.importorskip("onnxruntime")
+    ids = [0, 50, 60, 70, 176, 0]
+    given = flow_noise_graph(torch.tensor([ids]), torch.tensor(700))
+    assert torch.equal(given[0], noise(700, text_key(ids)))
+    torch.manual_seed(1)
+    model = Student(dataclasses.replace(VOICE, prosody=FLOW)).eval()
+    torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
+    torch.nn.init.constant_(model.duration.out.bias, 2.0)
+    session = onnxruntime.InferenceSession(str(export(model, tmp_path / "voice.onnx")), providers=["CPUExecutionProvider"])
+    assert [i.name for i in session.get_inputs()] == ["input_ids", "voice", "speed"]
+    audio, durations = session.run(None, {"input_ids": np.array([ids]), "voice": np.array([0]), "speed": np.array([1.0], dtype=np.float32)})
+    wave, _, wanted = model.synthesize(torch.tensor([ids]), torch.tensor([len(ids)]), torch.tensor([0]))
+    assert np.array_equal(durations, wanted.numpy())
+    error = audio[0] - wave[0].numpy()
+    assert 10 * np.log10(np.square(wave[0].numpy()).sum() / np.square(error).sum()) > 40
 
 
 def test_the_network_learns_a_contour_and_samples_it():

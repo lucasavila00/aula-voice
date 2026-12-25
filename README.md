@@ -6,7 +6,7 @@ The text-to-speech model of [aula](https://github.com/lucasavila00/aula)'s narra
 
 - **In:** token ids (Kokoro's phonemes and token table), a voice id and a speed.
 - **Out:** 24 kHz audio, and the number of frames for each token. One frame is 300 samples (12.5 ms).
-- The same input gives the same audio. There is no noise input and no sampling.
+- The same input gives the same audio. A voice may sample, but its noise is a function of the text.
 
 ## The model
 

@@ -71,7 +71,7 @@ class FlowBlock(nn.Module):
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x, mask, table, time):
-        keep = mask[..., None]
+        keep = 1.0 if mask is None else mask[..., None]
         scale1, shift1, scale2, shift2 = (time + self.time)[:, :, None].unbind(1)
         x = (x + self.dropout(self.attention(self.norm1(x) * (1 + scale1) + shift1, mask, table))) * keep
         y = (self.norm2(x) * (1 + scale2) + shift2) * keep
@@ -97,25 +97,30 @@ class ProsodyFlow(nn.Module):
         self.register_buffer("scale", torch.tensor([1.0, 0.5, 1.0]))
 
     def forward(self, x, states, time, mask):
-        """The contour that the network expects at the end [B, T, CURVES], from the point x of the flow at `time` [B]."""
+        """The contour that the network expects at the end [B, T, CURVES], from the point x of the flow at `time` [B], or [1] for all rows."""
         angle = time[:, None] * 2 ** torch.linspace(0, 10, WAVES, device=x.device) * math.pi / 2
         wave = torch.cat((angle.cos(), angle.sin()), dim=-1)
         time = self.time2(F.silu(self.time1(wave))).view(-1, 4, WIDTH)
         table = rotary_table(x.shape[1], WIDTH // HEADS, x.device)
-        y = (self.states(states) + self.curves(x)) * mask[..., None]
+        keep = 1.0 if mask is None else mask[..., None]
+        y = (self.states(states) + self.curves(x)) * keep
         for block in self.blocks:
             y = block(y, mask, table, time)
-        return self.out(self.norm(y)) * mask[..., None]
+        return self.out(self.norm(y)) * keep
 
     def sample(self, states, mask, keys, steps=STEPS):
-        """One contour for each row, from the noise of its key, in the units of the labels. The voicing is a number: above 0 is voiced.
+        """One contour for each row, from the noise of its key, in the units of the labels. The voicing is a number: above 0 is voiced."""
+        x = torch.stack([noise(states.shape[1], key) for key in keys]).to(states) * mask[..., None]
+        return self.walk(x, states, mask, steps) * mask[..., None]
+
+    def walk(self, x, states, mask, steps=STEPS):
+        """`sample` from the noise x. The ONNX graph calls it with no mask.
 
         The solver is DPM-Solver++ (2M): it calls the network once a step, and continues the line through its last two answers.
         With 8 calls the contour has the fast moves of 32 plain (Euler) steps."""
-        x = torch.stack([noise(states.shape[1], key) for key in keys]).to(states) * mask[..., None]
         times, before = grid(steps), None
         for i, (now, then) in enumerate(zip(times[:-1], times[1:])):
-            end = self(x, states, x.new_full((len(x),), now), mask)
+            end = self(x, states, x.new_full((1,), now), mask)
             goal = end
             if i > 1 and then < 1:   # the first step has no place on the scale log(t / (1 - t)), and the last no length
                 last, here, there = (math.log(t / (1 - t)) for t in (times[i - 1], now, then))
@@ -123,4 +128,4 @@ class ProsodyFlow(nn.Module):
             rest = (1 - then) / (1 - now)   # the part of the noise that stays
             x, before = rest * x + (then - rest * now) * goal, end
         pitch, voicing, energy = (x * self.scale + self.mean).unbind(-1)
-        return torch.stack((pitch, 2 * voicing - 1, energy), dim=-1) * mask[..., None]
+        return torch.stack((pitch, 2 * voicing - 1, energy), dim=-1)
