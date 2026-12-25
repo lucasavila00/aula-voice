@@ -472,12 +472,17 @@ class ConvNeXtSourceHead(SourcedHead):
                 phasor = torch.where(output, torch.ones_like(phasor), phasor)
             return features, phasor
 
-    def spectrum(self, hidden, condition, mask):
+    def parts(self, hidden, condition, mask):
+        """What the head says for each bin, before any rule: (log magnitude, phase on the source's phase, [log magnitude of
+        the aperiodic part] or [], phasor of the source)."""
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
         output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
-        log_magnitude, aperiodic = log_magnitude.clamp(max=6.0), [part.clamp(max=6.0) for part in aperiodic]
+        return log_magnitude.clamp(max=6.0), phase, [part.clamp(max=6.0) for part in aperiodic], phasor
+
+    def spectrum(self, hidden, condition, mask):
+        log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask)
         if self.config.envelope_movement:
             change = movement_change(self.config, log_magnitude, aperiodic[0], condition, mask)
             log_magnitude, aperiodic = log_magnitude + change, [aperiodic[0] + change]

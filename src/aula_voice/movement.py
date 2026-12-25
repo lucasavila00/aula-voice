@@ -86,18 +86,6 @@ def neighbours(voiced, reach):
     return sides[0][::-1] + [here] + sides[1]
 
 
-def fast_movement(level, voiced):
-    """(near, moved, size) of a level in dB [B, T, BANDS]: the neighbours of each frame, the fast movement of each band and
-    its size [B, T] (steps 2 and 3). Only the voiced frames mean something."""
-    near = neighbours(voiced, REACH)
-    moved = sum(weight * level.gather(1, at[..., None].expand_as(level)) for weight, at in zip(KERNEL, near))
-    moved = moved - moved[..., :LOW_BANDS].mean(-1, keepdim=True)
-    square = moved[..., :LOW_BANDS].square().mean(-1)
-    first = REACH - SMOOTH_REACH
-    size = torch.sqrt(sum(weight * square.gather(1, at) for weight, at in zip(SMOOTH, near[first:])) + 1e-12)
-    return near, moved, size
-
-
 def movement_change(c, log_magnitude, aperiodic, condition, mask=None):
     """What to add to both log magnitudes of the head [B, T, bins]: 0 in an unvoiced frame and in the padding."""
     voiced = condition[..., 1] >= 0.5
@@ -107,7 +95,12 @@ def movement_change(c, log_magnitude, aperiodic, condition, mask=None):
     power = torch.exp(2 * log_magnitude.float()) + torch.exp(2 * aperiodic.float())
     band = power @ down + FLOOR
     level = DB * torch.log(band)
-    near, moved, size = fast_movement(level, voiced)
+    near = neighbours(voiced, REACH)
+    moved = sum(weight * level.gather(1, at[..., None].expand_as(level)) for weight, at in zip(KERNEL, near))
+    moved = moved - moved[..., :LOW_BANDS].mean(-1, keepdim=True)
+    square = moved[..., :LOW_BANDS].square().mean(-1)
+    first = REACH - SMOOTH_REACH
+    size = torch.sqrt(sum(weight * square.gather(1, at) for weight, at in zip(SMOOTH, near[first:])) + 1e-12)
     gain = (c.envelope_movement / size.clamp_min(QUIET) - 1).clamp(0.0, MOST)
     # The first and the last frames of a run change less: 1/3, 2/3, then all.
     before, after = near[REACH] - near[REACH - EDGE + 1], near[REACH + EDGE - 1] - near[REACH]

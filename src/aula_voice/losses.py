@@ -2,7 +2,7 @@
 
 Copied from tiny-voca's src/tiny_voca/losses.py (https://github.com/n4ze3m/tiny-voca, Apache-2.0,
 see NOTICE). Added: `FrameMel`, the target of the auxiliary mel head and the input of the head-only
-fallback, on the student's frame grid, `NoiseRegion` and `MovementLoss`. The rest is unchanged.
+fallback, on the student's frame grid, and `NoiseRegion`. The rest is unchanged.
 """
 
 import math
@@ -12,8 +12,6 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 from torch.nn.utils.parametrizations import weight_norm
-
-from .movement import DB, FLOOR, QUIET, bands, fast_movement
 
 
 def masked_mean(value, mask):
@@ -178,39 +176,6 @@ class PhaseLoss(nn.Module):
             delay = delay + self.distance(up[:, 1:] * up[:, :-1].conj(), ut[:, 1:] * ut[:, :-1].conj(), pair_bins,
                                           exact[:, 1:] * exact[:, :-1])
         return frequency / len(self.resolutions), delay / len(self.resolutions)
-
-
-class MovementLoss(nn.Module):
-    """The size of the fast movement of the spectral envelope against the target (`--movement-loss`).
-
-    A frame-by-frame loss gives the average of the many ways to say a glide, and the average moves too little. So this
-    loss does not compare the movement. It compares its size (aula_voice.movement, steps 1 to 3) in each voiced frame:
-    |log(size) - log(goal)|. Too small and too large count the same.
-    The goal is sqrt(size of the target ** 2 + more ** 2) (`--movement-more`, dB): a small movement of the target gets a
-    much larger goal, a large one almost its own size.
-    The two sizes come from the audio, with the window and the frames of the head. Returns (loss, ratio): the ratio is
-    the root mean square size against that of the goal. No parameters."""
-
-    def __init__(self, config, more=0.0):
-        super().__init__()
-        self.more = more
-        self.hop, self.fft = config.hop, config.istft_fft
-        self.register_buffer("window", torch.hann_window(self.fft), persistent=False)
-        self.register_buffer("down", bands(config)[0], persistent=False)
-
-    def size(self, wave, voiced):
-        side = (self.fft - self.hop) // 2
-        wave = F.pad(wave.float(), (side, voiced.shape[1] * self.hop - wave.shape[-1] + side))
-        spectrum = torch.stft(wave, self.fft, self.hop, window=self.window, center=False, return_complex=True)
-        power = torch.view_as_real(spectrum).square().sum(-1).transpose(1, 2)
-        return fast_movement(DB * torch.log(power @ self.down + FLOOR), voiced)[2]
-
-    def forward(self, predicted, target, voiced):
-        with torch.autocast(predicted.device.type, enabled=False):
-            p, t = self.size(predicted, voiced), torch.hypot(self.size(target, voiced), predicted.new_tensor(self.more).float())
-            loss = masked_mean((p.clamp_min(QUIET).log() - t.clamp_min(QUIET).log()).abs(), voiced)
-            ratio = (masked_mean(p.square(), voiced) / masked_mean(t.square(), voiced).clamp_min(1e-9)).sqrt()
-        return loss, ratio.detach()
 
 
 class FrameMel(nn.Module):
