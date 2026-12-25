@@ -27,7 +27,7 @@ aula changes a text before the G2P reads it. "D3.js costs $5." is "D three dot J
 - **A builder stops when a text of a set is not one that aula gives**, for example a text with a digit. `evaluate` refuses such a set too.
 - To read a text with a model, call `read_texts(model, texts, language)` of `evaluate.py`.
 
-A set has only letters and the marks of a sentence. aula takes the signs out of a word that it cannot read ("@a/b" is "a b") and warns the author, so a row with one goes out. A row with a form that aula writes in another way ("dot ts", "nine am") goes out too (`NEVER` of `data.py`).
+A set has only letters and the marks of a sentence. aula says only the numbers and the letters of a word that it cannot read whole ("@a/b" is "a b"), and warns the author. `front.py` gives these words (`read`), so a row with one goes out. A row with a form that aula writes in another way ("dot ts", "nine am") goes out too (`NEVER` of `data.py`).
 
 When the pin changes, make the sets again:
 

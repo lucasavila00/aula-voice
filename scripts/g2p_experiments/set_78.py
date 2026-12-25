@@ -23,7 +23,7 @@ from paths import ROOT
 from aula_voice.data.testset import TestSet
 from aula_voice.g2p import words
 from aula_voice.g2p.data import NEVER, family, stems
-from aula_voice.g2p.front import inputs, refuse, stay
+from aula_voice.g2p.front import refuse, stay, whole
 from aula_voice.g2p.model import Codec, Config, fits, slots
 from aula_voice.g2p.sentences import STRONG, label
 from aula_voice.g2p.symbols import right_shape
@@ -104,7 +104,7 @@ def short_sentences(document: list[str]) -> list[dict]:
         for part in (re.split(r"\n\s*\n", text) if text.count("\n\n") > 3 else text.split("\n"))
     ]
     out = []
-    for found in inputs(parts, "en"):
+    for found in whole(parts, "en"):
         for text in found:
             if (
                 SHORT.fullmatch(text)

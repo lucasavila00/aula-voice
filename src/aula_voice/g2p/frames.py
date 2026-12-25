@@ -10,7 +10,7 @@ import random
 import re
 from collections import ChainMap
 
-from .front import inputs
+from .front import inputs, whole
 from .inflect import add_s
 from .sentences import label
 from .symbols import STRESS, VOWELS, one_main_stress
@@ -110,7 +110,7 @@ def fill(frames: list[tuple[str, str, str]], values: Values, rng: random.Random)
             text = re.sub("{([aA])}", lambda m: article.capitalize() if m[1] == "A" else article, text, count=1)
         texts.append(text)
     out = []
-    for (frame, *_), (_, added, _), found in zip(frames, drafts, inputs(texts, "en"), strict=True):
+    for (frame, *_), (_, added, _), found in zip(frames, drafts, whole(texts, "en"), strict=True):
         if len(found) != 1:
             continue
         new = label(found[0], ChainMap(added, values.dictionary))
