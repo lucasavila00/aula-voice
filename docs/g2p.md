@@ -568,6 +568,21 @@ uv run --frozen python -m aula_voice.release $R/runs/82-dora-pt-learns-rule/mile
 | --- | --- |
 | `r2:aula-voice/runs/82-dora-pt-learns-rule/milestone-00005000.pt` | `734e676646e367bff9d3b83664b3fcd223fc51fc036337ef3e5c691c3b18ce25` |
 
+#### Portuguese: v0.0.4-pt-br is arm 90
+
+Two small networks make the pitch and the lengths of the sounds from noise, as in v0.0.9-george ([docs/model.md](model.md), "The predictor that samples"). Arm 87 trains the first one, from arm 82, and arm 90 the second one. All other weights are those of v0.0.3-pt-br.
+
+```bash
+bash scripts/arm84.sh $S/pt-br-002-kokoro-g2p $R/runs/82-dora-pt-learns-rule/milestone-00005000.pt $R/runs/87-dora-pt-flow
+bash scripts/arm89.sh $S/pt-br-002-kokoro-g2p $R/runs/87-dora-pt-flow/milestone-00060000.pt $R/runs/90-dora-pt-durations
+uv run --frozen python -m aula_voice.release $R/runs/90-dora-pt-durations/best.pt out/ --eq scripts/pt_br_eq.json
+```
+
+| File on R2 | SHA-256 |
+| --- | --- |
+| `r2:aula-voice/runs/87-dora-pt-flow/milestone-00060000.pt` | `24a84fa2d839624156398bb6577577f926f9659fe399a9529b8510fd91ef1a57` |
+| `r2:aula-voice/runs/90-dora-pt-durations/milestone-00020000.pt` | `2ec2b17586439da61f97c0b481eacc85d94a1d57ebb6d87b69f783318967e7ea` |
+
 #### Spanish: v0.0.3-es-419 is step 10,000
 
 The recipe is the same script, `scripts/arm48.sh`. It starts from step 90,000 of `es-419-smoke` (v0.0.2-es-419) and reads the set `es-419-002-kokoro-g2p`. In the steps for Portuguese, use `--language es-419`, `$R/data/g2p-es` and the `es-419` names. The owner listened to step 10,000 and chose it, so the run stopped at step 10,475.
@@ -598,6 +613,21 @@ uv run --frozen python -m aula_voice.release $R/runs/83-dora-es-learns-rule/mile
 | File on R2 | SHA-256 |
 | --- | --- |
 | `r2:aula-voice/runs/83-dora-es-learns-rule/milestone-00005000.pt` | `1895810a1a4b99c5a73ee0796399d9841813c856ce7d1a79802e155d8b3cc06a` |
+
+#### Spanish: v0.0.5-es-419 is arm 91
+
+Two small networks make the pitch and the lengths of the sounds from noise, as in v0.0.9-george ([docs/model.md](model.md), "The predictor that samples"). Arm 88 trains the first one, from arm 83, and arm 91 the second one. All other weights are those of v0.0.4-es-419.
+
+```bash
+bash scripts/arm84.sh $S/es-419-002-kokoro-g2p $R/runs/83-dora-es-learns-rule/milestone-00005000.pt $R/runs/88-dora-es-flow
+bash scripts/arm89.sh $S/es-419-002-kokoro-g2p $R/runs/88-dora-es-flow/milestone-00060000.pt $R/runs/91-dora-es-durations
+uv run --frozen python -m aula_voice.release $R/runs/91-dora-es-durations/best.pt out/ --eq scripts/es_419_eq.json
+```
+
+| File on R2 | SHA-256 |
+| --- | --- |
+| `r2:aula-voice/runs/88-dora-es-flow/milestone-00060000.pt` | `da8310bdc2ccc96a41eda8b6f1d673f544afc8a4050e1f92fdc697887ef0763a` |
+| `r2:aula-voice/runs/91-dora-es-durations/milestone-00020000.pt` | `174ee184fc1c9a766d85610795386f7f8384517f043f55c18d987550ad74f43b` |
 
 ## What it cannot learn yet
 

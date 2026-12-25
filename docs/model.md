@@ -229,6 +229,24 @@ These are the validation clips, with 8 samples of each text:
 
 The ONNX graph and aula's engine make the noise from the token ids, as for the pitch. The release from v0.0.9-george has this network.
 
+Arm 90 (Portuguese) and arm 91 (Spanish) have the same training. Their validation loss is the lowest at the last step, 20,000:
+
+```bash
+bash scripts/arm89.sh data/sets/pt-br-002-kokoro-g2p runs/87-dora-pt-flow/milestone-00060000.pt runs/90-dora-pt-durations
+bash scripts/arm89.sh data/sets/es-419-002-kokoro-g2p runs/88-dora-es-flow/milestone-00060000.pt runs/91-dora-es-durations
+```
+
+Kokoro has one timing for a text, so the average is already near it, and the gain is smaller than George's. A nasal vowel and its tilde count as one sound:
+
+| Measure | Teacher, Portuguese | Arm 87 (average) | Arm 90 | Teacher, Spanish | Arm 88 (average) | Arm 91 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Spread of the vowel lengths, against the teacher | 1 | 0.96 | 1.02 | 1 | 0.94 | 1.03 |
+| The same, inside a clip | 1 | 0.96 | 1.02 | 1 | 0.95 | 1.03 |
+| Frames for each phoneme, against the average | 1.02 | 1 | 1.02 | 1.02 | 1 | 1.02 |
+| Vowels of 1 frame | 0.02% | 0.00% | 0.43% | 0.01% | 0.01% | 0.46% |
+| Consonants of 1 frame | 0.04% | 0.03% | 0.41% | 0.01% | 0.01% | 0.41% |
+| Pause at a comma, frames: mean and spread | 7.9, 5.7 | 8.0, 5.4 | 8.2, 6.0 | 11.5, 6.7 | 11.5, 6.4 | 12.0, 7.0 |
+
 ## The George recipe
 
 These steps make the voice v0.0.9-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
