@@ -28,6 +28,7 @@ from .config import FLOW, Config
 from .dataset import BucketSampler, Clips, collate
 from .flow import shift
 from .model import Student, length_mask
+from .questions import falling
 from .train import atomic_save
 
 LEFT = 0.05
@@ -36,15 +37,15 @@ SYSTEM = "learn_flow"
 
 
 def start(path):
-    """The Student of a checkpoint, with a new ProsodyFlow in place of `prosody_head`."""
+    """(the Student of a checkpoint, with a new ProsodyFlow in place of `prosody_head`; True when the checkpoint had one)."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = dataclasses.replace(Config.from_dict(state["config"]), prosody=FLOW)
     model = Student(config)
     weights = {name: value for name, value in state["model"].items() if not name.startswith("prosody_head.")}
     missing, extra = model.load_state_dict(weights, strict=False)
     if extra or any(not name.startswith("prosody_flow.") for name in missing):
-        raise SystemExit(f"{path} is not a voice with the predictor of the average: {missing} {extra}")
-    return model.eval().requires_grad_(False)
+        raise SystemExit(f"{path} is not a voice: {missing} {extra}")
+    return model.eval().requires_grad_(False), not missing
 
 
 class States:
@@ -116,8 +117,10 @@ def validate(flow, data):
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
-    p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice")
+    p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice. A voice that samples trains on")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
+    p.add_argument("--without-falling-questions", action="store_true",
+                   help="Leave out the training clips where a question falls that must not (aula_voice.questions)")
     p.add_argument("--steps", type=int, default=60000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=5e-4)
     p.add_argument("--warmup", type=int, default=1000)
@@ -135,19 +138,25 @@ def main(argv=None):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    model = start(args.init_from).to(device)
+    model, trained = start(args.init_from)
+    model.to(device)
     clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels=None) for split in ("train", "validation")}
+    if args.without_falling_questions:
+        rows, count = falling(clips["train"])
+        print(json.dumps({"left_out": len(rows), "of": len(clips["train"]), "questions_and_falls": count}), flush=True)
+        clips["train"].leave_out(rows)
     data = {split: States(model, clips[split], device) for split in clips}
     average = model.prosody_flow   # what validates and what a checkpoint has
-    for name, value in zip(("mean", "scale"), data["train"].units()):
-        getattr(average, name).copy_(value)
+    if not trained:
+        for name, value in zip(("mean", "scale"), data["train"].units()):
+            getattr(average, name).copy_(value)
     flow = copy.deepcopy(average).requires_grad_(True).train()
     sampler = BucketSampler(data["train"].lengths, args.batch_frames, 64, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
     optimizer = torch.optim.AdamW(flow.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed")}
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "without_falling_questions")}
     step, latest = 0, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)

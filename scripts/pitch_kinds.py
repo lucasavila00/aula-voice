@@ -41,33 +41,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aula_voice.config import FLOW, Config  # noqa: E402
 from aula_voice.dataset import Clips  # noqa: E402
 from aula_voice.model import Student  # noqa: E402
-from aula_voice.text import VOCAB  # noqa: E402
+from aula_voice.questions import ENDS, words  # noqa: E402
 from text_kinds import kind  # noqa: E402
 
 ST = 12 / math.log(2)
-SYMBOL = {v: k for k, v in VOCAB.items()}
-BREAK = set("$;:,.!?—…\"()“” ")
-ENDS = {".": "statement end", "?": "question end", "!": "exclamation end", ",": "comma"}
-
-
-def words(tokens, durations):
-    """[(start frame, end frame, the mark after the word or None)]."""
-    ends = np.cumsum(durations)
-    out, current = [], None
-    for i, token in enumerate(tokens):
-        s = SYMBOL[int(token)]
-        if s in BREAK:
-            if current:
-                out.append(current)
-                current = None
-            if s in ENDS and out and out[-1][2] is None:
-                out[-1][2] = s
-            continue
-        start = int(ends[i] - durations[i])
-        current = [start, int(ends[i]), None] if current is None else [current[0], int(ends[i]), None]
-    if current:
-        out.append(current)
-    return out
 
 
 def fall(probability, level, start, stop):

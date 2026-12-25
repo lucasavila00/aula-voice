@@ -14,6 +14,8 @@ from aula_voice.export import export
 from aula_voice.flow import FLOW_SEED, ProsodyFlow, noise, shift, text_key
 from aula_voice.learn_flow import flow_loss, main
 from aula_voice.model import Student, hash32
+from aula_voice.questions import falling, kinds
+from aula_voice.text import VOCAB
 
 VOICE = dataclasses.replace(BREATH, voiced_vowels=False)
 
@@ -91,3 +93,41 @@ def test_only_the_new_network_trains_and_a_run_resumes(tmp_path):
     main([*flags, "--out", str(tmp_path / "cut")])
     again = torch.load(tmp_path / "cut/milestone-00000020.pt", weights_only=True)
     assert all(torch.equal(again["model"][name], value) for name, value in whole["model"].items())
+
+
+def test_the_kinds_of_the_questions_of_a_text():
+    text = '"What?" I asked. Is it ready? The valve is open, isn\u2019t it? My friend, why did he go?'
+    assert kinds(text) == [
+        "one word", "yes/no", "tag", "question word"]
+    assert kinds("Your forest? That works, right? And is it, John? For what reason? Tell me this-Who is it?") == [
+        "other", "tag", "yes/no", "question word", "question word"]
+
+
+def test_only_a_question_that_must_not_fall_leaves_its_clip_out():
+    class Set:
+        rows = [{"text": text} for text in ("Is it?", "Is it?", "Why is it?", "It is.")]
+
+        def __getitem__(self, i):
+            mark = "." if i == 3 else "?"
+            tokens = [0, *(VOCAB[c] for c in "ɪz ɪt" + mark), 0]
+            pitch = np.linspace(0, 0.1 if i == 0 else -0.5, 10 * len(tokens))   # clip 0 goes up, the others down
+            return {"tokens": torch.tensor(tokens), "durations": torch.full((len(tokens),), 10),
+                    "prosody": torch.from_numpy(np.stack((pitch * 4, pitch * 0 + 1, pitch * 0), -1))}
+
+    rows, count = falling(Set())
+    assert rows == [1] and count["yes/no"] == (2, 1) and count["question word"] == (1, 1)
+
+
+def test_a_voice_that_samples_trains_on(tmp_path):
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW)
+    model = Student(config).state_dict() | {"prosody_flow.mean": torch.tensor([1.0, 2.0, 3.0])}
+    torch.save({"format": 1, "config": config.to_dict(), "model": model}, tmp_path / "start.pt")
+    data = fake_data(tmp_path / "data")
+    manifest = json.loads((data / "manifest.json").read_text())
+    manifest["settings"]["pitch"] = {"tracker": "rmvpe", "labels": "exact"}
+    (data / "manifest.json").write_text(json.dumps(manifest))
+    main(["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--steps", "1", "--warmup", "1000",
+          "--batch-frames", "2000", "--without-falling-questions", "--out", str(tmp_path / "run")])
+    got = torch.load(tmp_path / "run/milestone-00000001.pt", weights_only=True)["model"]
+    assert all(torch.allclose(got[name], value, atol=1e-3) for name, value in model.items())
