@@ -555,6 +555,19 @@ Each cell has two numbers: 96 validation clips of the old recordings / validatio
 | `r2:aula-voice/sets/pt-br-002-kokoro-g2p.tar.zst` | `310d6fceb066aac91be96729b5d905a7520ed03dc101750be3878f78c27e7376` |
 | `r2:aula-voice/runs/48-dora-pt/milestone-00010000.pt` | `3015a3bc5d32f385fcb22330b819f05eb520b013f72383c5d662cbc7b8fe073a` |
 
+#### Portuguese: v0.0.3-pt-br is arm 82
+
+Arm 82 teaches the head of v0.0.2-pt-br the rule of the fast movement of the envelope, for 5,000 steps ([docs/model.md](model.md), "A voice learns its own rule"). It takes about 30 minutes on an RTX 2070. The durations, the pitch and the voicing stay. The owner compared it with v0.0.2-pt-br on 10 sentences and chose it. The equalizer of the release is flat: it is there to be edited.
+
+```bash
+bash scripts/arm81.sh $S/pt-br-002-kokoro-g2p $R/runs/48-dora-pt/milestone-00010000.pt $R/runs/82-dora-pt-learns-rule
+uv run --frozen python -m aula_voice.release $R/runs/82-dora-pt-learns-rule/milestone-00005000.pt out/ --eq scripts/pt_br_eq.json
+```
+
+| File on R2 | SHA-256 |
+| --- | --- |
+| `r2:aula-voice/runs/82-dora-pt-learns-rule/milestone-00005000.pt` | `734e676646e367bff9d3b83664b3fcd223fc51fc036337ef3e5c691c3b18ce25` |
+
 #### Spanish: v0.0.3-es-419 is step 10,000
 
 The recipe is the same script, `scripts/arm48.sh`. It starts from step 90,000 of `es-419-smoke` (v0.0.2-es-419) and reads the set `es-419-002-kokoro-g2p`. In the steps for Portuguese, use `--language es-419`, `$R/data/g2p-es` and the `es-419` names. The owner listened to step 10,000 and chose it, so the run stopped at step 10,475.
@@ -572,6 +585,19 @@ The recipe is the same script, `scripts/arm48.sh`. It starts from step 90,000 of
 | --- | --- |
 | `r2:aula-voice/sets/es-419-002-kokoro-g2p.tar.zst` | `9f1e0ec965e54cd953fce00d9857b6d0fe8c35dccaacd03d21ffc73a5c91718f` |
 | `r2:aula-voice/runs/49-dora-es/milestone-00010000.pt` | `0dbc0269ae88c89f4511b6e88f62197db16c0d994a404d64fa8626714a8bca77` |
+
+#### Spanish: v0.0.4-es-419 is arm 83
+
+Arm 83 teaches the head of v0.0.3-es-419 the rule of the fast movement of the envelope, for 5,000 steps ([docs/model.md](model.md), "A voice learns its own rule"). It takes about 30 minutes on an RTX 2070. The durations, the pitch and the voicing stay. The owner compared it with v0.0.3-es-419 on 10 sentences and chose it. The equalizer of the release is flat: it is there to be edited.
+
+```bash
+bash scripts/arm81.sh $S/es-419-002-kokoro-g2p $R/runs/49-dora-es/milestone-00010000.pt $R/runs/83-dora-es-learns-rule
+uv run --frozen python -m aula_voice.release $R/runs/83-dora-es-learns-rule/milestone-00005000.pt out/ --eq scripts/es_419_eq.json
+```
+
+| File on R2 | SHA-256 |
+| --- | --- |
+| `r2:aula-voice/runs/83-dora-es-learns-rule/milestone-00005000.pt` | `1895810a1a4b99c5a73ee0796399d9841813c856ce7d1a79802e155d8b3cc06a` |
 
 ## What it cannot learn yet
 

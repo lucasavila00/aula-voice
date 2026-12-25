@@ -1,0 +1,9 @@
+{
+  "gain": 0,
+  "filters": [
+    { "type": "peaking", "hz": 300, "q": 1, "db": 0 },
+    { "type": "peaking", "hz": 1367, "q": 1, "db": 0 },
+    { "type": "peaking", "hz": 3000, "q": 1, "db": 0 },
+    { "type": "highshelf", "hz": 8000, "db": 0 }
+  ]
+}

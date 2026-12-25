@@ -95,6 +95,10 @@ class Config:
     # The phonemes that the voice reads: "misaki" (and eSpeak NG's for Portuguese and Spanish), or "aula-en", "aula-pt" and
     # "aula-es" (the symbols and the conventions of docs/g2p.md). It is not a version of the G2P: each version writes these phonemes. aula's engine refuses a name that it does not know.
     g2p: str = MISAKI
+    # The equalizer of the voice: {"gain": dB, "filters": [...]}, as docs/model.md ("The equalizer") has it. aula's engine applies
+    # it to each sentence, and checks its values. Nothing here uses it: the model, the training, the measurements and the ONNX
+    # graph have the sound before it. None: no equalizer.
+    eq: dict | None = None
     max_tokens: int = 512
     max_frames: int = 6000
     energy_mean: float = -4.0
@@ -141,7 +145,7 @@ class Config:
         """The settings. With the default head, the head choice and the settings of the other heads are not
         written, so the dict (and the checkpoints and config.json) stay as they were before the choice.
         Each other head writes only its own settings. In the same way, `voiced_vowels` is written only when
-        it is off, `duration_labels` only when it is not "kokoro", `g2p` only when it is not misaki, `language` only when it is not English,
+        it is off, `duration_labels` only when it is not "kokoro", `g2p` only when it is not misaki, `language` only when it is not English, `eq` only when the voice has one,
         and `parts` only when it is not the full student."""
         value = asdict(self)
         del value["aperiodic_bias"]   # a start value of training only: never written
@@ -154,6 +158,8 @@ class Config:
             del value["duration_labels"]
         if self.g2p == MISAKI:   # the same
             del value["g2p"]
+        if self.eq is None:   # the same
+            del value["eq"]
         if not self.head_fft:   # the same
             del value["head_fft"]
         if not self.source_aperiodic:   # the same: the checkpoints of arm 16 stay as they were

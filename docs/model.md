@@ -49,7 +49,18 @@ bash scripts/arm81.sh data/sets/pt-br-002-kokoro-g2p runs/48-dora-pt/milestone-0
 bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-00010000.pt runs/83-dora-es-learns-rule
 ```
 
-`scripts/envelope_movement.py` measures a voice before and after. `<checkpoint>@3.5` gives the numbers of the voice with the rule. Measure the voice first: George had 0.87 of his teacher's movement 12 to 25 times a second, but Portuguese has 0.95 and Spanish 0.96. After the training they have 1.04 and 1.03, so they move a little more than their teachers. These two are not released.
+`scripts/envelope_movement.py` measures a voice before and after. `<checkpoint>@3.5` gives the numbers of the voice with the rule. Measure the voice first: George had 0.87 of his teacher's movement 12 to 25 times a second, but Portuguese has 0.95 and Spanish 0.96. After the training they have 1.04 and 1.03, so they move a little more than their teachers. The owner compared the new voices with the released ones on 10 sentences of each language, and chose the new ones. [docs/g2p.md](g2p.md#portuguese-v003-pt-br-is-arm-82) has their releases.
+
+**The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The values of George are in `scripts/george_eq.json`. Those of Portuguese and Spanish are in `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change.
+
+| Key | What it is |
+| --- | --- |
+| `gain` | The gain of the full sound, in decibels |
+| `filters` | The filters, in their order |
+| `type` | `highpass`, `lowshelf`, `peaking`, `highshelf` or `lowpass`: the filters of the Audio EQ Cookbook, as in Web Audio |
+| `hz` | The frequency |
+| `q` | The width of `peaking`, or the resonance of `highpass` and `lowpass`. It is linear: 0.7 is a Butterworth filter. A shelf has none |
+| `db` | The gain of `peaking` and of the shelves, in decibels |
 
 **The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. `Config.unvoiced_noise` adds Less, `Config.breath_noise` adds And and ReduceMax. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
 
@@ -185,6 +196,12 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
    ```bash
    uv run --frozen python -m aula_voice.release runs/81-george-learns-rule/milestone-00005000.pt out/ --g2p aula-en
+   ```
+
+7. Release the same checkpoint with the equalizer. This is v0.0.7-george. Its weights are those of v0.0.6-george:
+
+   ```bash
+   uv run --frozen python -m aula_voice.release runs/81-george-learns-rule/milestone-00005000.pt out/ --g2p aula-en --eq scripts/george_eq.json
    ```
 
 The runs resume from their own checkpoints: run the same command again after a stop.
