@@ -215,16 +215,12 @@ class Head(nn.Module):
         c = self.config
         with torch.autocast(device_type=hidden.device.type, enabled=False):
             real, imaginary = self.spectrum(hidden.float(), condition.float(), mask)
-            wave = self.sound(torch.complex(real, imaginary), mask)
+            frames = torch.fft.irfft(torch.complex(real, imaginary), n=c.istft_fft, dim=-1)
+            wave = istft_crop(frames, hann(c.istft_fft, hidden.device), c.hop, hidden.shape[1],
+                              mask if self.row_envelope else None)
         if mask is not None:
             wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
         return wave
-
-    def sound(self, spectrum, mask):
-        """The inverse STFT of the frames [B, T, bins]."""
-        c = self.config
-        return istft_crop(torch.fft.irfft(spectrum, n=c.istft_fft, dim=-1), hann(c.istft_fft, spectrum.device), c.hop,
-                          spectrum.shape[1], mask if self.row_envelope else None)
 
 
 def held(values, mask):
@@ -479,15 +475,6 @@ class ConvNeXtSourceHead(SourcedHead):
                 phasor = torch.where(output, torch.ones_like(phasor), phasor)
             return features, phasor
 
-    def with_frames(self, hidden, condition, mask):
-        """The sound, as `forward`; then the harmonic part of each frame as the head asks for it, and the STFT of the sound of
-        these parts (losses.frame_agreement). For training."""
-        with torch.autocast(device_type=hidden.device.type, enabled=False):
-            total, asked = self.spectra(hidden.float(), condition.float(), mask)
-            wave, harmonic = self.sound(total, mask), self.sound(asked, mask)
-            given = self.source_spectrum(harmonic, hidden.shape[1])
-        return wave * length_mask(mask.sum(1) * self.config.hop, wave.shape[1]), asked, given
-
     def parts(self, hidden, condition, mask):
         """What the head says for each bin, before any rule: (log magnitude, phase on the source's phase, [log magnitude of
         the aperiodic part] or [], phasor of the source)."""
@@ -498,13 +485,8 @@ class ConvNeXtSourceHead(SourcedHead):
         return log_magnitude.clamp(max=6.0), phase, [part.clamp(max=6.0) for part in aperiodic], phasor
 
     def spectrum(self, hidden, condition, mask):
-        total, _ = self.spectra(hidden, condition, mask)
-        return total.real, total.imag
-
-    def spectra(self, hidden, condition, mask):
-        """The spectrum of each frame, and its harmonic part alone: 0 in the bins that a rule makes noise."""
         log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask)
-        total = harmonic = torch.polar(torch.exp(log_magnitude), phase) * phasor
+        total = torch.polar(torch.exp(log_magnitude), phase) * phasor
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])
             total = total + torch.exp(aperiodic[0]) * noise
@@ -512,11 +494,10 @@ class ConvNeXtSourceHead(SourcedHead):
                 # The level of the two parts together: the root of the sum of their powers.
                 level = torch.exp(torch.logaddexp(2 * log_magnitude, 2 * aperiodic[0]) / 2)
                 frequency = torch.arange(self.bins, device=total.device) * self.config.sample_rate / self.config.istft_fft
-                ruled = frequency > noise_limit(self.config, condition, mask)[..., None]
-                total, harmonic = torch.where(ruled, level * noise, total), harmonic.masked_fill(ruled, 0)
-        if mask is not None:   # no sound from the padded frames: their overlap would reach the row
-            total, harmonic = total * mask[..., None], harmonic * mask[..., None]
-        return total, harmonic
+                total = torch.where(frequency > noise_limit(self.config, condition, mask)[..., None], level * noise, total)
+        if mask is not None:
+            total = total * mask[..., None]   # no sound from the padded frames: their overlap would reach the row
+        return total.real, total.imag
 
 
 # --- The whole model -------------------------------------------------------------------------------

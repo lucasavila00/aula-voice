@@ -49,12 +49,13 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
+from . import vocos
 from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
-from .losses import (AGREEMENT_BANDS, Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss,
-                     discriminator_loss, frame_agreement, generator_gan_loss, masked_mean)
-from .model import Student, noise_limit
+from .losses import (Discriminators, FrameMel, NoiseRegion, PhaseLoss, ProsodyCritic, SpectralLoss,
+                     discriminator_loss, generator_gan_loss, masked_mean)
+from .model import Student, length_mask, noise_limit
 
 CHECKPOINT_FORMAT = 1
 WEIGHTS = {"duration": 1.0, "pitch": 2.0, "pitch_spread": 2.0, "voicing": 1.0, "energy": 1.0, "mel_head": 2.0,
@@ -159,13 +160,14 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False, agreement=0.0, head_only=False):
+                 freeze_predictors=False, short_windows=False, head_only=False, through_vocos=False):
         super().__init__()
-        # The weight of the loss on the frames that clash (`--agreement`, issue #228); 0: off.
-        self.agreement = agreement
         # `--head-only`: the head trains, on the labels. All other weights of the voice stay, so a voice that samples its pitch
         # trains too.
         self.head_only = head_only
+        # `--through-vocos` (issue #228): (Vocos, the head as it was at the start), set by `Trainer`. The target is the sound of that
+        # head after Vocos made its wave again: each frame has one right answer. A tuple: no checkpoint has them.
+        self.through_vocos, self.teacher = through_vocos, ()
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
         self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -286,6 +288,11 @@ class TrainingSystem(nn.Module):
             condition = batch["prosody"]
             states = m.prosody_stack(frames, frame_mask)
             acoustic = m.acoustic_stack((states + m.prosody_projection(condition.to(states.dtype))) * frame_mask[..., None], frame_mask)
+            if self.through_vocos:
+                through, head = self.teacher
+                with torch.autocast(device_type=acoustic.device.type, enabled=False):
+                    wave = through(head(acoustic.float(), condition, frame_mask))
+                batch["wave"] = wave * length_mask(lengths * m.config.hop, wave.shape[1])   # for the critics too
         terms = {}
         loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)
         terms["base_loss"] = loss.detach()
@@ -296,10 +303,7 @@ class TrainingSystem(nn.Module):
         part of the loss that sets the adversarial scale)."""
         m, c = self.model, self.model.config
         limit = noise_limit(c, head_condition, frame_mask) if c.unvoiced_noise else None
-        if self.agreement:
-            wave, asked, given = m.head.with_frames(acoustic, head_condition, frame_mask)
-        else:
-            wave = m.head(acoustic, head_condition, frame_mask)
+        wave = m.head(acoustic, head_condition, frame_mask)
         noise = NoiseRegion(limit, c.hop, c.sample_rate) if limit is not None else None
 
         def compare(module):
@@ -330,12 +334,6 @@ class TrainingSystem(nn.Module):
                                                 use_reentrant=False)
                 terms.update(phase_short=(short_if + short_gd) / 2)
                 loss = loss + self.phase_loss * terms["phase_short"] * len(SHORT_PHASE) / len(self.phase.resolutions)
-        if self.agreement:
-            # Not in `reconstruction`: the adversarial scale stays as without it.
-            shares = frame_agreement(asked, given, frame_mask, limit, c.sample_rate)
-            terms["clash"] = shares.mean()
-            terms.update({f"clash_{low}": share.detach() for low, share in zip(AGREEMENT_BANDS, shares)})
-            loss = loss + self.agreement * terms["clash"]
         return loss, wave, weights["stft"] * stft + weights["mel"] * mel
 
     def _duration_objective(self, batch):
@@ -481,8 +479,8 @@ class Trainer:
             raise ValueError("--init-critics, --critics-from and --head-only need --init-from")
         if args.head_only and (args.prosody_critic or args.stored_condition):
             raise ValueError("--head-only trains no predictor: no --prosody-critic and no --stored-condition")
-        if args.agreement and args.head != "convnext-src":
-            raise ValueError("--agreement is for the head convnext-src")
+        if args.through_vocos and not args.head_only:
+            raise ValueError("--through-vocos needs --head-only")
         of_set = manifest_settings(args.data)
         language = of_set.get("language", LANGUAGE_EN)
         voice = set_voice(of_set)
@@ -524,8 +522,12 @@ class Trainer:
                                      pitch_edge_frames=args.pitch_edge_frames,
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
-                                     short_windows=args.short_windows, agreement=args.agreement,
-                                     head_only=args.head_only).to(self.device)
+                                     short_windows=args.short_windows, head_only=args.head_only,
+                                     through_vocos=args.through_vocos).to(self.device)
+        if args.through_vocos:
+            voice = Student(c)
+            voice.load_state_dict(torch.load(args.init_from, map_location="cpu", weights_only=True)["model"])
+            self.system.teacher = tuple(m.to(self.device).eval().requires_grad_(False) for m in (vocos.load(), voice.head))
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
@@ -562,7 +564,7 @@ class Trainer:
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
-                     "agreement", "head_only"):   # the same: written only when on
+                     "head_only", "through_vocos"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -873,7 +875,7 @@ class Trainer:
                 for name, probability in (("teacher_forced", 1.0), ("predicted", 0.0))[:1 if self.args.head_only else 2]:
                     with self.autocast():
                         _, metrics, _ = system.objective(batch, probability, self.recipe["weights"])
-                    for key in ("mel", "stft", "phase", "clash", *(f"clash_{low}" for low in AGREEMENT_BANDS)):
+                    for key in ("mel", "stft", "phase"):
                         if key in metrics:
                             totals[f"validation_{name}_{key}"] += float(metrics[key]) * size
                 for key in ("duration", "pitch_error_semitones", "pitch_spread_ratio", "pitch_step_ratio", "voicing_accuracy",
@@ -1107,9 +1109,9 @@ def parser():
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
-    p.add_argument("--agreement", type=float, default=0.0,
-                   help="The weight of the loss on the frames of the head that clash in their overlap (losses.frame_agreement, "
-                        "issue #228). 0: off")
+    p.add_argument("--through-vocos", action="store_true",
+                   help="With --head-only: the target is not the recording. It is the sound of the voice at the start, with a wave that "
+                        "Vocos (aula_voice.vocos) makes from its mel (issue #228)")
     p.add_argument("--head-only", action="store_true",
                    help="Train only the head, on the labels. All other weights stay as in --init-from, so it also takes a voice "
                         "that samples its pitch and its lengths. The head flags must be those of the voice")
