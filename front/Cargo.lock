@@ -22,7 +22,7 @@ dependencies = [
 [[package]]
 name = "aula-kernels"
 version = "0.1.0"
-source = "git+https://github.com/lucasavila00/aula?rev=fbce6dea4e16c0df9ed9178ad8f0c5608da84fa3#fbce6dea4e16c0df9ed9178ad8f0c5608da84fa3"
+source = "git+https://github.com/lucasavila00/aula?rev=cf3f4049f8ff6e3e552fa604d043a72be58ee7da#cf3f4049f8ff6e3e552fa604d043a72be58ee7da"
 dependencies = [
  "libm",
 ]
@@ -30,7 +30,7 @@ dependencies = [
 [[package]]
 name = "aula-voice-g2p"
 version = "0.1.0"
-source = "git+https://github.com/lucasavila00/aula?rev=fbce6dea4e16c0df9ed9178ad8f0c5608da84fa3#fbce6dea4e16c0df9ed9178ad8f0c5608da84fa3"
+source = "git+https://github.com/lucasavila00/aula?rev=cf3f4049f8ff6e3e552fa604d043a72be58ee7da#cf3f4049f8ff6e3e552fa604d043a72be58ee7da"
 dependencies = [
  "aula-kernels",
  "fancy-regex",

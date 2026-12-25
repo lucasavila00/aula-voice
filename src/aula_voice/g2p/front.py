@@ -33,8 +33,8 @@ def pin() -> str:
 
 
 def stay(texts: Iterable[str], language: str) -> list[bool]:
-    """True for each text that aula gives to the model as it is, all in words. aula leaves a digit or a sign in a word that it cannot
-    read ("@a/b") and warns the author: no training and no test has such a text."""
+    """True for each text that aula gives to the model as it is, all in words. aula takes the signs out of a word that it cannot
+    read ("@a/b" is "a b") and warns the author: no training and no test has such a text."""
     texts = list(texts)
     return [found == [text] and bool(WORDS.fullmatch(text)) for text, found in zip(texts, inputs(texts, language), strict=True)]
 
