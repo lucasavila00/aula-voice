@@ -100,7 +100,7 @@ def own_prosody(student, ids: np.ndarray, durations: np.ndarray):
         hidden, mask = student.encode(tokens, lengths, speakers)
         steps = torch.as_tensor(np.asarray(durations, np.int64), device=device)[None]
         frames, frame_mask, _, owner = student.expand(hidden, steps, mask, speakers)
-        _, prediction = student.predict_prosody(frames, frame_mask)
+        _, prediction = student.predict_prosody(frames, frame_mask, tokens)
         own = prediction.float().clone()
         vowel = student.vowel_tokens[tokens].gather(1, owner) & frame_mask
         own[..., 1] = torch.where(vowel, own[..., 1].clamp_min(2.0), own[..., 1])

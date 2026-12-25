@@ -41,7 +41,7 @@ This repository trains a narrator for [aula](https://github.com/lucasavila00/aul
 
 ## Rules of the model
 
-- The output must be the same on every run: no noise input, no sampling.
+- The same text always gives the same audio. A voice may sample: its noise is then a function of the text, and never an input.
 - The model gives a duration for each token. aula aligns words to sounds with these durations.
 - The front end is Kokoro's: eSpeak NG `en-gb` phonemes and Kokoro's token table.
 - Keep the licenses: tiny-voca's notice in `NOTICE`, and the data sources and their licenses in the model card.

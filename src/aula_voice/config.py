@@ -11,6 +11,7 @@ AULA_EN = "aula-en"
 AULA_PT = "aula-pt"
 AULA_ES = "aula-es"
 G2PS = (MISAKI, AULA_EN, AULA_PT, AULA_ES)
+AVERAGE, FLOW = PROSODIES = ("average", "flow")
 
 
 @dataclass(frozen=True)
@@ -44,6 +45,9 @@ class Config:
     acoustic_layers: int = 5
     dropout: float = 0.1
     predictor_channels: int = 128
+    # What gives the pitch, the voicing and the energy of a frame: "average" (one linear layer, which learns the average of
+    # the ways to say a text), or "flow" (aula_voice.flow: it samples one way, issue #184). Omitted from to_dict when "average".
+    prosody: str = AVERAGE
     # The head: ConvNeXt blocks, then magnitude and phase, then an inverse STFT.
     head_channels: int = 256
     head_inner: int = 768
@@ -125,6 +129,8 @@ class Config:
             raise ValueError("unvoiced_noise is a frequency in Hz below half the sample rate, and needs source_aperiodic")
         if self.breath_noise and not self.unvoiced_noise:
             raise ValueError("breath_noise needs unvoiced_noise")
+        if self.prosody not in PROSODIES:
+            raise ValueError(f"prosody must be one of {PROSODIES}")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.g2p not in G2PS:
@@ -158,6 +164,8 @@ class Config:
             del value["duration_labels"]
         if self.g2p == MISAKI:   # the same
             del value["g2p"]
+        if self.prosody == AVERAGE:   # the same
+            del value["prosody"]
         if self.eq is None:   # the same
             del value["eq"]
         if not self.head_fft:   # the same

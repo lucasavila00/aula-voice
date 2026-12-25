@@ -170,7 +170,7 @@ def speak(model, item):
     batch = collate([item], torch.device("cpu"))
     hidden, mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
     frames, frame_mask, _, _ = model.expand(hidden, batch["durations"], mask, batch["speakers"])
-    prosody_hidden, prediction = model.predict_prosody(frames, frame_mask)
+    prosody_hidden, prediction = model.predict_prosody(frames, frame_mask, batch["tokens"])
     wave = model.decode(prosody_hidden, batch["prosody"], frame_mask)[0].numpy().astype(float)
     return wave, model.hard_prosody(prediction)[0].numpy()
 

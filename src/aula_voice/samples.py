@@ -115,7 +115,7 @@ def plan(model, batch, durations=None) -> Plan:
         hidden, mask = model.encode(tensor, lengths, speakers)
         used = model.predict_durations(hidden, mask) if durations is None else torch.tensor([list(durations)])
         frames, frame_mask, _, owner = model.expand(hidden, used, mask, speakers)
-        prosody_hidden, prosody = model.predict_prosody(frames, frame_mask)
+        prosody_hidden, prosody = model.predict_prosody(frames, frame_mask, tensor)
         # A vowel is voiced: the rule of `Student.synthesize`.
         vowel = model.vowel_tokens[tensor].gather(1, owner) & frame_mask
         voiced = torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])

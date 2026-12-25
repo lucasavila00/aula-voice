@@ -23,6 +23,9 @@ With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a nois
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators). With `Config.unvoiced_noise`, the graph
 has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
 
+With `Config.prosody` "flow", the graph has the 8 steps of the network one after the other, and it makes the noise from
+`input_ids` (`flow_noise_graph`). So the inputs are the same for each voice.
+
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.
 """
@@ -37,8 +40,10 @@ from torch import nn
 
 from torch.nn import functional as F
 
-from .config import Config
-from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .config import FLOW, Config
+from .flow import CURVES, FLOW_SEED
+from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .text import PAD
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
@@ -119,6 +124,19 @@ def time_noise_graph(n):
     value = hash32_graph(torch.remainder(n + (NOISE_SEED + 2 ** 32), 2 ** 32))
     uniform = (value.double() + 0.5) / 2 ** 32
     return ((uniform - 0.5) * math.sqrt(12.0)).float()
+
+
+def flow_noise_graph(input_ids, frames):
+    """flow.noise of flow.text_key in the graph [1, frames, CURVES], from the token ids [1, N] of a text: the hash32 values
+    are exact, and the logarithm and the cosine are in float64. So the graph needs no noise input."""
+    ids = input_ids[0]
+    place = torch.cumsum(torch.ones_like(ids), 0) - 1
+    parts = hash32_graph(place * 65536 + ids) * (ids != PAD).long()
+    key = torch.remainder(parts.sum() + FLOW_SEED + hash32(0), 2 ** 32)
+    index = torch.arange(frames * CURVES) * 2 + key
+    first, second = ((hash32_graph(torch.remainder(index + i, 2 ** 32)).double() + 0.5) / 2 ** 32 for i in (0, 1))
+    value = torch.sqrt(-2 * torch.log(first)) * torch.cos(2 * math.pi * second)
+    return value.float().reshape(1, -1, CURVES)
 
 
 class TimeNoiseGraph(nn.Module):
@@ -287,7 +305,10 @@ class Exportable(nn.Module):
         expanded = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1]))
         expanded = expanded + m.frame_position(features) + m.frame_voices(voice)[:, None]
         prosody_hidden = m.prosody_stack(expanded, None)
-        prosody = m.prosody_head(prosody_hidden)
+        if c.prosody == FLOW:
+            prosody = m.prosody_flow.walk(flow_noise_graph(input_ids, total), prosody_hidden, None)
+        else:
+            prosody = m.prosody_head(prosody_hidden)
         vowel = m.vowel_tokens[input_ids].gather(1, index)
         voiced = (torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1]) > 0).to(prosody.dtype)
         condition = torch.stack((prosody[..., 0].clamp(-2.0, 1.5), voiced, prosody[..., 2].clamp(-4.5, 3.0)), dim=-1)

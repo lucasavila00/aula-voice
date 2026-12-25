@@ -200,7 +200,7 @@ class TrainingSystem(nn.Module):
         frames, frame_mask, lengths, owner = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
         if not torch.equal(lengths, batch["frame_lengths"]):
             raise ValueError("durations do not sum to the frame count")
-        prosody_hidden, prediction = m.predict_prosody(frames, frame_mask)
+        prosody_hidden, prediction = m.predict_prosody(frames, frame_mask, batch["tokens"])
         prediction, target = prediction.float(), batch["prosody"]
         trusted = batch["pitch_trusted"]
         # Recorded pitch counts fully; interpolated stretches only keep the curve continuous.
