@@ -135,7 +135,41 @@ Arm 39 (`scripts/arm39.sh`) is a fine-tune of arm 37 at 70k on full-015-george, 
 
 The critic makes the steps as steep as the teacher's. It does not move the build-up on single words: on "What?" the peak stays at 0.350 s (the teacher: 0.412 s), and the pitch at the teacher's voicing end goes from 114 to 80 Hz (the teacher: 183 Hz). On "arm!" the peak stays near 1.40 s (the teacher: 1.48 s). The teacher's voicing stops in one frame; the student's probability fades over about 100 ms.
 
-Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the acoustic stack frozen, did not make the phrase ends better at 10k steps. The next approach is a generative pitch predictor ([issue #184](https://github.com/lucasavila00/aula-voice/issues/184)).
+Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the acoustic stack frozen, did not make the phrase ends better at 10k steps. "The predictor that samples" below is the generative one.
+
+## The predictor that samples
+
+`prosody_head` gives the average of the ways to say a text. `Config.prosody` "flow" puts a small generative network in its place (`ProsodyFlow` in `src/aula_voice/flow.py`; [issue #184](https://github.com/lucasavila00/aula-voice/issues/184)). It learns the way from noise to one recorded contour (flow matching), so its output is one of the ways. The default is "average", and all the releases have it. The export refuses a checkpoint with "flow": the ONNX graph and aula's engine do not have the network.
+
+| Part | Choice |
+| --- | --- |
+| Input | The states of the prosody stack |
+| Output | Log F0, voicing and energy of the whole text |
+| Network | 4 transformer blocks with 128 channels, 0.77M parameters. The time of the flow sets a scale and a shift in each block |
+| Pitch and energy | Scaled to zero mean and unit variance. The pitch of an unvoiced part is a straight line between its neighbours |
+| Voicing | -1 or 1 in training. The output is voiced above 0 |
+| Sampling | 8 Euler steps, more of them near the noise (`SHIFT`) |
+| Noise | A hash of the tokens (`text_key`), so the same text gives the same audio on every run. One noise for all texts moves the start of each sentence in the same direction, by up to 2.4 semitones |
+
+`python -m aula_voice.learn_flow` trains it, and all the other weights stay as they are. Arm 84 is George. Its 60,000 steps take about 80 minutes on an RTX 2070:
+
+```bash
+bash scripts/arm84.sh data/sets/full-016-george-g2p runs/81-george-learns-rule/milestone-00005000.pt runs/84-george-flow
+```
+
+The numbers are from the validation clips, with the teacher's durations. A sample does not have to be the contour of the recording, so its pitch error is not a defect.
+
+| Measure | Teacher | Arm 81 (average) | Arm 84, 8 steps | Arm 84, 32 steps |
+| --- | --- | --- | --- | --- |
+| Pitch detail under 38 ms, against the teacher | 1 | 0.88 | 0.75 | 0.85 |
+| Pitch detail under 212 ms, against the teacher | 1 | 0.96 | 0.97 | 1.00 |
+| Peak at a statement end, against the teacher | 0 | -19 ms | -11 ms | -4 ms |
+| Peak at a question end, against the teacher | 0 | -28 ms | -4 ms | 1 ms |
+| Pitch jumps a minute | 4.8 | 3.3 | 2.2 | 3.8 |
+| Range of the pitch in a phrase, against the teacher | 1 | 1.00 | 0.97 | |
+| Questions that do not fall at the end | 19% | 9% | 18% | |
+
+Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.27 with the teacher's (0.63 on the training clips). The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
 
 ## The George recipe
 
