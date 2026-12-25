@@ -129,6 +129,8 @@ def test_a_voice_that_samples_the_lengths_trains_and_speaks(tmp_path):
     assert best["config"]["durations"] == FLOW and "durations" not in VOICE.to_dict()
     model = Student(Config.from_dict(best["config"])).eval()
     model.load_state_dict(best["model"])
+    model.duration_flow.scale.fill_(0.5)   # all the tokens of the set have the same length, so the network gives only that
+    torch.nn.init.normal_(model.duration_flow.out.weight)
     tokens, lengths, speakers = torch.tensor([[0, 50, 60, 70, 0], [0, 80, 0, 0, 0]]), torch.tensor([5, 3]), torch.zeros(2, dtype=torch.long)
     hidden, mask = model.encode(tokens, lengths, speakers)
     mask[1, 3:] = False
