@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import torch
 
@@ -6,6 +7,8 @@ from aula_voice.config import Config
 from aula_voice.model import Student
 from aula_voice.release import CONFIG, ONNX, WEIGHTS, load, release, sha256
 from aula_voice.text import VOWEL_IDS
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def checkpoint(tmp_path):
@@ -73,6 +76,7 @@ def test_config_json_has_every_setting():
         names.remove("parts")
         names.remove("g2p")
         names.remove("breath_noise")
+        names.remove("eq")
         assert config.language == LANGUAGE_EN and "language" not in written and "parts" not in written
         # `context` of the removed context encoder: always false, because aula's engine checks it.
         assert written.pop("context") is False
@@ -99,6 +103,21 @@ def test_config_json_says_which_phonemes_the_voice_reads(tmp_path):
     assert json.loads((tmp_path / "out" / CONFIG).read_text())["student_config"]["g2p"] == "aula-en"
     with pytest.raises(ValueError, match="g2p"):
         Config(g2p="other")
+
+
+def test_the_equalizer_is_only_a_setting_of_config_json(tmp_path):
+    """A release with --eq has the same weights and the same graph, and its config.json has the values of the file."""
+    _, path = checkpoint(tmp_path)
+    eq = json.loads((ROOT / "scripts" / "george_eq.json").read_text())
+    plain = release(path, tmp_path / "plain")
+    equalized = release(path, tmp_path / "eq", eq=eq)
+    for a, b in zip(plain, equalized):
+        assert (a.read_bytes() == b.read_bytes()) is (a.name != CONFIG), a.name
+    before, after = (json.loads(paths[1].read_text()) for paths in (plain, equalized))
+    assert after["student_config"].pop("eq") == eq and after == before
+    model = load(tmp_path / "eq")
+    assert model.config.eq == eq and Config.from_dict(model.config.to_dict()) == model.config
+    assert torch.equal(synthesize(model)[0], synthesize(load(tmp_path / "plain"))[0])
 
 
 # The student_config of the release v0.2.10 (exports/v0.2.10/config.json): every setting of its day, also the
