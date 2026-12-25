@@ -500,6 +500,33 @@ class ConvNeXtSourceHead(SourcedHead):
         return total.real, total.imag
 
 
+class WaveHead(ConvNeXtSourceHead):
+    """The shape of Vocos (issue #228): the blocks make the log magnitude and the phase of each bin, and nothing is added
+    to them. The harmonic source and the noise in time are inputs: the first says where a period is, and the second gives
+    the blocks something random to make a noise from. With the width and the window of Vocos, it can start from its weights."""
+
+    def __init__(self, c):
+        super().__init__(c)
+        self.source_in = nn.Linear(6 * self.bins, c.head_channels)
+        self.out = nn.Linear(c.head_channels, 2 * self.bins)
+
+    def features(self, condition, mask, frames):
+        """[B, T, 6 * bins]: the log magnitude, and the cosine and the sine of the phase, of the source and of the noise."""
+        source, _ = self.source_features(self.source_spectrum(self.source(condition, mask), frames))
+        noise = self.noise_rows(frames)
+        size = noise.abs().clamp_min(1e-7)
+        noise = torch.cat((torch.log(size), noise.real / size, noise.imag / size), dim=-1)
+        return torch.cat((source, noise.expand(len(source), -1, -1)), dim=-1)
+
+    def spectrum(self, hidden, condition, mask):
+        extra = self.source_in(self.features(condition, mask, hidden.shape[1]).to(hidden.dtype))
+        log_magnitude, phase = self.trunk(hidden, condition, mask, extra=extra).split(self.bins, dim=-1)
+        total = torch.polar(torch.exp(log_magnitude.clamp(max=6.0)), phase)
+        if mask is not None:
+            total = total * mask[..., None]
+        return total.real, total.imag
+
+
 # --- The whole model -------------------------------------------------------------------------------
 
 # The modules of a timing model (Config.parts "durations"). A full Student has these under the same
@@ -540,7 +567,7 @@ class Student(nn.Module):
         self.acoustic_stack = Stack(c, c.acoustic_layers)
         # The head choice (Config.head): the ConvNeXt head, or the ConvNeXt head with a harmonic source as
         # input (#90).
-        self.head = {"convnext": Head, "convnext-src": ConvNeXtSourceHead}[c.head](c)
+        self.head = {"convnext": Head, "convnext-src": ConvNeXtSourceHead, "convnext-wave": WaveHead}[c.head](c)
         # The tokens whose frames are kept voiced (Config.voiced_vowels); none when the rule is off.
         vowels = torch.zeros(c.vocab_size, dtype=torch.bool)
         if c.voiced_vowels:

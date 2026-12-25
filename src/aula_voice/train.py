@@ -165,7 +165,7 @@ class TrainingSystem(nn.Module):
         # `--head-only`: the head trains, on the labels. All other weights of the voice stay, so a voice that samples its pitch
         # trains too.
         self.head_only = head_only
-        # `--through-vocos` (issue #228): (Vocos, the head as it was at the start), set by `Trainer`. The target is the sound of that
+        # `--through-vocos` (issue #228): (Vocos, the head of a voice), set by `Trainer`. The target is the sound of that
         # head after Vocos made its wave again: each frame has one right answer. A tuple: no checkpoint has them.
         self.through_vocos, self.teacher = through_vocos, ()
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
@@ -523,10 +523,11 @@ class Trainer:
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
                                      short_windows=args.short_windows, head_only=args.head_only,
-                                     through_vocos=args.through_vocos).to(self.device)
+                                     through_vocos=bool(args.through_vocos)).to(self.device)
         if args.through_vocos:
-            voice = Student(c)
-            voice.load_state_dict(torch.load(args.init_from, map_location="cpu", weights_only=True)["model"])
+            state = torch.load(args.through_vocos, map_location="cpu", weights_only=True)
+            voice = Student(Config.from_dict(state["config"]))
+            voice.load_state_dict(state["model"])
             self.system.teacher = tuple(m.to(self.device).eval().requires_grad_(False) for m in (vocos.load(), voice.head))
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
@@ -1109,9 +1110,9 @@ def parser():
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
-    p.add_argument("--through-vocos", action="store_true",
-                   help="With --head-only: the target is not the recording. It is the sound of the voice at the start, with a wave that "
-                        "Vocos (aula_voice.vocos) makes from its mel (issue #228)")
+    p.add_argument("--through-vocos", default=None, metavar="CHECKPOINT",
+                   help="With --head-only: the target is not the recording. It is the sound of this voice, with a wave that Vocos "
+                        "(aula_voice.vocos) makes from its mel (issue #228). Only its head can differ from the voice that trains")
     p.add_argument("--head-only", action="store_true",
                    help="Train only the head, on the labels. All other weights stay as in --init-from, so it also takes a voice "
                         "that samples its pitch and its lengths. The head flags must be those of the voice")
