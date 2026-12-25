@@ -293,7 +293,7 @@ class TrainingSystem(nn.Module):
                 head, = self.teacher
                 with torch.autocast(device_type=acoustic.device.type, enabled=False):
                     wave = head(acoustic.float(), condition, frame_mask)
-                    wave = quiet_s(wave, head, batch["tokens"], batch["durations"], condition, frame_mask)
+                    wave = quiet_s(wave, head, condition, frame_mask)
                 batch["wave"] = wave * length_mask(lengths * m.config.hop, wave.shape[1])   # for the critics too
         terms = {}
         loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)

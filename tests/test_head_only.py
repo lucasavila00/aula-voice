@@ -11,8 +11,7 @@ from test_train import arguments
 from aula_voice import vocos
 from aula_voice.config import FLOW
 from aula_voice.model import Student
-from aula_voice.quiet_s import hissing, quiet_s
-from aula_voice.text import VOCAB
+from aula_voice.quiet_s import quiet_s
 from aula_voice.train import Trainer
 
 HEAD = ("--pitch-labels", "exact", "--source-phase", "seeded", "--source-aperiodic", "--harmonic-limit", "0.1042",
@@ -48,24 +47,17 @@ def test_head_only_trains_the_head_of_a_voice_that_samples(tmp_path, monkeypatch
     assert trainer.validate()["validation_teacher_forced_stft"] > 0
 
 
-def test_a_hiss_is_not_the_silence_or_the_burst_of_a_stop():
-    tokens = torch.tensor([[VOCAB[s] for s in "sætʧ"]])
-    power = torch.tensor([[1., 1, 9, 9, 0, 5, 0, 0, 8, 4, 1]])   # two frames of each token, and five of the last
-    assert hissing(tokens, torch.tensor([[2, 2, 2, 5]]), power)[0].tolist() == [True] * 2 + [False] * 7 + [True] * 2
-
-
-def test_quiet_s_changes_only_an_s_between_1500_and_4000_hz():
+def test_quiet_s_changes_only_the_frames_with_no_voice_between_1500_and_4000_hz():
     torch.manual_seed(2)
     head = Student(BREATH).eval().head
     frames = 60
-    tokens, durations = torch.tensor([[VOCAB["s"], VOCAB["æ"], VOCAB["t"]]] * 2), torch.tensor([[20, 20, 20]] * 2)
     condition = torch.zeros(2, frames, 3)
     condition[:, 20:40, 1] = 1.0
     mask = torch.ones(2, frames, dtype=torch.bool)
     time = torch.arange(frames * 300) / 24000
     wave = (0.1 * torch.sin(2 * torch.pi * 440 * time) + 0.1 * torch.sin(2 * torch.pi * 2500 * time)).expand(2, -1)
-    quiet = quiet_s(wave, head, tokens, durations, condition, mask)
-    assert torch.allclose(quiet[:, 21 * 300:], wave[:, 21 * 300:], atol=1e-4)   # the vowel, and the t
+    quiet = quiet_s(wave, head, condition, mask)
+    assert torch.allclose(quiet[:, 21 * 300:39 * 300], wave[:, 21 * 300:39 * 300], atol=1e-4)   # with a voice
 
     def power(x, low, high):
         spectrum = torch.fft.rfft(x[:, 1200:4800] * torch.hann_window(3600)).abs().square()
