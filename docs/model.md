@@ -148,7 +148,7 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 | Network | 4 transformer blocks with 128 channels, 0.77M parameters. The time of the flow sets a scale and a shift in each block |
 | Pitch and energy | Scaled to zero mean and unit variance. The pitch of an unvoiced part is a straight line between its neighbours |
 | Voicing | -1 or 1 in training. The output is voiced above 0 |
-| Sampling | 8 Euler steps, more of them near the noise (`SHIFT`) |
+| Sampling | 8 steps of DPM-Solver++ (2M), closer together at the start and at the end (`grid`). Each step calls the network once, and combines its last two answers |
 | Noise | A hash of the tokens (`text_key`), so the same text gives the same audio on every run. One noise for all texts moves the start of each sentence in the same direction, by up to 2.4 semitones |
 
 **The export.** The ONNX graph has the 8 steps one after the other. It makes the noise from its input `input_ids` (`flow_noise_graph` in `src/aula_voice/export.py`), so a voice that samples has the inputs of each other voice. aula's engine makes the noise from the token ids too. The noise needs only `hash32`, and a logarithm, a cosine and a square root in float64, so each engine has the same numbers. In `aula-voice.avw` the network is float32: with int8, F0 moves by 1.7 cents on average and by up to 42.
@@ -159,17 +159,18 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 bash scripts/arm84.sh data/sets/full-016-george-g2p runs/81-george-learns-rule/milestone-00005000.pt runs/84-george-flow
 ```
 
-The numbers are from the validation clips, with the teacher's durations. A sample does not have to be the contour of the recording, so its pitch error is not a defect.
+The numbers are from the validation clips, with the teacher's durations and one noise. A sample does not have to be the contour of the recording, so its pitch error is not a defect.
 
-| Measure | Teacher | Arm 81 (average) | Arm 84, 8 steps | Arm 84, 32 steps |
-| --- | --- | --- | --- | --- |
-| Pitch detail under 38 ms, against the teacher | 1 | 0.88 | 0.75 | 0.85 |
-| Pitch detail under 212 ms, against the teacher | 1 | 0.96 | 0.97 | 1.00 |
-| Peak at a statement end, against the teacher | 0 | -19 ms | -11 ms | -4 ms |
-| Peak at a question end, against the teacher | 0 | -28 ms | -4 ms | 1 ms |
-| Pitch jumps a minute | 4.8 | 3.3 | 2.2 | 3.8 |
-| Range of the pitch in a phrase, against the teacher | 1 | 1.00 | 0.97 | |
-| Questions that do not fall at the end | 19% | 9% | 18% | |
+| Measure | Teacher | Arm 81 (average) | Arm 84 |
+| --- | --- | --- | --- |
+| Pitch detail under 38 ms, against the teacher | 1 | 0.88 | 0.82 |
+| Pitch detail under 212 ms, against the teacher | 1 | 0.96 | 1.00 |
+| Mean largest step at a statement end, semitones a frame | 4.46 | 3.10 | 3.45 |
+| Peak at a statement end, against the teacher | 0 | -19 ms | -5 ms |
+| Peak at a question end, against the teacher | 0 | -28 ms | 4 ms |
+| Pitch jumps a minute | 4.8 | 3.3 | 3.9 |
+| Range of the pitch in a phrase, against the teacher | 1 | 1.00 | 0.99 |
+| Questions that do not fall at the end | 21% | 11% | 22% |
 
 Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.27 with the teacher's (0.63 on the training clips). The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
 
