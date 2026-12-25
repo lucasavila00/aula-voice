@@ -7,5 +7,5 @@ publish = false
 
 [dependencies]
 # When the text step of aula changes, move this commit and make the sets again.
-aula-voice-g2p = { git = "https://github.com/lucasavila00/aula", rev = "cf3f4049f8ff6e3e552fa604d043a72be58ee7da" }
+aula-voice-g2p = { git = "https://github.com/lucasavila00/aula", rev = "ef5a1f0e110fbbf62ea7e84ebf60982eed1a7aed" }
 serde_json = "1"
