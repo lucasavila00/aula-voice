@@ -22,7 +22,6 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import Config
-from .movement import movement_change
 from .text import VOWEL_IDS
 
 
@@ -425,8 +424,6 @@ class ConvNeXtSourceHead(SourcedHead):
     With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
     level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
     (noise_limit).
-
-    With Config.envelope_movement, both magnitudes of the voiced frames get the change of aula_voice.movement.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -483,9 +480,6 @@ class ConvNeXtSourceHead(SourcedHead):
 
     def spectrum(self, hidden, condition, mask):
         log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask)
-        if self.config.envelope_movement:
-            change = movement_change(self.config, log_magnitude, aperiodic[0], condition, mask)
-            log_magnitude, aperiodic = log_magnitude + change, [aperiodic[0] + change]
         total = torch.polar(torch.exp(log_magnitude), phase) * phasor
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])

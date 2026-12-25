@@ -1,10 +1,10 @@
 """How the mouth moves: the student against its teacher on the validation clips, and what else could get worse. On the CPU:
 
-    CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/envelope_movement.py <set folder> <checkpoint>[@dB] ... [--workers 5]
+    CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/envelope_movement.py <set folder> <checkpoint> ... [--workers 5]
 
 The clips are those of 3 to 9 seconds (329 of full-016-george-g2p). The student speaks with the teacher's durations, pitch,
-voicing and energy, so the two sounds have the same times. `@3.5` gives Config.envelope_movement to a checkpoint: the
-release v0.0.5-george is the milestone 5,000 of arm 44 with @3.5. All have Config.breath_noise when they have unvoiced_noise.
+voicing and energy, so the two sounds have the same times. All have
+Config.breath_noise when they have unvoiced_noise.
 
 The envelope is that of CheapTrick (WORLD): windows of 3 periods, so the pitch is not in it. It has a value each 2.5 ms.
 A glide is the 120 ms around the border of two voiced sounds, one of them a vowel. The columns:
@@ -136,11 +136,10 @@ def clicks(wave, voiced):
     return int((over & inside).sum()), int(inside.sum())
 
 
-def load(name):
-    path, _, size = name.partition("@")
+def load(path):
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
-    config = replace(config, breath_noise=config.unvoiced_noise > 0, envelope_movement=float(size or 0))
+    config = replace(config, breath_noise=config.unvoiced_noise > 0)
     model = Student(config).eval()
     model.load_state_dict(state["model"])
     return model

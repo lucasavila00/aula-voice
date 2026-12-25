@@ -1,8 +1,8 @@
-"""Teach the head what the rule Config.envelope_movement does, so that the voice needs no rule after it.
+"""Teach the head what the rule of aula_voice.movement does, so that the voice needs no rule after it.
 
     python -m aula_voice.learn_rule --data <set folder> --init-from <checkpoint> --rule 3.5 --out <run folder>
 
-The target is the voice itself with the rule: a frozen copy of the head, and aula_voice.movement on its output. The student
+The target is the voice itself with the rule: a frozen copy of the head, and the rule on its output. The student
 is the same head with no rule. Both get the same input. The rule is a fixed function of the head's own output, so each frame
 has one right answer, and a frame-by-frame loss does not teach an average (as it does against the teacher's audio).
 
@@ -44,7 +44,7 @@ class RuleTeacher:
     def __init__(self, model, rule):
         self.model = model.eval().requires_grad_(False)
         self.head = copy.deepcopy(model.head)
-        self.config = dataclasses.replace(model.config, envelope_movement=rule)
+        self.rule = rule
 
     @torch.no_grad()
     def inputs(self, batch, own):
@@ -61,7 +61,7 @@ class RuleTeacher:
         """(loss, terms) of the student's head. The terms are sums over the voiced frames, for `report`."""
         with torch.no_grad():
             old, old_phase, (old_noise,), _ = self.head.parts(hidden, condition, mask)
-            change = movement_change(self.config, old, old_noise, condition, mask)
+            change = movement_change(self.model.config, self.rule, old, old_noise, condition, mask)
             target, target_noise = old + change, old_noise + change
             share = torch.sigmoid(target - target_noise)
             weights = share + SHARE, 1 - share + SHARE
@@ -95,10 +95,10 @@ def report(terms):
 
 
 def start(path):
-    """(the state of a checkpoint, its Student with Config.breath_noise and no rule)"""
+    """(the state of a checkpoint, its Student with Config.breath_noise)"""
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
-    config = dataclasses.replace(config, breath_noise=config.unvoiced_noise > 0, envelope_movement=0.0)
+    config = dataclasses.replace(config, breath_noise=config.unvoiced_noise > 0)
     model = Student(config)
     model.load_state_dict(state["model"])
     return state, model
@@ -120,7 +120,7 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
     p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice")
-    p.add_argument("--rule", type=float, required=True, help="Config.envelope_movement of the target (dB)")
+    p.add_argument("--rule", type=float, required=True, help="The smallest size of the fast movement in the target (dB)")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--steps", type=int, default=5000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=1e-4, help="A larger one (3e-4) disturbs the phase")

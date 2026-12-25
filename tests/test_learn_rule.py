@@ -1,4 +1,4 @@
-"""The head learns what the rule Config.envelope_movement does (aula_voice.learn_rule)."""
+"""The head learns what the rule of aula_voice.movement does (aula_voice.learn_rule)."""
 
 import dataclasses
 import json
