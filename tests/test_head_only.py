@@ -34,7 +34,7 @@ def test_head_only_trains_the_head_of_a_voice_that_samples(tmp_path, monkeypatch
     voice = str(tmp_path / "voice.pt")
     torch.save({"format": 1, "config": config.to_dict(), "model": start}, voice)
     args = arguments(exact_data(tmp_path / "data"), tmp_path / "run", *HEAD, "--head", head, "--init-from", voice, "--head-only",
-                     *(("--quiet-s", voice) if target else ()), "--phase-loss", "2.0", "--gan-start", "0")
+                     *(("--quiet-s", voice, "--unvoiced-noise", "1500") if target else ()), "--phase-loss", "2.0", "--gan-start", "0")
     trainer = Trainer(args, log=lambda _: None)
     trainer.train_step()
     state = trainer.system.model.state_dict()
@@ -42,6 +42,7 @@ def test_head_only_trains_the_head_of_a_voice_that_samples(tmp_path, monkeypatch
     assert changed and all(name.startswith("head.") for name in changed)
     if head == "convnext-vocos":   # both parts
         assert trainer.optimizer.state[trainer.system.model.head.vocos.out.weight]["exp_avg"].abs().sum() > 0
+    assert trainer.state()["config"]["unvoiced_noise"] == (1500 if target else 4000)
     assert trainer.state()["config"]["prosody"] == FLOW and trainer.recipe["head_only"]
     assert not any("teacher" in name for name in trainer.system.state_dict())
     assert trainer.validate()["validation_teacher_forced_stft"] > 0

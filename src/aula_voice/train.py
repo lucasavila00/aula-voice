@@ -501,13 +501,14 @@ class Trainer:
                                  parts=args.parts)
         if args.head_only:   # the voice as it is, with its networks that sample
             voice = Config.from_dict(torch.load(args.init_from, map_location="cpu", weights_only=True, mmap=True)["config"])
-            head = ("head", "source_phase", "head_fft", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise")
+            head = ("head", "source_phase", "head_fft", "source_aperiodic", "harmonic_limit", "source_fade", "breath_noise")
             if args.head == "convnext-vocos" and voice.head == "convnext-src":   # Vocos starts from its public weights
                 voice = dataclasses.replace(voice, head=args.head)
             wrong = [name for name in (*head, "language") if getattr(voice, name) != getattr(c, name)]
             if wrong:
                 raise ValueError(f"the voice has other settings: {wrong}")
-            self.config = c = dataclasses.replace(voice, g2p=c.g2p)   # an old checkpoint does not say its phonemes: the set does
+            # An old checkpoint does not say its phonemes: the set does. The head can learn to make noise from another frequency.
+            self.config = c = dataclasses.replace(voice, g2p=c.g2p, unvoiced_noise=c.unvoiced_noise)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
