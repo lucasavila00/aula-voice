@@ -3,6 +3,7 @@
 import dataclasses
 import json
 
+import pytest
 import torch
 from test_breath_noise import BREATH
 from test_train import fake_data
@@ -15,7 +16,8 @@ def records(run):
     return [json.loads(line) for line in (run / "metrics.jsonl").read_text().splitlines()]
 
 
-def test_only_the_head_learns_the_rule_and_a_run_resumes(tmp_path):
+@pytest.mark.parametrize("pitch", [{"tracker": "rmvpe", "labels": "exact"}, {"tracker": "kokoro"}])   # George, and the voices of Kokoro
+def test_only_the_head_learns_the_rule_and_a_run_resumes(tmp_path, pitch):
     torch.manual_seed(1)
     config = dataclasses.replace(BREATH, breath_noise=False, voiced_vowels=False)
     before = Student(config).state_dict()
@@ -24,7 +26,7 @@ def test_only_the_head_learns_the_rule_and_a_run_resumes(tmp_path):
                tmp_path / "start.pt")
     data, run = fake_data(tmp_path / "data"), tmp_path / "run"
     manifest = json.loads((data / "manifest.json").read_text())
-    manifest["settings"]["pitch"] = {"tracker": "rmvpe", "labels": "exact"}
+    manifest["settings"]["pitch"] = pitch
     (data / "manifest.json").write_text(json.dumps(manifest))
     flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--rule", "8", "--out", str(run), "--device", "cpu",
              "--warmup", "1", "--eval-every", "12", "--save-every", "12", "--learning-rate", "1e-4"]

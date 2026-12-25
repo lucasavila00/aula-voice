@@ -1,6 +1,8 @@
 """How the mouth moves: the student against its teacher on the validation clips, and what else could get worse. On the CPU:
 
-    CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/envelope_movement.py <set folder> <checkpoint> ... [--workers 5]
+    CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/envelope_movement.py <set folder> <checkpoint>[@<rule>] ... [--workers 5]
+
+"<checkpoint>@3.5" is the voice with the rule of aula_voice.movement at 3.5 dB on its output: the target of aula_voice.learn_rule.
 
 The clips are those of 3 to 9 seconds (329 of full-016-george-g2p). The student speaks with the teacher's durations, pitch,
 voicing and energy, so the two sounds have the same times. All have
@@ -40,13 +42,15 @@ from scipy.signal import butter, hilbert, sosfiltfilt
 from aula_voice.config import Config
 from aula_voice.dataset import Clips, collate
 from aula_voice.model import Student
+from aula_voice.movement import movement_change
 from aula_voice.text import VOCAB
 
 RATE, HOP, SUB = 24000, 300, 60   # SUB: the samples between two values of the envelope
 STEP = HOP // SUB
 FFT = 1024
 SYMBOL = {i: s for s, i in VOCAB.items()} | {0: "#"}
-VOWELS, SONORANTS, VOICED_FRICATIVES = set("aɑɒæʌəɛɜeiɪoɔuʊ"), set("nmŋlɹjw"), set("ðvzʒ")
+VOWELS, SONORANTS, VOICED_FRICATIVES = set("aɑɒæʌəɐɛɜeiɪoɔuʊ"), set("nmŋlɹjwɾrɲʎʝ"), set("ðvzʒ")
+NASAL = "\u0303"   # the tilde of Portuguese, a token of its own
 VOICED = VOWELS | SONORANTS | VOICED_FRICATIVES
 GRID = 700 * (10 ** (np.linspace(180, 2840, 60) / 2595) - 1)   # 120 Hz to 8 kHz, even on the mel scale
 LOW = GRID < 4000
@@ -136,12 +140,27 @@ def clicks(wave, voiced):
     return int((over & inside).sum()), int(inside.sum())
 
 
-def load(path):
+def add_rule(model, rule):
+    """The head of `model` gets the rule on its output."""
+    parts = model.head.parts
+
+    def ruled(hidden, condition, mask):
+        level, phase, (noise,), phasor = parts(hidden, condition, mask)
+        change = movement_change(model.config, rule, level, noise, condition, mask)
+        return level + change, phase, [noise + change], phasor
+
+    model.head.parts = ruled
+
+
+def load(name):
+    path, _, rule = name.partition("@")
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
     config = replace(config, breath_noise=config.unvoiced_noise > 0)
     model = Student(config).eval()
     model.load_state_dict(state["model"])
+    if rule:
+        add_rule(model, float(rule))
     return model
 
 
@@ -157,7 +176,7 @@ def speak(model, item):
 
 
 def open_set(folder, config):
-    return Clips(folder, "validation", config, preload=False, pitch_labels="exact")
+    return Clips(folder, "validation", config, preload=False, pitch_labels=None)
 
 
 def measure(job):
@@ -171,7 +190,12 @@ def measure(job):
         item = clips[i]
         durations, target = item["durations"].tolist(), item["prosody"].numpy()
         ends = np.cumsum(durations)
-        sounds = [(SYMBOL[int(t)], int(e - d), int(e)) for t, d, e in zip(item["tokens"], durations, ends)]
+        sounds = []
+        for t, d, e in zip(item["tokens"], durations, ends):
+            if SYMBOL[int(t)] == NASAL and sounds:   # the second half of the frames of a nasal sound
+                sounds[-1] = (*sounds[-1][:2], int(e))
+            else:
+                sounds.append((SYMBOL[int(t)], int(e - d), int(e)))
         voiced = target[:, 1] > 0.5
         glides, steady = places(sounds, voiced)
         waves = {"teacher": item["wave"].numpy().astype(float)}

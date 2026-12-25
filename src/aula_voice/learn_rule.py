@@ -140,7 +140,7 @@ def main(argv=None):
     state, model = start(args.init_from)
     teacher = RuleTeacher(model.to(device), args.rule)
     model.head.requires_grad_(True)
-    clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels="exact") for split in ("train", "validation")}
+    clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels=None) for split in ("train", "validation")}
     sampler = BucketSampler(clips["train"].lengths, args.batch_frames, 16, args.seed)
     optimizer = torch.optim.AdamW(model.head.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.0)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
