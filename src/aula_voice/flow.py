@@ -15,7 +15,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .model import SEED, Attention, hash32, hash32_array, rotary_table
+from .model import SEED, Attention, Stack, hash32, hash32_array, rotary_table
 from .text import PAD
 
 STEPS = 8
@@ -82,6 +82,10 @@ class FlowBlock(nn.Module):
 class ProsodyFlow(nn.Module):
     def __init__(self, c):
         super().__init__()
+        if c.prosody_reader != "voice":
+            self.stack = Stack(c, c.prosody_layers)
+        if c.prosody_reader == "encoder":
+            self.encoder = Stack(c, c.encoder_layers)
         self.states = nn.Linear(c.channels, WIDTH)
         self.curves = nn.Linear(CURVES, WIDTH)
         self.time1, self.time2 = nn.Linear(2 * WAVES, WIDTH), nn.Linear(WIDTH, 4 * WIDTH)
@@ -95,6 +99,16 @@ class ProsodyFlow(nn.Module):
         # The network works on (curve - mean) / scale: about -1 to 1 for each curve.
         self.register_buffer("mean", torch.tensor([0.0, 0.5, 0.0]))
         self.register_buffer("scale", torch.tensor([1.0, 0.5, 1.0]))
+
+    def read(self, voice, frames, mask, tokens, durations, speakers):
+        """What the network reads of a text (Config.prosody_reader). `frames` is the input of the voice's prosody_stack."""
+        if voice.config.prosody_reader == "voice":
+            return voice.prosody_stack(frames, mask)
+        if voice.config.prosody_reader == "encoder":
+            token_mask = durations > 0   # a token has at least one frame, the padding none
+            hidden = (voice.tokens(tokens) + voice.voices(speakers)[:, None]) * token_mask[..., None]
+            frames = voice.expand(self.encoder(hidden, token_mask), durations, token_mask, speakers)[0]
+        return self.stack(frames, mask)
 
     def forward(self, x, states, time, mask):
         """The contour that the network expects at the end [B, T, CURVES], from the point x of the flow at `time` [B]."""

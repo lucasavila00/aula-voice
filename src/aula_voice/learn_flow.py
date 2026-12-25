@@ -24,10 +24,10 @@ from pathlib import Path
 
 import torch
 
-from .config import FLOW, Config
-from .dataset import BucketSampler, Clips, collate
+from .config import FLOW, READERS, Config
+from .dataset import BucketSampler, Clips
 from .flow import shift
-from .model import Student, length_mask
+from .model import Attention, Student
 from .questions import falling
 from .train import atomic_save
 
@@ -36,54 +36,46 @@ EMA = 0.999
 SYSTEM = "learn_flow"
 
 
-def start(path):
+def start(path, reader="voice", fresh=False):
     """(the Student of a checkpoint, with a new ProsodyFlow in place of `prosody_head`; True when the checkpoint had one)."""
     state = torch.load(path, map_location="cpu", weights_only=True)
-    config = dataclasses.replace(Config.from_dict(state["config"]), prosody=FLOW)
+    config = dataclasses.replace(Config.from_dict(state["config"]), prosody=FLOW, prosody_reader=reader)
     model = Student(config)
     weights = {name: value for name, value in state["model"].items() if not name.startswith("prosody_head.")}
     missing, extra = model.load_state_dict(weights, strict=False)
     if extra or any(not name.startswith("prosody_flow.") for name in missing):
         raise SystemExit(f"{path} is not a voice: {missing} {extra}")
-    return model.eval().requires_grad_(False), not missing
+    trained = "prosody_flow.mean" not in missing
+    for name, original in (("stack", model.prosody_stack), ("encoder", model.encoder)):   # the network's own copy (Config.prosody_reader)
+        if f"prosody_flow.{name}.norm.weight" in missing and not fresh:
+            getattr(model.prosody_flow, name).load_state_dict(original.state_dict())
+    return model.eval().requires_grad_(False), trained
 
 
-class States:
-    """The states of prosody_stack (float16) and the contours of all the clips of a split, on the device."""
+class Data:
+    """The tokens, the durations and the contours of all the clips of a split, on the device."""
 
-    @torch.no_grad()
-    def __init__(self, model, clips, device):
+    def __init__(self, clips, device):
         self.lengths = clips.lengths
-        self.starts = [0]
-        for length in self.lengths:
-            self.starts.append(self.starts[-1] + length)
-        self.states = torch.empty(self.starts[-1], model.config.channels, dtype=torch.float16, device=device)
-        self.contours = torch.empty(self.starts[-1], 3, device=device)
-        order = sorted(range(len(clips)), key=lambda i: self.lengths[i])
-        for first in range(0, len(order), 8):
-            rows = order[first:first + 8]
-            batch = collate([clips[i] for i in rows], device)
-            hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
-            frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
-            states = model.prosody_stack(frames, mask)
-            for row, i in enumerate(rows):
-                part = slice(self.starts[i], self.starts[i + 1])
-                self.states[part] = states[row, :self.lengths[i]].half()
-                self.contours[part] = batch["prosody"][row, :self.lengths[i]]
+        items = [clips[i] for i in range(len(clips))]
+        self.rows = [[item[name].to(device) for name in ("tokens", "durations", "prosody")] for item in items]
 
     def units(self):
         """(mean, scale) of the curves. The pitch counts where it is voiced."""
-        pitch = self.contours[self.contours[:, 1] > 0.5, 0]
-        energy = self.contours[:, 2]
+        contours = torch.cat([row[2] for row in self.rows])
+        pitch, energy = contours[contours[:, 1] > 0.5, 0], contours[:, 2]
         return (torch.stack((pitch.mean(), pitch.new_tensor(0.5), energy.mean())),
                 torch.stack((pitch.std(), pitch.new_tensor(0.5), energy.std())))
 
-    def batch(self, rows):
-        parts = [slice(self.starts[i], self.starts[i + 1]) for i in rows]
-        pad = torch.nn.utils.rnn.pad_sequence
-        lengths = torch.tensor([self.lengths[i] for i in rows], device=self.states.device)
-        return (pad([self.states[p] for p in parts], batch_first=True).float(),
-                pad([self.contours[p] for p in parts], batch_first=True), length_mask(lengths))
+    def batch(self, model, flow, rows):
+        """(what `flow` reads, the contours, the mask) of the clips `rows`. Only the parts of `flow` get a gradient."""
+        tokens, durations, contours = (torch.nn.utils.rnn.pad_sequence(part, batch_first=True)
+                                       for part in zip(*(self.rows[i] for i in rows)))
+        speakers = torch.zeros(len(rows), dtype=torch.long, device=tokens.device)
+        with torch.no_grad():
+            hidden, token_mask = model.encode(tokens, (durations > 0).sum(1), speakers)
+            frames, mask, _, _ = model.expand(hidden, durations, token_mask, speakers)
+        return flow.read(model, frames, mask, tokens, durations, speakers), contours, mask
 
 
 def flow_loss(flow, states, contours, mask, times, noise):
@@ -96,14 +88,14 @@ def flow_loss(flow, states, contours, mask, times, noise):
 
 
 @torch.no_grad()
-def validate(flow, data):
+def validate(model, flow, data):
     """The loss on all validation clips, at fixed times and with fixed noise."""
     generator = torch.Generator().manual_seed(0)
     total, frames = 0.0, 0
     rows = sorted(range(len(data.lengths)), key=lambda i: data.lengths[i])
     for repeat in range(4):
         for first in range(0, len(rows), 16):
-            states, contours, mask = data.batch(rows[first:first + 16])
+            states, contours, mask = data.batch(model, flow, rows[first:first + 16])
             times = shift((torch.arange(len(states)) * 5 % 16 + (repeat + 0.5) / 4) / 16).to(states)
             noise = torch.randn(contours.shape, generator=generator).to(states)
             count = int(mask.sum())
@@ -121,6 +113,10 @@ def parser():
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--without-falling-questions", action="store_true",
                    help="Leave out the training clips where a question falls that must not (aula_voice.questions)")
+    p.add_argument("--reader", choices=READERS, default=READERS[0], help="What the network reads (Config.prosody_reader)")
+    p.add_argument("--fresh-reader", action="store_true", help="The own copy starts from random weights")
+    p.add_argument("--reader-rate", type=float, default=0.2, help="The learning rate of the own copy, as a share")
+    p.add_argument("--reader-dropout", type=float, default=0.1)
     p.add_argument("--steps", type=int, default=60000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=5e-4)
     p.add_argument("--warmup", type=int, default=1000)
@@ -138,14 +134,14 @@ def main(argv=None):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    model, trained = start(args.init_from)
+    model, trained = start(args.init_from, args.reader, args.fresh_reader)
     model.to(device)
     clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels=None) for split in ("train", "validation")}
     if args.without_falling_questions:
         rows, count = falling(clips["train"])
         print(json.dumps({"left_out": len(rows), "of": len(clips["train"]), "questions_and_falls": count}), flush=True)
         clips["train"].leave_out(rows)
-    data = {split: States(model, clips[split], device) for split in clips}
+    data = {split: Data(clips[split], device) for split in clips}
     average = model.prosody_flow   # what validates and what a checkpoint has
     if not trained:
         for name, value in zip(("mean", "scale"), data["train"].units()):
@@ -153,11 +149,20 @@ def main(argv=None):
     flow = copy.deepcopy(average).requires_grad_(True).train()
     sampler = BucketSampler(data["train"].lengths, args.batch_frames, 64, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
-    optimizer = torch.optim.AdamW(flow.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
+    own = [part for name, part in flow.named_children() if name in ("stack", "encoder")]
+    for module in (m for part in own for m in part.modules()):
+        if isinstance(module, torch.nn.Dropout):
+            module.p = args.reader_dropout
+        elif isinstance(module, Attention):
+            module.dropout = args.reader_dropout
+    copied = {id(p) for part in own for p in part.parameters()}
+    optimizer = torch.optim.AdamW([{"params": [p for p in flow.parameters() if id(p) not in copied], "lr": args.learning_rate},
+                                   {"params": [p for p in flow.parameters() if id(p) in copied], "lr": args.learning_rate * args.reader_rate}],
+                                  betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "without_falling_questions")}
-    step, latest = 0, args.out / "latest.pt"
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "without_falling_questions", "reader", "fresh_reader", "reader_rate", "reader_dropout")}
+    step, best, latest = 0, math.inf, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)
         if saved[SYSTEM] != recipe:
@@ -171,13 +176,13 @@ def main(argv=None):
         torch.set_rng_state(saved["random"])
         if device.type == "cuda":
             torch.cuda.set_rng_state(saved["random_cuda"])
-        step = saved["step"]
+        step, best = saved["step"], saved["best"]
 
     def save(path):
         random = {"random": torch.get_rng_state()}   # of the dropout
         if device.type == "cuda":
             random["random_cuda"] = torch.cuda.get_rng_state()
-        atomic_save({"format": 1, "config": model.config.to_dict(), "model": model.state_dict(), "step": step, SYSTEM: recipe,
+        atomic_save({"format": 1, "config": model.config.to_dict(), "model": model.state_dict(), "step": step, "best": best, SYSTEM: recipe,
                      "flow": flow.state_dict(), "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
                      "sampler": sampler.state(), "noise": generator.get_state(), **random}, path)
 
@@ -188,10 +193,10 @@ def main(argv=None):
             stream.write(line + "\n")
 
     if not step:
-        write({"event": "start", "parameters": sum(p.numel() for p in flow.parameters()), **validate(average, data["validation"])})
+        write({"event": "start", "parameters": sum(p.numel() for p in flow.parameters()), **validate(model, average, data["validation"])})
     total, began = 0.0, time.monotonic()
     while step < args.steps:
-        states, contours, mask = data["train"].batch(sampler.next())
+        states, contours, mask = data["train"].batch(model, flow, sampler.next())
         times = shift(torch.rand(len(states), generator=generator, device=device))
         noise = torch.randn(contours.shape, generator=generator, device=device)
         loss = flow_loss(flow, states, contours, mask, times, noise)
@@ -208,8 +213,11 @@ def main(argv=None):
         total = total + loss.detach()
         if step % args.eval_every == 0 or step == args.steps:
             count = step % args.eval_every or args.eval_every
-            write({"loss": float(total.sum()) / count, "steps_per_second": count / (time.monotonic() - began),
-                   **validate(average, data["validation"])})
+            result = validate(model, average, data["validation"])
+            write({"loss": float(total.sum()) / count, "steps_per_second": count / (time.monotonic() - began), **result})
+            if result["validation_loss"] < best:
+                best = result["validation_loss"]
+                save(args.out / "best.pt")
             total, began = 0.0, time.monotonic()
         if step % args.save_every == 0 or step == args.steps:
             save(latest)
