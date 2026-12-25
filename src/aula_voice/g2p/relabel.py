@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 from .choice import WORD
-from .front import MARKS, WORDS, inputs, refuse, stay
+from .front import MARKS, inputs, read, refuse, stay
 
 SOUND = re.compile(f"[^ {re.escape(MARKS)}]+")
 
@@ -38,10 +38,13 @@ class Rows:
         return same + stable, counts
 
     def sentences(self, rows: list[dict]) -> tuple[list[dict], list[dict], Counter]:
-        """The rows that aula does not change, and one row for each sentence of the others. Out: a sentence with a digit or a sign,
-        with a form that aula does not write, or with an open word that the old label does not decide."""
+        """The rows that aula does not change, and one row for each sentence of the others. Out: a row with a word that aula does not
+        read whole, and a sentence with a form that aula does not write, or with an open word that the old label does not decide."""
         same, new, counts = [], [], Counter()
-        for row, texts in zip(rows, inputs([row["text"] for row in rows], self.language), strict=True):
+        for row, (texts, unread) in zip(rows, read([row["text"] for row in rows], self.language), strict=True):
+            if unread:
+                counts["out: a digit or a sign that aula cannot read"] += 1
+                continue
             if texts == [row["text"]]:
                 if why := self.why_not(row["text"]):
                     counts[why] += 1
@@ -60,8 +63,6 @@ class Rows:
         return same, new, counts
 
     def why_not(self, text: str) -> str | None:
-        if not WORDS.fullmatch(text):
-            return "out: a digit or a sign that aula cannot read"
         return "out: a form that aula does not write" if self.never.search(text) else None
 
     def test(self, rows: list[dict]) -> list[dict]:
