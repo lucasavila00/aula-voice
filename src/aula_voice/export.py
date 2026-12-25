@@ -392,6 +392,8 @@ def export_durations(model, path, opset=17):
 
 
 def export(model, path, opset=17, given_durations=False):
+    if model.config.durations == FLOW:
+        raise ValueError("the ONNX graph has no predictor that samples the durations (Config.durations flow) yet: issue #224")
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     inputs, names = example_inputs(), list(INPUTS)

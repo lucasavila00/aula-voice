@@ -1,22 +1,25 @@
-"""Train the predictor that samples (aula_voice.flow) for a voice that has the predictor of the average.
+"""Train a predictor that samples (aula_voice.flow) for a voice that has the predictor of the average.
 
-    python -m aula_voice.learn_flow --data <set folder> --init-from <checkpoint> --out <run folder>
+    python -m aula_voice.learn_flow [--what durations] --data <set folder> --init-from <checkpoint> --out <run folder>
 
-The network takes the place of `prosody_head`. Only it trains. All the other weights stay those of the checkpoint, so the
-states of `prosody_stack` do not change: the script computes them one time, at the start, and keeps them in the memory of
-the device (about 3 GB for 29 hours).
+The network takes the place of `prosody_head`, or of `duration` with `--what durations`. Only it trains. All the other weights
+stay those of the checkpoint, so the states that it reads do not change: the script computes them one time, at the start, and
+keeps them in the memory of the device (for George, 29 hours: about 3 GB for the prosody, and 0.6 GB for the durations).
 
-The target is the recorded contour of each clip: log F0 (a straight line across an unvoiced part), voicing (0 or 1) and
-energy. A training point is a mix of noise and contour at a random time, and the network gives the contour. The loss is that
-of the speed of the flow: the squared error, divided by the square of the time that is left (at least LEFT). There is no loss
-on the audio, no critic, and no loss on the size of the moves.
+The target is what each clip has. For the prosody it is the contour: log F0 (a straight line across an unvoiced part), voicing
+(0 or 1) and energy. For the durations it is log(1 + frames) of each token, with a random part of a frame added. A training
+point is a mix of noise and target at a random time, and the network gives the target. The loss is that of the speed of the
+flow: the squared error, divided by the square of the time that is left (at least LEFT). There is no loss on the audio, no
+critic, and no loss on the size of the moves.
 
-The weights that a checkpoint has are the running mean of the trained ones (EMA). A run resumes from latest.pt in its folder.
+The weights that a checkpoint has are the running mean of the trained ones (EMA). best.pt has the lowest validation loss. A run
+resumes from latest.pt in its folder.
 """
 
 import argparse
 import copy
 import dataclasses
+import itertools
 import json
 import math
 import time
@@ -33,18 +36,20 @@ from .train import atomic_save
 LEFT = 0.05
 EMA = 0.999
 SYSTEM = "learn_flow"
+CURVE_NAMES = ("pitch", "voicing", "energy")
+PLACES = {"prosody": ("prosody_head", "prosody_flow"), "durations": ("duration", "duration_flow")}   # the average, the new network
 
 
-def start(path):
-    """The Student of a checkpoint, with a new ProsodyFlow in place of `prosody_head`."""
+def start(path, what="prosody"):
+    """The Student of a checkpoint, with a new network in place of its predictor of the average."""
     state = torch.load(path, map_location="cpu", weights_only=True)
-    config = dataclasses.replace(Config.from_dict(state["config"]), prosody=FLOW)
-    model = Student(config)
-    weights = {name: value for name, value in state["model"].items() if not name.startswith("prosody_head.")}
+    old, new = PLACES[what]
+    model = Student(dataclasses.replace(Config.from_dict(state["config"]), **{what: FLOW}))
+    weights = {name: value for name, value in state["model"].items() if not name.startswith(f"{old}.")}
     missing, extra = model.load_state_dict(weights, strict=False)
-    if extra or any(not name.startswith("prosody_flow.") for name in missing):
+    if extra or len(weights) == len(state["model"]) or any(not name.startswith(f"{new}.") for name in missing):
         raise SystemExit(f"{path} is not a voice with the predictor of the average: {missing} {extra}")
-    return model.eval().requires_grad_(False)
+    return model.eval().requires_grad_(False), getattr(model, new)
 
 
 class States:
@@ -77,7 +82,8 @@ class States:
         return (torch.stack((pitch.mean(), pitch.new_tensor(0.5), energy.mean())),
                 torch.stack((pitch.std(), pitch.new_tensor(0.5), energy.std())))
 
-    def batch(self, rows):
+    def batch(self, rows, generator):
+        """(states, contours, mask) of the clips `rows`."""
         parts = [slice(self.starts[i], self.starts[i + 1]) for i in rows]
         pad = torch.nn.utils.rnn.pad_sequence
         lengths = torch.tensor([self.lengths[i] for i in rows], device=self.states.device)
@@ -85,8 +91,33 @@ class States:
                 pad([self.contours[p] for p in parts], batch_first=True), length_mask(lengths))
 
 
+class Lengths(States):
+    """The states of the text encoder and log(1 + frames) of each token, for all the clips of a split."""
+
+    @torch.no_grad()
+    def __init__(self, model, clips, device):
+        items = [{name: item[name] for name in ("tokens", "durations")} for item in map(clips.__getitem__, range(len(clips)))]
+        self.lengths = [len(item["tokens"]) for item in items]
+        self.starts = [0, *itertools.accumulate(self.lengths)]
+        self.states = torch.empty(self.starts[-1], model.config.channels, dtype=torch.float16, device=device)
+        self.contours = torch.cat([item["durations"] for item in items]).to(device).float()[:, None]
+        for i, item in enumerate(items):
+            tokens = item["tokens"][None].to(device)
+            hidden, _ = model.encode(tokens, torch.tensor([tokens.shape[1]], device=device), torch.zeros(1, dtype=torch.long, device=device))
+            self.states[self.starts[i]:self.starts[i + 1]] = hidden[0].half()
+
+    def units(self):
+        value = self.contours.log1p()
+        return value.mean(0), value.std(0)
+
+    def batch(self, rows, generator):
+        states, frames, mask = super().batch(rows, generator)
+        part = torch.rand(frames.shape, generator=generator, device=generator.device).to(frames)
+        return states, (frames + part - 0.5).log1p() * mask[..., None], mask
+
+
 def flow_loss(flow, states, contours, mask, times, noise):
-    """The mean squared error of the speed of the flow, for each curve [3], over the frames of a batch."""
+    """The mean squared error of the speed of the flow, for each curve, over the places of a batch."""
     target = (contours - flow.mean) / flow.scale
     at = times[:, None, None]
     end = flow((at * target + (1 - at) * noise) * mask[..., None], states, times, mask)
@@ -102,26 +133,28 @@ def validate(flow, data):
     rows = sorted(range(len(data.lengths)), key=lambda i: data.lengths[i])
     for repeat in range(4):
         for first in range(0, len(rows), 16):
-            states, contours, mask = data.batch(rows[first:first + 16])
+            states, contours, mask = data.batch(rows[first:first + 16], generator)
             times = shift((torch.arange(len(states)) * 5 % 16 + (repeat + 0.5) / 4) / 16).to(states)
             noise = torch.randn(contours.shape, generator=generator).to(states)
             count = int(mask.sum())
             total = total + flow_loss(flow, states, contours, mask, times, noise) * count
             frames += count
-    pitch, voicing, energy = (total / frames).tolist()
-    return {"validation_loss": pitch + voicing + energy, "validation_pitch": pitch, "validation_voicing": voicing,
-            "validation_energy": energy}
+    each = (total / frames).tolist()
+    names = CURVE_NAMES if len(each) == len(CURVE_NAMES) else ("durations",)
+    return {"validation_loss": sum(each), **{f"validation_{name}": value for name, value in zip(names, each)}}
 
 
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--what", choices=tuple(PLACES), default="prosody")
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
     p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--steps", type=int, default=60000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=5e-4)
     p.add_argument("--warmup", type=int, default=1000)
-    p.add_argument("--batch-frames", type=int, default=12800)
+    p.add_argument("--batch-frames", type=int, default=12800, help="Frames, or tokens for the durations")
+    p.add_argument("--batch-clips", type=int, default=64)
     p.add_argument("--eval-every", type=int, default=1000)
     p.add_argument("--save-every", type=int, default=1000)
     p.add_argument("--milestone-every", type=int, default=10000)
@@ -135,20 +168,20 @@ def main(argv=None):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    model = start(args.init_from).to(device)
+    model, average = start(args.init_from, args.what)   # `average` is what validates and what a checkpoint has
+    model.to(device)
     clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels=None) for split in ("train", "validation")}
-    data = {split: States(model, clips[split], device) for split in clips}
-    average = model.prosody_flow   # what validates and what a checkpoint has
+    data = {split: (States if args.what == "prosody" else Lengths)(model, clips[split], device) for split in clips}
     for name, value in zip(("mean", "scale"), data["train"].units()):
         getattr(average, name).copy_(value)
     flow = copy.deepcopy(average).requires_grad_(True).train()
-    sampler = BucketSampler(data["train"].lengths, args.batch_frames, 64, args.seed)
+    sampler = BucketSampler(data["train"].lengths, args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
     optimizer = torch.optim.AdamW(flow.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed")}
-    step, latest = 0, args.out / "latest.pt"
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "what", "batch_clips")}
+    step, best, latest = 0, math.inf, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)
         if saved[SYSTEM] != recipe:
@@ -162,13 +195,13 @@ def main(argv=None):
         torch.set_rng_state(saved["random"])
         if device.type == "cuda":
             torch.cuda.set_rng_state(saved["random_cuda"])
-        step = saved["step"]
+        step, best = saved["step"], saved["best"]
 
     def save(path):
         random = {"random": torch.get_rng_state()}   # of the dropout
         if device.type == "cuda":
             random["random_cuda"] = torch.cuda.get_rng_state()
-        atomic_save({"format": 1, "config": model.config.to_dict(), "model": model.state_dict(), "step": step, SYSTEM: recipe,
+        atomic_save({"format": 1, "config": model.config.to_dict(), "model": model.state_dict(), "step": step, "best": best, SYSTEM: recipe,
                      "flow": flow.state_dict(), "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(),
                      "sampler": sampler.state(), "noise": generator.get_state(), **random}, path)
 
@@ -182,7 +215,7 @@ def main(argv=None):
         write({"event": "start", "parameters": sum(p.numel() for p in flow.parameters()), **validate(average, data["validation"])})
     total, began = 0.0, time.monotonic()
     while step < args.steps:
-        states, contours, mask = data["train"].batch(sampler.next())
+        states, contours, mask = data["train"].batch(sampler.next(), generator)
         times = shift(torch.rand(len(states), generator=generator, device=device))
         noise = torch.randn(contours.shape, generator=generator, device=device)
         loss = flow_loss(flow, states, contours, mask, times, noise)
@@ -199,8 +232,11 @@ def main(argv=None):
         total = total + loss.detach()
         if step % args.eval_every == 0 or step == args.steps:
             count = step % args.eval_every or args.eval_every
-            write({"loss": float(total.sum()) / count, "steps_per_second": count / (time.monotonic() - began),
-                   **validate(average, data["validation"])})
+            result = validate(average, data["validation"])
+            write({"loss": float(total.sum()) / count, "steps_per_second": count / (time.monotonic() - began), **result})
+            if result["validation_loss"] < best:
+                best = result["validation_loss"]
+                save(args.out / "best.pt")
             total, began = 0.0, time.monotonic()
         if step % args.save_every == 0 or step == args.steps:
             save(latest)
