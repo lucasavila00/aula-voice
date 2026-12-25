@@ -50,6 +50,7 @@ from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
 from . import vocos
+from .quiet_s import quiet_s
 from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
@@ -160,14 +161,14 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False, head_only=False, through_vocos=False):
+                 freeze_predictors=False, short_windows=False, head_only=False, quiet_s=False):
         super().__init__()
         # `--head-only`: the head trains, on the labels. All other weights of the voice stay, so a voice that samples its pitch
         # trains too.
         self.head_only = head_only
-        # `--through-vocos` (issue #228): (Vocos, the head of a voice), set by `Trainer`. The target is the sound of that
-        # head after Vocos made its wave again: each frame has one right answer. A tuple: no checkpoint has them.
-        self.through_vocos, self.teacher = through_vocos, ()
+        # `--quiet-s` (issue #228): (the head of a voice,), set by `Trainer`. The target is the sound of that head with no
+        # buzz in its "s": each frame has one right answer. A tuple: no checkpoint has it.
+        self.quiet_s, self.teacher = quiet_s, ()
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
         self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -288,13 +289,11 @@ class TrainingSystem(nn.Module):
             condition = batch["prosody"]
             states = m.prosody_stack(frames, frame_mask)
             acoustic = m.acoustic_stack((states + m.prosody_projection(condition.to(states.dtype))) * frame_mask[..., None], frame_mask)
-            if self.through_vocos:
-                through, head = self.teacher
+            if self.quiet_s:
+                head, = self.teacher
                 with torch.autocast(device_type=acoustic.device.type, enabled=False):
                     wave = head(acoustic.float(), condition, frame_mask)
-                    if head.config.unvoiced_noise:
-                        wave = vocos.quiet_s(wave, head, condition, frame_mask)   # in the target only: the voice has no such rule
-                    wave = through(wave)
+                    wave = quiet_s(wave, head, batch["tokens"], batch["durations"], condition, frame_mask)
                 batch["wave"] = wave * length_mask(lengths * m.config.hop, wave.shape[1])   # for the critics too
         terms = {}
         loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)
@@ -482,8 +481,8 @@ class Trainer:
             raise ValueError("--init-critics, --critics-from and --head-only need --init-from")
         if args.head_only and (args.prosody_critic or args.stored_condition):
             raise ValueError("--head-only trains no predictor: no --prosody-critic and no --stored-condition")
-        if args.through_vocos and not args.head_only:
-            raise ValueError("--through-vocos needs --head-only")
+        if args.quiet_s and not args.head_only:
+            raise ValueError("--quiet-s needs --head-only")
         of_set = manifest_settings(args.data)
         language = of_set.get("language", LANGUAGE_EN)
         voice = set_voice(of_set)
@@ -503,6 +502,8 @@ class Trainer:
         if args.head_only:   # the voice as it is, with its networks that sample
             voice = Config.from_dict(torch.load(args.init_from, map_location="cpu", weights_only=True, mmap=True)["config"])
             head = ("head", "source_phase", "head_fft", "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise")
+            if args.head == "convnext-vocos" and voice.head == "convnext-src":   # Vocos starts from its public weights
+                voice = dataclasses.replace(voice, head=args.head)
             wrong = [name for name in (*head, "language") if getattr(voice, name) != getattr(c, name)]
             if wrong:
                 raise ValueError(f"the voice has other settings: {wrong}")
@@ -526,12 +527,12 @@ class Trainer:
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
                                      short_windows=args.short_windows, head_only=args.head_only,
-                                     through_vocos=bool(args.through_vocos)).to(self.device)
-        if args.through_vocos:
-            state = torch.load(args.through_vocos, map_location="cpu", weights_only=True)
+                                     quiet_s=bool(args.quiet_s)).to(self.device)
+        if args.quiet_s:
+            state = torch.load(args.quiet_s, map_location="cpu", weights_only=True)
             voice = Student(Config.from_dict(state["config"]))
             voice.load_state_dict(state["model"])
-            self.system.teacher = tuple(m.to(self.device).eval().requires_grad_(False) for m in (vocos.load(), voice.head))
+            self.system.teacher = (voice.head.to(self.device).eval().requires_grad_(False),)
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
@@ -568,7 +569,7 @@ class Trainer:
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
-                     "head_only", "through_vocos"):   # the same: written only when on
+                     "head_only", "quiet_s"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -586,6 +587,8 @@ class Trainer:
         elif args.init_from:
             state = torch.load(args.init_from, map_location="cpu", weights_only=True)
             refuse_other_language(args.data, state)
+            if c.head == "convnext-vocos" and state["config"]["head"] == "convnext-src":
+                state["model"].update({f"head.vocos.{k}": v for k, v in vocos.load().state_dict().items()})
             fresh = load_matching(self.system.model, state["model"])
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
             if args.critics_from:
@@ -1113,10 +1116,9 @@ def parser():
                    help="Add STFT terms at 128/32 and 256/64, a phase term at 256/64 and a critic at 256/64, so the loss "
                         "sees edges of a few ms (issue #143, arm 38). Each new resolution has the weight of one of its kind")
     p.add_argument("--init-from", type=Path, help="Start a new run from the model weights of a checkpoint")
-    p.add_argument("--through-vocos", default=None, metavar="CHECKPOINT",
-                   help="With --head-only: the target is not the recording. It is the sound of this voice, with a wave that Vocos "
-                        "(aula_voice.vocos) makes from its mel, after vocos.quiet_s took the buzz out of its \"s\" (issue #228). Only its "
-                        "head can differ from the voice that trains")
+    p.add_argument("--quiet-s", default=None, metavar="CHECKPOINT",
+                   help="With --head-only: the target is not the recording. It is the sound of this voice with no buzz in its \"s\" "
+                        "(aula_voice.quiet_s, issue #228). Only its head can differ from the voice that trains")
     p.add_argument("--head-only", action="store_true",
                    help="Train only the head, on the labels. All other weights stay as in --init-from, so it also takes a voice "
                         "that samples its pitch and its lengths. The head flags must be those of the voice")

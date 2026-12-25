@@ -63,7 +63,7 @@ class Config:
     head_fft: int = 0
     # The head choice: "convnext" (the head above), or "convnext-src" (the ConvNeXt head with the STFT of a
     # harmonic source at F0 as input, and its phase as the base of the output phase, issues #78 and #90), or
-    # "convnext-wave" (the source and a noise are inputs only: the blocks make the whole of each bin, issue #228).
+    # "convnext-vocos" ("convnext-src", then Vocos makes the wave again from the mel, issue #228).
     head: str = "convnext"
     # The start value of the output bias of the aperiodic part (Config.source_aperiodic): the log magnitude.
     # The aperiodic part starts quiet, so the harmonic part carries the sound at the start of training.
@@ -208,7 +208,7 @@ class Config:
         return cls(**{**value, "speakers": tuple(value["speakers"])})
 
 
-HEADS = ("convnext", "convnext-src", "convnext-wave")
+HEADS = ("convnext", "convnext-src", "convnext-vocos")
 DURATION_LABELS = ("kokoro", "own-sound")
 PARTS = ("full", "durations")
 SOURCE_PHASES = ("seeded",)
