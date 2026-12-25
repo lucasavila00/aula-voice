@@ -192,6 +192,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 39 at 200,000 (v0.0.1-george) | `r2:aula-voice/runs/39-george-prosody-critic/milestone-00200000.pt` | `b97404d4a3ce0de14a49876d612f786d0c9bca480d88cf965673a3fd759fe16d` |
 | Arm 41 at 50,000 (v0.0.2-george) | `r2:aula-voice/runs/41-george-unvoiced-noise/milestone-00050000.pt` | `390a36a7ceb7c6da34430f5a639c3e9688114963d0117800b22dc3578db994a6` |
 | Arm 44 at 5,000 (v0.0.3-george) | `r2:aula-voice/runs/44-george-new-g2p/milestone-00005000.pt` | `94db234ac238ea3658632fe4ca3384ce88059518b17f59765d06ea925f4374ee` |
+| Arm 81 at 5,000 (v0.0.6-george) | `r2:aula-voice/runs/81-george-learns-rule/milestone-00005000.pt` | `64ae08844deb325ba0ca60ec650d96649509ab1841bc96b1d20b380ebfc33355` |
 
 ## The pitch stress test
 
