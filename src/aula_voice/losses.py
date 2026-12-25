@@ -185,12 +185,15 @@ class MovementLoss(nn.Module):
 
     A frame-by-frame loss gives the average of the many ways to say a glide, and the average moves too little. So this
     loss does not compare the movement. It compares its size (aula_voice.movement, steps 1 to 3) in each voiced frame:
-    |log(size) - log(size of the target)|. Too small and too large count the same.
+    |log(size) - log(goal)|. Too small and too large count the same.
+    The goal is sqrt(size of the target ** 2 + more ** 2) (`--movement-more`, dB): a small movement of the target gets a
+    much larger goal, a large one almost its own size.
     The two sizes come from the audio, with the window and the frames of the head. Returns (loss, ratio): the ratio is
-    the root mean square size against that of the target. No parameters."""
+    the root mean square size against that of the goal. No parameters."""
 
-    def __init__(self, config):
+    def __init__(self, config, more=0.0):
         super().__init__()
+        self.more = more
         self.hop, self.fft = config.hop, config.istft_fft
         self.register_buffer("window", torch.hann_window(self.fft), persistent=False)
         self.register_buffer("down", bands(config)[0], persistent=False)
@@ -204,7 +207,7 @@ class MovementLoss(nn.Module):
 
     def forward(self, predicted, target, voiced):
         with torch.autocast(predicted.device.type, enabled=False):
-            p, t = self.size(predicted, voiced), self.size(target, voiced)
+            p, t = self.size(predicted, voiced), torch.hypot(self.size(target, voiced), predicted.new_tensor(self.more).float())
             loss = masked_mean((p.clamp_min(QUIET).log() - t.clamp_min(QUIET).log()).abs(), voiced)
             ratio = (masked_mean(p.square(), voiced) / masked_mean(t.square(), voiced).clamp_min(1e-9)).sqrt()
         return loss, ratio.detach()

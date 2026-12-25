@@ -49,3 +49,11 @@ def test_training_with_the_loss(tmp_path):
     assert np.isfinite(list(values.values())).all() and values["movement"] > 0
     assert trainer.recipe["movement_loss"] == 3
     assert "movement_loss" not in Trainer(arguments(data, tmp_path / "off", *FLAGS), log=lambda _: None).recipe
+
+
+def test_a_goal_above_the_target_adds_most_to_a_small_movement():
+    voiced = torch.ones(1, FRAMES, dtype=torch.bool)
+    plain, more = MovementLoss(TIME), MovementLoss(TIME, 1.1)
+    small, large = (1 / float(more(glide(d), glide(d), voiced)[1]) for d in (1, 6))
+    assert small > large > 1
+    assert float(plain(glide(1), glide(1), voiced)[1]) == 1

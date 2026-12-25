@@ -6,6 +6,7 @@
 #                      v0.0.5-george makes it larger after the head; training has that rule off)
 #   bash scripts/arm76.sh <set folder> <arm 44 milestone> <run folder> <log>
 # The data and all other flags are those of arm 44 (scripts/arm44.sh). The critics and the mel head go on.
+# MORE: 0 (the default) is the teacher's movement as the goal (--movement-more). scripts/arm77.sh has a larger goal.
 # STEPS: 20000 (the default). To stop earlier: kill -TERM <pid> (it saves first).
 # The run resumes from its own checkpoints: run the same command again after a stop.
 # It does not start while another process uses the GPU. The environment must have the CUDA build of torch: see
@@ -34,5 +35,5 @@ PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aul
   --pitch-labels exact --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \
   --harmonic-limit 0.1042 --source-fade 1 --head-fft 600 --pitch-edge-frames 2 \
   --teacher-hold 0 --teacher-ramp 1 --gan-start 0 --gan-ramp 1 --short-windows --prosody-critic 1 \
-  --unvoiced-noise 4000 --breath-noise --movement-loss "${MOVEMENT:-3}" \
+  --unvoiced-noise 4000 --breath-noise --movement-loss "${MOVEMENT:-3}" --movement-more "${MORE:-0}" \
   --learning-rate 1.5e-4 --warmup "${WARMUP:-1000}" --lr-half-life 50000 --eval-every "${EVAL:-2000}" >> "$LOG" 2>&1

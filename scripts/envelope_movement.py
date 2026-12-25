@@ -13,6 +13,8 @@ A glide is the 120 ms around the border of two voiced sounds, one of them a vowe
                         6 to 12, 12 to 25 and 25 to 50 Hz. 1 is the teacher.
     same                the correlation of the fast movement with the teacher's
     flat                the part of the glides whose fast movement is smaller than 1.13 dB
+    size                the fast movement of each glide in dB: the part of the glides under 1.5 dB, the median, the part over
+                        2.5 dB, and the median in each quarter of the glides (from the teacher's smallest to its largest)
     steady              the fast size inside the long vowels, against the teacher's
     contrast            how far the formants stand over the valleys, against the teacher's
     rise                the steepest rise of 2 to 8 kHz at t, k, p and "ch" (dB in 5 ms): a small one is a soft consonant
@@ -225,6 +227,9 @@ def main():
         print(f"\n{name}\n  slow {size[0]:.2f}  fast {size[1]:.2f}  faster {size[2]:.2f}  same {same:.2f}"
               f"  flat {100 * (np.sqrt(g[:, 3]) < FLAT).mean():.1f}%  steady {steady:.2f}  contrast {peaks:.2f}"
               f"  rise {row['rise'].mean():.1f}  clicks {found / (pieces * SUB / RATE / 60):.1f}")
+        size, quarter = np.sqrt(g[:, 3]), np.argsort(np.argsort(g[:, 5])) * 4 // len(g)
+        print(f"  size  under 1.5 dB {100 * (size < 1.5).mean():.1f}%  median {np.median(size):.2f}  over 2.5 dB "
+              f"{100 * (size > 2.5).mean():.1f}%  by quarter " + " ".join(f"{np.median(size[quarter == q]):.2f}" for q in range(4)))
         for key in ("voiced", "unvoiced"):
             level = 10 * np.log10(row[key].sum(0) / teacher[key].sum(0))
             print(f"  {key:9s}" + " ".join(f"{v:+.2f}" for v in level))
