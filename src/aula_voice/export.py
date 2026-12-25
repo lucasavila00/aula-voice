@@ -305,11 +305,18 @@ class Exportable(nn.Module):
         offset = frame - (ends.gather(1, index) - owned)
         relative = (offset.to(hidden.dtype) + 0.5) / owned
         features = torch.stack((relative, 1 - relative, torch.log1p(owned.to(hidden.dtype)) / 4), dim=-1)
-        expanded = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1]))
-        expanded = expanded + m.frame_position(features) + m.frame_voices(voice)[:, None]
+
+        def expand(hidden):
+            return hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1])) + m.frame_position(features) + m.frame_voices(voice)[:, None]
+
+        expanded = expand(hidden)
         prosody_hidden = m.prosody_stack(expanded, None)
         if c.prosody == FLOW:
-            prosody = m.prosody_flow.walk(flow_noise_graph(input_ids, total), prosody_hidden, None)
+            states, flow = prosody_hidden, m.prosody_flow
+            if c.prosody_reader != "voice":   # ProsodyFlow.read
+                own = expand(flow.encoder(m.tokens(input_ids) + m.voices(voice)[:, None], None)) if c.prosody_reader == "encoder" else expanded
+                states = flow.stack(own, None)
+            prosody = flow.walk(flow_noise_graph(input_ids, total), states, None)
         else:
             prosody = m.prosody_head(prosody_hidden)
         vowel = m.vowel_tokens[input_ids].gather(1, index)

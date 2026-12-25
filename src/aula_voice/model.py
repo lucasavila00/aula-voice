@@ -570,12 +570,15 @@ class Student(nn.Module):
         expanded = expanded + self.frame_position(features) + self.frame_voices(speakers)[:, None]
         return expanded * mask[..., None], mask, lengths, index
 
-    def predict_prosody(self, frames, frame_mask, tokens, seed=0):
-        """(states, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed is for tests."""
+    def predict_prosody(self, frames, frame_mask, tokens, seed=0, durations=None, speakers=None):
+        """(states, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed is for tests.
+        `durations` and `speakers` are for a network that reads the text itself (Config.prosody_reader)."""
         hidden = self.prosody_stack(frames, frame_mask)
         if self.config.prosody == FLOW:
             from .flow import text_key
-            return hidden, self.prosody_flow.sample(hidden, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
+            own = self.config.prosody_reader != "voice"
+            states = self.prosody_flow.read(self, frames, frame_mask, tokens, durations, speakers) if own else hidden
+            return hidden, self.prosody_flow.sample(states, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
         return hidden, self.prosody_head(hidden) * frame_mask[..., None]
 
     @staticmethod
@@ -606,7 +609,7 @@ class Student(nn.Module):
         hidden, mask = self.encode(tokens, lengths, speakers)
         durations = self.predict_durations(hidden, mask, speed, tokens)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
-        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
+        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens, durations=durations, speakers=speakers)
         # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
         vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
         prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],

@@ -9,11 +9,13 @@ import torch
 from test_breath_noise import BREATH
 from test_train import fake_data
 
-from aula_voice.config import FLOW, Config
+from aula_voice.config import FLOW, READERS, Config
 from aula_voice.export import export, flow_noise_graph
 from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
 from aula_voice.learn_flow import flow_loss, main
 from aula_voice.model import Student, hash32
+from aula_voice.questions import falling, kinds
+from aula_voice.text import VOCAB
 
 VOICE = dataclasses.replace(BREATH, voiced_vowels=False)
 
@@ -65,7 +67,8 @@ def test_a_voice_that_samples_says_the_setting_and_gives_the_same_audio_on_every
     assert not torch.allclose(both, model.predict_prosody(frames * mask[..., None], mask, tokens, seed=1)[1])
 
 
-def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(tmp_path):
+@pytest.mark.parametrize("reader", READERS)
+def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(tmp_path, reader):
     onnxruntime = pytest.importorskip("onnxruntime")
     ids = [0, 50, 60, 70, 176, 0]
     given = flow_noise_graph(torch.tensor([ids]), torch.tensor(700))
@@ -73,7 +76,7 @@ def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(
     given = flow_noise_graph(torch.tensor([ids]), 6, 1, DURATION_SEED)
     assert torch.equal(given[0], noise(6, text_key(ids, start=DURATION_SEED), 1))
     torch.manual_seed(1)
-    model = Student(dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)).eval()
+    model = Student(dataclasses.replace(VOICE, prosody=FLOW, prosody_reader=reader, durations=FLOW)).eval()
     torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
     torch.nn.init.normal_(model.duration_flow.out.weight, std=0.1)
     model.duration_flow.mean.fill_(2.0)
@@ -144,3 +147,43 @@ def test_a_voice_that_samples_the_lengths_trains_and_speaks(tmp_path):
     assert torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens))
     assert not torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens, seed=1))
     assert model.predict_durations(hidden, mask, 0.5, tokens).sum() > frames.sum()
+
+
+def test_the_kinds_of_the_questions_of_a_text():
+    text = '"What?" I asked. Is it ready? The valve is open, isn\u2019t it? My friend, why did he go?'
+    assert kinds(text) == [
+        "one word", "yes/no", "tag", "question word"]
+    assert kinds("Your forest? That works, right? And is it, John? For what reason? Tell me this-Who is it?") == [
+        "other", "tag", "yes/no", "question word", "question word"]
+
+
+def test_only_a_question_that_must_not_fall_leaves_its_clip_out():
+    class Set:
+        rows = [{"text": text} for text in ("Is it?", "Is it?", "Why is it?", "It is.")]
+
+        def __getitem__(self, i):
+            mark = "." if i == 3 else "?"
+            tokens = [0, *(VOCAB[c] for c in "ɪz ɪt" + mark), 0]
+            pitch = np.linspace(0, 0.1 if i == 0 else -0.5, 10 * len(tokens))   # clip 0 goes up, the others down
+            return {"tokens": torch.tensor(tokens), "durations": torch.full((len(tokens),), 10),
+                    "prosody": torch.from_numpy(np.stack((pitch * 4, pitch * 0 + 1, pitch * 0), -1))}
+
+    rows, count = falling(Set())
+    assert rows == [1] and count["yes/no"] == (2, 1) and count["question word"] == (1, 1)
+
+
+@pytest.mark.parametrize("reader", READERS)
+def test_a_voice_that_samples_trains_on(tmp_path, reader):
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW)
+    model = Student(config).state_dict() | {"prosody_flow.mean": torch.tensor([1.0, 2.0, 3.0])}
+    torch.save({"format": 1, "config": config.to_dict(), "model": model}, tmp_path / "start.pt")
+    main(["--data", str(exact_data(tmp_path / "data")), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--steps", "1",
+          "--warmup", "1000", "--batch-frames", "2000", "--without-falling-questions", "--reader", reader, "--out", str(tmp_path / "run")])
+    saved = torch.load(tmp_path / "run/milestone-00000001.pt", weights_only=True)
+    got = saved["model"]
+    assert all(torch.allclose(got[name], value, atol=1e-3) for name, value in model.items())
+    assert saved["config"].get("prosody_reader", "voice") == reader
+    for name, source, there in (("stack", "prosody_stack", reader != "voice"), ("encoder", "encoder", reader == "encoder")):
+        copies = {key.removeprefix(f"prosody_flow.{name}"): value for key, value in got.items() if key.startswith(f"prosody_flow.{name}.")}
+        assert bool(copies) == there and all(torch.allclose(value, model[source + key], atol=1e-3) for key, value in copies.items())

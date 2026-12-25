@@ -12,6 +12,7 @@ AULA_PT = "aula-pt"
 AULA_ES = "aula-es"
 G2PS = (MISAKI, AULA_EN, AULA_PT, AULA_ES)
 AVERAGE, FLOW = PROSODIES = ("average", "flow")
+READERS = ("voice", "stack", "encoder")
 
 
 @dataclass(frozen=True)
@@ -48,6 +49,9 @@ class Config:
     # What gives the pitch, the voicing and the energy of a frame: "average" (one linear layer, which learns the average of
     # the ways to say a text), or "flow" (aula_voice.flow: it samples one way, issue #184). Omitted from to_dict when "average".
     prosody: str = AVERAGE
+    # What the network of "flow" reads: the states of the voice's own prosody_stack ("voice"), or those of its own copy of
+    # prosody_stack ("stack") or of prosody_stack and the text encoder ("encoder"). Omitted from to_dict when "voice".
+    prosody_reader: str = READERS[0]
     # The same for the frames of each token (issue #224). Omitted from to_dict when "average".
     durations: str = AVERAGE
     # The head: ConvNeXt blocks, then magnitude and phase, then an inverse STFT.
@@ -133,6 +137,8 @@ class Config:
             raise ValueError("breath_noise needs unvoiced_noise")
         if self.prosody not in PROSODIES:
             raise ValueError(f"prosody must be one of {PROSODIES}")
+        if self.prosody_reader not in (READERS if self.prosody == FLOW else READERS[:1]):
+            raise ValueError(f"prosody_reader must be one of {READERS}, and is for the prosody {FLOW}")
         if self.durations not in PROSODIES or self.durations == FLOW and self.parts != "full":
             raise ValueError(f"durations must be one of {PROSODIES}, and a timing model has {AVERAGE}")
         if self.duration_labels not in DURATION_LABELS:
@@ -170,6 +176,8 @@ class Config:
             del value["g2p"]
         if self.prosody == AVERAGE:   # the same
             del value["prosody"]
+        if self.prosody_reader == READERS[0]:   # the same
+            del value["prosody_reader"]
         if self.durations == AVERAGE:   # the same
             del value["durations"]
         if self.eq is None:   # the same

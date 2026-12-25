@@ -19,7 +19,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .model import SEED, Attention, hash32, hash32_array, rotary_table
+from .model import SEED, Attention, Stack, hash32, hash32_array, rotary_table
 from .text import PAD
 
 STEPS = 8
@@ -140,6 +140,18 @@ class Flow(nn.Module):
 class ProsodyFlow(Flow):
     def __init__(self, c):
         super().__init__(c, CURVES)
+        if c.prosody_reader != "voice":
+            self.stack = Stack(c, c.prosody_layers)
+        if c.prosody_reader == "encoder":
+            self.encoder = Stack(c, c.encoder_layers)
+
+    def read(self, voice, frames, mask, tokens, durations, speakers):
+        """The states that the network reads (Config.prosody_reader). `frames` is the input of the voice's prosody_stack."""
+        if voice.config.prosody_reader == "encoder":
+            token_mask = durations > 0   # a token has at least one frame, the padding none
+            hidden = (voice.tokens(tokens) + voice.voices(speakers)[:, None]) * token_mask[..., None]
+            frames = voice.expand(self.encoder(hidden, token_mask), durations, token_mask, speakers)[0]
+        return (voice.prosody_stack if voice.config.prosody_reader == "voice" else self.stack)(frames, mask)
 
     def walk(self, x, states, mask, steps=STEPS):
         """The voicing is a number: above 0 is voiced."""

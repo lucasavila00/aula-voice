@@ -126,6 +126,12 @@ class Clips:
     def __len__(self):
         return len(self.rows)
 
+    def leave_out(self, rows):
+        """Remove clips by their index. The files of the set do not change."""
+        out = set(rows)
+        self.rows = [r for i, r in enumerate(self.rows) if i not in out]
+        self.lengths = [n for i, n in enumerate(self.lengths) if i not in out]
+
     def __getitem__(self, index):
         row, c = self.rows[index], self.config
         arrays = self.shards[row["shard"]]

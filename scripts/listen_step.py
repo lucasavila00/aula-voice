@@ -159,7 +159,7 @@ def student_curve(model, ids, durations):
     with torch.inference_mode():
         hidden, mask = model.encode(tokens, lengths, speakers)
         frames, frame_mask, _, owner = model.expand(hidden, torch.tensor([durations]), mask, speakers)
-        _, prosody = model.predict_prosody(frames, frame_mask, tokens)
+        _, prosody = model.predict_prosody(frames, frame_mask, tokens, durations=torch.tensor([durations]), speakers=speakers)
         vowel = model.vowel_tokens[tokens].gather(1, owner) & frame_mask
         on = (prosody[0, :, 1] > 0) | vowel[0]
         # Student.hard_prosody: log(F0 / reference), clamped to [-2, 1.5].

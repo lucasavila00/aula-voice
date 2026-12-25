@@ -27,10 +27,11 @@ from pathlib import Path
 
 import torch
 
-from .config import FLOW, Config
+from .config import FLOW, READERS, Config
 from .dataset import BucketSampler, Clips, collate
 from .flow import shift
-from .model import Student, length_mask
+from .model import Attention, Student, length_mask
+from .questions import falling
 from .train import atomic_save
 
 LEFT = 0.05
@@ -40,16 +41,21 @@ CURVE_NAMES = ("pitch", "voicing", "energy")
 PLACES = {"prosody": ("prosody_head", "prosody_flow"), "durations": ("duration", "duration_flow")}   # the average, the new network
 
 
-def start(path, what="prosody"):
-    """The Student of a checkpoint, with a new network in place of its predictor of the average."""
+def start(path, what="prosody", reader=READERS[0], fresh=False):
+    """(the Student of a checkpoint, its network that samples `what`, True when the checkpoint has that network). It is a new
+    network in place of the predictor of the average, or the one of the checkpoint. The own copy of its reader starts as the
+    voice's layers, or from random weights with `fresh`."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     old, new = PLACES[what]
-    model = Student(dataclasses.replace(Config.from_dict(state["config"]), **{what: FLOW}))
+    model = Student(dataclasses.replace(Config.from_dict(state["config"]), **{what: FLOW}, **({"prosody_reader": reader} if what == "prosody" else {})))
     weights = {name: value for name, value in state["model"].items() if not name.startswith(f"{old}.")}
     missing, extra = model.load_state_dict(weights, strict=False)
-    if extra or len(weights) == len(state["model"]) or any(not name.startswith(f"{new}.") for name in missing):
-        raise SystemExit(f"{path} is not a voice with the predictor of the average: {missing} {extra}")
-    return model.eval().requires_grad_(False), getattr(model, new)
+    if extra or any(not name.startswith(f"{new}.") for name in missing):
+        raise SystemExit(f"{path} is not a voice: {missing} {extra}")
+    for name, layers in (("stack", model.prosody_stack), ("encoder", model.encoder)):
+        if f"{new}.{name}.norm.weight" in missing and not fresh:
+            getattr(getattr(model, new), name).load_state_dict(layers.state_dict())
+    return model.eval().requires_grad_(False), getattr(model, new), f"{new}.mean" not in missing
 
 
 class States:
@@ -82,13 +88,30 @@ class States:
         return (torch.stack((pitch.mean(), pitch.new_tensor(0.5), energy.mean())),
                 torch.stack((pitch.std(), pitch.new_tensor(0.5), energy.std())))
 
-    def batch(self, rows, generator):
-        """(states, contours, mask) of the clips `rows`."""
+    def batch(self, flow, rows, generator):
+        """(what `flow` reads, the contours, the mask) of the clips `rows`."""
         parts = [slice(self.starts[i], self.starts[i + 1]) for i in rows]
         pad = torch.nn.utils.rnn.pad_sequence
         lengths = torch.tensor([self.lengths[i] for i in rows], device=self.states.device)
         return (pad([self.states[p] for p in parts], batch_first=True).float(),
                 pad([self.contours[p] for p in parts], batch_first=True), length_mask(lengths))
+
+
+class Texts(States):
+    """The tokens, the durations and the contours of all the clips of a split, for a network with its own reader."""
+
+    def __init__(self, model, clips, device):
+        self.model, self.lengths = model, clips.lengths
+        self.rows = [[item[name].to(device) for name in ("tokens", "durations", "prosody")] for item in map(clips.__getitem__, range(len(clips)))]
+        self.contours = torch.cat([row[2] for row in self.rows])
+
+    def batch(self, flow, rows, generator):
+        tokens, durations, contours = (torch.nn.utils.rnn.pad_sequence(part, batch_first=True) for part in zip(*(self.rows[i] for i in rows)))
+        speakers = torch.zeros(len(rows), dtype=torch.long, device=tokens.device)
+        with torch.no_grad():
+            hidden, token_mask = self.model.encode(tokens, (durations > 0).sum(1), speakers)
+            frames, mask, _, _ = self.model.expand(hidden, durations, token_mask, speakers)
+        return flow.read(self.model, frames, mask, tokens, durations, speakers), contours, mask
 
 
 class Lengths(States):
@@ -110,8 +133,8 @@ class Lengths(States):
         value = self.contours.log1p()
         return value.mean(0), value.std(0)
 
-    def batch(self, rows, generator):
-        states, frames, mask = super().batch(rows, generator)
+    def batch(self, flow, rows, generator):
+        states, frames, mask = super().batch(flow, rows, generator)
         part = torch.rand(frames.shape, generator=generator, device=generator.device).to(frames)
         return states, (frames + part - 0.5).log1p() * mask[..., None], mask
 
@@ -133,7 +156,7 @@ def validate(flow, data):
     rows = sorted(range(len(data.lengths)), key=lambda i: data.lengths[i])
     for repeat in range(4):
         for first in range(0, len(rows), 16):
-            states, contours, mask = data.batch(rows[first:first + 16], generator)
+            states, contours, mask = data.batch(flow, rows[first:first + 16], generator)
             times = shift((torch.arange(len(states)) * 5 % 16 + (repeat + 0.5) / 4) / 16).to(states)
             noise = torch.randn(contours.shape, generator=generator).to(states)
             count = int(mask.sum())
@@ -148,8 +171,14 @@ def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--what", choices=tuple(PLACES), default="prosody")
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
-    p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice")
+    p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice. A network that samples trains on")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
+    p.add_argument("--without-falling-questions", action="store_true",
+                   help="Leave out the training clips where a question falls that must not (aula_voice.questions)")
+    p.add_argument("--reader", choices=READERS, default=READERS[0], help="What the network reads (Config.prosody_reader)")
+    p.add_argument("--fresh-reader", action="store_true", help="The own copy starts from random weights")
+    p.add_argument("--reader-rate", type=float, default=0.2, help="The learning rate of the own copy, as a share")
+    p.add_argument("--reader-dropout", type=float, default=0.2)
     p.add_argument("--steps", type=int, default=60000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=5e-4)
     p.add_argument("--warmup", type=int, default=1000)
@@ -168,19 +197,34 @@ def main(argv=None):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    model, average = start(args.init_from, args.what)   # `average` is what validates and what a checkpoint has
+    model, average, trained = start(args.init_from, args.what, args.reader, args.fresh_reader)   # `average` is what validates and what a checkpoint has
     model.to(device)
     clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels=None) for split in ("train", "validation")}
-    data = {split: (States if args.what == "prosody" else Lengths)(model, clips[split], device) for split in clips}
-    for name, value in zip(("mean", "scale"), data["train"].units()):
-        getattr(average, name).copy_(value)
+    if args.without_falling_questions:
+        rows, count = falling(clips["train"])
+        print(json.dumps({"left_out": len(rows), "of": len(clips["train"]), "questions_and_falls": count}), flush=True)
+        clips["train"].leave_out(rows)
+    kind = Lengths if args.what == "durations" else States if args.reader == READERS[0] else Texts
+    data = {split: kind(model, clips[split], device) for split in clips}
+    if not trained:
+        for name, value in zip(("mean", "scale"), data["train"].units()):
+            getattr(average, name).copy_(value)
     flow = copy.deepcopy(average).requires_grad_(True).train()
     sampler = BucketSampler(data["train"].lengths, args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
-    optimizer = torch.optim.AdamW(flow.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
+    own = [part for name, part in flow.named_children() if name in ("stack", "encoder")]
+    for module in (m for part in own for m in part.modules()):
+        if isinstance(module, torch.nn.Dropout):
+            module.p = args.reader_dropout
+        elif isinstance(module, Attention):
+            module.dropout = args.reader_dropout
+    copied = [p for part in own for p in part.parameters()]
+    others = [p for p in flow.parameters() if all(p is not q for q in copied)]
+    optimizer = torch.optim.AdamW([{"params": others}, {"params": copied, "lr": args.learning_rate * args.reader_rate}], lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "what", "batch_clips")}
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "what", "batch_clips",
+                                                      "without_falling_questions", "reader", "fresh_reader", "reader_rate", "reader_dropout")}
     step, best, latest = 0, math.inf, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)
@@ -215,7 +259,7 @@ def main(argv=None):
         write({"event": "start", "parameters": sum(p.numel() for p in flow.parameters()), **validate(average, data["validation"])})
     total, began = 0.0, time.monotonic()
     while step < args.steps:
-        states, contours, mask = data["train"].batch(sampler.next(), generator)
+        states, contours, mask = data["train"].batch(flow, sampler.next(), generator)
         times = shift(torch.rand(len(states), generator=generator, device=device))
         noise = torch.randn(contours.shape, generator=generator, device=device)
         loss = flow_loss(flow, states, contours, mask, times, noise)
