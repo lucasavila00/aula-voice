@@ -32,7 +32,8 @@ MAGIC = b"AVW2"
 # With i8 head blocks, the log-mel error of the UK_George voice (v0.0.1-george) is up to 0.33 dB
 # at the 99th percentile; with f16 head blocks it is 0.12 dB or less.
 F16 = re.compile(r"model\.head\.(out|source_in|embed|blocks\.\d+\.(expand|project))\.weight")
-# The matrices of the acoustic stack.
+# The matrices of the acoustic stack. The network that samples the pitch (`model.prosody_flow`) stays f32: with i8 its
+# F0 moves by 1.7 cents on average (up to 42), and with f16 by 0.03 cents, which already moves the phase too much.
 I8 = re.compile(r"model\.acoustic_stack\.blocks\.\d+\.(attention\.qkv|attention\.out|expand|project)\.weight")
 
 

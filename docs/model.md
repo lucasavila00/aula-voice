@@ -11,8 +11,8 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 - **Audio:** 24 kHz, Kokoro's rate. The hop is 300 samples and the window is 1,200. One Kokoro duration frame (600 samples) is exactly two student frames, so Kokoro's durations are whole-number labels.
 - **Voice:** one, `bf_emma`. The voice input stays, so another Kokoro voice can be added later.
 - **Front end:** Kokoro's own: misaki's British G2P with eSpeak NG `en-gb` for unknown words (in aula's engine, byte-equal to Python misaki 0.9.4), then Kokoro's token table. Stress marks and punctuation are tokens with durations.
-- **No noise input:** the same text gives the same audio.
-- **Size:** about 34 MB at fp32. A release has only the fp32 files, and aula uses the fp32 weights.
+- **The same text gives the same audio.** A voice may sample ("The predictor that samples" below): its noise is a function of the text, and not an input.
+- **Size:** about 34 MB at fp32, or 37 MB for a voice that samples. A release has only the fp32 files, and aula uses the fp32 weights.
 - **Export:** one ONNX graph (opset 17) with tiny-voca's inputs and outputs: token ids, voice and speed in; `audio` and `durations` out. ONNX has no inverse STFT operator, so the graph does it as a transposed convolution with fixed weights, divided by the window sum.
 
 ## The heads
@@ -51,7 +51,7 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 `scripts/envelope_movement.py` measures a voice before and after. `<checkpoint>@3.5` gives the numbers of the voice with the rule. Measure the voice first: George had 0.87 of his teacher's movement 12 to 25 times a second, but Portuguese has 0.95 and Spanish 0.96. After the training they have 1.04 and 1.03, so they move a little more than their teachers. The owner compared the new voices with the released ones on 10 sentences of each language, and chose the new ones. [docs/g2p.md](g2p.md#portuguese-v003-pt-br-is-arm-82) has their releases.
 
-**The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The values of George are in `scripts/george_eq.json`. Those of Portuguese and Spanish are in `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change.
+**The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The values of the voices are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`. Each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
 
 | Key | What it is |
 | --- | --- |
@@ -62,7 +62,7 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 | `q` | The width of `peaking`, or the resonance of `highpass` and `lowpass`. It is linear: 0.7 is a Butterworth filter. A shelf has none |
 | `db` | The gain of `peaking` and of the shelves, in decibels |
 
-**The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. `Config.unvoiced_noise` adds Less, `Config.breath_noise` adds And and ReduceMax. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
+**The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. `Config.unvoiced_noise` adds Less, `Config.breath_noise` adds And and ReduceMax. `Config.prosody` "flow" adds Gemm, Identity, Not and Sigmoid. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
 
 This head is much more sensitive to rounding than the ConvNeXt head. Its input features (the cosine and sine of the source phase) and its output phase follow the running phase of the source. A small change of F0 adds up over the utterance, and the trunk then makes a different output. In PyTorch, a pitch change of 1e-4 in log F0 (0.17 cents) changes the log mel of the output by 0.05 (L1). So:
 
@@ -139,7 +139,7 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 
 ## The predictor that samples
 
-`prosody_head` gives the average of the ways to say a text. `Config.prosody` "flow" puts a small generative network in its place (`ProsodyFlow` in `src/aula_voice/flow.py`; [issue #184](https://github.com/lucasavila00/aula-voice/issues/184)). It learns the way from noise to one recorded contour (flow matching), so its output is one of the ways. The default is "average", and all the releases have it. The export refuses a checkpoint with "flow": the ONNX graph and aula's engine do not have the network.
+`prosody_head` gives the average of the ways to say a text. `Config.prosody` "flow" puts a small generative network in its place (`ProsodyFlow` in `src/aula_voice/flow.py`; [issue #184](https://github.com/lucasavila00/aula-voice/issues/184)). It learns the way from noise to one recorded contour (flow matching), so its output is one of the ways. The default is "average". The releases of George from v0.0.8-george have "flow".
 
 | Part | Choice |
 | --- | --- |
@@ -150,6 +150,8 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 | Voicing | -1 or 1 in training. The output is voiced above 0 |
 | Sampling | 8 Euler steps, more of them near the noise (`SHIFT`) |
 | Noise | A hash of the tokens (`text_key`), so the same text gives the same audio on every run. One noise for all texts moves the start of each sentence in the same direction, by up to 2.4 semitones |
+
+**The export.** The ONNX graph has the 8 steps one after the other. It makes the noise from its input `input_ids` (`flow_noise_graph` in `src/aula_voice/export.py`), so a voice that samples has the inputs of each other voice. aula's engine makes the noise from the token ids too. The noise needs only `hash32`, and a logarithm, a cosine and a square root in float64, so each engine has the same numbers. In `aula-voice.avw` the network is float32: with int8, F0 moves by 1.7 cents on average and by up to 42.
 
 `python -m aula_voice.learn_flow` trains it, and all the other weights stay as they are. Arm 84 is George. Its 60,000 steps take about 80 minutes on an RTX 2070:
 
@@ -173,7 +175,7 @@ Arm 84 ends as many questions high as the teacher, but often not the same ones: 
 
 ## The George recipe
 
-These steps make the voice v0.0.6-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the voice v0.0.8-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -232,10 +234,22 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
    uv run --frozen python -m aula_voice.release runs/81-george-learns-rule/milestone-00005000.pt out/ --g2p aula-en
    ```
 
-7. Release the same checkpoint with the equalizer. This is v0.0.7-george. Its weights are those of v0.0.6-george:
+7. v0.0.7-george is the same checkpoint, with the equalizer of its `config.json`. To make it again, put the value of `student_config.eq` of that file in `eq.json`:
 
    ```bash
-   uv run --frozen python -m aula_voice.release runs/81-george-learns-rule/milestone-00005000.pt out/ --g2p aula-en --eq scripts/george_eq.json
+   uv run --frozen python -m aula_voice.release runs/81-george-learns-rule/milestone-00005000.pt out/ --g2p aula-en --eq eq.json
+   ```
+
+8. Train the network that samples the pitch, from arm 81 at step 5,000, for 60,000 steps ("The predictor that samples" above). This is arm 84:
+
+   ```bash
+   bash scripts/arm84.sh data/sets/full-016-george-g2p runs/81-george-learns-rule/milestone-00005000.pt runs/84-george-flow
+   ```
+
+9. Release its `milestone-00060000.pt` with the flat equalizer. This is v0.0.8-george:
+
+   ```bash
+   uv run --frozen python -m aula_voice.release runs/84-george-flow/milestone-00060000.pt out/ --g2p aula-en --eq scripts/george_eq.json
    ```
 
 The runs resume from their own checkpoints: run the same command again after a stop.
@@ -253,6 +267,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 41 at 50,000 (v0.0.2-george) | `r2:aula-voice/runs/41-george-unvoiced-noise/milestone-00050000.pt` | `390a36a7ceb7c6da34430f5a639c3e9688114963d0117800b22dc3578db994a6` |
 | Arm 44 at 5,000 (v0.0.3-george) | `r2:aula-voice/runs/44-george-new-g2p/milestone-00005000.pt` | `94db234ac238ea3658632fe4ca3384ce88059518b17f59765d06ea925f4374ee` |
 | Arm 81 at 5,000 (v0.0.6-george) | `r2:aula-voice/runs/81-george-learns-rule/milestone-00005000.pt` | `64ae08844deb325ba0ca60ec650d96649509ab1841bc96b1d20b380ebfc33355` |
+| Arm 84 at 60,000 (v0.0.8-george) | `r2:aula-voice/runs/84-george-flow/milestone-00060000.pt` | `73b0c42adb7af1778c3f08b679a0f4091df6ed2e9b2f4a27ffc77b8a7c798569` |
 
 ## The pitch stress test
 

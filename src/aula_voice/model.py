@@ -7,7 +7,7 @@ and every token has at least one frame, as in Kokoro, so the duration predictor 
 
 The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over frame transformer
 B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
-inverse STFT (window 1,200, hop 300). It has no noise input: the same tokens give the same audio.
+inverse STFT (window 1,200, hop 300). The same tokens give the same audio.
 `Config.head = "convnext-src"` adds a harmonic source at F0 (issue #78): its STFT is an input of the
 ConvNeXt head, and its phase is the base of the output phase (ConvNeXtSourceHead, issue #90).
 
