@@ -11,11 +11,20 @@ from test_train import fake_data
 
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
-from aula_voice.flow import FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
+from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
 from aula_voice.learn_flow import flow_loss, main
 from aula_voice.model import Student, hash32
 
 VOICE = dataclasses.replace(BREATH, voiced_vowels=False)
+
+
+def exact_data(path):
+    """The folder of a small set with exact pitch labels."""
+    data = fake_data(path)
+    manifest = json.loads((data / "manifest.json").read_text())
+    manifest["settings"]["pitch"] = {"tracker": "rmvpe", "labels": "exact"}
+    (data / "manifest.json").write_text(json.dumps(manifest))
+    return data
 
 
 def test_the_noise_is_normal_and_comes_from_the_text():
@@ -61,17 +70,22 @@ def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(
     ids = [0, 50, 60, 70, 176, 0]
     given = flow_noise_graph(torch.tensor([ids]), torch.tensor(700))
     assert torch.equal(given[0], noise(700, text_key(ids)))
+    given = flow_noise_graph(torch.tensor([ids]), 6, 1, DURATION_SEED)
+    assert torch.equal(given[0], noise(6, text_key(ids, start=DURATION_SEED), 1))
     torch.manual_seed(1)
-    model = Student(dataclasses.replace(VOICE, prosody=FLOW)).eval()
+    model = Student(dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)).eval()
     torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
-    torch.nn.init.constant_(model.duration.out.bias, 2.0)
+    torch.nn.init.normal_(model.duration_flow.out.weight, std=0.1)
+    model.duration_flow.mean.fill_(2.0)
+    model.prosody_flow.mean[0] = -1.0   # not at the highest pitch: a constant 600 Hz is on a bin, and the phase of the other bins is rounding
     session = onnxruntime.InferenceSession(str(export(model, tmp_path / "voice.onnx")), providers=["CPUExecutionProvider"])
     assert [i.name for i in session.get_inputs()] == ["input_ids", "voice", "speed"]
-    audio, durations = session.run(None, {"input_ids": np.array([ids]), "voice": np.array([0]), "speed": np.array([1.0], dtype=np.float32)})
-    wave, _, wanted = model.synthesize(torch.tensor([ids]), torch.tensor([len(ids)]), torch.tensor([0]))
-    assert np.array_equal(durations, wanted.numpy())
-    error = audio[0] - wave[0].numpy()
-    assert 10 * np.log10(np.square(wave[0].numpy()).sum() / np.square(error).sum()) > 40
+    for speed in (1.0, 0.7):
+        audio, durations = session.run(None, {"input_ids": np.array([ids]), "voice": np.array([0]), "speed": np.array([speed], dtype=np.float32)})
+        wave, _, wanted = model.synthesize(torch.tensor([ids]), torch.tensor([len(ids)]), torch.tensor([0]), speed)
+        assert np.array_equal(durations, wanted.numpy()) and len(set(durations[0].tolist())) > 1
+        error = audio[0] - wave[0].numpy()
+        assert 10 * np.log10(np.square(wave[0].numpy()).sum() / np.square(error).sum()) > 40
 
 
 def test_the_network_learns_a_contour_and_samples_it():
@@ -95,10 +109,7 @@ def test_only_the_new_network_trains_and_a_run_resumes(tmp_path):
     torch.manual_seed(1)
     before = Student(VOICE).state_dict()
     torch.save({"format": 1, "config": VOICE.to_dict(), "model": before}, tmp_path / "start.pt")
-    data = fake_data(tmp_path / "data")
-    manifest = json.loads((data / "manifest.json").read_text())
-    manifest["settings"]["pitch"] = {"tracker": "rmvpe", "labels": "exact"}
-    (data / "manifest.json").write_text(json.dumps(manifest))
+    data = exact_data(tmp_path / "data")
     flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--warmup", "1", "--steps", "20",
              "--eval-every", "10", "--save-every", "10", "--milestone-every", "10", "--batch-frames", "2000", "--learning-rate", "1e-3"]
     main([*flags, "--out", str(tmp_path / "whole")])
@@ -112,3 +123,24 @@ def test_only_the_new_network_trains_and_a_run_resumes(tmp_path):
     main([*flags, "--out", str(tmp_path / "cut")])
     again = torch.load(tmp_path / "cut/milestone-00000020.pt", weights_only=True)
     assert all(torch.equal(again["model"][name], value) for name, value in whole["model"].items())
+
+
+def test_a_voice_that_samples_the_lengths_trains_and_speaks(tmp_path):
+    torch.manual_seed(1)
+    torch.save({"format": 1, "config": VOICE.to_dict(), "model": Student(VOICE).state_dict()}, tmp_path / "start.pt")
+    main(["--what", "durations", "--data", str(exact_data(tmp_path / "data")), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu",
+          "--warmup", "1", "--steps", "3", "--eval-every", "1", "--batch-frames", "500", "--out", str(tmp_path / "run")])
+    best = torch.load(tmp_path / "run/best.pt", weights_only=True)
+    assert best["config"]["durations"] == FLOW and "durations" not in VOICE.to_dict()
+    model = Student(Config.from_dict(best["config"])).eval()
+    model.load_state_dict(best["model"])
+    model.duration_flow.scale.fill_(0.5)   # all the tokens of the set have the same length, so the network gives only that
+    torch.nn.init.normal_(model.duration_flow.out.weight)
+    tokens, lengths, speakers = torch.tensor([[0, 50, 60, 70, 0], [0, 80, 0, 0, 0]]), torch.tensor([5, 3]), torch.zeros(2, dtype=torch.long)
+    hidden, mask = model.encode(tokens, lengths, speakers)
+    mask[1, 3:] = False
+    frames = model.predict_durations(hidden, mask, 1.0, tokens)
+    assert (frames[mask] >= 1).all() and (frames[~mask] == 0).all()
+    assert torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens))
+    assert not torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens, seed=1))
+    assert model.predict_durations(hidden, mask, 0.5, tokens).sum() > frames.sum()

@@ -515,7 +515,11 @@ class Student(nn.Module):
         self.voices = nn.Embedding(len(c.speakers), c.channels)
         self.encoder = Stack(c, c.encoder_layers)
         # One output per token: log(1 + frames). Kokoro gives every token at least one frame.
-        self.duration = Predictor(c, 1)
+        if c.durations == FLOW:   # it samples (Config.durations)
+            from .flow import DurationFlow   # it needs this module
+            self.duration_flow = DurationFlow(c)
+        else:
+            self.duration = Predictor(c, 1)
         if c.parts == "durations":
             # The text encoder and the duration predictor only. No frame position, prosody, acoustic
             # stack or head (issue #165).
@@ -584,8 +588,13 @@ class Student(nn.Module):
                                      frame_mask)
         return self.head(hidden, condition, frame_mask)
 
-    def predict_durations(self, hidden, mask, speed=1.0):
-        output = self.duration(hidden, mask)[..., 0].float()
+    def predict_durations(self, hidden, mask, speed=1.0, tokens=None, seed=0):
+        """The frames of each token. A voice that samples takes its noise from `tokens`, as `predict_prosody` does."""
+        if self.config.durations == FLOW:
+            from .flow import DURATION_SEED, text_key
+            output = self.duration_flow.sample(hidden, mask, [text_key(row, seed, DURATION_SEED) for row in tokens.tolist()])[..., 0].float()
+        else:
+            output = self.duration(hidden, mask)[..., 0].float()
         frames = torch.round(torch.expm1(output.clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
         return frames * mask
 
@@ -595,7 +604,7 @@ class Student(nn.Module):
         if self.config.parts == "durations":
             raise RuntimeError("a durations model predicts frames, not audio")
         hidden, mask = self.encode(tokens, lengths, speakers)
-        durations = self.predict_durations(hidden, mask, speed)
+        durations = self.predict_durations(hidden, mask, speed, tokens)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
         prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
         # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
@@ -613,7 +622,7 @@ def parameter_counts(model):
     groups = {
         "embeddings": present("tokens", "voices", "frame_voices", "frame_position"),
         "text encoder": present("encoder"),
-        "duration predictor": present("duration"),
+        "duration predictor": present("duration", "duration_flow"),
         "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_flow", "prosody_projection"),
         "frame transformer B": present("acoustic_stack"),
         "head": present("head"),

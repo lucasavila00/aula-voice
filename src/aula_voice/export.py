@@ -24,7 +24,7 @@ model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bit
 has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
 
 With `Config.prosody` "flow", the graph has the 8 steps of the network one after the other, and it makes the noise from
-`input_ids` (`flow_noise_graph`). So the inputs are the same for each voice.
+`input_ids` (`flow_noise_graph`). So the inputs are the same for each voice. `Config.durations` "flow" is the same, on tokens.
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.
@@ -41,7 +41,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import FLOW, Config
-from .flow import CURVES, FLOW_SEED
+from .flow import CURVES, DURATION_SEED, FLOW_SEED
 from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 from .text import PAD
 
@@ -126,17 +126,17 @@ def time_noise_graph(n):
     return ((uniform - 0.5) * math.sqrt(12.0)).float()
 
 
-def flow_noise_graph(input_ids, frames):
-    """flow.noise of flow.text_key in the graph [1, frames, CURVES], from the token ids [1, N] of a text: the hash32 values
+def flow_noise_graph(input_ids, frames, curves=CURVES, start=FLOW_SEED):
+    """flow.noise of flow.text_key in the graph [1, frames, curves], from the token ids [1, N] of a text: the hash32 values
     are exact, and the logarithm and the cosine are in float64. So the graph needs no noise input."""
     ids = input_ids[0]
     place = torch.cumsum(torch.ones_like(ids), 0) - 1
     parts = hash32_graph(place * 65536 + ids) * (ids != PAD).long()
-    key = torch.remainder(parts.sum() + FLOW_SEED + hash32(0), 2 ** 32)
-    index = torch.arange(frames * CURVES) * 2 + key
+    key = torch.remainder(parts.sum() + start + hash32(0), 2 ** 32)
+    index = torch.arange(frames * curves) * 2 + key
     first, second = ((hash32_graph(torch.remainder(index + i, 2 ** 32)).double() + 0.5) / 2 ** 32 for i in (0, 1))
     value = torch.sqrt(-2 * torch.log(first)) * torch.cos(2 * math.pi * second)
-    return value.float().reshape(1, -1, CURVES)
+    return value.float().reshape(1, -1, curves)
 
 
 class TimeNoiseGraph(nn.Module):
@@ -290,7 +290,10 @@ class Exportable(nn.Module):
         m = self.model
         c = m.config
         hidden = m.encoder(m.tokens(input_ids) + m.voices(voice)[:, None], None)
-        output = m.duration(hidden, None)[..., 0]
+        if c.durations == FLOW:
+            output = m.duration_flow.walk(flow_noise_graph(input_ids, input_ids.shape[1], 1, DURATION_SEED), hidden, None)[..., 0]
+        else:
+            output = m.duration(hidden, None)[..., 0]
         durations = torch.round((torch.exp(output.clamp(0, math.log1p(400))) - 1) / speed).long().clamp_min(1)
         if self.given_durations:
             durations = given + 0 * durations

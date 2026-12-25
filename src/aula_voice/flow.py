@@ -1,8 +1,12 @@
-"""The predictor that samples: log F0, voicing and energy of a whole text from noise (Config.prosody "flow", issue #184).
+"""The predictors that sample. They make the numbers of a whole text from noise:
+
+- ProsodyFlow: log F0, voicing and energy of each frame (Config.prosody "flow", issue #184);
+- DurationFlow: the length of each token (Config.durations "flow", issue #224).
 
 The teacher does not say a text the same way twice. A loss on each frame gives the average of the ways, and the average of
 sharp moves is a soft, early one. This network learns the way from noise to one contour (flow matching), so its output is one
-of the ways. It reads the states of `Student.prosody_stack`, as the last layer `prosody_head` does.
+of the ways. ProsodyFlow reads the states of `Student.prosody_stack`, as the last layer `prosody_head` does. DurationFlow reads
+the states of the text encoder, as the predictor of the average does.
 
 The noise of a text is a function of its tokens only (`text_key`), so the same text gives the same contour on every run. One
 noise for all texts does not work: it moves the start of every sentence in the same direction, by up to 2.4 semitones.
@@ -23,7 +27,7 @@ SHIFT = 2.0   # how much of the training is near the noise: `shift`
 WIDTH, HEADS, INNER, KERNEL, BLOCKS = 128, 4, 384, 7, 4
 WAVES = 32   # the cosines and sines of the time
 CURVES = 3   # log F0, voicing, energy
-FLOW_SEED = SEED + 2000003
+FLOW_SEED, DURATION_SEED = SEED + 2000003, SEED + 3000017
 
 
 def shift(u):
@@ -39,21 +43,22 @@ def grid(steps):
     return (1 - (1 - u / (u + 3 * (1 - u))) ** 2).tolist()
 
 
-def text_key(tokens, seed=0):
+def text_key(tokens, seed=0, start=FLOW_SEED):
     """The 32-bit number of a text (a list of token ids): the sum of a hash32 of each place and its token. The pads do not
-    count, so a row of a batch has the key that it has alone. `seed` gives another contour of the same text."""
+    count, so a row of a batch has the key that it has alone. `seed` gives another contour of the same text. `start` is FLOW_SEED
+    or DURATION_SEED, so the pitch and the lengths of a text have different noise."""
     tokens = np.asarray(tokens, dtype=np.int64)
     place = np.flatnonzero(tokens != PAD)
     parts = hash32_array(place * 65536 + tokens[place])
-    return int((int(parts.sum()) + FLOW_SEED + hash32(seed)) % 2 ** 32)
+    return int((int(parts.sum()) + start + hash32(seed)) % 2 ** 32)
 
 
-def noise(frames, key):
-    """The start of the flow: normal numbers [frames, CURVES], by Box and Muller's formula from two hash32 values each."""
-    index = np.arange(frames * CURVES, dtype=np.int64) * 2 + key
+def noise(frames, key, curves=CURVES):
+    """The start of the flow: normal numbers [frames, curves], by Box and Muller's formula from two hash32 values each."""
+    index = np.arange(frames * curves, dtype=np.int64) * 2 + key
     first, second = ((hash32_array(index + i).astype(np.float64) + 0.5) / 2 ** 32 for i in (0, 1))
     value = np.sqrt(-2 * np.log(first)) * np.cos(2 * math.pi * second)
-    return torch.from_numpy(value.reshape(frames, CURVES)).float()
+    return torch.from_numpy(value.reshape(frames, curves)).float()
 
 
 class FlowBlock(nn.Module):
@@ -79,25 +84,27 @@ class FlowBlock(nn.Module):
         return (x + self.dropout(self.project(self.dropout(F.gelu(self.expand(y)))))) * keep
 
 
-class ProsodyFlow(nn.Module):
-    def __init__(self, c):
+class Flow(nn.Module):
+    """The network and its solver, for `curves` numbers at each place of a text."""
+
+    def __init__(self, c, curves):
         super().__init__()
         self.states = nn.Linear(c.channels, WIDTH)
-        self.curves = nn.Linear(CURVES, WIDTH)
+        self.curves = nn.Linear(curves, WIDTH)
         self.time1, self.time2 = nn.Linear(2 * WAVES, WIDTH), nn.Linear(WIDTH, 4 * WIDTH)
         self.blocks = nn.ModuleList(FlowBlock(c.dropout) for _ in range(BLOCKS))
         self.norm = nn.LayerNorm(WIDTH)
-        self.out = nn.Linear(WIDTH, CURVES)
+        self.out = nn.Linear(WIDTH, curves)
         nn.init.zeros_(self.out.weight)
         nn.init.zeros_(self.out.bias)
         nn.init.zeros_(self.time2.weight)
         nn.init.zeros_(self.time2.bias)
         # The network works on (curve - mean) / scale: about -1 to 1 for each curve.
-        self.register_buffer("mean", torch.tensor([0.0, 0.5, 0.0]))
-        self.register_buffer("scale", torch.tensor([1.0, 0.5, 1.0]))
+        self.register_buffer("mean", torch.zeros(curves))
+        self.register_buffer("scale", torch.ones(curves))
 
     def forward(self, x, states, time, mask):
-        """The contour that the network expects at the end [B, T, CURVES], from the point x of the flow at `time` [B], or [1] for all rows."""
+        """The contour that the network expects at the end [B, T, curves], from the point x of the flow at `time` [B], or [1] for all rows."""
         angle = time[:, None] * 2 ** torch.linspace(0, 10, WAVES, device=x.device) * math.pi / 2
         wave = torch.cat((angle.cos(), angle.sin()), dim=-1)
         time = self.time2(F.silu(self.time1(wave))).view(-1, 4, WIDTH)
@@ -109,8 +116,8 @@ class ProsodyFlow(nn.Module):
         return self.out(self.norm(y)) * keep
 
     def sample(self, states, mask, keys, steps=STEPS):
-        """One contour for each row, from the noise of its key, in the units of the labels. The voicing is a number: above 0 is voiced."""
-        x = torch.stack([noise(states.shape[1], key) for key in keys]).to(states) * mask[..., None]
+        """One contour for each row, from the noise of its key, in the units of the labels."""
+        x = torch.stack([noise(states.shape[1], key, len(self.mean)) for key in keys]).to(states) * mask[..., None]
         return self.walk(x, states, mask, steps) * mask[..., None]
 
     def walk(self, x, states, mask, steps=STEPS):
@@ -127,5 +134,22 @@ class ProsodyFlow(nn.Module):
                 goal = end + (there - here) / (2 * (here - last)) * (end - before)
             rest = (1 - then) / (1 - now)   # the part of the noise that stays
             x, before = rest * x + (then - rest * now) * goal, end
-        pitch, voicing, energy = (x * self.scale + self.mean).unbind(-1)
+        return x * self.scale + self.mean
+
+
+class ProsodyFlow(Flow):
+    def __init__(self, c):
+        super().__init__(c, CURVES)
+
+    def walk(self, x, states, mask, steps=STEPS):
+        """The voicing is a number: above 0 is voiced."""
+        pitch, voicing, energy = super().walk(x, states, mask, steps).unbind(-1)
         return torch.stack((pitch, 2 * voicing - 1, energy), dim=-1)
+
+
+class DurationFlow(Flow):
+    """log(1 + frames) of each token, as the predictor of the average gives. A label is a whole number of frames; the training
+    adds a random part of -0.5 to 0.5 to it, and `Student.predict_durations` rounds it off again."""
+
+    def __init__(self, c):
+        super().__init__(c, 1)
