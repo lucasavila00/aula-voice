@@ -129,7 +129,7 @@ def main(checkpoint, data, seeds=1):
     model.load_state_dict(state["model"])
     model.eval().to("cuda" if torch.cuda.is_available() else "cpu")
     device = next(model.parameters()).device
-    clips = Clips(data, "validation", config, pitch_labels="exact")
+    clips = Clips(data, "validation", config, pitch_labels=None)
     seeds = range(seeds if config.prosody == FLOW else 1)
     loudness = config.energy_scale * 20 / math.log(10)
     rows, teacher = [], []

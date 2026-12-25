@@ -15,7 +15,7 @@ AUX = ("is|are|am|was|were|do|does|did|have|has|had|will|would|can|could|shall|s
        "shouldn't|mustn't|shan't")
 TAG = re.compile(r",\s*(?:(?:" + AUX + r")(?:\s+not)?\s+(?:it|he|she|they|we|you|i|there|that|this|one)|right|"
                  r"yes|no|eh|okay|ok|you know|isn't that so|wouldn't you say|don't you think)\s*\?$", re.I)
-WORD = re.compile(r"[A-Za-z0-9']+")
+WORD = re.compile(r"[\w']+")
 SENTENCE = re.compile(r"(?<=[.!?])[\"'”’)]*\s+")
 
 
