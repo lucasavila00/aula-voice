@@ -17,7 +17,7 @@ def records(run):
 
 def test_only_the_head_learns_the_rule_and_a_run_resumes(tmp_path):
     torch.manual_seed(1)
-    config = dataclasses.replace(BREATH, breath_noise=False, voiced_vowels=False)
+    config = dataclasses.replace(BREATH, breath_noise=False, voiced_vowels=False, eq={"gain": 1.4, "filters": []})
     before = Student(config).state_dict()
     system = {f"model.{name}": value for name, value in before.items()} | {"mel_head.bias": torch.ones(2)}
     torch.save({"format": 1, "config": config.to_dict(), "model": before, "system": system, "critics": {"a": torch.ones(1)}},
