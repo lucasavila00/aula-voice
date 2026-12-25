@@ -42,6 +42,7 @@ def test_the_scheme_by_name():
     assert dtype_of("model.head.blocks.7.expand.weight") == "f16"
     assert dtype_of("model.encoder.blocks.0.expand.weight") == "f32"
     assert dtype_of("model.prosody_flow.blocks.0.expand.weight") == "f32"
+    assert dtype_of("model.duration_flow.blocks.0.expand.weight") == "f32"
 
 
 def test_the_same_input_gives_the_same_bytes_and_each_tensor_its_storage():

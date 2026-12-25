@@ -11,7 +11,7 @@ from test_train import fake_data
 
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
-from aula_voice.flow import FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
+from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
 from aula_voice.learn_flow import flow_loss, main
 from aula_voice.model import Student, hash32
 
@@ -70,17 +70,22 @@ def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(
     ids = [0, 50, 60, 70, 176, 0]
     given = flow_noise_graph(torch.tensor([ids]), torch.tensor(700))
     assert torch.equal(given[0], noise(700, text_key(ids)))
+    given = flow_noise_graph(torch.tensor([ids]), 6, 1, DURATION_SEED)
+    assert torch.equal(given[0], noise(6, text_key(ids, start=DURATION_SEED), 1))
     torch.manual_seed(1)
-    model = Student(dataclasses.replace(VOICE, prosody=FLOW)).eval()
+    model = Student(dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)).eval()
     torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
-    torch.nn.init.constant_(model.duration.out.bias, 2.0)
+    torch.nn.init.normal_(model.duration_flow.out.weight, std=0.1)
+    model.duration_flow.mean.fill_(2.0)
+    model.prosody_flow.mean[0] = -1.0   # not at the highest pitch: a constant 600 Hz is on a bin, and the phase of the other bins is rounding
     session = onnxruntime.InferenceSession(str(export(model, tmp_path / "voice.onnx")), providers=["CPUExecutionProvider"])
     assert [i.name for i in session.get_inputs()] == ["input_ids", "voice", "speed"]
-    audio, durations = session.run(None, {"input_ids": np.array([ids]), "voice": np.array([0]), "speed": np.array([1.0], dtype=np.float32)})
-    wave, _, wanted = model.synthesize(torch.tensor([ids]), torch.tensor([len(ids)]), torch.tensor([0]))
-    assert np.array_equal(durations, wanted.numpy())
-    error = audio[0] - wave[0].numpy()
-    assert 10 * np.log10(np.square(wave[0].numpy()).sum() / np.square(error).sum()) > 40
+    for speed in (1.0, 0.7):
+        audio, durations = session.run(None, {"input_ids": np.array([ids]), "voice": np.array([0]), "speed": np.array([speed], dtype=np.float32)})
+        wave, _, wanted = model.synthesize(torch.tensor([ids]), torch.tensor([len(ids)]), torch.tensor([0]), speed)
+        assert np.array_equal(durations, wanted.numpy()) and len(set(durations[0].tolist())) > 1
+        error = audio[0] - wave[0].numpy()
+        assert 10 * np.log10(np.square(wave[0].numpy()).sum() / np.square(error).sum()) > 40
 
 
 def test_the_network_learns_a_contour_and_samples_it():

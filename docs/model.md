@@ -12,7 +12,7 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 - **Voice:** one, `bf_emma`. The voice input stays, so another Kokoro voice can be added later.
 - **Front end:** Kokoro's own: misaki's British G2P with eSpeak NG `en-gb` for unknown words (in aula's engine, byte-equal to Python misaki 0.9.4), then Kokoro's token table. Stress marks and punctuation are tokens with durations.
 - **The same text gives the same audio.** A voice may sample ("The predictor that samples" below): its noise is a function of the text, and not an input.
-- **Size:** about 34 MB at fp32, or 37 MB for a voice that samples. A release has only the fp32 files, and aula uses the fp32 weights.
+- **Size:** about 34 MB at fp32, 37 MB for a voice that samples its pitch, or 40 MB for one that samples its lengths too. A release has only the fp32 files, and aula uses the fp32 weights.
 - **Export:** one ONNX graph (opset 17) with tiny-voca's inputs and outputs: token ids, voice and speed in; `audio` and `durations` out. ONNX has no inverse STFT operator, so the graph does it as a transposed convolution with fixed weights, divided by the window sum.
 
 ## The heads
@@ -172,7 +172,7 @@ The numbers are from the validation clips, with the teacher's durations and one 
 | Range of the pitch in a phrase, against the teacher | 1 | 1.00 | 0.99 |
 | Questions that do not fall at the end | 21% | 11% | 22% |
 
-Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.27 with the teacher's (0.63 on the training clips). The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
+Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.31 with the teacher's, with the solver above. The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
 
 **Portuguese and Spanish.** Arm 87 (Portuguese) and arm 88 (Spanish) have the same training as arm 84:
 
@@ -227,11 +227,11 @@ These are the validation clips, with 8 samples of each text:
 | Consonants of 1 frame | 4.8% | 2.0% | 5.4% |
 | Pause at a comma, frames: mean and spread | 21.6, 11.8 | 20.8, 8.8 | 23.0, 12.3 |
 
-The ONNX graph and aula's engine do not have this network, so the export refuses a voice with it.
+The ONNX graph and aula's engine make the noise from the token ids, as for the pitch. The release from v0.0.9-george has this network.
 
 ## The George recipe
 
-These steps make the voice v0.0.8-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the voice v0.0.9-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -308,6 +308,18 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
    uv run --frozen python -m aula_voice.release runs/84-george-flow/milestone-00060000.pt out/ --g2p aula-en --eq scripts/george_eq.json
    ```
 
+10. Train the network that samples the lengths, from arm 84 at step 60,000 ("The lengths" above). This is arm 89:
+
+    ```bash
+    bash scripts/arm89.sh data/sets/full-016-george-g2p runs/84-george-flow/milestone-00060000.pt runs/89-george-durations
+    ```
+
+11. Release its `best.pt` (step 10,000), with the flat equalizer. This is v0.0.9-george:
+
+    ```bash
+    uv run --frozen python -m aula_voice.release runs/89-george-durations/best.pt out/ --g2p aula-en --eq scripts/george_eq.json
+    ```
+
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The checkpoints on R2
@@ -324,6 +336,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 44 at 5,000 (v0.0.3-george) | `r2:aula-voice/runs/44-george-new-g2p/milestone-00005000.pt` | `94db234ac238ea3658632fe4ca3384ce88059518b17f59765d06ea925f4374ee` |
 | Arm 81 at 5,000 (v0.0.6-george) | `r2:aula-voice/runs/81-george-learns-rule/milestone-00005000.pt` | `64ae08844deb325ba0ca60ec650d96649509ab1841bc96b1d20b380ebfc33355` |
 | Arm 84 at 60,000 (v0.0.8-george) | `r2:aula-voice/runs/84-george-flow/milestone-00060000.pt` | `73b0c42adb7af1778c3f08b679a0f4091df6ed2e9b2f4a27ffc77b8a7c798569` |
+| Arm 89 at 10,000 (v0.0.9-george) | `r2:aula-voice/runs/89-george-durations/milestone-00010000.pt` | `d1f37e9ab420d824da7b109f30fd3aa91757bb2e64d2d33e92078f70a9243217` |
 
 ## The pitch stress test
 
