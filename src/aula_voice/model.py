@@ -21,7 +21,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .config import Config
+from .config import FLOW, Config
 from .text import VOWEL_IDS
 
 
@@ -252,6 +252,17 @@ SEEDED_PHASES = tuple(2 * math.pi * hash32(SEED + k) / 2 ** 32 for k in range(MA
 NOISE_SEED = SEED + 1000003
 
 
+def hash32_array(value):
+    """hash32 of each integer of a numpy array (uint64)."""
+    import numpy as np
+
+    value = (value & 0xFFFFFFFF).astype(np.uint64)
+    for shift, factor in ((16, 0x7FEB352D), (15, 0x846CA68B)):   # with uint64 products
+        value ^= value >> np.uint64(shift)
+        value = (value * np.uint64(factor)) & 0xFFFFFFFF
+    return value ^ (value >> np.uint64(16))
+
+
 def time_noise(start, count):
     """The aperiodic noise in time (issue #146): samples start .. start + count - 1
     (float32 [count]). Sample n is hash32(NOISE_SEED + n), scaled to zero mean and unit variance: a function of
@@ -259,12 +270,7 @@ def time_noise(start, count):
     2^32 samples (49 hours)."""
     import numpy as np
 
-    value = (NOISE_SEED + np.arange(start, start + count, dtype=np.int64)) & 0xFFFFFFFF
-    value = value.astype(np.uint64)
-    for shift, factor in ((16, 0x7FEB352D), (15, 0x846CA68B)):   # hash32, with uint64 products
-        value ^= value >> np.uint64(shift)
-        value = (value * np.uint64(factor)) & 0xFFFFFFFF
-    value ^= value >> np.uint64(16)
+    value = hash32_array(NOISE_SEED + np.arange(start, start + count, dtype=np.int64))
     uniform = (value.astype(np.float64) + 0.5) / 2 ** 32   # in (0, 1), mean 1/2, variance 1/12
     return torch.from_numpy((uniform - 0.5) * math.sqrt(12.0)).float()
 
@@ -521,7 +527,11 @@ class Student(nn.Module):
         self.frame_position = nn.Linear(3, c.channels)
         self.prosody_stack = Stack(c, c.prosody_layers)
         # Outputs: log(F0 / reference), voiced logit, normalized log RMS energy.
-        self.prosody_head = nn.Linear(c.channels, 3)
+        if c.prosody == FLOW:   # a contour from noise, and not the average (Config.prosody)
+            from .flow import ProsodyFlow   # it needs this module
+            self.prosody_flow = ProsodyFlow(c)
+        else:
+            self.prosody_head = nn.Linear(c.channels, 3)
         self.prosody_projection = nn.Linear(3, c.channels)
         self.acoustic_stack = Stack(c, c.acoustic_layers)
         # The head choice (Config.head): the ConvNeXt head, or the ConvNeXt head with a harmonic source as
@@ -556,8 +566,12 @@ class Student(nn.Module):
         expanded = expanded + self.frame_position(features) + self.frame_voices(speakers)[:, None]
         return expanded * mask[..., None], mask, lengths, index
 
-    def predict_prosody(self, frames, frame_mask):
+    def predict_prosody(self, frames, frame_mask, tokens, seed=0):
+        """(states, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed is for tests."""
         hidden = self.prosody_stack(frames, frame_mask)
+        if self.config.prosody == FLOW:
+            from .flow import text_key
+            return hidden, self.prosody_flow.sample(hidden, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
         return hidden, self.prosody_head(hidden) * frame_mask[..., None]
 
     @staticmethod
@@ -583,7 +597,7 @@ class Student(nn.Module):
         hidden, mask = self.encode(tokens, lengths, speakers)
         durations = self.predict_durations(hidden, mask, speed)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
-        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask)
+        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
         # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
         vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
         prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
@@ -600,7 +614,7 @@ def parameter_counts(model):
         "embeddings": present("tokens", "voices", "frame_voices", "frame_position"),
         "text encoder": present("encoder"),
         "duration predictor": present("duration"),
-        "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_projection"),
+        "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_flow", "prosody_projection"),
         "frame transformer B": present("acoustic_stack"),
         "head": present("head"),
     }

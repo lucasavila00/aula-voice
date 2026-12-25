@@ -37,7 +37,7 @@ from torch import nn
 
 from torch.nn import functional as F
 
-from .config import Config
+from .config import FLOW, Config
 from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 
 INPUTS = ("input_ids", "voice", "speed")
@@ -371,6 +371,8 @@ def export_durations(model, path, opset=17):
 
 
 def export(model, path, opset=17, given_durations=False):
+    if model.config.prosody == FLOW:
+        raise ValueError("the ONNX graph has no predictor that samples (Config.prosody flow) yet: issue #184")
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     inputs, names = example_inputs(), list(INPUTS)

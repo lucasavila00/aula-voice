@@ -52,7 +52,7 @@ class RuleTeacher:
         m = self.model
         hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
         frames, mask, _, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
-        prosody_hidden, prediction = m.predict_prosody(frames, mask)
+        prosody_hidden, prediction = m.predict_prosody(frames, mask, batch["tokens"])
         condition = torch.where(own[:, None, None], m.hard_prosody(prediction), batch["prosody"])
         acoustic = m.acoustic_stack((prosody_hidden + m.prosody_projection(condition)) * mask[..., None], mask)
         return acoustic, condition, mask

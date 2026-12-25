@@ -32,7 +32,7 @@ from pathlib import Path
 import torch
 from safetensors.torch import load_file, save_file
 
-from .config import G2PS, LANGUAGE_EN, MISAKI, Config
+from .config import AVERAGE, G2PS, LANGUAGE_EN, MISAKI, Config
 from .export import INPUTS, OUTPUTS, export, export_durations
 from .model import TIMING_MODULES, Student
 from .text import PAD, VOCAB_SIZE, VOWEL_IDS
@@ -65,6 +65,8 @@ def _student_config(config):
         del value["parts"]
     if value.get("g2p", MISAKI) == MISAKI:
         value.pop("g2p", None)
+    if value["prosody"] == AVERAGE:
+        del value["prosody"]
     if not value["breath_noise"]:
         del value["breath_noise"]
     if value["eq"] is None:
