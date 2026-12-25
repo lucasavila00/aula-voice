@@ -71,14 +71,15 @@ class Clips:
         """`pitch_labels`: "tracker" (runs 0 to 3: pYIN or RMVPE, with tiny-voca's corrections of tracker
         errors) or "kokoro" (run 4, issue #63: Kokoro's own F0 curve, used as it is; the set must be made
         with Kokoro's F0 curve) or "exact" (issue #143: the RMVPE pitch and phoneme voicing of a set made
-        with `build`, used as it is). These labels need `config.voiced_vowels` off."""
-        if pitch_labels not in PITCH_LABELS:
+        with `build`, used as it is). These labels need `config.voiced_vowels` off. None: those of the set."""
+        if pitch_labels not in (None, *PITCH_LABELS):
             raise ValueError(f"pitch_labels must be one of {PITCH_LABELS}")
-        self.root, self.split, self.config, self.pitch_labels = Path(root), split, config, pitch_labels
+        self.root, self.split, self.config = Path(root), split, config
         manifest = json.loads((self.root / "manifest.json").read_text())
         tracker = (manifest["settings"].get("pitch") or {}).get("tracker", "pyin")
         exact = (manifest["settings"].get("pitch") or {}).get("labels") == "exact"
         wanted = "exact" if exact else "kokoro" if tracker == "kokoro" else "tracker"
+        pitch_labels = self.pitch_labels = pitch_labels or wanted
         # A timing model reads tokens and durations only, so the pitch labels are not checked.
         if config.parts != "durations":
             if pitch_labels != wanted:
