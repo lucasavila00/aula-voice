@@ -174,6 +174,37 @@ The numbers are from the validation clips, with the teacher's durations and one 
 
 Arm 84 ends as many questions high as the teacher, but often not the same ones: the level at the end of a question has a correlation of 0.27 with the teacher's (0.63 on the training clips). The teacher lets 65% of his yes/no questions fall in the training clips, so the network learns that they mostly fall.
 
+### The lengths
+
+The duration predictor also gives an average, so George's vowels differ less in length than the teacher's. `Config.durations` "flow" puts a network of the same kind in its place (`DurationFlow`; [issue #224](https://github.com/lucasavila00/aula-voice/issues/224)). It uses the blocks and the solver of the network above, on tokens and not on frames.
+
+| Part | Choice |
+| --- | --- |
+| Input | The states of the text encoder |
+| Output | log(1 + frames) of each token of the text: sounds, stress marks, pauses and the two ends |
+| Whole frames | The training adds a random part of -0.5 to 0.5 of a frame to each label. The voice rounds the output, and a token has at least 1 frame |
+| Noise | That of the pitch, with another start number (`DURATION_SEED`) |
+| Speed | It divides the sampled lengths |
+
+Only the new network trains. The pitch then follows the sampled lengths. Arm 89 is George: 20,000 steps, about 30 minutes on an RTX 2070. The validation loss is the lowest at step 10,000, and `best.pt` has that step:
+
+```bash
+bash scripts/arm89.sh data/sets/full-016-george-g2p runs/84-george-flow/milestone-00060000.pt runs/89-george-durations
+```
+
+These are the validation clips, with 8 samples of each text:
+
+| Measure | Teacher | Arm 84 (average) | Arm 89 |
+| --- | --- | --- | --- |
+| Spread of the vowel lengths, against the teacher | 1 | 0.88 | 1.03 |
+| The same, inside a clip | 1 | 0.89 | 1.03 |
+| Frames for each phoneme, against arm 84 | 1.03 | 1 | 1.03 |
+| Vowels of more than 15 frames | 0.50% | 0.09% | 0.51% |
+| Consonants of 1 frame | 4.8% | 2.0% | 5.4% |
+| Pause at a comma, frames: mean and spread | 21.6, 11.8 | 20.8, 8.8 | 23.0, 12.3 |
+
+The ONNX graph and aula's engine do not have this network, so the export refuses a voice with it.
+
 ## The George recipe
 
 These steps make the voice v0.0.8-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
