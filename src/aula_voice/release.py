@@ -65,8 +65,9 @@ def _student_config(config):
         del value["parts"]
     if value.get("g2p", MISAKI) == MISAKI:
         value.pop("g2p", None)
-    if value["prosody"] == AVERAGE:
-        del value["prosody"]
+    for name in ("prosody", "durations"):
+        if value[name] == AVERAGE:
+            del value[name]
     if not value["breath_noise"]:
         del value["breath_noise"]
     if value["eq"] is None:

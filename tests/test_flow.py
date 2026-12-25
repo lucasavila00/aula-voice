@@ -18,6 +18,15 @@ from aula_voice.model import Student, hash32
 VOICE = dataclasses.replace(BREATH, voiced_vowels=False)
 
 
+def exact_data(path):
+    """The folder of a small set with exact pitch labels."""
+    data = fake_data(path)
+    manifest = json.loads((data / "manifest.json").read_text())
+    manifest["settings"]["pitch"] = {"tracker": "rmvpe", "labels": "exact"}
+    (data / "manifest.json").write_text(json.dumps(manifest))
+    return data
+
+
 def test_the_noise_is_normal_and_comes_from_the_text():
     assert torch.equal(noise(50, 7), noise(80, 7)[:50]) and not torch.equal(noise(50, 7), noise(50, 8))
     many = torch.cat([noise(6000, text_key([0, n, 5, 0])) for n in range(1, 9)]).numpy()
@@ -95,10 +104,7 @@ def test_only_the_new_network_trains_and_a_run_resumes(tmp_path):
     torch.manual_seed(1)
     before = Student(VOICE).state_dict()
     torch.save({"format": 1, "config": VOICE.to_dict(), "model": before}, tmp_path / "start.pt")
-    data = fake_data(tmp_path / "data")
-    manifest = json.loads((data / "manifest.json").read_text())
-    manifest["settings"]["pitch"] = {"tracker": "rmvpe", "labels": "exact"}
-    (data / "manifest.json").write_text(json.dumps(manifest))
+    data = exact_data(tmp_path / "data")
     flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--warmup", "1", "--steps", "20",
              "--eval-every", "10", "--save-every", "10", "--milestone-every", "10", "--batch-frames", "2000", "--learning-rate", "1e-3"]
     main([*flags, "--out", str(tmp_path / "whole")])
@@ -112,3 +118,24 @@ def test_only_the_new_network_trains_and_a_run_resumes(tmp_path):
     main([*flags, "--out", str(tmp_path / "cut")])
     again = torch.load(tmp_path / "cut/milestone-00000020.pt", weights_only=True)
     assert all(torch.equal(again["model"][name], value) for name, value in whole["model"].items())
+
+
+def test_a_voice_that_samples_the_lengths_trains_and_speaks(tmp_path):
+    torch.manual_seed(1)
+    torch.save({"format": 1, "config": VOICE.to_dict(), "model": Student(VOICE).state_dict()}, tmp_path / "start.pt")
+    main(["--what", "durations", "--data", str(exact_data(tmp_path / "data")), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu",
+          "--warmup", "1", "--steps", "3", "--eval-every", "1", "--batch-frames", "500", "--out", str(tmp_path / "run")])
+    best = torch.load(tmp_path / "run/best.pt", weights_only=True)
+    assert best["config"]["durations"] == FLOW and "durations" not in VOICE.to_dict()
+    model = Student(Config.from_dict(best["config"])).eval()
+    model.load_state_dict(best["model"])
+    model.duration_flow.scale.fill_(0.5)   # all the tokens of the set have the same length, so the network gives only that
+    torch.nn.init.normal_(model.duration_flow.out.weight)
+    tokens, lengths, speakers = torch.tensor([[0, 50, 60, 70, 0], [0, 80, 0, 0, 0]]), torch.tensor([5, 3]), torch.zeros(2, dtype=torch.long)
+    hidden, mask = model.encode(tokens, lengths, speakers)
+    mask[1, 3:] = False
+    frames = model.predict_durations(hidden, mask, 1.0, tokens)
+    assert (frames[mask] >= 1).all() and (frames[~mask] == 0).all()
+    assert torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens))
+    assert not torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens, seed=1))
+    assert model.predict_durations(hidden, mask, 0.5, tokens).sum() > frames.sum()

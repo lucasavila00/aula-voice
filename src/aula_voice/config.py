@@ -48,6 +48,8 @@ class Config:
     # What gives the pitch, the voicing and the energy of a frame: "average" (one linear layer, which learns the average of
     # the ways to say a text), or "flow" (aula_voice.flow: it samples one way, issue #184). Omitted from to_dict when "average".
     prosody: str = AVERAGE
+    # The same for the frames of each token (issue #224). Omitted from to_dict when "average".
+    durations: str = AVERAGE
     # The head: ConvNeXt blocks, then magnitude and phase, then an inverse STFT.
     head_channels: int = 256
     head_inner: int = 768
@@ -131,6 +133,8 @@ class Config:
             raise ValueError("breath_noise needs unvoiced_noise")
         if self.prosody not in PROSODIES:
             raise ValueError(f"prosody must be one of {PROSODIES}")
+        if self.durations not in PROSODIES or self.durations == FLOW and self.parts != "full":
+            raise ValueError(f"durations must be one of {PROSODIES}, and a timing model has {AVERAGE}")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.g2p not in G2PS:
@@ -166,6 +170,8 @@ class Config:
             del value["g2p"]
         if self.prosody == AVERAGE:   # the same
             del value["prosody"]
+        if self.durations == AVERAGE:   # the same
+            del value["durations"]
         if self.eq is None:   # the same
             del value["eq"]
         if not self.head_fft:   # the same
