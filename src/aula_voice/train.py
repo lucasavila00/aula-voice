@@ -161,11 +161,13 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False, head_only=False, quiet_s=False):
+                 freeze_predictors=False, short_windows=False, head_only=False, quiet_s=False, sound_part=False):
         super().__init__()
         # `--head-only`: the head trains, on the labels. All other weights of the voice stay, so a voice that samples its pitch
         # trains too.
         self.head_only = head_only
+        # `--sound-part` (issue #230): the acoustic stack trains with the head. It has no dropout: the head gets what speech gives it.
+        self.sound_part = sound_part
         # `--quiet-s` (issue #228): (the head of a voice,), set by `Trainer`. The target is the sound of that head with no
         # buzz in its "s": each frame has one right answer. A tuple: no checkpoint has it.
         self.quiet_s, self.teacher = quiet_s, ()
@@ -201,7 +203,7 @@ class TrainingSystem(nn.Module):
 
     def trainable(self):
         if self.head_only:
-            return list(self.model.head.parameters())
+            return [*(self.model.acoustic_stack.parameters() if self.sound_part else ()), *self.model.head.parameters()]
         if self.freeze_predictors:
             return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
         return [p for name, p in self.named_parameters()]
@@ -281,14 +283,16 @@ class TrainingSystem(nn.Module):
         return loss, terms, auxiliary
 
     def _head_objective(self, batch, weights):
-        """The losses of the sound, on the labels. Only the head has a gradient."""
+        """The losses of the sound, on the labels. Only the head (and with `--sound-part` the acoustic stack) has a gradient."""
         m = self.model
         with torch.no_grad():
             hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
             frames, frame_mask, lengths, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
             condition = batch["prosody"]
             states = m.prosody_stack(frames, frame_mask)
-            acoustic = m.acoustic_stack((states + m.prosody_projection(condition.to(states.dtype))) * frame_mask[..., None], frame_mask)
+            acoustic = (states + m.prosody_projection(condition.to(states.dtype))) * frame_mask[..., None]
+            if not self.sound_part:
+                acoustic = m.acoustic_stack(acoustic, frame_mask)
             if self.quiet_s:
                 head, = self.teacher
                 with torch.autocast(device_type=acoustic.device.type, enabled=False):
@@ -305,7 +309,12 @@ class TrainingSystem(nn.Module):
         part of the loss that sets the adversarial scale)."""
         m, c = self.model, self.model.config
         limit = noise_limit(c, head_condition, frame_mask) if c.unvoiced_noise else None
-        wave = m.head(acoustic, head_condition, frame_mask)
+        if self.sound_part:
+            # Computed again in the backward pass (checkpoint), after the losses and the critics: the levels of the acoustic
+            # stack, the head and Vocos do not fit beside theirs on an 8 GB card.
+            wave = checkpoint(lambda x: m.head(m.acoustic_stack(x, frame_mask), head_condition, frame_mask), acoustic, use_reentrant=False)
+        else:
+            wave = m.head(acoustic, head_condition, frame_mask)
         noise = NoiseRegion(limit, c.hop, c.sample_rate) if limit is not None else None
 
         def compare(module):
@@ -481,6 +490,8 @@ class Trainer:
             raise ValueError("--init-critics, --critics-from and --head-only need --init-from")
         if args.head_only and (args.prosody_critic or args.stored_condition):
             raise ValueError("--head-only trains no predictor: no --prosody-critic and no --stored-condition")
+        if args.sound_part and (not args.head_only or args.quiet_s):
+            raise ValueError("--sound-part needs --head-only, and its target is the recording: no --quiet-s")
         if args.quiet_s and not args.head_only:
             raise ValueError("--quiet-s needs --head-only")
         of_set = manifest_settings(args.data)
@@ -528,7 +539,7 @@ class Trainer:
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
                                      short_windows=args.short_windows, head_only=args.head_only,
-                                     quiet_s=bool(args.quiet_s)).to(self.device)
+                                     quiet_s=bool(args.quiet_s), sound_part=args.sound_part).to(self.device)
         if args.quiet_s:
             state = torch.load(args.quiet_s, map_location="cpu", weights_only=True)
             voice = Student(Config.from_dict(state["config"]))
@@ -570,7 +581,7 @@ class Trainer:
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
-                     "head_only", "quiet_s"):   # the same: written only when on
+                     "head_only", "quiet_s", "sound_part"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -758,6 +769,8 @@ class Trainer:
             loss, metrics, auxiliary = system.objective(batch, probability, weights)
         if self.prosody_critic is not None and step >= args.gan_start:
             loss = loss + self.prosody_adversarial(auxiliary, metrics)
+        if not bool(torch.isfinite(loss)):   # the scaler skips a gradient that is too large, not a sound that is not a number
+            raise FloatingPointError(f"step {step}: the loss is not a number: { {k: float(v) for k, v in metrics.items()} }")
         if step >= args.gan_start:
             wave = auxiliary["wave"]
             hop = self.config.hop
@@ -1123,6 +1136,9 @@ def parser():
     p.add_argument("--head-only", action="store_true",
                    help="Train only the head, on the labels. All other weights stay as in --init-from, so it also takes a voice "
                         "that samples its pitch and its lengths. The head flags must be those of the voice")
+    p.add_argument("--sound-part", action="store_true",
+                   help="With --head-only: the acoustic stack trains too, with no dropout (issue #230). With --head convnext-vocos, "
+                        "the whole sound part and Vocos train as one network")
     p.add_argument("--critics-from", help="With --init-from: the critics of this checkpoint, for a voice that was saved without them")
     p.add_argument("--init-critics", action="store_true",
                    help="With --init-from: also load the critics and the auxiliary mel head of the checkpoint. The "
