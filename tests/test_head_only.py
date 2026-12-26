@@ -96,3 +96,6 @@ def test_the_recipe_of_vocos_trains_the_critics_alone_and_then_only_the_sound_pa
     trainer.save()
     again = Trainer(args, log=lambda _: None)
     assert again.step == 2 and not changed(again.critics, trainer.critics.state_dict())
+    for old, new in ((trainer.optimizer, again.optimizer), (trainer.critic_optimizer, again.critic_optimizer)):
+        old, new = old.state_dict()["state"], new.state_dict()["state"]
+        assert old and all(torch.equal(value, new[i][name]) for i, values in old.items() for name, value in values.items())
