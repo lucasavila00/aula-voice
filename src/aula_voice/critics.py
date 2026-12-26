@@ -20,20 +20,20 @@ REPOSITORY, REVISION = "BSC-LT/vocos-mel-22khz", "b4b331d85370cdd94c644b5d1922a2
 CHECKPOINT = "vocos_checkpoint_epoch=183_step=3690672_val_loss=3.8142.ckpt"
 
 
-def through(layers, x):
-    """(the output, the inner values of each layer but the first)"""
+def through(layers, x, first=False):
+    """(the output, the inner values of each layer; without `first`, not of the first layer)"""
     inner = []
     for i, layer in enumerate(layers):
         x = F.leaky_relu(layer(x), 0.1)
-        if i:
+        if i or first:
             inner.append(x)
     return x, inner
 
 
 class PeriodCritic(nn.Module):
-    def __init__(self, period):
+    def __init__(self, period, first=False):
         super().__init__()
-        self.period = period
+        self.period, self.first = period, first   # `first`: the inner values of the first layer count too
         self.convs = nn.ModuleList(
             weight_norm(nn.Conv2d(a, b, (5, 1), (3 if i < len(PERIOD_WIDTHS) - 1 else 1, 1), (2, 0)))
             for i, (a, b) in enumerate(zip((1, *PERIOD_WIDTHS[:-1]), PERIOD_WIDTHS)))
@@ -42,7 +42,7 @@ class PeriodCritic(nn.Module):
     def forward(self, wave):
         """(the scores, the inner values) of `wave` [B, S]"""
         wave = F.pad(wave[:, None], (0, -wave.shape[-1] % self.period), mode="reflect")
-        x, inner = through(self.convs, wave.view(len(wave), 1, -1, self.period))
+        x, inner = through(self.convs, wave.view(len(wave), 1, -1, self.period), self.first)
         x = self.conv_post(x)
         return x, [*inner, x]
 
@@ -78,28 +78,71 @@ class SpectrumCritic(nn.Module):
 
 
 class Critics(nn.Module):
-    """[(the weight, the answers of the critics)] of the two kinds, for the waves [B, S]."""
-
     def __init__(self):
         super().__init__()
         self.periods = nn.ModuleList(PeriodCritic(period) for period in PERIODS)
         self.spectra = nn.ModuleList(SpectrumCritic(size) for size in SIZES)
 
-    def forward(self, wave):
-        return [(1.0, [critic(wave) for critic in self.periods]), (SPECTRUM, [critic(wave) for critic in self.spectra])]
+    def each(self):
+        """(a critic, its weight for itself, its weight for the voice, the losses). The loss of a set is the sum over its critics."""
+        for weight, critics in ((1.0, self.periods), (SPECTRUM, self.spectra)):
+            for critic in critics:
+                yield critic, weight / len(critics), weight / len(critics), self
+
+    @staticmethod
+    def critic_loss(real, fake):
+        return (1 - real[0].float()).clamp_min(0).mean() + (1 + fake[0].float()).clamp_min(0).mean()
+
+    @staticmethod
+    def voice_loss(real, fake):
+        """(the adversarial loss, the feature loss) of the voice"""
+        return (1 - fake[0].float()).clamp_min(0).mean(), distance(real, fake)
 
 
-def critic_loss(real, fake):
-    return sum(weight * sum((1 - r.float()).clamp_min(0).mean() + (1 + f.float()).clamp_min(0).mean() for (r, _), (f, _) in zip(rs, fs)) / len(rs)
-               for (weight, rs), (_, fs) in zip(real, fake))
+class Weighted(nn.Module):
+    """Sets of critics with a weight for what each says to the voice. Each set keeps its own form of the losses."""
+
+    def __init__(self, sets, weights):
+        super().__init__()
+        self.sets, self.weights = nn.ModuleList(sets), tuple(weights)
+        if len(self.sets) != len(self.weights):
+            raise ValueError("each set of critics needs a weight")
+
+    def each(self):
+        for critics, weight in zip(self.sets, self.weights):
+            for critic, own, voice, losses in critics.each():
+                yield critic, own, weight * voice, losses
 
 
-def voice_loss(real, fake):
-    """(the adversarial loss, the feature loss) of the voice"""
-    adversarial = sum(weight * sum((1 - f.float()).clamp_min(0).mean() for f, _ in fs) / len(fs) for weight, fs in fake)
-    features = sum(weight * sum((r.detach().float() - f.float()).abs().mean() for (_, ri), (_, fi) in zip(rs, fs) for r, f in zip(ri, fi)) / len(rs)
-                   for (weight, rs), (_, fs) in zip(real, fake))
-    return adversarial, features
+def distance(real, fake):
+    """The distance of the inner values of a critic"""
+    return sum((r.detach().float() - f.float()).abs().mean() for r, f in zip(real[1], fake[1]))
+
+
+def teach_critics(critics, real, fake, autocast, scale):
+    """The backward pass of the critics' losses, one critic at a time: all of them do not fit in 8 GB at once. -> the loss"""
+    total = 0.0
+    for critic, weight, _, losses in critics.each():
+        with autocast():
+            loss = weight * losses.critic_loss(critic(real), critic(fake.detach()))
+        scale(loss).backward()
+        total = total + loss.detach()
+    return total
+
+
+def advise(critics, real, fake, autocast, scale):
+    """What the critics say to the voice, one critic at a time. -> (the adversarial loss, the feature loss, their scaled gradient at `fake`)"""
+    heard, adversarial, features = fake.detach().float().requires_grad_(True), 0.0, 0.0
+    critics.requires_grad_(False)
+    for critic, _, weight, losses in critics.each():
+        with autocast():
+            with torch.no_grad():
+                answer = critic(real)
+            a, f = losses.voice_loss(answer, critic(heard))
+        scale(weight * (a + f)).backward()
+        adversarial, features = adversarial + weight * a.detach(), features + weight * f.detach()
+    critics.requires_grad_(True)
+    return adversarial, features, heard.grad
 
 
 def mel_filters(sample_rate, size, mels):

@@ -49,6 +49,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
+from . import bigvgan_critics
 from . import critics as vocos_critics
 from . import vocos
 from .quiet_s import quiet_s
@@ -511,9 +512,13 @@ class Trainer:
             raise ValueError("--head-only trains no predictor: no --prosody-critic and no --stored-condition")
         if args.sound_part and (not args.head_only or args.quiet_s):
             raise ValueError("--sound-part needs --head-only, and its target is the recording: no --quiet-s")
-        if args.vocos_recipe and (not args.head_only or args.quiet_s or args.phase_loss or args.short_windows or args.critics_from
+        if args.vocos_recipe and (not args.head_only or args.quiet_s or args.phase_loss or args.short_windows
                                   or args.init_critics or args.weights):
             raise ValueError("--vocos-recipe needs --head-only, and it has its own losses and critics")
+        if args.vocos_recipe and (args.critics == "vocos") != (not args.critics_from and not args.critic_weights):
+            raise ValueError("--critics bigvgan and --critics both need --critics-from and --critic-weights; --critics vocos has none")
+        if args.critics != "vocos" and not args.vocos_recipe:
+            raise ValueError("--critics needs --vocos-recipe")
         if args.quiet_s and not args.head_only:
             raise ValueError("--quiet-s needs --head-only")
         of_set = manifest_settings(args.data)
@@ -571,7 +576,12 @@ class Trainer:
         if args.parts == "durations":
             self.critics = None
         elif args.vocos_recipe:
-            self.critics = vocos_critics.load().to(self.device)
+            if args.critics == "vocos":
+                self.critics = vocos_critics.load()
+            else:
+                sets = [*([vocos_critics.load()] if args.critics == "both" else []), bigvgan_critics.load(args.critics_from)]
+                self.critics = vocos_critics.Weighted(sets, args.critic_weights)
+            self.critics.to(self.device)
             self.mel_loss = vocos_critics.MelLoss(c.sample_rate).to(self.device)
         else:
             resolutions = ((512, 128), (1024, 256), (2048, 512)) + ((SHORT_CRITIC,) if args.short_windows else ())
@@ -609,6 +619,8 @@ class Trainer:
                      "head_only", "quiet_s", "sound_part", "vocos_recipe"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
+        if args.critics == "vocos":   # the same
+            del self.recipe["critics"], self.recipe["critic_weights"]
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
             self.recipe.pop("parts", None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
@@ -628,9 +640,9 @@ class Trainer:
                 state["model"].update({f"head.vocos.{k}": v for k, v in vocos.load().state_dict().items()})
             fresh = load_matching(self.system.model, state["model"])
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
-            if args.critics_from:
+            if args.critics_from and not args.vocos_recipe:
                 state = torch.load(args.critics_from, map_location="cpu", weights_only=True)
-            if args.init_critics or args.critics_from:
+            if args.init_critics or (args.critics_from and not args.vocos_recipe):
                 self.system.mel_head.load_state_dict({k.removeprefix("mel_head."): v for k, v in state["system"].items()
                                                       if k.startswith("mel_head.")})
                 self.critics.load_state_dict(state["critics"])
@@ -791,13 +803,11 @@ class Trainer:
             wave = system.head_wave(batch)
         fake, real, _ = crops(wave, batch["wave"], batch["frame_lengths"] * self.config.hop, args.crop_samples, args.crops)
         self.critic_optimizer.zero_grad(set_to_none=True)
-        with self.autocast():
-            d_loss = vocos_critics.critic_loss(critics(real), critics(fake.detach()))
+        d_loss = vocos_critics.teach_critics(critics, real, fake, self.autocast, self.critic_scaler.scale)
         metrics = {"discriminator": d_loss, "mel": self.mel_loss(fake, real)}
         loss = metrics["mel"] * vocos_critics.MEL
         if not bool(torch.isfinite(d_loss + loss)):
             raise FloatingPointError(f"step {self.step}: a loss is not a number: { {k: float(v) for k, v in metrics.items()} }")
-        self.critic_scaler.scale(d_loss).backward()
         self.critic_scaler.unscale_(self.critic_optimizer)
         metrics["critic_grad_norm"] = d_grad = gradient_norm(critics.parameters())
         if self.finite(d_grad, self.critic_scaler):
@@ -805,16 +815,12 @@ class Trainer:
         self.critic_scaler.update()
         if voice_trains:
             self.optimizer.zero_grad(set_to_none=True)
-            critics.requires_grad_(False)
-            with self.autocast():
-                with torch.no_grad():
-                    answers = critics(real)
-                adversarial, features = vocos_critics.voice_loss(answers, critics(fake))
-            critics.requires_grad_(True)
+            adversarial, features, push = vocos_critics.advise(critics, real, fake, self.autocast, self.scaler.scale)
+            # The gradient of the last term is the push of the critics.
+            (self.scaler.scale(loss) + (fake.float() * push).sum()).backward()
             loss = loss + adversarial + features
             if not bool(torch.isfinite(loss)):
                 raise FloatingPointError(f"step {self.step}: the loss is not a number: {float(adversarial)}, {float(features)}")
-            self.scaler.scale(loss).backward()
             self.scaler.unscale_(self.optimizer)
             grad = gradient_norm(system.trainable())
             metrics.update(adversarial=adversarial, feature_matching=features, grad_norm=grad, skipped=(~torch.isfinite(grad)).float())
@@ -1222,6 +1228,11 @@ def parser():
     p.add_argument("--vocos-recipe", action="store_true",
                    help="With --head-only: the losses, the critics and the optimizer of Vocos in place of all others (aula_voice.critics, "
                         "issue #230). The critics start from public weights, and train alone until --gan-start")
+    p.add_argument("--critics", default="vocos", choices=("vocos", "bigvgan", "both"),
+                   help="With --vocos-recipe: whose critics. All the rest of the recipe stays that of Vocos. For bigvgan and both, "
+                        "--critics-from is the file of aula_voice.bigvgan_critics.keep")
+    p.add_argument("--critic-weights", type=float, nargs="+", metavar="W",
+                   help="With --critics bigvgan (one) or both (Vocos, then BigVGAN): the weight of the losses that the voice gets from a set")
     p.add_argument("--critics-from", help="With --init-from: the critics of this checkpoint, for a voice that was saved without them")
     p.add_argument("--init-critics", action="store_true",
                    help="With --init-from: also load the critics and the auxiliary mel head of the checkpoint. The "

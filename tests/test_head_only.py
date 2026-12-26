@@ -8,7 +8,7 @@ from test_breath_noise import BREATH
 from test_flow import exact_data
 from test_train import arguments
 
-from aula_voice import critics, vocos
+from aula_voice import bigvgan_critics, critics, vocos
 from aula_voice.config import FLOW
 from aula_voice.model import Student
 from aula_voice.quiet_s import quiet_s
@@ -22,6 +22,14 @@ def random_vocos():
     """The network with random weights: no download."""
     model = vocos.Vocos()
     model.filters.uniform_(0, 0.01)
+    return model
+
+
+def random_bigvgan(_):
+    model = bigvgan_critics.Critics()
+    for critic in model.mrd:
+        for buffer in critic.buffers():
+            buffer.normal_(0, 0.1).abs_()
     return model
 
 
@@ -71,16 +79,18 @@ def test_quiet_s_changes_only_the_frames_with_no_voice_between_1500_and_4000_hz(
     assert ((10 * torch.log10(after.sum(1) / before.sum(1))).abs() < 3).all()            # at its level
 
 
-@pytest.mark.parametrize("head", ["convnext-src", "convnext-vocos"])
-def test_the_recipe_of_vocos_trains_the_critics_alone_and_then_only_the_sound_part(tmp_path, monkeypatch, head):
+@pytest.mark.parametrize("head, judge", [("convnext-src", "vocos"), ("convnext-vocos", "vocos"), ("convnext-src", "bigvgan"), ("convnext-src", "both")])
+def test_the_recipe_of_vocos_trains_the_critics_alone_and_then_only_the_sound_part(tmp_path, monkeypatch, head, judge):
     monkeypatch.setattr(vocos, "load", random_vocos)
     monkeypatch.setattr(critics, "load", critics.Critics)
+    monkeypatch.setattr(bigvgan_critics, "load", random_bigvgan)
     torch.manual_seed(1)
     config = dataclasses.replace(BREATH, voiced_vowels=False, prosody=FLOW)
     voice = str(tmp_path / "voice.pt")
     torch.save({"format": 1, "config": config.to_dict(), "model": Student(config).state_dict()}, voice)
     args = arguments(exact_data(tmp_path / "data"), tmp_path / "run", *HEAD, "--head", head, "--init-from", voice, "--head-only",
-                     "--sound-part", "--vocos-recipe", "--gan-start", "1", "--crop-samples", "4096", "--crops", "1")
+                     "--sound-part", "--vocos-recipe", "--gan-start", "1", "--crop-samples", "4096", "--crops", "1",
+                     *(() if judge == "vocos" else ("--critics", judge, "--critics-from", "x", "--critic-weights", *("0.5", "0.1")[judge == "bigvgan":])))
     trainer = Trainer(args, log=lambda _: None)
 
     def changed(module, before):
