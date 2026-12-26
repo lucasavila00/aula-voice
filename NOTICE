@@ -35,3 +35,8 @@ The neural G2P (src/aula_voice/g2p) learns from these. The data is not in this r
 - Britfone (https://github.com/JoseLlarena/Britfone), by Jose Llarena, licensed under the MIT License;
 - sentences of Tatoeba (https://tatoeba.org, CC BY 2.0 FR), Common Voice 17 (CC0) and LibriTTS-R (CC BY 4.0);
 - sentences of Wikipedia (CC BY-SA 3.0 and GFDL), Stack Exchange (CC BY-SA 3.0 and 4.0) and Project Gutenberg (public domain).
+
+The critics and the losses of src/aula_voice/critics.py are those of Vocos (https://github.com/gemelo-ai/vocos),
+Copyright (c) 2023 Charactr Inc., licensed under the MIT License. Their start weights are those of
+BSC-LT/vocos-mel-22khz (Hugging Face), by the Barcelona Supercomputing Center, licensed under the Apache License,
+Version 2.0. They only train: they are not in this repository and not in the released model.

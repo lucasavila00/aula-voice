@@ -1,4 +1,4 @@
-"""aula_voice.train --head-only and --quiet-s, and the head convnext-vocos."""
+"""aula_voice.train --head-only, --quiet-s and --vocos-recipe, and the head convnext-vocos."""
 
 import dataclasses
 
@@ -8,7 +8,7 @@ from test_breath_noise import BREATH
 from test_flow import exact_data
 from test_train import arguments
 
-from aula_voice import vocos
+from aula_voice import critics, vocos
 from aula_voice.config import FLOW
 from aula_voice.model import Student
 from aula_voice.quiet_s import quiet_s
@@ -69,3 +69,30 @@ def test_quiet_s_changes_only_the_frames_with_no_voice_between_1500_and_4000_hz(
     before, after = power(wave, 2000, 3000), power(quiet, 2000, 3000)
     assert (after.amax(1) / after.sum(1) < 0.3 * before.amax(1) / before.sum(1)).all()   # the tone is a noise now
     assert ((10 * torch.log10(after.sum(1) / before.sum(1))).abs() < 3).all()            # at its level
+
+
+@pytest.mark.parametrize("head", ["convnext-src", "convnext-vocos"])
+def test_the_recipe_of_vocos_trains_the_critics_alone_and_then_only_the_sound_part(tmp_path, monkeypatch, head):
+    monkeypatch.setattr(vocos, "load", random_vocos)
+    monkeypatch.setattr(critics, "load", critics.Critics)
+    torch.manual_seed(1)
+    config = dataclasses.replace(BREATH, voiced_vowels=False, prosody=FLOW)
+    voice = str(tmp_path / "voice.pt")
+    torch.save({"format": 1, "config": config.to_dict(), "model": Student(config).state_dict()}, voice)
+    args = arguments(exact_data(tmp_path / "data"), tmp_path / "run", *HEAD, "--head", head, "--init-from", voice, "--head-only",
+                     "--sound-part", "--vocos-recipe", "--gan-start", "1", "--crop-samples", "4096", "--crops", "1")
+    trainer = Trainer(args, log=lambda _: None)
+
+    def changed(module, before):
+        return {name for name, value in module.state_dict().items() if not torch.equal(value, before[name])}
+
+    start, judges = ({k: v.clone() for k, v in m.state_dict().items()} for m in (trainer.system.model, trainer.critics))
+    first = trainer.train_step()
+    assert not changed(trainer.system.model, start) and changed(trainer.critics, judges)
+    second = trainer.train_step()
+    assert {name.split(".")[0] for name in changed(trainer.system.model, start)} == {"acoustic_stack", "head"}
+    assert all(torch.isfinite(torch.tensor(value)) for step in (first, second) for value in step.values())
+    assert second["adversarial"] > 0 and second["feature_matching"] > 0
+    trainer.save()
+    again = Trainer(args, log=lambda _: None)
+    assert again.step == 2 and not changed(again.critics, trainer.critics.state_dict())

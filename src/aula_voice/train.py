@@ -49,6 +49,7 @@ from torch import nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
+from . import critics as vocos_critics
 from . import vocos
 from .quiet_s import quiet_s
 from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
@@ -84,6 +85,7 @@ DURATION_FLAG_ERRORS = (
     "init_critics",
     "gan_start", "gan_ratio", "gan_ramp", "feature_matching", "gan_scale_max",
     "phase_loss", "pitch_labels", "pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows",
+    "vocos_recipe",
 )
 # --short-windows (issue #143, arm 38): STFT terms, a phase term and a critic on short windows, which see edges
 # of a few ms (the shortest of the default terms is 512 samples, 21 ms). Each new resolution has the weight of
@@ -284,6 +286,14 @@ class TrainingSystem(nn.Module):
 
     def _head_objective(self, batch, weights):
         """The losses of the sound, on the labels. Only the head (and with `--sound-part` the acoustic stack) has a gradient."""
+        acoustic, condition, frame_mask, lengths = self._head_input(batch)
+        terms = {}
+        loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)
+        terms["base_loss"] = loss.detach()
+        return loss, terms, {"wave": wave, "reconstruction": reconstruction}
+
+    def _head_input(self, batch):
+        """(the input of what trains, the labels, the mask, the frames of each clip) with `--head-only`"""
         m = self.model
         with torch.no_grad():
             hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
@@ -299,22 +309,27 @@ class TrainingSystem(nn.Module):
                     wave = head(acoustic.float(), condition, frame_mask)
                     wave = quiet_s(wave, head, condition, frame_mask)
                 batch["wave"] = wave * length_mask(lengths * m.config.hop, wave.shape[1])   # for the critics too
-        terms = {}
-        loss, wave, reconstruction = self._sound(batch, acoustic, condition, frame_mask, lengths, terms, weights)
-        terms["base_loss"] = loss.detach()
-        return loss, terms, {"wave": wave, "reconstruction": reconstruction}
+        return acoustic, condition, frame_mask, lengths
+
+    def head_wave(self, batch):
+        """The sound [B, samples] of the voice on the labels, with no loss (`--head-only`)."""
+        acoustic, condition, frame_mask, _ = self._head_input(batch)
+        return self._wave(acoustic, condition, frame_mask)
+
+    def _wave(self, acoustic, condition, frame_mask):
+        m = self.model
+        if self.sound_part:
+            # Computed again in the backward pass (checkpoint), after the losses and the critics: the levels of the acoustic
+            # stack, the head and Vocos do not fit beside theirs on an 8 GB card.
+            return checkpoint(lambda x: m.head(m.acoustic_stack(x, frame_mask), condition, frame_mask), acoustic, use_reentrant=False)
+        return m.head(acoustic, condition, frame_mask)
 
     def _sound(self, batch, acoustic, head_condition, frame_mask, lengths, terms, weights):
         """The sound of the head and its losses. It adds them to `terms`, and returns (the sum of all the terms, the sound, the
         part of the loss that sets the adversarial scale)."""
-        m, c = self.model, self.model.config
+        c = self.model.config
         limit = noise_limit(c, head_condition, frame_mask) if c.unvoiced_noise else None
-        if self.sound_part:
-            # Computed again in the backward pass (checkpoint), after the losses and the critics: the levels of the acoustic
-            # stack, the head and Vocos do not fit beside theirs on an 8 GB card.
-            wave = checkpoint(lambda x: m.head(m.acoustic_stack(x, frame_mask), head_condition, frame_mask), acoustic, use_reentrant=False)
-        else:
-            wave = m.head(acoustic, head_condition, frame_mask)
+        wave = self._wave(acoustic, head_condition, frame_mask)
         noise = NoiseRegion(limit, c.hop, c.sample_rate) if limit is not None else None
 
         def compare(module):
@@ -371,6 +386,10 @@ def crops(fake, real, lengths, size, count):
     start = (torch.rand(len(lengths), count, device=fake.device) * (lengths[:, None] - size + 1)).long()
     index = (start[..., None] + torch.arange(size, device=fake.device)).flatten(1)
     return fake.gather(1, index).view(-1, size), real.gather(1, index).view(-1, size), index
+
+
+def gradient_norm(parameters):
+    return nn.utils.get_total_norm([p.grad for p in parameters if p.grad is not None])
 
 
 def learning_rate(step, warmup, half_life):
@@ -492,6 +511,9 @@ class Trainer:
             raise ValueError("--head-only trains no predictor: no --prosody-critic and no --stored-condition")
         if args.sound_part and (not args.head_only or args.quiet_s):
             raise ValueError("--sound-part needs --head-only, and its target is the recording: no --quiet-s")
+        if args.vocos_recipe and (not args.head_only or args.quiet_s or args.phase_loss or args.short_windows or args.critics_from
+                                  or args.init_critics or args.weights):
+            raise ValueError("--vocos-recipe needs --head-only, and it has its own losses and critics")
         if args.quiet_s and not args.head_only:
             raise ValueError("--quiet-s needs --head-only")
         of_set = manifest_settings(args.data)
@@ -548,13 +570,16 @@ class Trainer:
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
+        elif args.vocos_recipe:
+            self.critics = vocos_critics.load().to(self.device)
+            self.mel_loss = vocos_critics.MelLoss(c.sample_rate).to(self.device)
         else:
             resolutions = ((512, 128), (1024, 256), (2048, 512)) + ((SHORT_CRITIC,) if args.short_windows else ())
             self.critics = Discriminators(resolutions=resolutions).to(self.device)
         # The critic of pitch contours (`--prosody-critic`): none when off, so other runs draw the same numbers.
         self.prosody_critic = (ProsodyCritic(c.channels).to(self.device)
                                if args.parts != "durations" and args.prosody_critic else None)
-        betas = (0.8, 0.99)
+        betas, critic_decay = (vocos_critics.BETAS, vocos_critics.WEIGHT_DECAY) if args.vocos_recipe else ((0.8, 0.99), 0.0)
         self.optimizer = torch.optim.AdamW(self.system.trainable(), lr=args.learning_rate, betas=betas,
                                            weight_decay=0.01)
         self.scheduler = torch.optim.lr_scheduler.LambdaLR(
@@ -567,7 +592,7 @@ class Trainer:
             self.critic_scaler = None
         else:
             self.critic_optimizer = torch.optim.AdamW(self.critics.parameters(), lr=args.learning_rate, betas=betas,
-                                                      weight_decay=0.0)
+                                                      weight_decay=critic_decay)
             self.critic_scheduler = torch.optim.lr_scheduler.LambdaLR(
                 self.critic_optimizer, lambda s: learning_rate(s, 1, args.lr_half_life))
             self.critic_scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
@@ -581,7 +606,7 @@ class Trainer:
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
-                     "head_only", "quiet_s", "sound_part"):   # the same: written only when on
+                     "head_only", "quiet_s", "sound_part", "vocos_recipe"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -756,9 +781,64 @@ class Trainer:
         return {**values, "loss": float(loss.detach()), "grad_norm": float(grad),
                 "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
 
+    def _vocos_step(self):
+        """One step of the recipe of Vocos (`--vocos-recipe`): the critics, then the voice, on random crops. No gradient is clipped,
+        as there. Before `--gan-start` only the critics train: they learn this voice first."""
+        args, critics, system = self.args, self.critics, self.system
+        batch = collate([self.train_set[i] for i in self.sampler.next()], self.device)
+        voice_trains = self.step >= args.gan_start
+        with torch.set_grad_enabled(voice_trains), self.autocast():
+            wave = system.head_wave(batch)
+        fake, real, _ = crops(wave, batch["wave"], batch["frame_lengths"] * self.config.hop, args.crop_samples, args.crops)
+        self.critic_optimizer.zero_grad(set_to_none=True)
+        with self.autocast():
+            d_loss = vocos_critics.critic_loss(critics(real), critics(fake.detach()))
+        metrics = {"discriminator": d_loss, "mel": self.mel_loss(fake, real)}
+        loss = metrics["mel"] * vocos_critics.MEL
+        if not bool(torch.isfinite(d_loss + loss)):
+            raise FloatingPointError(f"step {self.step}: a loss is not a number: { {k: float(v) for k, v in metrics.items()} }")
+        self.critic_scaler.scale(d_loss).backward()
+        self.critic_scaler.unscale_(self.critic_optimizer)
+        metrics["critic_grad_norm"] = d_grad = gradient_norm(critics.parameters())
+        if self.finite(d_grad, self.critic_scaler):
+            self.critic_scaler.step(self.critic_optimizer)
+        self.critic_scaler.update()
+        if voice_trains:
+            self.optimizer.zero_grad(set_to_none=True)
+            critics.requires_grad_(False)
+            with self.autocast():
+                with torch.no_grad():
+                    answers = critics(real)
+                adversarial, features = vocos_critics.voice_loss(answers, critics(fake))
+            critics.requires_grad_(True)
+            loss = loss + adversarial + features
+            if not bool(torch.isfinite(loss)):
+                raise FloatingPointError(f"step {self.step}: the loss is not a number: {float(adversarial)}, {float(features)}")
+            self.scaler.scale(loss).backward()
+            self.scaler.unscale_(self.optimizer)
+            grad = gradient_norm(system.trainable())
+            metrics.update(adversarial=adversarial, feature_matching=features, grad_norm=grad, skipped=(~torch.isfinite(grad)).float())
+            if self.finite(grad, self.scaler):
+                self.scaler.step(self.optimizer)
+                self.nonfinite = 0
+            else:
+                self.nonfinite += 1
+                if self.nonfinite > 20:
+                    raise FloatingPointError("more than 20 steps in a row with inf or NaN gradients")
+            self.scaler.update()
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", message="Detected call of")   # the voice's schedule moves before its first step too
+            self.scheduler.step()
+            self.critic_scheduler.step()
+        self.step += 1
+        return {**{k: float(v.detach()) for k, v in metrics.items()}, "loss": float(loss.detach()),
+                "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
+
     def train_step(self):
         if self.args.parts == "durations":
             return self._duration_step()
+        if self.args.vocos_recipe:
+            return self._vocos_step()
         args, recipe, step = self.args, self.recipe, self.step
         system, critics = self.system, self.critics
         batch = collate([self.train_set[i] for i in self.sampler.next()], self.device)
@@ -1023,7 +1103,7 @@ class Trainer:
                 # A milestone: the start of the adversarial phase, and every --milestone-every steps.
                 # A timing run has no adversarial phase, so only --milestone-every applies.
                 boundary = bool(args.milestone_every and step % args.milestone_every == 0)
-                if args.parts != "durations":
+                if args.parts != "durations" and not args.vocos_recipe:   # its voice did not change yet
                     boundary = boundary or step == args.gan_start
                 if args.latest_every and step % args.latest_every == 0:
                     began_latest = time.monotonic()
@@ -1139,6 +1219,9 @@ def parser():
     p.add_argument("--sound-part", action="store_true",
                    help="With --head-only: the acoustic stack trains too, with no dropout (issue #230). With --head convnext-vocos, "
                         "the whole sound part and Vocos train as one network")
+    p.add_argument("--vocos-recipe", action="store_true",
+                   help="With --head-only: the losses, the critics and the optimizer of Vocos in place of all others (aula_voice.critics, "
+                        "issue #230). The critics start from public weights, and train alone until --gan-start")
     p.add_argument("--critics-from", help="With --init-from: the critics of this checkpoint, for a voice that was saved without them")
     p.add_argument("--init-critics", action="store_true",
                    help="With --init-from: also load the critics and the auxiliary mel head of the checkpoint. The "
