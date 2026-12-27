@@ -56,7 +56,7 @@ python -m aula_voice.g2p.train --data data/g2p-en-140/en-GB --out runs/140-hyphe
   --steps 5000 --learning-rate 5e-5 --warmup 300 --half-life 1500 --batch-slots 30000
 ```
 
-The table has the texts that are all right. Both models read the same texts, in the form that aula gives. v0.0.5 is measured in fp16. In all the rows but the first, a hyphen counts as a space.
+The table has the texts that are all right. Both models read the same texts, in the form that aula gives. Both files are in int8. In all the rows but the first, a hyphen counts as a space.
 
 | Test | v0.0.5 | v0.0.6 |
 | --- | ---: | ---: |
@@ -66,14 +66,14 @@ The table has the texts that are all right. Both models read the same texts, in 
 | Texts of aula's videos | 223 of 225 | 223 |
 | Sentences | 3,005 of 3,038 | 3,008 |
 | Short sentences | 392 of 400 | 394 |
-| Sentences with a word of two pronunciations | 4,604 of 4,886 | 4,604 |
+| Sentences with a word of two pronunciations | 4,605 of 4,886 | 4,604 |
 | Letters in sentences | 780 of 785 | 778 |
 | Hard sentences | 70 of 71 | 70 |
 | Corrected words and rules | 31 of 31 | 31 |
 | Words that it never saw | 58 of 106 | 61 |
 | Names that it never saw | 24 of 38 | 24 |
 
-Known faults: some rare names are wrong ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
+Known faults: a text that is only a word with a hyphen can get wrong sounds ("take-off" is `tˈeɪktˈɒf`): 134 of the 1,500 most common ones. In a sentence, 5 of 374 test texts do. Some rare names are wrong ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
 
 To make the set of such a run, give `words.py` and `data.py` the new folder, and `data.py` also `--before <the train.jsonl of the last run>`. The [Portuguese part](#the-numbers) has the training command.
 
@@ -121,7 +121,7 @@ The model gives phonemes for each word, also for a word that it never saw. About
 - `ʧ` and `ʤ` are one character. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
 - `ˈ` and `ˌ` are directly before the vowel, not before the syllable: `əbˈaʊt`.
 - The accent has no r after a vowel (`kˈɑː`), and no linking r.
-- `-` is in the place of the space where the text has a hyphen between two spoken words: "word-for-word" is `wˈɜːd-fə-wˈɜːd`. A word that is said as one has none: "Wi-Fi" is `wˈaɪfaɪ`. A hyphen with a space or a mark beside it ("pre- and post-") gives only the space.
+- `-` is in the place of the space where the text has a hyphen between two spoken words: "word-for-word" is `wˈɜːd-fə-wˈɜːd`. A word that is said as one has none: "Wi-Fi" is `wˈaɪfaɪ`. A hyphen with a space or a mark beside it ("pre- and post-") gives only the space in the labels.
 - The text is one sentence, up to 240 characters.
 - Each word has its dictionary form. Only three things change with the sentence: a heteronym ("read"), a weak or strong form ("to", "that", "have"), and the vowel of "the" and "to" before a vowel.
 
