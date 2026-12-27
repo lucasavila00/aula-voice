@@ -93,6 +93,10 @@ class Config:
     # 200 Hz from 5 to 12 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
     # this input the voice learns their average, an even haze. False: no such input.
     high_levels: bool = False
+    # One reading for the rhythm, the pitch and the loudness, with prosody and durations "flow": the network of the lengths also
+    # gives the pitch and the energy of each token, and the network of the pitch draws the curves inside them. False: each
+    # network decides alone.
+    plan: bool = False
     # How lively the voice reads, with prosody "flow" (aula_voice.lively, issue #240): an input of the network of the pitch, one
     # number for a text. 0 is the mean of the teacher's recordings, and 1 is one standard deviation more. None: no such input.
     lively: float | None = None
@@ -142,6 +146,8 @@ class Config:
             raise ValueError(f"prosody must be one of {PROSODIES}")
         if self.durations not in PROSODIES or self.durations == FLOW and self.parts != "full":
             raise ValueError(f"durations must be one of {PROSODIES}, and a timing model has {AVERAGE}")
+        if self.plan and not (self.prosody == self.durations == FLOW and self.lively is None):
+            raise ValueError(f"plan needs prosody and durations {FLOW}, and has no input for lively")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.g2p not in G2PS:
@@ -193,6 +199,8 @@ class Config:
             del value["breath_noise"]
         if not self.high_levels:   # the same
             del value["high_levels"]
+        if not self.plan:   # the same
+            del value["plan"]
         if self.lively is None:   # the same
             del value["lively"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language

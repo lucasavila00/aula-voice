@@ -11,7 +11,7 @@ from test_train import fake_data
 
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
-from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
+from aula_voice.flow import DURATION_SEED, FLOW_SEED, PLAN_SEED, DurationFlow, ProsodyFlow, grid, noise, shift, text_key, token_means
 from aula_voice.learn_flow import flow_loss, main, start
 from aula_voice.lively import liveliness, scores
 from aula_voice.model import Student, hash32
@@ -67,7 +67,8 @@ def test_a_voice_that_samples_says_the_setting_and_gives_the_same_audio_on_every
     assert not torch.allclose(both, model.predict_prosody(frames * mask[..., None], mask, tokens, seed=1)[1])
 
 
-def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(tmp_path):
+@pytest.mark.parametrize("plan", [False, True])
+def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(tmp_path, plan):
     onnxruntime = pytest.importorskip("onnxruntime")
     ids = [0, 50, 60, 70, 176, 0]
     given = flow_noise_graph(torch.tensor([ids]), torch.tensor(700))
@@ -75,10 +76,10 @@ def test_the_graph_makes_the_noise_of_the_text_and_gives_the_audio_of_the_model(
     given = flow_noise_graph(torch.tensor([ids]), 6, 1, DURATION_SEED)
     assert torch.equal(given[0], noise(6, text_key(ids, start=DURATION_SEED), 1))
     torch.manual_seed(1)
-    model = Student(dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)).eval()
+    model = Student(dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW, plan=plan)).eval()
     torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
     torch.nn.init.normal_(model.duration_flow.out.weight, std=0.1)
-    model.duration_flow.mean.fill_(2.0)
+    model.duration_flow.mean[0] = 2.0
     model.prosody_flow.mean[0] = -1.0   # not at the highest pitch: a constant 600 Hz is on a bin, and the phase of the other bins is rounding
     session = onnxruntime.InferenceSession(str(export(model, tmp_path / "voice.onnx")), providers=["CPUExecutionProvider"])
     assert [i.name for i in session.get_inputs()] == ["input_ids", "voice", "speed"]
@@ -168,3 +169,53 @@ def test_a_voice_learns_to_read_as_lively_as_a_number_says(tmp_path):
     main(["--lively", "--data", str(exact_data(tmp_path / "data")), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu",
           "--warmup", "1", "--steps", "3", "--eval-every", "1", "--batch-frames", "500", "--out", str(tmp_path / "run")])
     assert torch.load(tmp_path / "run/best.pt", weights_only=True)["config"]["lively"] == 0
+
+
+def test_the_plan_of_a_recording_is_the_mean_of_each_token():
+    curves, durations = torch.randn(2, 9, 2), torch.tensor([[2, 3, 4], [5, 1, 0]])
+    got = token_means(curves, durations)
+    assert torch.allclose(got[0], torch.stack([part.mean(0) for part in curves[0].split([2, 3, 4])]), atol=1e-6)
+    assert torch.allclose(got[1, :2], torch.stack((curves[1, :5].mean(0), curves[1, 5])), atol=1e-6) and not got[1, 2].any()
+
+
+def test_a_voice_learns_one_plan_for_the_lengths_the_pitch_and_the_energy(tmp_path):
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)
+    with pytest.raises(ValueError, match="plan"):
+        dataclasses.replace(VOICE, prosody=FLOW, plan=True)
+    model = Student(config).eval()
+    for flow in (model.prosody_flow, model.duration_flow):
+        torch.nn.init.normal_(flow.out.weight, std=0.1)
+    model.prosody_flow.mean.copy_(torch.tensor([-0.5, 0.5, 0.2]))
+    torch.save({"format": 1, "config": config.to_dict(), "model": model.state_dict()}, tmp_path / "start.pt")
+
+    # At the start the new weights are 0: the lengths and the sound are the same.
+    wide, plan = start(tmp_path / "start.pt", "durations", plan=True)
+    assert wide.config.plan and "plan" not in config.to_dict() and Config.from_dict(wide.config.to_dict()) == wide.config
+    assert isinstance(plan, DurationFlow) and plan.mean.tolist() == pytest.approx([0, -0.5, 0.2])
+    assert torch.equal(plan.noise(6, 7), torch.cat((noise(6, 7, 1), noise(6, 7 + PLAN_SEED, 2)), dim=-1))
+    call = (torch.tensor([[0, 50, 60, 0]]), torch.tensor([4]), torch.tensor([0]))
+    (wave, _, lengths), (old, _, old_lengths) = wide.synthesize(*call), model.synthesize(*call)
+    assert torch.equal(lengths, old_lengths) and torch.allclose(wave, old, atol=5e-3)
+
+    states = {}
+    for what, network in (("durations", "duration_flow"), ("prosody", "prosody_flow")):
+        main(["--what", what, "--plan", "--data", str(exact_data(tmp_path / f"data-{what}")), "--init-from", str(tmp_path / "start.pt"),
+              "--device", "cpu", "--warmup", "1", "--steps", "3", "--eval-every", "1", "--batch-frames", "500", "--out", str(tmp_path / what)])
+        states |= {name: value for name, value in torch.load(tmp_path / what / "best.pt", weights_only=True)["model"].items()
+                   if name.startswith(network)}
+        names = json.loads((tmp_path / what / "metrics.jsonl").read_text().splitlines()[-1])
+        assert {"validation_pitch", "validation_energy"} < names.keys() and ("validation_durations" in names) == (what == "durations")
+    assert states["duration_flow.curves.weight"][:, 1:].any() and states["prosody_flow.states.weight"][:, -2:].any()
+    wide.load_state_dict(wide.state_dict() | states)
+
+    # The pitch of a voice reads the plan of the text, and needs it.
+    tokens, sizes, speakers = call
+    hidden, mask = wide.encode(tokens, sizes, speakers)
+    frames, plan = wide.predict_plan(hidden, mask, 1.0, tokens)
+    assert plan.shape == (1, 4, 2) and torch.equal(frames, wide.predict_durations(hidden, mask, 1.0, tokens))
+    states, frame_mask, _, owner = wide.expand(hidden, frames, mask, speakers)
+    curves = wide.predict_prosody(states, frame_mask, tokens, plan=plan, owner=owner)[1]
+    assert not torch.equal(curves, wide.predict_prosody(states, frame_mask, tokens, plan=plan + 1, owner=owner)[1])
+    with pytest.raises(ValueError, match="plan"):
+        wide.predict_prosody(states, frame_mask, tokens)

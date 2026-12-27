@@ -2,7 +2,8 @@
 
 - ProsodyFlow: log F0, voicing and energy of each frame (Config.prosody "flow", issue #184), and the levels of the highs
   (Config.high_levels, aula_voice.levels);
-- DurationFlow: the length of each token (Config.durations "flow", issue #224).
+- DurationFlow: the length of each token (Config.durations "flow", issue #224), and with it the pitch and the energy of the token
+  (Config.plan).
 
 The teacher does not say a text the same way twice. A loss on each frame gives the average of the ways, and the average of
 sharp moves is a soft, early one. This network learns the way from noise to one contour (flow matching), so its output is one
@@ -29,7 +30,8 @@ SHIFT = 2.0   # how much of the training is near the noise: `shift`
 WIDTH, HEADS, INNER, KERNEL, BLOCKS = 128, 4, 384, 7, 4
 WAVES = 32   # the cosines and sines of the time
 CURVES = 3   # log F0, voicing, energy
-FLOW_SEED, DURATION_SEED, LEVEL_SEED = SEED + 2000003, SEED + 3000017, 1000033
+PLANNED = [0, 2]   # the curves that the plan has for each token (Config.plan): log F0 and energy
+FLOW_SEED, DURATION_SEED, LEVEL_SEED, PLAN_SEED = SEED + 2000003, SEED + 3000017, 1000033, 2000029
 
 
 def shift(u):
@@ -63,6 +65,14 @@ def noise(frames, key, curves=CURVES):
     return torch.from_numpy(value.reshape(frames, curves)).float()
 
 
+def token_means(curves, durations):
+    """The mean of each curve [B, T, C] over the frames of each token [B, N, C]: the plan of a recording."""
+    total = F.pad(curves.double().cumsum(1), (0, 0, 1, 0))
+    ends = durations.cumsum(1)
+    first, last = (total.gather(1, at[..., None].expand(-1, -1, curves.shape[-1])) for at in (ends - durations, ends))
+    return ((last - first) / durations.clamp_min(1)[..., None]).to(curves)
+
+
 class FlowBlock(nn.Module):
     """model.Block with a scale and a shift of its two inputs by the time."""
 
@@ -87,10 +97,13 @@ class FlowBlock(nn.Module):
 
 
 class Flow(nn.Module):
-    """The network and its solver, for `curves` numbers at each place of a text."""
+    """The network and its solver, for `first` + `more` numbers at each place of a text. The `more` numbers have the noise of the
+    key + `seed`, so the noise of the first ones is that of a voice with only them. `inputs`: the numbers beside the states."""
 
-    def __init__(self, c, curves, inputs=0):
+    def __init__(self, c, first, more, seed, inputs=0):
         super().__init__()
+        self.first, self.more, self.seed = first, more, seed
+        curves = first + more
         self.states = nn.Linear(c.channels + inputs, WIDTH)
         self.curves = nn.Linear(curves, WIDTH)
         self.time1, self.time2 = nn.Linear(2 * WAVES, WIDTH), nn.Linear(WIDTH, 4 * WIDTH)
@@ -123,7 +136,8 @@ class Flow(nn.Module):
         return self.walk(x, states, mask, steps) * mask[..., None]
 
     def noise(self, places, key):
-        return noise(places, key, len(self.mean))
+        first = noise(places, key, self.first)
+        return torch.cat((first, noise(places, key + self.seed, self.more)), dim=-1) if self.more else first
 
     def walk(self, x, states, mask, steps=STEPS):
         """`sample` from the noise x. The ONNX graph calls it with no mask.
@@ -143,15 +157,16 @@ class Flow(nn.Module):
 
 
 class ProsodyFlow(Flow):
+    """With Config.plan it draws the curves inside the plan: the pitch and the energy of the token of each frame are inputs."""
+
     def __init__(self, c):
-        super().__init__(c, CURVES + BANDS * c.high_levels, inputs=c.lively is not None)
+        super().__init__(c, CURVES, BANDS * c.high_levels, LEVEL_SEED, inputs=len(PLANNED) * c.plan + (c.lively is not None))
         self.lively = c.lively   # Config.lively: the last number of each state
 
-    def noise(self, places, key):
-        """The levels have their own noise, so the pitch of a text is that of a voice with no levels."""
-        curves = noise(places, key)
-        extra = len(self.mean) - CURVES
-        return torch.cat((curves, noise(places, key + LEVEL_SEED, extra)), dim=-1) if extra else curves
+    def on_frames(self, plan, owner):
+        """The plan [B, N, 2] as an input: that of the token `owner` [B, T] of each frame, in the units of the network."""
+        plan = (plan - self.mean[PLANNED]) / self.scale[PLANNED]
+        return plan.gather(1, owner[..., None].expand(-1, -1, len(PLANNED)))
 
     def walk(self, x, states, mask, steps=STEPS):
         """The voicing is a number: above 0 is voiced."""
@@ -163,7 +178,8 @@ class ProsodyFlow(Flow):
 
 class DurationFlow(Flow):
     """log(1 + frames) of each token, as the predictor of the average gives. A label is a whole number of frames; the training
-    adds a random part of -0.5 to 0.5 to it, and `Student.predict_durations` rounds it off again."""
+    adds a random part of -0.5 to 0.5 to it, and `Student.predict_plan` rounds it off again. With Config.plan it also gives the
+    mean log F0 and the mean energy of the frames of each token, so one noise decides the three."""
 
     def __init__(self, c):
-        super().__init__(c, 1)
+        super().__init__(c, 1, len(PLANNED) * c.plan, PLAN_SEED)

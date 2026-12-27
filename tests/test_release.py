@@ -79,6 +79,7 @@ def test_config_json_has_every_setting():
         names.remove("eq")
         names.remove("high_levels")
         names.remove("lively")
+        names.remove("plan")
         names.remove("prosody")
         names.remove("durations")
         assert config.language == LANGUAGE_EN and "language" not in written and "parts" not in written

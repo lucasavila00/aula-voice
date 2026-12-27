@@ -24,7 +24,8 @@ model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bit
 has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
 
 With `Config.prosody` "flow", the graph has the 8 steps of the network one after the other, and it makes the noise from
-`input_ids` (`flow_noise_graph`). So the inputs are the same for each voice. `Config.durations` "flow" is the same, on tokens.
+`input_ids` (`flow_noise_graph`). So the inputs are the same for each voice. `Config.durations` "flow" is the same, on tokens. With
+`Config.plan`, this network also gives the pitch and the energy of each token, and the network of the pitch gets them.
 With `Config.high_levels`, the network also gives the levels of the highs, from their own noise, and the head gets them.
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
@@ -42,8 +43,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import FLOW, Config
-from .flow import CURVES, DURATION_SEED, FLOW_SEED, LEVEL_SEED
-from .levels import BANDS
+from .flow import CURVES, DURATION_SEED, FLOW_SEED
 from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 from .text import PAD
 
@@ -139,6 +139,12 @@ def flow_noise_graph(input_ids, frames, curves=CURVES, start=FLOW_SEED):
     first, second = ((hash32_graph(torch.remainder(index + i, 2 ** 32)).double() + 0.5) / 2 ** 32 for i in (0, 1))
     value = torch.sqrt(-2 * torch.log(first)) * torch.cos(2 * math.pi * second)
     return value.float().reshape(1, -1, curves)
+
+
+def flow_start_graph(flow, input_ids, places, start):
+    """The noise of all the numbers of a network that samples: Flow.noise in the graph."""
+    first = flow_noise_graph(input_ids, places, flow.first, start)
+    return torch.cat((first, flow_noise_graph(input_ids, places, flow.more, start + flow.seed)), dim=-1) if flow.more else first
 
 
 class TimeNoiseGraph(nn.Module):
@@ -299,10 +305,10 @@ class Exportable(nn.Module):
         c = m.config
         hidden = m.encoder(m.tokens(input_ids) + m.voices(voice)[:, None], None)
         if c.durations == FLOW:
-            output = m.duration_flow.walk(flow_noise_graph(input_ids, input_ids.shape[1], 1, DURATION_SEED), hidden, None)[..., 0]
+            output = m.duration_flow.walk(flow_start_graph(m.duration_flow, input_ids, input_ids.shape[1], DURATION_SEED), hidden, None)
         else:
-            output = m.duration(hidden, None)[..., 0]
-        durations = torch.round((torch.exp(output.clamp(0, math.log1p(400))) - 1) / speed).long().clamp_min(1)
+            output = m.duration(hidden, None)
+        durations = torch.round((torch.exp(output[..., 0].clamp(0, math.log1p(400))) - 1) / speed).long().clamp_min(1)
         if self.given_durations:
             durations = given + 0 * durations
         ends = durations.cumsum(1)
@@ -317,10 +323,8 @@ class Exportable(nn.Module):
         expanded = expanded + m.frame_position(features) + m.frame_voices(voice)[:, None]
         prosody_hidden = m.prosody_stack(expanded, None)
         if c.prosody == FLOW:
-            start = flow_noise_graph(input_ids, total)
-            if c.high_levels:   # as ProsodyFlow.noise
-                start = torch.cat((start, flow_noise_graph(input_ids, total, BANDS, FLOW_SEED + LEVEL_SEED)), dim=-1)
-            prosody = m.prosody_flow.walk(start, prosody_hidden, None)
+            states = torch.cat((prosody_hidden, m.prosody_flow.on_frames(output[..., 1:], index)), dim=-1) if c.plan else prosody_hidden
+            prosody = m.prosody_flow.walk(flow_start_graph(m.prosody_flow, input_ids, total, FLOW_SEED), states, None)
         else:
             prosody = m.prosody_head(prosody_hidden)
         vowel = m.vowel_tokens[input_ids].gather(1, index)

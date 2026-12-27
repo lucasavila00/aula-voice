@@ -12,6 +12,10 @@ point is a mix of noise and target at a random time, and the network gives the t
 flow: the squared error, divided by the square of the time that is left (at least LEFT). There is no loss on the audio, no
 critic, and no loss on the size of the moves.
 
+`--plan` gives a voice that samples its pitch and its lengths one reading for both (Config.plan). It is two runs from the same
+checkpoint, in any order: `--what durations --plan` and `--what prosody --plan`. Each learns from the plans of the recordings,
+so neither needs the other. The voice has `duration_flow` of the one and `prosody_flow` of the other.
+
 The weights that a checkpoint has are the running mean of the trained ones (EMA). best.pt has the lowest validation loss. A run
 resumes from latest.pt in its folder.
 """
@@ -29,7 +33,7 @@ import torch
 
 from .config import FLOW, Config
 from .dataset import BucketSampler, Clips, collate
-from .flow import CURVES, shift
+from .flow import CURVES, PLANNED, shift, token_means
 from .levels import BANDS, high_levels
 from .lively import liveliness, scores
 from .model import Student, length_mask
@@ -38,13 +42,12 @@ from .train import atomic_save
 LEFT = 0.05
 EMA = 0.999
 SYSTEM = "learn_flow"
-CURVE_NAMES = ("pitch", "voicing", "energy", "levels")
 PLACES = {"prosody": ("prosody_head", "prosody_flow"), "durations": ("duration", "duration_flow")}   # the average, the new network
 
 
 def widen(model, weights):
-    """The weights of a voice for `model`, which has Config.high_levels or Config.lively too: the new weights are 0, so the network
-    gives the same pitch, voicing and energy as before, and the sound part does not hear the levels."""
+    """The weights of a voice for `model`, which has Config.high_levels, Config.lively or Config.plan too: the new weights are 0, so
+    the networks give the same lengths, pitch, voicing and energy as before, and the sound part does not hear the levels."""
     own = model.state_dict()
     wide = {}
     for name, value in own.items():
@@ -52,20 +55,23 @@ def widen(model, weights):
         if old is None and ".level_" in name:
             old = value   # they start at 0 (model.ConvNeXtSourceHead)
         elif old is not None and old.shape != value.shape:
-            if not name.startswith("prosody_flow."):
+            if not name.startswith(("prosody_flow.", "duration_flow.")):
                 raise SystemExit(f"the checkpoint does not fit the model: {name}")
             new = torch.ones_like(value) if name.endswith(".scale") else torch.zeros_like(value)
             new[tuple(slice(size) for size in old.shape)] = old
             old = new
         if old is not None:
             wide[name] = old
+    if model.config.plan and len(weights["duration_flow.mean"]) == 1:   # the pitch and the energy of a token have the units of the curves
+        for name in ("mean", "scale"):
+            wide[f"duration_flow.{name}"][1:] = weights[f"prosody_flow.{name}"][PLANNED]
     model.load_state_dict(wide)
     return model
 
 
 def start(path, what="prosody", **more):
     """The Student of a checkpoint, with a new network in place of its predictor of the average. `more`: the checkpoint has the
-    network of the pitch, and it learns these settings of Config too."""
+    networks that sample, and it learns these settings of Config too."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     old, new = PLACES[what]
     if more:
@@ -80,7 +86,10 @@ def start(path, what="prosody", **more):
 
 
 class States:
-    """The states of prosody_stack (float16) and the contours of all the clips of a split, on the device."""
+    """The states of prosody_stack (float16) and the contours of all the clips of a split, on the device. With Config.plan, the
+    states have the plan of the recording beside them."""
+
+    names = ("pitch", "voicing", "energy", "levels")
 
     @torch.no_grad()
     def __init__(self, model, clips, device):
@@ -91,6 +100,7 @@ class States:
         self.states = torch.empty(self.starts[-1], model.config.channels, dtype=torch.float16, device=device)
         self.contours = torch.empty(self.starts[-1], 3, device=device)
         self.levels = torch.empty(self.starts[-1], BANDS, dtype=torch.float16, device=device) if model.config.high_levels else None
+        self.plan = torch.empty(self.starts[-1], len(PLANNED), device=device) if model.config.plan else None
         lively = {}
         order = sorted(range(len(clips)), key=lambda i: self.lengths[i])
         for first in range(0, len(order), 8):
@@ -100,8 +110,10 @@ class States:
                 lively |= {i: liveliness(item["tokens"], item["durations"], *item["prosody"][:, :2].T) for i, item in zip(rows, items)}
             batch = collate(items, device)
             hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
-            frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
+            frames, mask, _, owner = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
             states = model.prosody_stack(frames, mask)
+            if self.plan is not None:
+                plan = model.prosody_flow.on_frames(token_means(batch["prosody"][..., PLANNED], batch["durations"]), owner)
             if self.levels is not None:
                 levels = high_levels(batch["wave"], batch["prosody"][..., 1])
             for row, i in enumerate(rows):
@@ -110,6 +122,8 @@ class States:
                 self.contours[part] = batch["prosody"][row, :self.lengths[i]]
                 if self.levels is not None:
                     self.levels[part] = levels[row, :self.lengths[i]].half()
+                if self.plan is not None:
+                    self.plan[part] = plan[row, :self.lengths[i]]
         self.lively = None
         if lively:
             self.lively, mean, scale = scores([lively[i] for i in range(len(clips))])
@@ -132,22 +146,32 @@ class States:
         if self.levels is not None:
             contours = torch.cat((contours, pad([self.levels[p] for p in parts], batch_first=True).float()), dim=-1)
         states = pad([self.states[p] for p in parts], batch_first=True).float()
+        if self.plan is not None:
+            states = torch.cat((states, pad([self.plan[p] for p in parts], batch_first=True)), dim=-1)
         if self.lively is not None:
             states = torch.cat((states, self.lively[list(rows)].to(states)[:, None, None].expand(-1, states.shape[1], 1)), dim=-1)
         return states, contours, length_mask(lengths)
 
 
 class Lengths(States):
-    """The states of the text encoder and log(1 + frames) of each token, for all the clips of a split."""
+    """The states of the text encoder and log(1 + frames) of each token, for all the clips of a split. With Config.plan, also the
+    mean log F0 and the mean energy of each token."""
+
+    names = ("durations", "pitch", "energy")
 
     @torch.no_grad()
     def __init__(self, model, clips, device):
-        items = [{name: item[name] for name in ("tokens", "durations")} for item in map(clips.__getitem__, range(len(clips)))]
-        self.levels = self.lively = None
+        items = []
+        for item in map(clips.__getitem__, range(len(clips))):
+            contours = item["durations"].float()[:, None]
+            if model.config.plan:
+                contours = torch.cat((contours, token_means(item["prosody"][None][..., PLANNED], item["durations"][None])[0]), dim=-1)
+            items.append({"tokens": item["tokens"], "contours": contours})
+        self.levels = self.plan = self.lively = None
         self.lengths = [len(item["tokens"]) for item in items]
         self.starts = [0, *itertools.accumulate(self.lengths)]
         self.states = torch.empty(self.starts[-1], model.config.channels, dtype=torch.float16, device=device)
-        self.contours = torch.cat([item["durations"] for item in items]).to(device).float()[:, None]
+        self.contours = torch.cat([item["contours"] for item in items]).to(device)
         for i, item in enumerate(items):
             tokens = item["tokens"][None].to(device)
             hidden, _ = model.encode(tokens, torch.tensor([tokens.shape[1]], device=device), torch.zeros(1, dtype=torch.long, device=device))
@@ -158,9 +182,10 @@ class Lengths(States):
         return value.mean(0), value.std(0)
 
     def batch(self, rows, generator):
-        states, frames, mask = super().batch(rows, generator)
+        states, contours, mask = super().batch(rows, generator)
+        frames = contours[..., :1]
         part = torch.rand(frames.shape, generator=generator, device=generator.device).to(frames)
-        return states, (frames + part - 0.5).log1p() * mask[..., None], mask
+        return states, torch.cat(((frames + part - 0.5).log1p() * mask[..., None], contours[..., 1:]), dim=-1), mask
 
 
 def flow_loss(flow, states, contours, mask, times, noise):
@@ -188,8 +213,7 @@ def validate(flow, data):
             total = total + flow_loss(flow, states, contours, mask, times, noise) * count
             frames += count
     each = (total / frames).tolist()
-    names = CURVE_NAMES if len(each) >= CURVES else ("durations",)
-    return {"validation_loss": sum(each), **{f"validation_{name}": value for name, value in zip(names, each)}}
+    return {"validation_loss": sum(each), **{f"validation_{name}": value for name, value in zip(data.names, each)}}
 
 
 def parser():
@@ -199,6 +223,8 @@ def parser():
                    help="The voice samples its pitch already, and learns to sample the levels of the highs with it (Config.high_levels)")
     p.add_argument("--lively", action="store_true",
                    help="The voice samples its pitch already, and learns to read as lively as a number says (Config.lively)")
+    p.add_argument("--plan", action="store_true",
+                   help="The voice samples its pitch and its lengths already, and learns to decide them together (Config.plan)")
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
     p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
@@ -220,7 +246,7 @@ def main(argv=None):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    more = ({"high_levels": True} if args.levels else {}) | ({"lively": 0.0} if args.lively else {})
+    more = ({"high_levels": True} if args.levels else {}) | ({"lively": 0.0} if args.lively else {}) | ({"plan": True} if args.plan else {})
     model, average = start(args.init_from, args.what, **more)   # `average` is what validates and what a checkpoint has
     model.to(device)
     clips = {split: Clips(args.data, split, model.config, preload=False, pitch_labels=None) for split in ("train", "validation")}
@@ -234,7 +260,7 @@ def main(argv=None):
     optimizer = torch.optim.AdamW(flow.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "what", "batch_clips", "levels", "lively")}
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "seed", "what", "batch_clips", "levels", "lively", "plan")}
     step, best, latest = 0, math.inf, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)

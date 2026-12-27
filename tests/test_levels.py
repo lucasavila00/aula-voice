@@ -65,8 +65,8 @@ def test_an_unvoiced_frame_has_no_levels():
     model, got = voice(dataclasses.replace(VOICE, high_levels=True)), []
     sample, decode = model.predict_prosody, model.decode
 
-    def half_voiced(*inputs):
-        states, curves = sample(*inputs)
+    def half_voiced(*inputs, **plan):
+        states, curves = sample(*inputs, **plan)
         curves[:, ::2, 1], curves[:, 1::2, 1] = -1, 1
         return states, curves
 

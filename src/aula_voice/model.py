@@ -583,12 +583,16 @@ class Student(nn.Module):
         expanded = expanded + self.frame_position(features) + self.frame_voices(speakers)[:, None]
         return expanded * mask[..., None], mask, lengths, index
 
-    def predict_prosody(self, frames, frame_mask, tokens, seed=0):
-        """(states, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed is for tests."""
+    def predict_prosody(self, frames, frame_mask, tokens, seed=0, plan=None, owner=None):
+        """(states, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed is for tests.
+        A voice with Config.plan needs the `plan` of `predict_plan`, and the `owner` of each frame, of `expand`."""
+        if self.config.plan != (plan is not None):
+            raise ValueError("a voice with Config.plan draws its pitch inside a plan, and no other voice does")
         hidden = self.prosody_stack(frames, frame_mask)
         if self.config.prosody == FLOW:
             from .flow import text_key
-            return hidden, self.prosody_flow.sample(hidden, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
+            states = hidden if plan is None else torch.cat((hidden, self.prosody_flow.on_frames(plan, owner)), dim=-1)
+            return hidden, self.prosody_flow.sample(states, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
         return hidden, self.prosody_head(hidden) * frame_mask[..., None]
 
     @staticmethod
@@ -603,14 +607,19 @@ class Student(nn.Module):
         return self.head(hidden, condition, frame_mask, *(() if levels is None else (levels,)))
 
     def predict_durations(self, hidden, mask, speed=1.0, tokens=None, seed=0):
-        """The frames of each token. A voice that samples takes its noise from `tokens`, as `predict_prosody` does."""
+        """The frames of each token."""
+        return self.predict_plan(hidden, mask, speed, tokens, seed)[0]
+
+    def predict_plan(self, hidden, mask, speed=1.0, tokens=None, seed=0):
+        """(the frames of each token [B, N], the plan [B, N, 2]). The plan is the mean log F0 and the mean energy of each token of a
+        voice with Config.plan, else None. A voice that samples takes its noise from `tokens`, as `predict_prosody` does."""
         if self.config.durations == FLOW:
             from .flow import DURATION_SEED, text_key
-            output = self.duration_flow.sample(hidden, mask, [text_key(row, seed, DURATION_SEED) for row in tokens.tolist()])[..., 0].float()
+            output = self.duration_flow.sample(hidden, mask, [text_key(row, seed, DURATION_SEED) for row in tokens.tolist()]).float()
         else:
-            output = self.duration(hidden, mask)[..., 0].float()
-        frames = torch.round(torch.expm1(output.clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
-        return frames * mask
+            output = self.duration(hidden, mask).float()
+        frames = torch.round(torch.expm1(output[..., 0].clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
+        return frames * mask, output[..., 1:] if self.config.plan else None
 
     @torch.inference_mode()
     def synthesize(self, tokens, lengths, speakers, speed=1.0):
@@ -618,9 +627,9 @@ class Student(nn.Module):
         if self.config.parts == "durations":
             raise RuntimeError("a durations model predicts frames, not audio")
         hidden, mask = self.encode(tokens, lengths, speakers)
-        durations = self.predict_durations(hidden, mask, speed, tokens)
+        durations, plan = self.predict_plan(hidden, mask, speed, tokens)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
-        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
+        prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens, plan=plan, owner=owner)
         # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
         vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
         prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
