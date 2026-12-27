@@ -4,7 +4,7 @@
 
 IN is the weight file that aula makes from a release (`weightFile` of aula's engine, from
 model.safetensors and config.json): format "AVW2", each tensor "f32". OUT has the same header and
-the same tensors, each stored by its name (`dtype_of`). aula's engine decodes each tensor to f32 at
+the same tensors, each stored by its name and its shape (`dtype_of`). aula's engine decodes each tensor to f32 at
 load. The format:
 
     "AVW2"  u32 header length (little endian)  JSON header  zero bytes to a multiple of 16
@@ -28,23 +28,16 @@ import numpy as np
 
 MAGIC = b"AVW2"
 
-# The head tensors that move F0 and the phase, and the matrices of the head blocks: f16, not i8.
-# With i8 head blocks, the log-mel error of the UK_George voice (v0.0.1-george) is up to 0.33 dB
-# at the 99th percentile; with f16 head blocks it is 0.12 dB or less.
-F16 = re.compile(r"model\.head\.(out|source_in|embed|blocks\.\d+\.(expand|project))\.weight")
-# The matrices of the acoustic stack. The network that samples the pitch (`model.prosody_flow`) stays f32: with i8 its
-# F0 moves by 1.7 cents on average (up to 42), and with f16 by 0.03 cents, which already moves the phase too much.
-# The network that samples the lengths (`model.duration_flow`) stays f32 too: a small error can move a length to the next frame.
-I8 = re.compile(r"model\.acoustic_stack\.blocks\.\d+\.(attention\.qkv|attention\.out|expand|project)\.weight")
+# The networks that sample the pitch and the lengths. In i8 the pitch is 13 cents too low, and a small error can move a
+# length to the next frame. In f16 the error of the pitch is about 2 cents.
+F16 = re.compile(r"model\.(duration_flow|prosody_flow)\..*")
 
 
-def dtype_of(name):
+def dtype_of(name, shape):
     """The storage of the tensor `name`: "f16", "i8" or "f32"."""
-    if F16.fullmatch(name):
-        return "f16"
-    if I8.fullmatch(name):
-        return "i8"
-    return "f32"
+    if np.prod(shape[:-1]) <= 1:   # a vector: i8 has a scale for each channel, so it is larger than f32
+        return "f32"
+    return "f16" if F16.fullmatch(name) else "i8"
 
 
 def _pad(data):
@@ -93,7 +86,7 @@ def quantize(data):
     text, tensors = read(data)
     body = []
     for name, values in tensors:
-        dtype = dtype_of(name)
+        dtype = dtype_of(name, values.shape)
         if dtype == "f32":
             raw = values.astype("<f4").tobytes()
         elif dtype == "f16":
