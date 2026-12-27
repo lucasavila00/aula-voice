@@ -249,7 +249,7 @@ Kokoro has one timing for a text, so the average is already near it, and the gai
 
 ## The George recipe
 
-These steps make the voice v0.0.9-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the voice v0.0.10-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -338,6 +338,18 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
     uv run --frozen python -m aula_voice.release runs/89-george-durations/best.pt out/ --g2p aula-en --eq scripts/george_eq.json
     ```
 
+12. Train the acoustic stack and the head, from arm 89 at step 10,000 ("The sound part" above). This is arm 132:
+
+    ```bash
+    bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
+    ```
+
+13. Release its step 10,000, with the flat equalizer. This is v0.0.10-george:
+
+    ```bash
+    uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00010000.pt out/ --eq scripts/george_eq.json
+    ```
+
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
@@ -377,6 +389,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 81 at 5,000 (v0.0.6-george) | `r2:aula-voice/runs/81-george-learns-rule/milestone-00005000.pt` | `64ae08844deb325ba0ca60ec650d96649509ab1841bc96b1d20b380ebfc33355` |
 | Arm 84 at 60,000 (v0.0.8-george) | `r2:aula-voice/runs/84-george-flow/milestone-00060000.pt` | `73b0c42adb7af1778c3f08b679a0f4091df6ed2e9b2f4a27ffc77b8a7c798569` |
 | Arm 89 at 10,000 (v0.0.9-george) | `r2:aula-voice/runs/89-george-durations/milestone-00010000.pt` | `d1f37e9ab420d824da7b109f30fd3aa91757bb2e64d2d33e92078f70a9243217` |
+| Arm 132 at 10,000 (v0.0.10-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00010000.pt` | `f82b231ab0328d0213888980c087af9589b431be9b84679521286881afae94bb` |
 
 ## The pitch stress test
 
