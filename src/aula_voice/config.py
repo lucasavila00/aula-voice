@@ -101,7 +101,7 @@ class Config:
     # The phonemes that the voice reads: "misaki" (and eSpeak NG's for Portuguese and Spanish), or "aula-en", "aula-pt" and
     # "aula-es" (the symbols and the conventions of docs/g2p.md). It is not a version of the G2P: each version writes these phonemes. aula's engine refuses a name that it does not know.
     g2p: str = MISAKI
-    # The equalizer of the voice: {"gain": dB, "filters": [...]}, as docs/model.md ("The equalizer") has it. aula's engine applies
+    # The equalizer of the voice: {"gain": dB, "filters": [...], "voiced_filters": [...]}, as docs/model.md ("The equalizer") has it. aula's engine applies
     # it to each sentence, and checks its values. Nothing here uses it: the model, the training, the measurements and the ONNX
     # graph have the sound before it. None: no equalizer.
     eq: dict | None = None

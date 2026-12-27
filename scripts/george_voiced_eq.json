@@ -1,0 +1,9 @@
+{
+  "gain": 0,
+  "filters": [],
+  "voiced_filters": [
+    { "type": "peaking", "hz": 5610, "q": 20, "db": -12.5 },
+    { "type": "peaking", "hz": 5830, "q": 14.5, "db": -12 },
+    { "type": "peaking", "hz": 6040, "q": 20, "db": -12.5 }
+  ]
+}

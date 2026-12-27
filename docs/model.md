@@ -51,12 +51,15 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 `scripts/envelope_movement.py` measures a voice before and after. `<checkpoint>@3.5` gives the numbers of the voice with the rule. Measure the voice first: George had 0.87 of his teacher's movement 12 to 25 times a second, but Portuguese has 0.95 and Spanish 0.96. After the training they have 1.04 and 1.03, so they move a little more than their teachers. The owner compared the new voices with the released ones on 10 sentences of each language, and chose the new ones. [docs/g2p.md](g2p.md#portuguese-v003-pt-br-is-arm-82) has their releases.
 
-**The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The values of the voices are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`. Each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
+**The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The flat equalizers are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
+
+v0.0.11-george has `scripts/george_voiced_eq.json`. It lowers the band from 5.6 to 6.05 kHz by about 15 dB, only in the voiced frames. It is temporary: a training that makes it unnecessary replaces it.
 
 | Key | What it is |
 | --- | --- |
 | `gain` | The gain of the full sound, in decibels |
-| `filters` | The filters, in their order |
+| `filters` | The filters of the full sound, in their order |
+| `voiced_filters` | The filters of the voiced frames, in their order. A ramp of 30 ms mixes them in and out at each edge of the voiced frames. A voice with no such key has none |
 | `type` | `highpass`, `lowshelf`, `peaking`, `highshelf` or `lowpass`: the filters of the Audio EQ Cookbook, as in Web Audio |
 | `hz` | The frequency |
 | `q` | The width of `peaking`, or the resonance of `highpass` and `lowpass`. It is linear: 0.7 is a Butterworth filter. A shelf has none |
@@ -249,7 +252,7 @@ Kokoro has one timing for a text, so the average is already near it, and the gai
 
 ## The George recipe
 
-These steps make the voice v0.0.10-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the voice v0.0.11-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -348,6 +351,12 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
     ```bash
     uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00010000.pt out/ --eq scripts/george_eq.json
+    ```
+
+14. v0.0.11-george is the same checkpoint, with the equalizer of the voiced frames:
+
+    ```bash
+    uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00010000.pt out/ --eq scripts/george_voiced_eq.json
     ```
 
 The runs resume from their own checkpoints: run the same command again after a stop.
