@@ -12,8 +12,10 @@ from test_train import fake_data
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
 from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
-from aula_voice.learn_flow import flow_loss, main
+from aula_voice.learn_flow import flow_loss, main, start
+from aula_voice.lively import liveliness, scores
 from aula_voice.model import Student, hash32
+from aula_voice.text import VOCAB
 
 VOICE = dataclasses.replace(BREATH, voiced_vowels=False)
 
@@ -144,3 +146,25 @@ def test_a_voice_that_samples_the_lengths_trains_and_speaks(tmp_path):
     assert torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens))
     assert not torch.equal(frames, model.predict_durations(hidden, mask, 1.0, tokens, seed=1))
     assert model.predict_durations(hidden, mask, 0.5, tokens).sum() > frames.sum()
+
+
+def test_a_voice_learns_to_read_as_lively_as_a_number_says(tmp_path):
+    word, space = 50, VOCAB[" "]
+    tokens, durations = torch.tensor([0, *[word, space] * 5, 0]), torch.tensor([2, *[8, 1] * 5, 2])
+    level = torch.tensor([0.0, 0.2, 0.0, 0.2, 0.1])
+    pitch = torch.cat((torch.zeros(2), *[torch.cat((x.expand(8), torch.zeros(1))) for x in level], torch.zeros(2)))
+    assert liveliness(tokens, durations, pitch, torch.ones(49)) == pytest.approx(float(level.std(correction=0)) * 12 / np.log(2), rel=1e-4)
+    assert liveliness(tokens[:8], durations[:8], pitch, torch.ones(49)) is None
+    assert scores([1.0, None, 3.0])[0].tolist() == pytest.approx([-0.7071, 0, 0.7071], abs=1e-3)
+
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW)
+    model = Student(config).eval()
+    torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
+    torch.save({"format": 1, "config": config.to_dict(), "model": model.state_dict()}, tmp_path / "start.pt")
+    wide, _ = start(tmp_path / "start.pt", lively=1.5)
+    call = (torch.tensor([[0, 50, 60, 0]]), torch.tensor([4]), torch.tensor([0]))
+    assert torch.allclose(wide.synthesize(*call)[0], model.synthesize(*call)[0], atol=5e-3)   # the new weights start at 0; only the rounding differs
+    main(["--lively", "--data", str(exact_data(tmp_path / "data")), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu",
+          "--warmup", "1", "--steps", "3", "--eval-every", "1", "--batch-frames", "500", "--out", str(tmp_path / "run")])
+    assert torch.load(tmp_path / "run/best.pt", weights_only=True)["config"]["lively"] == 0

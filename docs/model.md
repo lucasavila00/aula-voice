@@ -53,13 +53,10 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 **The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The flat equalizers are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
 
-v0.0.13-george has `scripts/george_voiced_eq.json`. It lowers the band from 5.6 to 6.05 kHz by about 15 dB, and the band from 7.7 to 9.4 kHz by about 12 dB, only in the voiced frames. v0.0.11-george and v0.0.12-george have only its first three filters. It is temporary: a training that makes it unnecessary replaces it.
-
 | Key | What it is |
 | --- | --- |
 | `gain` | The gain of the full sound, in decibels |
 | `filters` | The filters of the full sound, in their order |
-| `voiced_filters` | The filters of the voiced frames, in their order. A ramp of 30 ms mixes them in and out at each edge of the voiced frames. A voice with no such key has none |
 | `type` | `highpass`, `lowshelf`, `peaking`, `highshelf` or `lowpass`: the filters of the Audio EQ Cookbook, as in Web Audio |
 | `hz` | The frequency |
 | `q` | The width of `peaking`, or the resonance of `highpass` and `lowpass`. It is linear: 0.7 is a Butterworth filter. A shelf has none |
@@ -147,14 +144,14 @@ Kokoro's PL-BERT as a text context encoder, in a fine-tune of arm 39 with the ac
 | Part | Choice |
 | --- | --- |
 | Input | The states of the prosody stack |
-| Output | Log F0, voicing and energy of the whole text |
+| Output | Log F0, voicing and energy of the whole text, and the levels of the highs of a voice that has them ("The levels of the highs" below) |
 | Network | 4 transformer blocks with 128 channels, 0.77M parameters. The time of the flow sets a scale and a shift in each block |
 | Pitch and energy | Scaled to zero mean and unit variance. The pitch of an unvoiced part is a straight line between its neighbours |
 | Voicing | -1 or 1 in training. The output is voiced above 0 |
 | Sampling | 8 steps of DPM-Solver++ (2M), closer together at the start and at the end (`grid`). Each step calls the network once, and combines its last two answers |
 | Noise | A hash of the tokens (`text_key`), so the same text gives the same audio on every run. One noise for all texts moves the start of each sentence in the same direction, by up to 2.4 semitones |
 
-**The export.** The ONNX graph has the 8 steps one after the other. It makes the noise from its input `input_ids` (`flow_noise_graph` in `src/aula_voice/export.py`), so a voice that samples has the inputs of each other voice. aula's engine makes the noise from the token ids too. The noise needs only `hash32`, and a logarithm, a cosine and a square root in float64, so each engine has the same numbers. In `aula-voice.avw` the network is float32: with int8, F0 moves by 1.7 cents on average and by up to 42.
+**The export.** The ONNX graph has the 8 steps one after the other. It makes the noise from its input `input_ids` (`flow_noise_graph` in `src/aula_voice/export.py`), so a voice that samples has the inputs of each other voice. aula's engine makes the noise from the token ids too. The noise needs only `hash32`, and a logarithm, a cosine and a square root in float64, so each engine has the same numbers. In `aula-voice.avw` the network is f16: with int8, the pitch is 13 cents too low.
 
 `python -m aula_voice.learn_flow` trains it, and all the other weights stay as they are. Arm 84 is George. Its 60,000 steps take about 80 minutes on an RTX 2070:
 
@@ -200,6 +197,29 @@ Their teacher, Kokoro, says a text in the same way each time. The average of one
 | Range of the pitch in a phrase, against the teacher | 1 | 1.02 | 0.99 | 1 | 1.03 | 1.00 |
 | Questions that do not fall at the end | 21% | 21% | 24% | 19% | 25% | 23% |
 | Level at the end of a question, correlation with the teacher (one noise) | 1 | 0.87 | 0.74 | 1 | 0.97 | 0.95 |
+
+### The levels of the highs
+
+The teacher's vowels have dark and bright spots above 5 kHz, and they differ from take to take. A sound part that does not know them learns their average: an even haze, which sounds like a buzz. With `Config.high_levels`, the network of the pitch also samples these levels, and the head gets them as an input (`src/aula_voice/levels.py`; [issue #238](https://github.com/lucasavila00/aula-voice/issues/238)). George has them. Portuguese and Spanish do not.
+
+| Part | Choice |
+| --- | --- |
+| The levels | 35 numbers for each frame: the log power of bands of 200 Hz from 5 to 12 kHz, scaled to a mean near 0 and a spread near 1. They use the window of the head |
+| An unvoiced frame | All its levels are 0 |
+| Noise | That of the text with another start number (`LEVEL_SEED`), so the levels do not change the noise of the pitch |
+| Loss | The 35 levels together count as one of the other curves |
+| Into the head | `level_in` adds them to the input of the ConvNeXt blocks. `level_out` adds them to the log magnitude of the harmonic part. Both are linear, with no bias, and start at 0 |
+| Size | About 29,000 parameters |
+
+In training, the sound part gets the levels of the recording. The network of the pitch learns them in a run of its own, `python -m aula_voice.learn_flow --levels`. That run starts from a voice that samples its pitch: the new weights start at 0, so the pitch is the same at the start.
+
+These are 48 validation clips: the vowels from 6.2 to 9.4 kHz. In the first two rows a voice has the pitch, the rhythm and the levels of the teacher. In the last row it has its own.
+
+| Measure | Teacher | v0.0.13-george (no levels) | v0.0.14-george |
+| --- | --- | --- | --- |
+| Match with the dark and bright spots of the teacher (correlation) | 1 | 0.77 | 0.97 |
+| Average error of the level | 0 | 3.9 dB | 1.5 dB |
+| Spread of the spots | 6.4 dB | 5.7 dB | 5.6 dB |
 
 ### The lengths
 
@@ -353,37 +373,43 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
     uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00010000.pt out/ --eq scripts/george_eq.json
     ```
 
-14. v0.0.11-george is the same checkpoint, with the equalizer of the voiced frames:
+14. Train arm 132 on. v0.0.12-george has its step 20,000 and v0.0.13-george its step 27,000, each with the equalizer of its tag. The next run starts from step 28,516:
 
     ```bash
-    uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00010000.pt out/ --eq scripts/george_voiced_eq.json
+    STEPS=28516 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
     ```
 
-15. Train arm 132 on to step 20,000, and release it. This is v0.0.12-george (with the equalizer of its tag):
+15. Teach the network of the pitch the levels of the highs, for 20,000 steps ("The levels of the highs" above). It takes about 30 minutes on an RTX 2070:
 
     ```bash
-    STEPS=20000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
-    uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00020000.pt out/ --eq scripts/george_voiced_eq.json
+    uv run --frozen python -m aula_voice.learn_flow --levels --data data/sets/full-016-george-g2p \
+      --init-from runs/132-both-critics/latest.pt --out runs/137-high-levels/flow --steps 20000 --milestone-every 5000
     ```
 
-16. Train arm 132 on to step 27,000, save the voice of its last checkpoint as `milestone-00027000.pt`, and release it. This is v0.0.13-george:
+16. Put this network (its `prosody_flow` weights) and the critics of arm 132 in one checkpoint. `level_in` and `level_out` are 0 in it. Then train the sound part with the levels and with both sets of critics, for 5,000 steps. This is arm 137:
 
     ```bash
-    STEPS=27000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
-    uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00027000.pt out/ --eq scripts/george_voiced_eq.json
+    STEPS=5000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/137-high-levels/start-critics.pt runs/137-high-levels/critics \
+      --high-levels --init-critics --gan-start 0
+    ```
+
+17. Release the voice of its step 5,000, with the flat equalizer. This is v0.0.14-george:
+
+    ```bash
+    uv run --frozen python -m aula_voice.release runs/137-high-levels/critics/milestone-00005000.pt out/ --eq scripts/george_eq.json
     ```
 
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). All other weights are those of v0.0.9-george, so the timing and the pitch are the same.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). The lengths are those of v0.0.9-george.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
 ```
 
-The target is the teacher's recording. The two parts get the pitch, the voicing, the energy and the lengths of the recording. The loss has two parts:
+The target is the teacher's recording. The two parts get the pitch, the voicing, the energy, the lengths and, with `--high-levels`, the levels of the highs of the recording. The loss has two parts:
 
 - **The mel loss of Vocos:** the distance of the log mel spectrograms (100 mels), with weight 45.
 - **Two sets of critics:** those of Vocos and those of BigVGAN v2. A critic is a network that learns to tell the recording from the voice. Each critic gives a score loss and a feature loss (the distance of its inner values).
@@ -415,6 +441,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 132 at 10,000 (v0.0.10-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00010000.pt` | `f82b231ab0328d0213888980c087af9589b431be9b84679521286881afae94bb` |
 | Arm 132 at 20,000 (v0.0.12-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00020000.pt` | `9bd011f4f0ead8ae1e1986a8316b2637537ed79b05c633dcb1986c50b0c9d6a8` |
 | Arm 132 at 27,000 (v0.0.13-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00027000.pt` | `42cd4523f27173476eeb01163b109ab4c646e8470660ea6df228546d1a625c3d` |
+| Arm 137 at 5,000 (v0.0.14-george), the voice only | `r2:aula-voice/runs/137-high-levels/milestone-00005000.pt` | `2c38cbd12a203a8fdceb6dbbbcc9ac0ea37005b8b1541d526c210201ce7bf9dd` |
 
 ## The pitch stress test
 

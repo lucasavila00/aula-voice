@@ -25,6 +25,7 @@ has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are 
 
 With `Config.prosody` "flow", the graph has the 8 steps of the network one after the other, and it makes the noise from
 `input_ids` (`flow_noise_graph`). So the inputs are the same for each voice. `Config.durations` "flow" is the same, on tokens.
+With `Config.high_levels`, the network also gives the levels of the highs, from their own noise, and the head gets them.
 
 `export_durations` writes the timing graph (issue #165): `input_ids` and `voice` in, integer durations
 out. A full student still uses `export`.
@@ -41,7 +42,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import FLOW, Config
-from .flow import CURVES, DURATION_SEED, FLOW_SEED
+from .flow import CURVES, DURATION_SEED, FLOW_SEED, LEVEL_SEED
+from .levels import BANDS
 from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 from .text import PAD
 
@@ -235,16 +237,22 @@ class SourceGraph(nn.Module):
         return features, phasor_real, phasor_imaginary
 
 
-def head_spectrum(head, source, hidden, condition, zero, noise=None):
+def head_spectrum(head, source, hidden, condition, zero, noise=None, levels=None):
     """The real and imaginary parts of the head's spectrum, with real arithmetic only (no complex type in
     the graph). `source` is the SourceGraph of the head "convnext-src", else None. `noise` is the
-    TimeNoiseGraph of a head with Config.source_aperiodic, else None."""
+    TimeNoiseGraph of a head with Config.source_aperiodic, else None. `levels` are those of a head with
+    Config.high_levels, else None."""
     if source is None:
         return head.spectrum(hidden, condition, None)
     assert isinstance(head, ConvNeXtSourceHead)
     features, phasor_real, phasor_imaginary = source(condition[..., 0], zero)
-    log_magnitude, phase, *aperiodic = head.trunk(hidden, condition, None,
-                                                  extra=head.source_in(features)).split(head.bins, -1)
+    extra = head.source_in(features)
+    if levels is not None:
+        extra = extra + head.level_in(levels)
+    output = head.trunk(hidden, condition, None, extra=extra)
+    if levels is not None:   # to the log magnitudes only, which are the first of the three parts
+        output = output + F.pad(head.level_out(levels), (0, 2 * head.bins))
+    log_magnitude, phase, *aperiodic = output.split(head.bins, -1)
     log_magnitude, aperiodic = log_magnitude.clamp(max=6.0), [part.clamp(max=6.0) for part in aperiodic]
     magnitude = torch.exp(log_magnitude)
     real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
@@ -309,15 +317,19 @@ class Exportable(nn.Module):
         expanded = expanded + m.frame_position(features) + m.frame_voices(voice)[:, None]
         prosody_hidden = m.prosody_stack(expanded, None)
         if c.prosody == FLOW:
-            prosody = m.prosody_flow.walk(flow_noise_graph(input_ids, total), prosody_hidden, None)
+            start = flow_noise_graph(input_ids, total)
+            if c.high_levels:   # as ProsodyFlow.noise
+                start = torch.cat((start, flow_noise_graph(input_ids, total, BANDS, FLOW_SEED + LEVEL_SEED)), dim=-1)
+            prosody = m.prosody_flow.walk(start, prosody_hidden, None)
         else:
             prosody = m.prosody_head(prosody_hidden)
         vowel = m.vowel_tokens[input_ids].gather(1, index)
         voiced = (torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1]) > 0).to(prosody.dtype)
         condition = torch.stack((prosody[..., 0].clamp(-2.0, 1.5), voiced, prosody[..., 2].clamp(-4.5, 3.0)), dim=-1)
         acoustic = m.acoustic_stack(prosody_hidden + m.prosody_projection(condition), None)
+        levels = prosody[..., 3:] * voiced[..., None] if c.high_levels else None
         zero = input_ids[0, :1, None] * 0
-        real, imaginary = head_spectrum(m.head, self.source, acoustic, condition, zero, self.noise)
+        real, imaginary = head_spectrum(m.head, self.source, acoustic, condition, zero, self.noise, levels)
         frames = torch.cat((real, imaginary), dim=-1) @ inverse_dft_basis(c.istft_fft, zero)
         window = hann(c.istft_fft) + zero[0].to(torch.float32)
         audio = istft_crop(frames, window, c.hop, total)

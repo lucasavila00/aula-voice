@@ -28,7 +28,7 @@ import numpy as np
 
 MAGIC = b"AVW2"
 
-# The networks that sample the pitch and the lengths. In i8 the pitch is 13 cents too low, and a small error can move a
+# The networks that sample the pitch (and the levels of the highs) and the lengths. In i8 the pitch is 13 cents too low, and a small error can move a
 # length to the next frame. In f16 the error of the pitch is about 2 cents.
 F16 = re.compile(r"model\.(duration_flow|prosody_flow)\..*")
 

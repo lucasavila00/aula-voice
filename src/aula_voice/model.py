@@ -22,6 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import FLOW, Config
+from .levels import BANDS
 from .text import VOWEL_IDS
 
 
@@ -211,10 +212,11 @@ class Head(nn.Module):
         magnitude = torch.exp(log_magnitude.clamp(max=6.0))
         return magnitude * torch.cos(phase), magnitude * torch.sin(phase)
 
-    def forward(self, hidden, condition, mask=None):
+    def forward(self, hidden, condition, mask=None, *levels):
+        """`levels`: aula_voice.levels.high_levels, only for a voice with Config.high_levels."""
         c = self.config
         with torch.autocast(device_type=hidden.device.type, enabled=False):
-            real, imaginary = self.spectrum(hidden.float(), condition.float(), mask)
+            real, imaginary = self.spectrum(hidden.float(), condition.float(), mask, *levels)
             frames = torch.fft.irfft(torch.complex(real, imaginary), n=c.istft_fft, dim=-1)
             wave = istft_crop(frames, hann(c.istft_fft, hidden.device), c.hop, hidden.shape[1],
                               mask if self.row_envelope else None)
@@ -439,6 +441,12 @@ class ConvNeXtSourceHead(SourcedHead):
     def __init__(self, c):
         super().__init__(c)
         self.source_in = nn.Linear(3 * self.bins, c.head_channels)
+        if c.high_levels:   # an input of the blocks, and a direct way to the log magnitudes. Both start at 0: the sound of a voice
+            # that had no such input is the same at the start of the training.
+            self.level_in = nn.Linear(BANDS, c.head_channels, bias=False)
+            self.level_out = nn.Linear(BANDS, self.bins, bias=False)
+            nn.init.zeros_(self.level_in.weight)
+            nn.init.zeros_(self.level_out.weight)
         if c.source_aperiodic:
             # A third output for each bin: the log magnitude of the aperiodic part. It starts quiet
             # (Config.aperiodic_bias), so the harmonic part carries the sound at the start of training.
@@ -475,17 +483,22 @@ class ConvNeXtSourceHead(SourcedHead):
                 phasor = torch.where(output, torch.ones_like(phasor), phasor)
             return features, phasor
 
-    def parts(self, hidden, condition, mask):
+    def parts(self, hidden, condition, mask, levels=None):
         """What the head says for each bin, before any rule: (log magnitude, phase on the source's phase, [log magnitude of
         the aperiodic part] or [], phasor of the source)."""
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
-        output = self.trunk(hidden, condition, mask, extra=self.source_in(features.to(hidden.dtype)))
+        extra = self.source_in(features.to(hidden.dtype))
+        if levels is not None:
+            extra = extra + self.level_in(levels)
+        output = self.trunk(hidden, condition, mask, extra=extra)
         log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
+        if levels is not None:
+            log_magnitude = log_magnitude + self.level_out(levels)
         return log_magnitude.clamp(max=6.0), phase, [part.clamp(max=6.0) for part in aperiodic], phasor
 
-    def spectrum(self, hidden, condition, mask):
-        log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask)
+    def spectrum(self, hidden, condition, mask, levels=None):
+        log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask, levels)
         total = torch.polar(torch.exp(log_magnitude), phase) * phasor
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])
@@ -583,10 +596,11 @@ class Student(nn.Module):
         return torch.stack((prediction[..., 0].clamp(-2.0, 1.5), (prediction[..., 1] > 0).to(prediction.dtype),
                             prediction[..., 2].clamp(-4.5, 3.0)), dim=-1)
 
-    def decode(self, prosody_hidden, condition, frame_mask):
+    def decode(self, prosody_hidden, condition, frame_mask, levels=None):
+        """`levels`: aula_voice.levels.high_levels, for a voice with Config.high_levels."""
         hidden = self.acoustic_stack((prosody_hidden + self.prosody_projection(condition)) * frame_mask[..., None],
                                      frame_mask)
-        return self.head(hidden, condition, frame_mask)
+        return self.head(hidden, condition, frame_mask, *(() if levels is None else (levels,)))
 
     def predict_durations(self, hidden, mask, speed=1.0, tokens=None, seed=0):
         """The frames of each token. A voice that samples takes its noise from `tokens`, as `predict_prosody` does."""
@@ -611,7 +625,9 @@ class Student(nn.Module):
         vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
         prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
                              prosody[..., 2:]), dim=-1)
-        wave = self.decode(prosody_hidden, self.hard_prosody(prosody), frame_mask)
+        condition = self.hard_prosody(prosody)
+        levels = prosody[..., 3:] * condition[..., 1:2] if self.config.high_levels else None
+        wave = self.decode(prosody_hidden, condition, frame_mask, levels)
         return wave, frame_lengths * self.config.hop, durations
 
 
