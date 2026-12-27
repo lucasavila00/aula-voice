@@ -270,6 +270,29 @@ Kokoro has one timing for a text, so the average is already near it, and the gai
 | Consonants of 1 frame | 0.04% | 0.03% | 0.41% | 0.01% | 0.01% | 0.41% |
 | Pause at a comma, frames: mean and spread | 7.9, 5.7 | 8.0, 5.4 | 8.2, 6.0 | 11.5, 6.7 | 11.5, 6.4 | 12.0, 7.0 |
 
+### One plan for the rhythm, the pitch and the loudness
+
+With `Config.prosody` and `Config.durations` "flow", each network has its own noise: the lengths do not know which pitch comes. A lively word has another pitch, another loudness and another rhythm, so the two readings do not fit. With `Config.plan`, the network of the lengths decides the three together. The default is off. No release has it.
+
+| Part | Choice |
+| --- | --- |
+| The plan (`DurationFlow`) | Three numbers for each token: log(1 + frames), the mean log F0 and the mean energy of its frames. The pitch of an unvoiced part is a straight line, so each token has a mean |
+| Noise of the plan | The lengths have the noise that they have with no plan. The pitch and the energy have that of the text with another start number (`PLAN_SEED`) |
+| The details (`ProsodyFlow`) | The planned pitch and energy of the token of each frame are two more inputs. The network draws the curves inside them |
+| In training | Each network learns alone: the details get the plan of the recording (`token_means`) |
+| In speech | The details get the sampled plan. `Student.predict_plan` gives it with the lengths |
+| Units | The pitch and the energy of the plan have the mean and the scale of the curves of the details |
+| Size | About 800 parameters more |
+
+The training starts from a voice that samples both. The new weights start at 0, so its lengths and its sound are the same at the start. The two runs do not need each other:
+
+```bash
+python -m aula_voice.learn_flow --what durations --plan --data <set> --init-from <voice> --out <run>/durations --steps 20000
+python -m aula_voice.learn_flow --what prosody --plan --data <set> --init-from <voice> --out <run>/prosody --steps 20000
+```
+
+The voice has `duration_flow` of the first run and `prosody_flow` of the second. If a caller gives the lengths, the plan must be the one that was sampled with them: run the network of the plan on the same tokens, and drop its lengths.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
