@@ -1,5 +1,5 @@
 #!/bin/bash
-# measure.sh <run> [<data folder of the list of pronunciations>] [<run to compare with>]: the model file with its lists, the int8
+# measure.sh <run> [<data folder of the tests and the list of pronunciations>] [<run to compare with>]: the model file with its lists, the int8
 # weights, all the tests against the other run, and the speed on one CPU thread. About 4 minutes.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -10,5 +10,5 @@ cp "$R/$r/g2p.safetensors" "$R/$r/g2p-with-list.safetensors"
 $PY -m aula_voice.g2p.choice "$R/$r/g2p-with-list.safetensors" --data "$data"
 mkdir -p "$R/int8/$r-int8"
 $PY -m aula_voice.g2p.int8 "$R/$r/g2p-with-list.safetensors" "$R/int8/$r-int8/g2p.safetensors"
-$PY $E/compare.py "$D/g2p-en-78/en-GB" "$R/$other/g2p-with-list.safetensors" "$R/$r/g2p-with-list.safetensors" "$R/int8/$r-int8/g2p.safetensors"
+$PY $E/compare.py "$data/en-GB" "$R/$other/g2p-with-list.safetensors" "$R/$r/g2p-with-list.safetensors" "$R/int8/$r-int8/g2p.safetensors"
 $PY $E/speed.py "$R/$other/g2p-with-list.safetensors" "$R/$r/g2p-with-list.safetensors"

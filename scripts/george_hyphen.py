@@ -11,9 +11,11 @@ import json
 import re
 import sys
 from collections import Counter
+from difflib import SequenceMatcher
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from aula_voice.data.build import atomic_write, labels_sha256, npy_bytes, read_rows, sha256
 from aula_voice.data.phonevoice import _link
@@ -26,18 +28,23 @@ from aula_voice.text import tokenize
 SOUND = re.compile(f"[{SOUNDS}]+")
 
 
-def carry(old: str, new: str) -> str | None:
-    """The phonemes `old` with the hyphens of `new`, or None when they do not have the same number of words, or no space there."""
+def carry(old: str, new: str) -> tuple[str, int]:
+    """The phonemes `old` with the hyphens of `new`, and how many of these have no space between the same two words of `old`: there, the
+    clip has one word ("oil-can" as /ˈɔɪlkæn/)."""
     ours, theirs = list(SOUND.finditer(old)), list(SOUND.finditer(new))
-    if len(ours) != len(theirs):
-        return None
-    out = list(old)
-    for (a, b), (c, d) in zip(zip(ours, ours[1:]), zip(theirs, theirs[1:])):
-        if new[c.end() : d.start()] == HYPHEN:
-            if old[a.end() : b.start()] != " ":
-                return None
-            out[a.end()] = HYPHEN
-    return "".join(out)
+    place = {n: n for n in range(len(ours))} if len(ours) == len(theirs) else {}
+    for kind, a, b, c, d in SequenceMatcher(None, [m.group() for m in ours], [m.group() for m in theirs], autojunk=False).get_opcodes():
+        if len(ours) != len(theirs) and b - a == d - c:
+            place |= {c + n: a + n for n in range(b - a)}
+    out, lost = list(old), 0
+    for n, (first, second) in enumerate(zip(theirs, theirs[1:])):
+        if new[first.end() : second.start()] == HYPHEN:
+            a, b = place.get(n), place.get(n + 1)
+            if a is not None and b == a + 1 and old[ours[a].end() : ours[b].start()] == " ":
+                out[ours[a].end()] = HYPHEN
+            else:
+                lost += 1
+    return "".join(out), lost
 
 
 def main() -> None:
@@ -49,7 +56,7 @@ def main() -> None:
     settings = {**manifest["settings"], "text": {**manifest["settings"]["text"], "g2p": sha256(data)}}
     shards = {name: read_rows(source / name) for name in manifest["shard_dirs"]}
     clips = [row for rows in shards.values() for row in rows if row["kept"]]
-    found = dict(zip((row["id"] for row in clips), read_texts(load_model(g2p), [row["text"] for row in clips], "en"), strict=True))
+    found = dict(zip((row["id"] for row in clips), read_texts(load_model(g2p).to("cuda" if torch.cuda.is_available() else "cpu"), [row["text"] for row in clips], "en"), strict=True))
     counts, hashes = Counter(), {}
     for name, rows in shards.items():
         ids, durations = (np.load(source / name / f"{part}.npy") for part in ("ids", "durations"))
@@ -60,10 +67,11 @@ def main() -> None:
             counts["the new G2P gives other phonemes"] += new.replace(HYPHEN, " ") != old
             if HYPHEN not in new:
                 continue
-            wanted = carry(old, new)
-            if wanted is None:
-                counts["no place for the hyphen"] += 1
-                print("no place:", row["id"], row["text"], old, new, sep="\n  ")
+            wanted, lost = carry(old, new)
+            if lost:
+                counts["hyphens with no space in the clip"] += lost
+                print("no space:", row["id"], row["text"], old, new, sep="\n  ")
+            if wanted == old:
                 continue
             counts[f"a hyphen, {row['split']}"] += 1
             counts["hyphens"] += wanted.count(HYPHEN)

@@ -185,16 +185,22 @@ def main(argv=None):
     total, began = 0.0, time.monotonic()
     while step < args.steps:
         chosen = [hyphens[i] for i in torch.randperm(len(hyphens), generator=pick)[:args.hyphens].tolist()]
-        fresh = train.states(live, chosen)
-        loss = 0.0
-        for what, name in NETWORKS.items():
-            rows = [train.plain[i] for i in samplers[what].next()] + chosen
-            states, contours, mask = train.data[what].batch(rows, generator, fresh[what])
-            times = shift(torch.rand(len(states), generator=generator, device=device))
-            noise = torch.randn(contours.shape, generator=generator, device=device)
-            loss = loss + flow_loss(getattr(live, name), states, contours, mask, times, noise).sum()
         optimizer.zero_grad(set_to_none=True)
-        loss.backward()
+        fresh, again = train.states(live, chosen), 0.0
+        for what, name in NETWORKS.items():
+            # The clips with a hyphen are a batch of their own: a long one in a batch of short ones needs much memory. A frame counts the same in both.
+            batches = [train.data[what].batch([train.plain[i] for i in samplers[what].next()], generator), train.data[what].batch(chosen, generator, fresh[what])]
+            whole = sum(mask.sum() for *_, mask in batches)
+            for (states, contours, mask), hyphen in zip(batches, (False, True)):
+                times = shift(torch.rand(len(states), generator=generator, device=device))
+                noise = torch.randn(contours.shape, generator=generator, device=device)
+                loss = flow_loss(getattr(live, name), states, contours, mask, times, noise).sum() * mask.sum() / whole
+                total = total + loss.detach()
+                if hyphen:
+                    again = again + loss   # both networks read the states of one pass
+                else:
+                    loss.backward()
+        again.backward()
         for group in optimizer.param_groups:
             torch.nn.utils.clip_grad_norm_(group["params"], 1.0, error_if_nonfinite=True)
         optimizer.step()
@@ -204,7 +210,6 @@ def main(argv=None):
             keep = min(EMA, step / (step + 10))
             for name, value in weights.items():
                 means[name].lerp_(value, 1 - keep)
-        total = total + loss.detach()
         if step % args.eval_every == 0 or step == args.steps:
             count = step % args.eval_every or args.eval_every
             result = splits["validation"].validate(model)

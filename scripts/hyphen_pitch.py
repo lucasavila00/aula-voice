@@ -5,7 +5,8 @@
 The clips are those of the split with a hyphen. A pair is two neighbouring words of four letters or more with no mark between them. The
 number is the top of the pitch of the second word minus that of the first, in semitones, on the voiced frames. The voices read
 with the teacher's lengths, and the mean of the seeds 0 to `seeds` - 1 is one number for a pair. A checkpoint that did not learn the
-hyphen (aula_voice.learn_symbol) gets a space in its place. The error is the standard error over the pairs.
+hyphen (aula_voice.learn_symbol) gets a space in its place. One that did is there two times: with the hyphen and with the space, so the
+difference between these two is what the symbol does. The error is the standard error over the pairs.
 """
 
 import math
@@ -68,24 +69,26 @@ def main():
             chosen = [n for n in range(len(clips)) if (clips[n]["tokens"] == HYPHEN).any()]
             texts = [" ".join(said) for said in inputs([clips.rows[n]["text"] for n in chosen], "en")]
             found["kind"], found["teacher"] = [], []
-        name = "/".join(Path(path).parts[-3:])
-        found[name] = []
+        name, learned = "/".join(Path(path).parts[-3:]), "learn_symbol" in state
+        columns = {name: HYPHEN, f"{name}, with spaces": SPACE} if learned else {name: SPACE}
+        first = len(found) == 2
+        found |= {column: [] for column in columns}
         for n, text in zip(chosen, texts, strict=True):
             item = clips[n]
             tokens, durations = item["tokens"], item["durations"]
             places = pairs(text, tokens.numpy(), durations.numpy())
-            if len(found) == 3:
+            if first:
                 pitch, voicing = item["prosody"][:, 0].numpy(), item["prosody"][:, 1].numpy() > 0.5
                 found["kind"] += [kind for kind, *_ in places]
                 found["teacher"] += [fall(pitch, voicing, a, b) for _, a, b in places]
-            if "learn_symbol" not in state:
-                tokens = torch.where(tokens == HYPHEN, SPACE, tokens)
-            with torch.inference_mode():
-                speaker = torch.zeros(1, dtype=torch.long, device=device)
-                hidden, mask = model.encode(tokens[None].to(device), torch.tensor([len(tokens)], device=device), speaker)
-                frames, mask, _, _ = model.expand(hidden, durations[None].to(device), mask, speaker)
-                read = [model.predict_prosody(frames, mask, tokens[None], seed)[1][0].float().cpu().numpy() for seed in range(seeds)]
-            found[name] += [np.nanmean([fall(x[:, 0], x[:, 1] > 0, a, b) for x in read]) for _, a, b in places]
+            for column, symbol in columns.items():
+                given = torch.where(tokens == HYPHEN, symbol, tokens)
+                with torch.inference_mode():
+                    speaker = torch.zeros(1, dtype=torch.long, device=device)
+                    hidden, mask = model.encode(given[None].to(device), torch.tensor([len(given)], device=device), speaker)
+                    frames, mask, _, _ = model.expand(hidden, durations[None].to(device), mask, speaker)
+                    read = [model.predict_prosody(frames, mask, given[None], seed)[1][0].float().cpu().numpy() for seed in range(seeds)]
+                found[column] += [np.nanmean([fall(x[:, 0], x[:, 1] > 0, a, b) for x in read]) for _, a, b in places]
     kind = np.array(found.pop("kind"))
     values = {name: np.array(value) for name, value in found.items()}
     good = np.isfinite(np.stack(list(values.values()))).all(0)
