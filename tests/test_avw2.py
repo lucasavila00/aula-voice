@@ -15,6 +15,7 @@ SHAPES = [
     ("model.head.blocks.0.project.weight", [6, 8]),
     ("model.head.blocks.0.gamma", [8]),
     ("model.head.out.weight", [8, 9]),
+    ("model.prosody_flow.out.weight", [8, 3]),
     ("vowel_tokens", [5]),
 ]
 
@@ -36,13 +37,11 @@ def weight_file(seed=0):
 
 
 def test_the_scheme_by_name():
-    assert [dtype_of(n) for n, _ in SHAPES] == ["f32", "i8", "f32", "f32", "f32", "f16", "f16", "f32", "f16", "f32"]
-    assert dtype_of("model.head.source_in.weight") == "f16"
-    assert dtype_of("model.acoustic_stack.blocks.4.attention.out.weight") == "i8"
-    assert dtype_of("model.head.blocks.7.expand.weight") == "f16"
-    assert dtype_of("model.encoder.blocks.0.expand.weight") == "f32"
-    assert dtype_of("model.prosody_flow.blocks.0.expand.weight") == "f32"
-    assert dtype_of("model.duration_flow.blocks.0.expand.weight") == "f32"
+    assert [dtype_of(n, s) for n, s in SHAPES] == ["i8", "i8", "f32", "i8", "i8", "i8", "i8", "f32", "i8", "f16", "f32"]
+    assert dtype_of("model.prosody_flow.blocks.0.expand.weight", (128, 512)) == "f16"
+    assert dtype_of("model.duration_flow.blocks.0.expand.weight", (128, 512)) == "f16"
+    assert dtype_of("model.duration_flow.blocks.0.expand.bias", (512,)) == "f32"
+    assert dtype_of("model.voices.weight", (1, 192)) == "f32"
 
 
 def test_the_same_input_gives_the_same_bytes_and_each_tensor_its_storage():
@@ -55,7 +54,7 @@ def test_the_same_input_gives_the_same_bytes_and_each_tensor_its_storage():
     assert header["student_config"] == {"a": -3}
     at = -(-(8 + length) // 16) * 16
     for (name, shape, dtype), v in zip(header["tensors"], values):
-        assert dtype == dtype_of(name)
+        assert dtype == dtype_of(name, shape)
         count = v.size
         if dtype == "f32":
             size = count * 4
