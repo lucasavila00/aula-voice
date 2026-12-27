@@ -340,6 +340,28 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 The runs resume from their own checkpoints: run the same command again after a stop.
 
+### The sound part
+
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. In v0.0.10-george, these two parts trained for 10,000 more steps from v0.0.9-george (`--sound-part`). All other weights are those of v0.0.9-george, so the timing and the pitch are the same.
+
+```bash
+bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
+```
+
+The target is the teacher's recording. The two parts get the pitch, the voicing, the energy and the lengths of the recording. The loss has two parts:
+
+- **The mel loss of Vocos:** the distance of the log mel spectrograms (100 mels), with weight 45.
+- **Two sets of critics:** those of Vocos and those of BigVGAN v2. A critic is a network that learns to tell the recording from the voice. Each critic gives a score loss and a feature loss (the distance of its inner values).
+
+| Set | Its critics | Its weight for the voice |
+| --- | --- | --- |
+| Vocos (`src/aula_voice/critics.py`) | 5 on the periods of the wave, 3 on the STFT | 0.641 |
+| BigVGAN v2 (`src/aula_voice/bigvgan_critics.py`) | 5 on the periods of the wave, 3 on the constant-Q transform | 1.3051 |
+
+With these weights, both sets together push the voice as strongly as Vocos's critics alone do beside the same mel loss.
+
+The critics start from public weights, which the code downloads from Hugging Face. For the first 500 of the 10,000 steps, only the critics train: they learn this voice first. The optimizer is AdamW with a constant rate of 2e-4, and no gradient is clipped. The critics run one at a time, so the training fits on an 8 GB card.
+
 ### The checkpoints on R2
 
 Each checkpoint has a `.sha256` file beside it.
