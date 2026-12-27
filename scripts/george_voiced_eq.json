@@ -4,6 +4,10 @@
   "voiced_filters": [
     { "type": "peaking", "hz": 5610, "q": 20, "db": -12.5 },
     { "type": "peaking", "hz": 5830, "q": 14.5, "db": -12 },
-    { "type": "peaking", "hz": 6040, "q": 20, "db": -12.5 }
+    { "type": "peaking", "hz": 6040, "q": 20, "db": -12.5 },
+    { "type": "peaking", "hz": 7785, "q": 12, "db": -9.5 },
+    { "type": "peaking", "hz": 8235, "q": 5.5, "db": -9.5 },
+    { "type": "peaking", "hz": 8825, "q": 4.5, "db": -10 },
+    { "type": "peaking", "hz": 9315, "q": 7, "db": -10 }
   ]
 }

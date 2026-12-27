@@ -53,7 +53,7 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 **The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The flat equalizers are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
 
-v0.0.11-george and v0.0.12-george have `scripts/george_voiced_eq.json`. It lowers the band from 5.6 to 6.05 kHz by about 15 dB, only in the voiced frames. It is temporary: a training that makes it unnecessary replaces it.
+v0.0.13-george has `scripts/george_voiced_eq.json`. It lowers the band from 5.6 to 6.05 kHz by about 15 dB, and the band from 7.7 to 9.4 kHz by about 12 dB, only in the voiced frames. v0.0.11-george and v0.0.12-george have only its first three filters. It is temporary: a training that makes it unnecessary replaces it.
 
 | Key | What it is |
 | --- | --- |
@@ -252,7 +252,7 @@ Kokoro has one timing for a text, so the average is already near it, and the gai
 
 ## The George recipe
 
-These steps make the voice v0.0.12-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -359,18 +359,25 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
     uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00010000.pt out/ --eq scripts/george_voiced_eq.json
     ```
 
-15. Train arm 132 on to step 20,000, and release it with the same equalizer. This is v0.0.12-george:
+15. Train arm 132 on to step 20,000, and release it. This is v0.0.12-george (with the equalizer of its tag):
 
     ```bash
     STEPS=20000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
     uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00020000.pt out/ --eq scripts/george_voiced_eq.json
     ```
 
+16. Train arm 132 on to step 27,000, save the voice of its last checkpoint as `milestone-00027000.pt`, and release it. This is v0.0.13-george:
+
+    ```bash
+    STEPS=27000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
+    uv run --frozen python -m aula_voice.release runs/132-both-critics/milestone-00027000.pt out/ --eq scripts/george_voiced_eq.json
+    ```
+
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, and for 20,000 for v0.0.12-george (`--sound-part`). All other weights are those of v0.0.9-george, so the timing and the pitch are the same.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). All other weights are those of v0.0.9-george, so the timing and the pitch are the same.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -407,6 +414,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 89 at 10,000 (v0.0.9-george) | `r2:aula-voice/runs/89-george-durations/milestone-00010000.pt` | `d1f37e9ab420d824da7b109f30fd3aa91757bb2e64d2d33e92078f70a9243217` |
 | Arm 132 at 10,000 (v0.0.10-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00010000.pt` | `f82b231ab0328d0213888980c087af9589b431be9b84679521286881afae94bb` |
 | Arm 132 at 20,000 (v0.0.12-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00020000.pt` | `9bd011f4f0ead8ae1e1986a8316b2637537ed79b05c633dcb1986c50b0c9d6a8` |
+| Arm 132 at 27,000 (v0.0.13-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00027000.pt` | `42cd4523f27173476eeb01163b109ab4c646e8470660ea6df228546d1a625c3d` |
 
 ## The pitch stress test
 
