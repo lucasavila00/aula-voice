@@ -37,7 +37,7 @@ When the pin changes, make the sets again:
 
 ## The release
 
-[v0.0.6-aula-nn-g2p-en](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.6-aula-nn-g2p-en) is run 140 at step 5,000, with the list of pronunciations and the known words, in int8. Its symbols are those of v0.0.5 and the hyphen, so an English voice must know the hyphen: v0.0.15-george is the first one. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+The English model is in the release [v0.0.15-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.15-george), with the voice that reads its hyphen. It is run 140 at step 5,000, with the list of pronunciations and the known words, in int8. Its symbols are those of v0.0.5 and the hyphen, so an older English voice must not read them. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
 
 ```bash
 .venv/bin/python -m aula_voice.g2p.int8 <run>/g2p-with-list.safetensors <release folder>/g2p.safetensors     # from fp16 to int8: 5.81 MB to 3.15 MB
@@ -49,7 +49,7 @@ The training has three parts: two of 10,000 steps at a learning rate of 1e-4, an
 | --- | --- | --- |
 | 73 | v0.0.3 (run 56 at step 10,000) | `g2p-en-78` |
 | 80 (v0.0.5) | Run 73 at step 10,000 | `g2p-en-79` |
-| 140 (v0.0.6) | Run 80 at step 10,000 | `g2p-en-140` |
+| 140 (v0.0.15-george) | Run 80 at step 10,000 | `g2p-en-140` |
 
 ```bash
 python -m aula_voice.g2p.train --data data/g2p-en-140/en-GB --out runs/140-hyphen/g2p --start runs/80-small-last/checkpoint-00010000.pt \
@@ -58,7 +58,7 @@ python -m aula_voice.g2p.train --data data/g2p-en-140/en-GB --out runs/140-hyphe
 
 The table has the texts that are all right. Both models read the same texts, in the form that aula gives. Both files are in int8. In all the rows but the first, a hyphen counts as a space.
 
-| Test | v0.0.5 | v0.0.6 |
+| Test | v0.0.5 | v0.0.15-george |
 | --- | ---: | ---: |
 | Texts with a hyphen | 0 of 373 | 351 |
 | Technical language | 425 of 509 | 420 |
@@ -228,7 +228,7 @@ R2 keeps only what belongs to something that we released or published: its weigh
 | Run 56 at 10,000, the release v0.0.3. The folder also has the released model file | `r2:aula-voice/runs/56-g2p-en/milestone-00010000.pt` | `61dfe6454eb82c839aae6fcfb5f64ebd2d1f9a757f2d88d025a4bcef53911b08` |
 | The data of run 80 (`en-GB/` with its labels, the word list, the tests). It does not have `aula.jsonl` | `r2:aula-voice/sets/g2p-en-79.tar.zst` | `373f6301467c8d601109ead195ea6dded4bf9586b2de63743a524d4a044508a1` |
 | Run 80 at 10,000, the releases v0.0.4 and v0.0.5 | `r2:aula-voice/runs/80-small-last/checkpoint-00010000.pt` | `08f91588ecd3262c1f986e507906ca24578d3ea411ef35371028a35c719a65ae` |
-| Run 140 at 5,000, the release v0.0.6 | `r2:aula-voice/runs/140-hyphen/g2p/milestone-00005000.pt` | `9d28ddb904c893d51be735eaa3a4b88d0d5833a8ea2543bca6263e7fa15f90a8` |
+| Run 140 at 5,000, the release v0.0.15-george | `r2:aula-voice/runs/140-hyphen/g2p/milestone-00005000.pt` | `9d28ddb904c893d51be735eaa3a4b88d0d5833a8ea2543bca6263e7fa15f90a8` |
 | The Portuguese data of run 54 (`pt-BR/`, the word list, the tests) | `r2:aula-voice/sets/g2p-pt-54.tar.zst` | `f992022de9f0b5c2c663e6a5095518c79bba8840cf913a592ca3d77fed4f8270` |
 | Portuguese run 54 at 10,000, the release v0.0.2-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/54-g2p-pt/milestone-00010000.pt` | `b4f7270eadd1c96f93cc823c61da1ae268078414b3ed2a1543741a261a1668b5` |
 | The Spanish data of run 55, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-55.tar.zst` | `5315c3961888ee6310ee5e4cb1cb23c8a704dd864f8ace0c0f57cb63378cf171` |
