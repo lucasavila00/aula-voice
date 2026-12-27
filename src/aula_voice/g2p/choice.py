@@ -28,6 +28,12 @@ from .inflect import add_s
 STRESS = "ˈˌ"
 WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)*'?")
 HALF = float(np.log(0.5))
+HYPHEN = "-"  # stands in the place of the space between two spoken words that the text joins with a hyphen
+
+
+def sounds_of(ipa: str) -> list[str]:
+    """The words of the phonemes `ipa`, with their punctuation. A space or a hyphen is between two words."""
+    return re.findall("[^ -]+", ipa)
 
 
 def find(word: str, readings: dict[str, list[str]]) -> list[str]:
@@ -130,11 +136,12 @@ def choose(text: str, scores: np.ndarray, slots: np.ndarray, codec, readings: di
     ends = np.cumsum(slots)
     matches = list(WORD.finditer(text))
     spans = [(int(ends[m.start()] - slots[m.start()]), int(ends[m.end() - 1])) for m in matches]
-    spaces = [-1, *np.nonzero(best == codec.symbol_table[" "])[0].tolist(), len(best)]
+    between = [codec.symbol_table[symbol] for symbol in (" ", HYPHEN) if symbol in codec.symbol_table]
+    spaces = [-1, *np.nonzero(np.isin(best, between))[0].tolist(), len(best)]
     out, done, words = "", 0, []
     for n, (match, (first, last)) in enumerate(zip(matches, spans, strict=True)):
-        # A sound can come out some slots early or late, so the word is the part between two spaces of the output that has
-        # most of its slots.
+        # A sound can come out some slots early or late, so the word is the part between two spaces (or hyphens) of the
+        # output that has most of its slots.
         place = max(range(len(spaces) - 1), key=lambda k: min(last, spaces[k + 1]) - max(first, spaces[k] + 1))
         start, end = spaces[place] + 1, spaces[place + 1]
         options = find(match.group(), readings)

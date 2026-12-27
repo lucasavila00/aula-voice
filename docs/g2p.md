@@ -74,7 +74,7 @@ To make the set of such a run, give `words.py` and `data.py` the new folder, and
 
 - The input is the characters of a sentence. The output is one string of phonemes, spaces and punctuation.
 - A transformer reads the characters. Then each character gives a few slots, and each slot gives one symbol or nothing (CTC). There is no loop over the output.
-- A symbol is a space, a mark, a consonant, or a whole vowel with its stress (`ˈəʊ`). So no slot can give a half of a vowel. The header has the list of symbols (`symbols`).
+- A symbol is a space, a hyphen (English only), a mark, a consonant, or a whole vowel with its stress (`ˈəʊ`). So no slot can give a half of a vowel. The header has the list of symbols (`symbols`).
 - The model file (`g2p.safetensors`) has the characters, the symbols and the sizes in its header. The trainer writes fp16.
 - `int8.py` makes the file of a release, for the three languages: each weight with two or more axes is int8, with one scale for each output channel in the tensor `<name>.scale`. This is the "i8" of the voice files, and the same code writes it. `load_model` and aula read both forms.
 
@@ -82,7 +82,7 @@ To make the set of such a run, give `words.py` and `data.py` the new folder, and
 
 Each slot chooses its symbol alone. Where the model hesitates between two pronunciations, a word can get a part of each: "router" as /ɹˈauːtə/. So the model file has a list of the words with more than one pronunciation, and the output of such a word is always one of the list (`choice.py`).
 
-1. The word is the part of the output between two spaces that has most of the slots of the word.
+1. The word is the part of the output between two spaces or hyphens that has most of the slots of the word.
 2. Each pronunciation in the list gets a score: its chance (CTC) in these slots.
 3. The best one replaces the sounds of the word. The punctuation stays.
 
@@ -114,6 +114,7 @@ The model gives phonemes for each word, also for a word that it never saw. About
 - `ʧ` and `ʤ` are one character. A diphthong is two (`eɪ`, `əʊ`, `aɪ`, `aʊ`, `ɔɪ`, `ɪə`, `ɛə`, `ʊə`).
 - `ˈ` and `ˌ` are directly before the vowel, not before the syllable: `əbˈaʊt`.
 - The accent has no r after a vowel (`kˈɑː`), and no linking r.
+- `-` is in the place of the space where the text has a hyphen between two spoken words: "word-for-word" is `wˈɜːd-fə-wˈɜːd`. A word that is said as one has none: "Wi-Fi" is `wˈaɪfaɪ`. A hyphen with a space or a mark beside it ("pre- and post-") gives only the space.
 - The text is one sentence, up to 240 characters.
 - Each word has its dictionary form. Only three things change with the sentence: a heteronym ("read"), a weak or strong form ("to", "that", "have"), and the vowel of "the" and "to" before a vowel.
 
@@ -293,6 +294,7 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-75` | 1,599,188 | The set `74-front` and technical language: programming words, abbreviations and names from code | `set_72.py rows`, then `set_72.py set g2p-en-74-front g2p-en-75` |
 | `g2p-en-78` | 1,680,000 | The set 75, short whole texts (a letter or a word alone with each mark, and 9,000 sentences of 2 to 5 words), and sentences for the words that a released model read badly | `set_78.py open`, then `set_78.py set g2p-en-75 g2p-en-78` |
 | `g2p-en-79` | 1,705,000 | The set 78, the 1,500 words and names of the tests `new_words` and `new_names` with their sentences, more copies of the short texts that a model read badly, and sentences with a small "w" and with "read" (`frames_letters_read_en.tsv`). It has no `new_words` and no `new_names` test | `set_79.py g2p-en-78 g2p-en-79` |
+| `g2p-en-140` | 1,704,442 | The set 79 with the hyphen in the phonemes of 74,197 rows | `set_140.py g2p-en-79 g2p-en-140` |
 
 The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
@@ -321,6 +323,7 @@ $PY scripts/g2p_experiments/set_63.py
 | `speed.py` | Milliseconds for a sentence on one CPU thread |
 | `equal_steps.py` | Runs at equal steps, from their logs |
 | `won_and_lost.py` | The words that one model wins and loses |
+| `hyphens.py` | The phonemes of 25 phrases with a hyphen and with a space |
 | `training_rows.py` | Is a model right on its own training rows? |
 | `loops.py` | A looped model with another number of loops |
 | `page.py` | The page to listen to |

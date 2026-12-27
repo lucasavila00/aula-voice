@@ -46,7 +46,7 @@ from text_kinds import kind  # noqa: E402
 
 ST = 12 / math.log(2)
 SYMBOL = {v: k for k, v in VOCAB.items()}
-BREAK = set("$;:,.!?—…\"()“” ")
+BREAK = set("$;:,.!?—…\"()“” -")
 ENDS = {".": "statement end", "?": "question end", "!": "exclamation end", ",": "comma"}
 
 

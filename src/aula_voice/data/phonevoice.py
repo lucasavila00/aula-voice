@@ -44,7 +44,7 @@ from ..text import VOCAB
 # are in the table for other languages. ʔ (glottal stop) is a closure; ʰ (aspiration) is breath.
 UNVOICED = "ptkfsθʃhʧʦʨçxχɸʂɕʈcqʔʰ"
 # Pads, punctuation and the space between words: no phoneme.
-PAUSE = "$;:,.!?—…\"()“” "
+PAUSE = "$;:,.!?—…\"()“” -"
 # No sound of their own. A stress mark stands before its vowel; a length mark or a modifier after its sound.
 FROM_NEXT = "ˈˌ↓→↗↘"
 FROM_PREVIOUS = "ːʲ̃ᵝ"

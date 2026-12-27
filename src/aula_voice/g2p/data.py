@@ -42,7 +42,7 @@ from pathlib import Path
 
 from ..data.testset import TestSet, chapter_cues, normalize
 from . import words
-from .choice import WORD
+from .choice import WORD, sounds_of
 from .frames import Values, fill
 from .front import inputs, whole
 from .model import fits
@@ -190,7 +190,7 @@ def correct(row: dict, dictionary: dict) -> dict:
     ipa = found.ipa
     if ipa is None:
         places = [n for n, t in enumerate(found.tokens) if t.kind in ("word", "other", "name", "ending", "spelled")]
-        parts = row["ipa"].split(" ")
+        parts = re.split("([ -])", row["ipa"])  # with the space or the hyphen after each word
         spans = [n for n, part in enumerate(parts) if set(part) & set(SOUNDS)]
         if len(places) == len(spans):
             for n, place in zip(places, spans, strict=True):
@@ -198,14 +198,14 @@ def correct(row: dict, dictionary: dict) -> dict:
                 entry = dictionary.get(token.text) or dictionary.get(token.text.lower())
                 if token.kind == "word" and token.ipa and entry and entry.get("hand") and len(entry["readings"]) == 1:
                     parts[place] = re.sub("[" + re.escape(SOUNDS) + "]+", token.ipa, parts[place], count=1)
-        ipa = one_main_stress(" ".join(parts))
+        ipa = one_main_stress("".join(parts))
     out = {**row, "ipa": ipa}
     if row.get("heteronyms"):
-        sounds = ["".join(c for c in w if c in SOUNDS) for w in ipa.split()]
+        sounds = ["".join(c for c in w if c in SOUNDS) for w in sounds_of(ipa)]
         kept = []
         for word, reading, place in row["heteronyms"]:
             options = [r["ipa"] for r in (dictionary.get(word) or dictionary.get(word.capitalize()) or {"readings": []})["readings"]]
-            now = sounds[place] if len(ipa.split()) == len(row["ipa"].split()) else reading
+            now = sounds[place] if len(sounds_of(ipa)) == len(sounds_of(row["ipa"])) else reading
             kept.append([word, now, place, options])
         out["heteronyms"] = kept
     return out

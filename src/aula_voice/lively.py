@@ -6,7 +6,7 @@ import torch
 
 from .text import VOCAB
 
-BREAKS = {VOCAB[mark] for mark in "$;:,.!?—…\"()“” " if mark in VOCAB}   # what is not a part of a word
+BREAKS = {VOCAB[mark] for mark in "$;:,.!?—…\"()“” -" if mark in VOCAB}   # what is not a part of a word
 FRAMES, WORDS = 6, 5   # a word counts with 6 voiced frames, and a clip with 5 such words
 
 
