@@ -1,6 +1,7 @@
 """The predictors that sample. They make the numbers of a whole text from noise:
 
-- ProsodyFlow: log F0, voicing and energy of each frame (Config.prosody "flow", issue #184);
+- ProsodyFlow: log F0, voicing and energy of each frame (Config.prosody "flow", issue #184), and the levels of the highs
+  (Config.high_levels, aula_voice.levels);
 - DurationFlow: the length of each token (Config.durations "flow", issue #224).
 
 The teacher does not say a text the same way twice. A loss on each frame gives the average of the ways, and the average of
@@ -19,6 +20,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from .levels import BANDS
 from .model import SEED, Attention, hash32, hash32_array, rotary_table
 from .text import PAD
 
@@ -27,7 +29,7 @@ SHIFT = 2.0   # how much of the training is near the noise: `shift`
 WIDTH, HEADS, INNER, KERNEL, BLOCKS = 128, 4, 384, 7, 4
 WAVES = 32   # the cosines and sines of the time
 CURVES = 3   # log F0, voicing, energy
-FLOW_SEED, DURATION_SEED = SEED + 2000003, SEED + 3000017
+FLOW_SEED, DURATION_SEED, LEVEL_SEED = SEED + 2000003, SEED + 3000017, 1000033
 
 
 def shift(u):
@@ -87,9 +89,9 @@ class FlowBlock(nn.Module):
 class Flow(nn.Module):
     """The network and its solver, for `curves` numbers at each place of a text."""
 
-    def __init__(self, c, curves):
+    def __init__(self, c, curves, inputs=0):
         super().__init__()
-        self.states = nn.Linear(c.channels, WIDTH)
+        self.states = nn.Linear(c.channels + inputs, WIDTH)
         self.curves = nn.Linear(curves, WIDTH)
         self.time1, self.time2 = nn.Linear(2 * WAVES, WIDTH), nn.Linear(WIDTH, 4 * WIDTH)
         self.blocks = nn.ModuleList(FlowBlock(c.dropout) for _ in range(BLOCKS))
@@ -117,8 +119,11 @@ class Flow(nn.Module):
 
     def sample(self, states, mask, keys, steps=STEPS):
         """One contour for each row, from the noise of its key, in the units of the labels."""
-        x = torch.stack([noise(states.shape[1], key, len(self.mean)) for key in keys]).to(states) * mask[..., None]
+        x = torch.stack([self.noise(states.shape[1], key) for key in keys]).to(states) * mask[..., None]
         return self.walk(x, states, mask, steps) * mask[..., None]
+
+    def noise(self, places, key):
+        return noise(places, key, len(self.mean))
 
     def walk(self, x, states, mask, steps=STEPS):
         """`sample` from the noise x. The ONNX graph calls it with no mask.
@@ -139,12 +144,21 @@ class Flow(nn.Module):
 
 class ProsodyFlow(Flow):
     def __init__(self, c):
-        super().__init__(c, CURVES)
+        super().__init__(c, CURVES + BANDS * c.high_levels, inputs=c.lively is not None)
+        self.lively = c.lively   # Config.lively: the last number of each state
+
+    def noise(self, places, key):
+        """The levels have their own noise, so the pitch of a text is that of a voice with no levels."""
+        curves = noise(places, key)
+        extra = len(self.mean) - CURVES
+        return torch.cat((curves, noise(places, key + LEVEL_SEED, extra)), dim=-1) if extra else curves
 
     def walk(self, x, states, mask, steps=STEPS):
         """The voicing is a number: above 0 is voiced."""
-        pitch, voicing, energy = super().walk(x, states, mask, steps).unbind(-1)
-        return torch.stack((pitch, 2 * voicing - 1, energy), dim=-1)
+        if self.lively is not None:
+            states = torch.cat((states, torch.full_like(states[..., :1], self.lively)), dim=-1)
+        pitch, voicing, *others = super().walk(x, states, mask, steps).split(1, dim=-1)
+        return torch.cat((pitch, 2 * voicing - 1, *others), dim=-1)
 
 
 class DurationFlow(Flow):

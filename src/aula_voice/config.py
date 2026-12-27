@@ -89,6 +89,13 @@ class Config:
     # With unvoiced_noise: all the bins of a breath are the noise (issue #201). A breath is an unvoiced frame with an
     # energy far below that of the loudest frame of the text (model.noise_limit). False: a breath is as any unvoiced frame.
     breath_noise: bool = False
+    # The level of the highs is an input of the sound part (aula_voice.levels): in a voiced frame, the levels of 35 bands of
+    # 200 Hz from 5 to 12 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
+    # this input the voice learns their average, an even haze. False: no such input.
+    high_levels: bool = False
+    # How lively the voice reads, with prosody "flow" (aula_voice.lively, issue #240): an input of the network of the pitch, one
+    # number for a text. 0 is the mean of the teacher's recordings, and 1 is one standard deviation more. None: no such input.
+    lively: float | None = None
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
     # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
@@ -184,6 +191,10 @@ class Config:
             del value["unvoiced_noise"]
         if not self.breath_noise:   # the same
             del value["breath_noise"]
+        if not self.high_levels:   # the same
+            del value["high_levels"]
+        if self.lively is None:   # the same
+            del value["lively"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
         if self.parts == "full":   # the same: old checkpoints and English config.json have no parts
