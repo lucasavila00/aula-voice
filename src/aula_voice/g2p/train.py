@@ -8,7 +8,8 @@
 - The run saves at SIGTERM, every `--save-minutes` and at the end. It goes on by itself from the last save in `--out`.
   The last two saves stay, and a milestone stays every `--milestone-every` steps.
 - `--start <checkpoint>` gives a new run the weights of another run, for example to learn a few new rows with a lower
-  `--learning-rate`. The set must have the same characters and symbols. The steps count from 0.
+  `--learning-rate`. The set must have the same characters and symbols, but it can also have the hyphen, which starts from the
+  space (`with_hyphen`). The steps count from 0.
 - A loss that is not a finite number stops the run.
 - `metrics.jsonl` has the errors on the held-out words and on the held-out sentences: they are two different things.
   Unseen words show how well the model spells out a new word. Unseen sentences show how well it knows the
@@ -29,7 +30,7 @@ import torch
 from torch.nn import functional as F
 
 from ..train import atomic_save, checkpoints, learning_rate, pick_precision
-from .choice import Shape
+from .choice import HYPHEN, Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots
 
@@ -86,6 +87,17 @@ class Rows:
         return [batches[n] for n in rng.permutation(len(batches))]
 
 
+LOWER = 2.0
+
+
+def with_hyphen(weights: dict[str, torch.Tensor], symbols: list[str]) -> dict[str, torch.Tensor]:
+    """The weights of a model with `symbols` and then the hyphen, from those of a model with only `symbols`. The hyphen has the weights of
+    the space and a score that is `LOWER`, so the model gives the same output as before."""
+    space = symbols.index(" ") + 1
+    weight, bias = weights["out.weight"], weights["out.bias"]
+    return {**weights, "out.weight": torch.cat((weight, weight[space : space + 1])), "out.bias": torch.cat((bias, bias[space : space + 1] - LOWER))}
+
+
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
@@ -106,7 +118,11 @@ class Trainer:
         self.model = G2P(self.config).to(self.device)
         if args.start:
             state = torch.load(args.start, map_location="cpu", weights_only=True)
-            if Config(**state["config"]) != self.config:
+            before = Config(**state["config"])
+            if [*before.symbols, HYPHEN] == self.config.symbols:
+                state["model"] = with_hyphen(state["model"], before.symbols)
+                before = dataclasses.replace(before, symbols=self.config.symbols)
+            if before != self.config:
                 raise SystemExit(f"{args.start} has other characters, symbols or sizes than the set in {args.data}")
             self.model.load_state_dict(state["model"])
         self.optimizer = torch.optim.AdamW(self.model.parameters(), lr=args.learning_rate, betas=(0.9, 0.98),

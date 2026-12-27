@@ -34,6 +34,7 @@ from pathlib import Path
 from aula_voice.data.pins import file_sha256
 from aula_voice.data.testset import TestSet
 from aula_voice.g2p import words
+from aula_voice.g2p.choice import sounds_of
 from aula_voice.g2p.front import inputs
 from aula_voice.g2p.sentences import WORDS, label
 from aula_voice.g2p.symbols import SOUNDS
@@ -127,9 +128,14 @@ def places(found, asked: list[dict]) -> tuple[dict[int, int], int]:
     text, out, wanted = "", {}, {q["n"] for q in asked}
     for n, token in enumerate(found.tokens):
         if n in wanted:
-            out[n] = len((text + "x").split()) - 1
+            out[n] = len(sounds_of(text + "x")) - 1
         text += token.ipa or ("" if token.ipa == "" else "x")
-    return out, len(text.split())
+    return out, len(sounds_of(text))
+
+
+def parts(ipa: str) -> list[str]:
+    """The words of the phonemes, and the space or the hyphen between two of them."""
+    return re.split("([ -])", ipa)
 
 
 def solved(row: dict) -> dict | None:
@@ -139,7 +145,7 @@ def solved(row: dict) -> dict | None:
     found, asked = result
     if not asked:
         return None
-    ipa = row["ipa"].split()
+    ipa = sounds_of(row["ipa"])
     where, size = places(found, asked)
     if size != len(ipa):
         return None
@@ -499,20 +505,20 @@ def relabel(args) -> None:
         out, counts = set(), Counter()
         for one in asked:
             row, (where, size) = given[one["row"]], one["places"]
-            ipa = row["ipa"].split()
+            ipa = parts(row["ipa"])
             for q in one["questions"]:
                 best = q["options"][0] if len(q["options"]) == 1 else q.get("best")  # no pronunciation: "BOWS"
-                if size != len(ipa) or not best or q.get("chance", 1) < LIKE_CHANCE:
+                if 2 * size - 1 != len(ipa) or not best or q.get("chance", 1) < LIKE_CHANCE:
                     counts["not sure"] += 1
                     out.add(one["row"])
                     continue
-                old = "".join(c for c in ipa[where[q["n"]]] if c in SOUNDS)
+                old = "".join(c for c in ipa[2 * where[q["n"]]] if c in SOUNDS)
                 counts["changed" if old != best else "same"] += 1
                 if old != best and name != "train":
                     print(name, q["word"], old, best, q.get("chance"), row["text"])
-                ipa[where[q["n"]]] = ipa[where[q["n"]]].replace(old, best)
+                ipa[2 * where[q["n"]]] = ipa[2 * where[q["n"]]].replace(old, best)
             if one["row"] not in out:
-                row["ipa"] = " ".join(ipa)
+                row["ipa"] = "".join(ipa)
         write(args.out / "en-GB" / f"{name}.jsonl", [row for n, row in enumerate(given) if name != "train" or n not in out])
         print(name, dict(counts), flush=True)
 
@@ -531,12 +537,12 @@ def correct(args) -> None:
     Reader(args.work, args.device).answer([row for _, row in found])
     changed = []
     for n, row in found:
-        ipa = given[n]["ipa"].split()
+        ipa = parts(given[n]["ipa"])
         for q in row["questions"]:
             if q.get("chance", 0) >= LIKE_CHANCE and q["best"] != q["answer"]:
                 changed.append({"word": q["word"], "old": q["answer"], "new": q["best"], "chance": q["chance"], "text": row["text"]})
-                ipa[q["place"]] = ipa[q["place"]].replace(q["answer"], q["best"])
-        given[n]["ipa"] = " ".join(ipa)
+                ipa[2 * q["place"]] = ipa[2 * q["place"]].replace(q["answer"], q["best"])
+        given[n]["ipa"] = "".join(ipa)
     write(args.out / "en-GB" / "train.jsonl", given)
     write(args.work / "changed.jsonl", changed)
     print(json.dumps({"rows with a heteronym": len(found), "changed": len(changed), "words": Counter(c["word"] for c in changed).most_common(40)}))

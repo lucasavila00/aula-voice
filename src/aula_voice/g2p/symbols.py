@@ -11,7 +11,7 @@ The model does not read this file: its symbols are in its configuration, from th
 import re
 import unicodedata
 
-from .choice import Shape
+from .choice import HYPHEN, Shape
 
 NASAL = "\u0303"
 VOWELS = "aæɑɒɔəɛɜeiɪuʊʌ"
@@ -37,10 +37,10 @@ def one_main_stress(ipa: str) -> str:
     return re.sub(f"ˈ(?=[{SOUNDS}]*ˈ)", "ˌ", ipa)
 
 
-# What a slot of the model can give: a space, a mark, a consonant, or a whole vowel with its stress. If a vowel was two
+# What a slot of the model can give: a space, a mark, a consonant, a whole vowel with its stress, or a hyphen between two words. If a vowel was two
 # symbols, two slots could disagree and give a half of two vowels ("ɜə").
 _WHOLE = "eɪ aɪ aʊ ɔɪ əʊ ɪə ɛə ʊə iː uː ɑː ɔː ɜː æ ɒ ə ɛ ɪ i ʊ u ʌ".split() + [f"{v}{NASAL}{length}" for v in "æɑɒɔɛ" for length in ("", "ː")]
-SYMBOLS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE)]
+SYMBOLS = [*" ", *PUNCTUATION, *CONSONANTS, *(stress + vowel for stress in ("", *STRESS) for vowel in _WHOLE), HYPHEN]
 
 
 SHAPE = Shape(SYMBOLS)

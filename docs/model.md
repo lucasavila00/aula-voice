@@ -270,6 +270,26 @@ Kokoro has one timing for a text, so the average is already near it, and the gai
 | Consonants of 1 frame | 0.04% | 0.03% | 0.41% | 0.01% | 0.01% | 0.41% |
 | Pause at a comma, frames: mean and spread | 7.9, 5.7 | 8.0, 5.4 | 8.2, 6.0 | 11.5, 6.7 | 11.5, 6.4 | 12.0, 7.0 |
 
+### The hyphen
+
+The English G2P gives `-` between two words that the text joins with a hyphen ([docs/g2p.md](g2p.md#the-phonemes-of-english)). `python -m aula_voice.learn_symbol` teaches it to a voice that samples its pitch and its lengths ([issue #239](https://github.com/lucasavila00/aula-voice/issues/239)). It has the token id 26, which Kokoro's table leaves free.
+
+- The token starts as a copy of the space. Only its row in the token table, the network of the pitch and the network of the lengths train.
+- The set is the set of the voice with the hyphen in its phonemes (`scripts/george_hyphen.py`): 818 training clips have one. The audio, the pitch and the lengths are the same files.
+- Each step has 4 clips with a hyphen. The states of the other clips do not change, so they are in the memory.
+
+```bash
+.venv/bin/python scripts/george_hyphen.py data/sets/full-016-george-g2p <g2p.safetensors> data/sets/full-140-george-hyphen
+.venv/bin/python -m aula_voice.learn_symbol --data data/sets/full-140-george-hyphen --init-from <checkpoint> --out <run folder>
+```
+
+10,000 steps take about 35 minutes on an RTX 2070. `scripts/hyphen_pitch.py` gives the top of the pitch of a word against that of the word before it, in semitones, on the 21 validation clips with a hyphen (words of four letters or more, 8 samples):
+
+| Between the words | Pairs | Teacher | Before | After |
+| --- | ---: | ---: | ---: | ---: |
+| A hyphen | 17 | -5.1 | -4.3 | -5.1 |
+| A space | 128 | -1.7 | -1.8 | -1.7 |
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.

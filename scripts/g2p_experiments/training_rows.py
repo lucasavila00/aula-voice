@@ -10,6 +10,7 @@ from difflib import SequenceMatcher
 import multiprocessing as mp
 import g2p_reader as g
 from aula_voice.g2p import words
+from aula_voice.g2p.choice import sounds_of
 from aula_voice.g2p.model import load_model
 from aula_voice.g2p.evaluate import outputs
 from paths import ROOT
@@ -65,7 +66,7 @@ if __name__ == "__main__":
             ok = [
                 any(
                     b.a <= x[2] < b.a + b.size
-                    for b in SequenceMatcher(None, x[1].split(), o.split(), autojunk=False).get_matching_blocks()
+                    for b in SequenceMatcher(None, sounds_of(x[1]), sounds_of(o), autojunk=False).get_matching_blocks()
                 )
                 for x, o in zip(S, out)
             ]

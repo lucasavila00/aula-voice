@@ -2,7 +2,8 @@
 
 The table is the vocabulary of the pinned Kokoro export (aula's `packages/aula-narration/src/model.ts`).
 Id 0 (`$`) is the pad token that Kokoro puts at both ends of each batch. Stress marks, spaces and
-punctuation are tokens too, each with a duration.
+punctuation are tokens too, each with a duration. The hyphen between two words is not Kokoro's: it has an id
+that Kokoro's table leaves free.
 """
 
 import json

@@ -11,10 +11,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from .choice import WORD
+from .choice import WORD, sounds_of
 from .front import MARKS, inputs, read, refuse, stay
 
-SOUND = re.compile(f"[^ {re.escape(MARKS)}]+")
+SOUND = re.compile(f"[^ {re.escape(MARKS)}-]+")
 
 
 @dataclass
@@ -146,6 +146,6 @@ def places(row: dict, ipa: str) -> dict:
     """The heteronyms of `row` that the label `ipa` has, at their new places."""
     if "heteronyms" not in row:
         return {}
-    blocks = SequenceMatcher(None, row["ipa"].split(), ipa.split(), autojunk=False).get_matching_blocks()
+    blocks = SequenceMatcher(None, sounds_of(row["ipa"]), sounds_of(ipa), autojunk=False).get_matching_blocks()
     where = {m.a + n: m.b + n for m in blocks for n in range(m.size)}
     return {"heteronyms": [[word, sound, where[place], *rest] for word, sound, place, *rest in row["heteronyms"] if place in where]}

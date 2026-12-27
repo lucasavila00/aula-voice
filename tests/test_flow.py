@@ -9,6 +9,7 @@ import torch
 from test_breath_noise import BREATH
 from test_train import fake_data
 
+from aula_voice import learn_symbol
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
 from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
@@ -168,3 +169,33 @@ def test_a_voice_learns_to_read_as_lively_as_a_number_says(tmp_path):
     main(["--lively", "--data", str(exact_data(tmp_path / "data")), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu",
           "--warmup", "1", "--steps", "3", "--eval-every", "1", "--batch-frames", "500", "--out", str(tmp_path / "run")])
     assert torch.load(tmp_path / "run/best.pt", weights_only=True)["config"]["lively"] == 0
+
+
+def test_a_voice_learns_the_hyphen_from_the_space(tmp_path):
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW, lively=0.0)
+    before = Student(config).state_dict()
+    torch.save({"format": 1, "config": config.to_dict(), "model": before}, tmp_path / "start.pt")
+    data = exact_data(tmp_path / "data")
+    for shard in json.loads((data / "manifest.json").read_text())["shard_dirs"]:   # one clip in two has a hyphen
+        ids, rows = np.load(data / shard / "ids.npy"), [json.loads(line) for line in (data / shard / "rows.jsonl").read_text().splitlines()]
+        for row in rows[::2]:
+            ids[row["tokens"][0] + 2] = VOCAB["-"]
+        rows[1]["split"] = "validation"
+        np.save(data / shard / "ids.npy", ids)
+        (data / shard / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--warmup", "1", "--steps", "4", "--eval-every", "2",
+             "--milestone-every", "2", "--batch-frames", "500", "--hyphens", "2"]
+    learn_symbol.main([*flags, "--out", str(tmp_path / "whole")])
+    whole = torch.load(tmp_path / "whole/milestone-00000004.pt", weights_only=True)["model"]
+    changed = {name for name, value in whole.items() if not torch.equal(value, before[name])}
+    assert {name.split(".")[0] for name in changed} == {"tokens", "prosody_flow", "duration_flow"}
+    table, old = whole["tokens.weight"], before["tokens.weight"]
+    others = torch.arange(len(old)) != VOCAB["-"]
+    assert torch.equal(table[others], old[others])
+    assert 0 < (table[VOCAB["-"]] - old[VOCAB[" "]]).abs().max() < 0.1
+    (tmp_path / "cut").mkdir()
+    (tmp_path / "whole/milestone-00000002.pt").rename(tmp_path / "cut/latest.pt")
+    learn_symbol.main([*flags, "--out", str(tmp_path / "cut")])
+    again = torch.load(tmp_path / "cut/milestone-00000004.pt", weights_only=True)["model"]
+    assert all(torch.equal(again[name], value) for name, value in whole.items())
