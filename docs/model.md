@@ -285,10 +285,12 @@ The English G2P gives `-` between two words that the text joins with a hyphen ([
 
 10,000 steps take about 35 minutes on an RTX 2070. `scripts/hyphen_pitch.py` gives the top of the pitch of a word against that of the word before it, in semitones, on the 21 validation clips with a hyphen (words of four letters or more, 8 samples):
 
-| Between the words | Pairs | Teacher | Before | After |
-| --- | ---: | ---: | ---: | ---: |
-| A hyphen | 17 | -5.1 | -4.3 | -5.1 |
-| A space | 128 | -1.7 | -1.8 | -1.7 |
+| Between the words | Pairs | Teacher | v0.0.14-george | v0.0.15-george | v0.0.15-george with a space for the hyphen |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A hyphen | 17 | -5.1 | -4.3 | -5.0 | -4.3 |
+| A space | 128 | -1.7 | -1.8 | -1.7 | -1.7 |
+
+The validation loss of the lengths is 1% worse than in v0.0.14-george (0.354 against 0.350). That of the pitch is a little better (0.242 against 0.246).
 
 ## The George recipe
 
@@ -419,11 +421,20 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
     uv run --frozen python -m aula_voice.release runs/137-high-levels/critics/milestone-00005000.pt out/ --eq scripts/george_eq.json
     ```
 
+18. Teach the hyphen to the networks of the pitch and of the lengths ("The hyphen" above), from the networks of step 15. The row of the hyphen starts from the one that an earlier run of 10,000 steps learned, and not from the space. `learn_symbol` has no option for this: `start` of `learn_symbol.py` must set `tokens.weight[26]`. The checkpoint of this run on R2 has the learned row:
+
+    ```bash
+    .venv/bin/python -m aula_voice.learn_symbol --data data/sets/full-140-george-hyphen \
+      --init-from runs/137-high-levels/flow/milestone-00020000.pt --out runs/142-hyphen-page/voice --steps 5000
+    ```
+
+19. Put the row of the hyphen, `prosody_flow` and `duration_flow` of its step 5,000 in the voice of v0.0.14-george. Release this voice with the command of step 17. This is v0.0.15-george.
+
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). The lengths are those of v0.0.9-george.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -462,6 +473,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 132 at 20,000 (v0.0.12-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00020000.pt` | `9bd011f4f0ead8ae1e1986a8316b2637537ed79b05c633dcb1986c50b0c9d6a8` |
 | Arm 132 at 27,000 (v0.0.13-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00027000.pt` | `42cd4523f27173476eeb01163b109ab4c646e8470660ea6df228546d1a625c3d` |
 | Arm 137 at 5,000 (v0.0.14-george), the voice only | `r2:aula-voice/runs/137-high-levels/milestone-00005000.pt` | `2c38cbd12a203a8fdceb6dbbbcc9ac0ea37005b8b1541d526c210201ce7bf9dd` |
+| Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 
 ## The pitch stress test
 
