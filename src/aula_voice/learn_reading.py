@@ -6,6 +6,9 @@ The two networks get their own copy of the text part: `reading_tokens`, `reading
 `tokens`, `encoder` and `prosody_stack`. The copy and both networks train together, with the loss of the lengths and the loss
 of the pitch on the same clips. All the other weights stay, so the sound part hears the states that it knows.
 
+With `--text-states`, the text part also gets what the G2P knows of each token (aula_voice.g2p.states, Config.text_states),
+through one linear layer that starts at 0. The run can start from a voice that has the copy already: it goes on from it.
+
 The training needs only the reading side. So what trains is the voice with one text part, and `join` puts its text part and its
 networks into the new voice. The targets, the loss and the running mean of the weights are those of learn_flow. The set is small
 for a text part: `--dropout` holds it back, and best.pt has the lowest validation loss. `metrics.jsonl` also has the loss of the
@@ -32,17 +35,25 @@ from .train import atomic_save
 
 SYSTEM = "learn_reading"
 COPIES = {"tokens": "reading_tokens", "encoder": "reading_encoder", "prosody_stack": "reading_stack"}
+ALONE = (*NETWORKS.values(), "text_states")
 DRAWS = 4   # noises and times of the lengths for each clip of a step: a clip has far fewer tokens than frames
 
 
-def start(path):
-    """(the Student of a checkpoint, with one text part, and its state)."""
+def start(path, text_states=0):
+    """(the Student of a checkpoint with the text part of the reading as its only one, and the weights of the checkpoint)."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
-    if (config.prosody, config.durations) != (FLOW, FLOW) or config.reading_encoder:
-        raise SystemExit(f"{path} is not a voice that samples its pitch and its lengths from one text part")
-    model = Student(config)
-    model.load_state_dict(state["model"])
+    if (config.prosody, config.durations) != (FLOW, FLOW) or config.text_states:
+        raise SystemExit(f"{path} is not a voice that samples its pitch and its lengths from the sounds")
+    weights = dict(state["model"])
+    if config.reading_encoder:
+        for name in [name for name in weights if name.partition(".")[0] in COPIES.values()]:
+            part, _, rest = name.partition(".")
+            weights[f"{next(old for old, new in COPIES.items() if new == part)}.{rest}"] = weights.pop(name)
+    model = Student(dataclasses.replace(config, reading_encoder=False, text_states=text_states))
+    if text_states:
+        weights["text_states.weight"] = model.text_states.weight.clone()
+    model.load_state_dict(weights)
     return model.eval().requires_grad_(False), state["model"]
 
 
@@ -53,7 +64,7 @@ def join(voice, reader):
         part, _, rest = name.partition(".")
         if part in COPIES:
             out[f"{COPIES[part]}.{rest}"] = value
-        elif part in NETWORKS.values():
+        elif part in ALONE:
             out[name] = value
     return out
 
@@ -62,19 +73,26 @@ def learner(model, dropout):
     """A copy of `model` for the training, and its weights that train: {name: weight}."""
     live = Student(dataclasses.replace(model.config, dropout=dropout)).to(next(model.parameters()).device).requires_grad_(False)
     live.load_state_dict(model.state_dict())
-    for name in (*COPIES, *NETWORKS.values()):
-        getattr(live, name).requires_grad_(True).train()
+    for name, part in live.named_children():
+        if name in (*COPIES, *ALONE):
+            part.requires_grad_(True).train()
     return live, {name: value for name, value in live.named_parameters() if value.requires_grad}
 
 
 class Split:
     """The clips of a split, with no states: each batch gets those of the weights of now."""
 
-    def __init__(self, model, clips, device):
+    def __init__(self, model, clips, device, known=None):
+        """`known`: {clip id: the states of the G2P [tokens, Config.text_states]}."""
         self.device = device
         self.data = {"prosody": States(model, clips, device, keep=False), "durations": Lengths(model, clips, device, keep=False)}
         # The states need no audio. The clone frees it.
         self.items = [{**item, "wave": item["wave"][:1].clone()} for item in map(clips.__getitem__, range(len(clips)))]
+        if known:
+            for row, item in zip(clips.rows, self.items):
+                item["known"] = known[row["id"]]
+                if len(item["known"]) != len(item["tokens"]):
+                    raise SystemExit(f"{row['id']}: the states of the G2P are those of another text")
 
     def batches(self, model, rows, generator, draws=1):
         """{network: (states, targets, mask)} of the clips `rows`. The lengths have `draws` rows for each clip."""
@@ -111,6 +129,8 @@ def parser():
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=2e-4, help="That of the two networks")
     p.add_argument("--text-learning-rate", type=float, default=5e-5, help="That of the text part. 0: it stays as it is")
+    p.add_argument("--text-states", type=Path, help="The folder of aula_voice.g2p.states")
+    p.add_argument("--states-learning-rate", type=float, default=1e-3, help="That of the layer of these states, which starts at 0")
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--warmup", type=int, default=500)
     p.add_argument("--batch-frames", type=int, default=12800)
@@ -126,22 +146,27 @@ def main(argv=None):
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(args.seed)
-    model, voice = start(args.init_from)   # `model`: the running mean, which validates and which a checkpoint has
+    names = ("train", "validation")
+    known = {name: torch.load(args.text_states / f"{name}.pt", weights_only=True) if args.text_states else {} for name in names}
+    model, voice = start(args.init_from, next(iter(known["train"].values())).shape[1] if args.text_states else 0)   # `model`: the running mean, which validates and which a checkpoint has
     model.to(device)
     config = dataclasses.replace(model.config, reading_encoder=True)
-    splits = {name: Split(model, Clips(args.data, name, config, preload=False, pitch_labels=None), device) for name in ("train", "validation")}
+    splits = {name: Split(model, Clips(args.data, name, config, preload=False, pitch_labels=None), device, known[name]) for name in names}
     train, held = splits["train"], splits["validation"]
-    known = torch.randperm(len(train.items), generator=torch.Generator().manual_seed(0))[:len(held.items)].tolist()
+    seen = torch.randperm(len(train.items), generator=torch.Generator().manual_seed(0))[:len(held.items)].tolist()
     live, weights = learner(model, args.dropout)
     means = dict(model.named_parameters())
     groups = [{"params": [v for k, v in weights.items() if k.partition(".")[0] in names], "lr": rate}
-              for names, rate in ((COPIES, args.text_learning_rate), (NETWORKS.values(), args.learning_rate))]
+              for names, rate in ((COPIES, args.text_learning_rate), (NETWORKS.values(), args.learning_rate), (("text_states",), args.states_learning_rate))]
+    groups = [group for group in groups if group["params"]]
     optimizer = torch.optim.AdamW(groups, betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
     sampler = BucketSampler(train.data["prosody"].lengths, args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
     recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "text_learning_rate", "dropout", "warmup", "batch_frames", "batch_clips", "seed")}
+    if args.text_states:
+        recipe["states_learning_rate"] = args.states_learning_rate
     step, best, latest = 0, math.inf, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)
@@ -168,8 +193,8 @@ def main(argv=None):
                      "scheduler": scheduler.state_dict(), "sampler": sampler.state(), "noise": generator.get_state(), **random}, path)
 
     def measure():
-        seen = train.validate(model, known)
-        return held.validate(model) | {name.replace("validation", "train", 1): value for name, value in seen.items()}
+        fit = train.validate(model, seen)
+        return held.validate(model) | {name.replace("validation", "train", 1): value for name, value in fit.items()}
 
     def write(record):
         line = json.dumps({"step": step, **record})

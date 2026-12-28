@@ -236,3 +236,21 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
     old, _ = model.encode(*call)
     old, *_ = model.expand(old, call[0].clamp(1, 4) * mask, mask, call[2])
     assert torch.equal(own.predict_prosody(frames, frame_mask, call[0])[0], model.predict_prosody(old, frame_mask, call[0])[0])
+
+    # The states of the G2P are one more input of the same text part. The layer starts at 0, so the voice is the same at the start.
+    known = {row["id"]: torch.randn(row["tokens"][1] - row["tokens"][0], 6) for shard in (data / "shards").iterdir()
+             for row in map(json.loads, (shard / "rows.jsonl").read_text().splitlines())}
+    (tmp_path / "states").mkdir()
+    for split in ("train", "validation"):
+        torch.save(known, tmp_path / f"states/{split}.pt")
+    learn_reading.main([*flags, "--init-from", str(tmp_path / "whole/latest.pt"), "--text-states", str(tmp_path / "states"), "--out", str(tmp_path / "more")])
+    first, last = ([json.loads(line) for line in (tmp_path / name / "metrics.jsonl").read_text().splitlines()][n] for name, n in (("more", 0), ("whole", -1)))
+    assert first["validation_loss"] == pytest.approx(last["validation_loss"], abs=1e-5)
+    more = torch.load(tmp_path / "more/latest.pt", weights_only=True)
+    reader = Student(Config.from_dict(more["config"])).eval()
+    reader.load_state_dict(more["model"])
+    assert reader.config.text_states == 6 and more["model"]["text_states.weight"].any()
+    one, other = (reader.encode(*call, x)[0].chunk(2, -1) for x in (torch.zeros(2, 5, 6), torch.randn(2, 5, 6)))
+    assert torch.equal(one[0], other[0]) and not torch.equal(one[1], other[1])   # the sound part does not get them
+    with pytest.raises(ValueError, match="needs the states of the G2P"):
+        reader.synthesize(*call)

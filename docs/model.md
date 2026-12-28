@@ -301,6 +301,8 @@ With `Config.reading_encoder`, the networks of the lengths and of the pitch read
 - The noise of a text is the same as without the copy.
 - The copy has 2.4 million parameters. The export and aula's engine do not have it.
 
+With `Config.text_states`, the token table of this part also gets what the G2P knows of each token: its state at the letters of the token, and that of its last layer. One linear layer, which starts at 0, adds them. `python -m aula_voice.g2p.states` makes them for the clips of a set, and `learn_reading --text-states` uses them. The G2P does not train. This is a test: aula does not give these states.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.

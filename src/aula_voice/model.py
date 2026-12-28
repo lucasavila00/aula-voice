@@ -553,6 +553,9 @@ class Student(nn.Module):
             self.reading_tokens = nn.Embedding(c.vocab_size, c.channels)
             self.reading_encoder = Stack(c, c.encoder_layers)
             self.reading_stack = Stack(c, c.prosody_layers)
+        if c.text_states:   # it starts at 0: a voice that had no such input is the same at the start of the training
+            self.text_states = nn.Linear(c.text_states, c.channels, bias=False)
+            nn.init.zeros_(self.text_states.weight)
         self.prosody_projection = nn.Linear(3, c.channels)
         self.acoustic_stack = Stack(c, c.acoustic_layers)
         # The head choice (Config.head): the ConvNeXt head, or the ConvNeXt head with a harmonic source as
@@ -564,14 +567,19 @@ class Student(nn.Module):
             vowels[VOWEL_IDS] = True
         self.register_buffer("vowel_tokens", vowels, persistent=False)
 
-    def encode(self, tokens, lengths, speakers):
-        """The states of the tokens. With Config.reading_encoder they are twice as wide: `sides`."""
+    def encode(self, tokens, lengths, speakers, known=None):
+        """The states of the tokens. With Config.reading_encoder they are twice as wide: `sides`. `known`: what the G2P gives for
+        each token, for a voice with Config.text_states."""
+        if (known is None) == bool(self.config.text_states):
+            raise ValueError("a voice with Config.text_states needs the states of the G2P, and no other voice takes them")
         mask = length_mask(lengths, tokens.shape[1])
         parts = [(self.tokens, self.encoder)]
         if self.config.reading_encoder:
             parts.append((self.reading_tokens, self.reading_encoder))
-        voice = self.voices(speakers)[:, None]
-        return torch.cat([encoder((table(tokens) + voice) * mask[..., None], mask) for table, encoder in parts], dim=-1), mask
+        inputs = [table(tokens) + self.voices(speakers)[:, None] for table, _ in parts]
+        if known is not None:
+            inputs[-1] = inputs[-1] + self.text_states(known)
+        return torch.cat([encoder(x * mask[..., None], mask) for x, (_, encoder) in zip(inputs, parts)], dim=-1), mask
 
     def sides(self, states):
         """The states of tokens or frames for the sound part, and those for the networks of the lengths and of the pitch."""
@@ -631,11 +639,11 @@ class Student(nn.Module):
         return frames * mask
 
     @torch.inference_mode()
-    def synthesize(self, tokens, lengths, speakers, speed=1.0):
-        """Free-running synthesis: predicted durations, pitch, voicing and energy."""
+    def synthesize(self, tokens, lengths, speakers, speed=1.0, known=None):
+        """Free-running synthesis: predicted durations, pitch, voicing and energy. `known` as in `encode`."""
         if self.config.parts == "durations":
             raise RuntimeError("a durations model predicts frames, not audio")
-        hidden, mask = self.encode(tokens, lengths, speakers)
+        hidden, mask = self.encode(tokens, lengths, speakers, known)
         durations = self.predict_durations(hidden, mask, speed, tokens)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
         prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
@@ -656,7 +664,7 @@ def parameter_counts(model):
     groups = {
         "embeddings": present("tokens", "voices", "frame_voices", "frame_position"),
         "text encoder": present("encoder"),
-        "text part of the reading": present("reading_tokens", "reading_encoder", "reading_stack"),
+        "text part of the reading": present("reading_tokens", "reading_encoder", "reading_stack", "text_states"),
         "duration predictor": present("duration", "duration_flow"),
         "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_flow", "prosody_projection"),
         "frame transformer B": present("acoustic_stack"),

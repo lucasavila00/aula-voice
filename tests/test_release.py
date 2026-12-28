@@ -80,6 +80,7 @@ def test_config_json_has_every_setting():
         names.remove("high_levels")
         names.remove("lively")
         names.remove("reading_encoder")
+        names.remove("text_states")
         names.remove("prosody")
         names.remove("durations")
         assert config.language == LANGUAGE_EN and "language" not in written and "parts" not in written

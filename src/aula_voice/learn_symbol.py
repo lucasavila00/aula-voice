@@ -62,7 +62,10 @@ def learner(model):
 def fresh_states(model, items, device):
     """{network: [the states of each clip]} of the clips `items`, from the weights of `model`."""
     batch = collate(items, device)
-    hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+    known = None
+    if model.config.text_states:   # each item has them (learn_reading)
+        known = torch.nn.utils.rnn.pad_sequence([item["known"] for item in items], batch_first=True).to(device).float()
+    hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"], known)
     frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
     stack = model.prosody_stack(frames, mask)
     return {"prosody": [row[:length] for row, length in zip(stack, batch["frame_lengths"].tolist())],
