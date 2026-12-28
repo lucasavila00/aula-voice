@@ -1,6 +1,7 @@
 """The release files: the raw fp32 master weights, the settings to run them, and the ONNX reference graph.
 
     uv run --frozen python -m aula_voice.release CHECKPOINT OUT_DIR [--no-onnx] [--g2p aula-en] [--breath-noise] [--eq EQ.json]
+        [--text-model FOLDER SCALE.pt]
 
 It writes three files to OUT_DIR:
 
@@ -18,6 +19,9 @@ In the same way, --breath-noise gives Config.breath_noise, which is left out whe
 --eq gives Config.eq, the equalizer of the voice, from a JSON file. Only config.json has it: the weights and the ONNX graph
 make the sound before the equalizer.
 
+--text-model gives the language model of a voice with Config.text_states: its folder of the transformers library, and the
+scale.pt of aula_voice.meaning. model.safetensors has its weights as `text_model.*`, and its vocabulary in the metadata.
+
 A checkpoint with `parts` "durations" writes only the tensors of `tokens`, `voices`, `encoder` and
 `duration`. Its model.onnx takes `input_ids` and `voice` and returns integer durations. A full student
 keeps today's synthesis graph, and its config.json has no `parts` key.
@@ -30,12 +34,14 @@ import json
 from pathlib import Path
 
 import torch
+from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 
 from .config import AVERAGE, G2PS, LANGUAGE_EN, MISAKI, Config
-from .export import INPUTS, OUTPUTS, export, export_durations
+from .export import INPUTS, OUTPUTS, TEXT_INPUTS, export, export_durations
 from .model import TIMING_MODULES, Student
 from .text import PAD, VOCAB_SIZE, VOWEL_IDS
+from .text_model import TextModel
 
 FORMAT = "aula-voice-raw"
 FORMAT_VERSION = 1
@@ -43,6 +49,7 @@ WEIGHTS = "model.safetensors"
 CONFIG = "config.json"
 ONNX = "model.onnx"
 METADATA = {"format": "pt"}
+VOCABULARY = "vocabulary"   # the key of the pieces of the language model in the metadata of model.safetensors
 
 
 def sha256(path):
@@ -57,7 +64,8 @@ def _student_config(config):
     """The student settings of config.json. English omits `language`. The full student omits `parts`. A voice that
     reads misaki's phonemes omits `g2p`, and a voice without the noise rule of a breath omits `breath_noise`,
     a voice without an equalizer omits `eq`, a voice without the levels of the highs omits `high_levels`, a voice without a number
-    for how lively it reads omits `lively`, and a voice that does not sample omits `prosody`.
+    for how lively it reads omits `lively`, a voice with one text part omits `reading_encoder`, a voice
+    that reads the sounds only omits `text_states`, and a voice that does not sample omits `prosody`.
     `context` is always false: aula's engine checks it (the context encoder was removed, Config.REMOVED)."""
     value = asdict(config) | {"speakers": list(config.speakers), "context": False}
     if value.get("language") == LANGUAGE_EN:
@@ -73,6 +81,9 @@ def _student_config(config):
         del value["breath_noise"]
     if not value["high_levels"]:
         del value["high_levels"]
+    for name in ("reading_encoder", "text_states"):
+        if not value[name]:
+            del value[name]
     for name in ("lively", "eq"):
         if value[name] is None:
             del value[name]
@@ -98,6 +109,12 @@ def release_config(config, state, checkpoint_sha256, step=None):
             INPUTS[1]: {"dtype": "int64", "shape": [1], "note": "index into voices"},
             INPUTS[2]: {"dtype": "float32", "shape": [1], "note": "1.0 = as predicted, larger is faster"},
         }
+        if config.text_states:
+            inputs |= {
+                TEXT_INPUTS[0]: {"dtype": "int64", "shape": [1, "P"], "note": "the pieces of the words of the text, with [CLS] and [SEP]"},
+                TEXT_INPUTS[1]: {"dtype": "int64", "shape": [1, "P"], "note": "the word or the mark of each piece, from 1; 0 for the ends"},
+                TEXT_INPUTS[2]: {"dtype": "int64", "shape": [1, "N"], "note": "the word or the mark of each input token, from 1; 0 for none"},
+            }
         outputs = {
             OUTPUTS[0]: {"dtype": "float32", "shape": [1, "samples"], "note": "mono audio at sample_rate"},
             OUTPUTS[1]: {"dtype": "int64", "shape": [1, "N"], "note": "frames of hop samples for each input token"},
@@ -146,7 +163,7 @@ def read_checkpoint(path):
     return config, weights, state.get("step")
 
 
-def release(checkpoint, out_dir, onnx=True, g2p=None, breath_noise=False, eq=None):
+def release(checkpoint, out_dir, onnx=True, g2p=None, breath_noise=False, eq=None, text_model=None):
     """Write the release files of `checkpoint` to `out_dir`. Returns their paths."""
     config, weights, step = read_checkpoint(checkpoint)
     if g2p:
@@ -157,13 +174,18 @@ def release(checkpoint, out_dir, onnx=True, g2p=None, breath_noise=False, eq=Non
         config = replace(config, eq=eq)
     if config.parts == "durations":
         weights = {k: v for k, v in weights.items() if k.split(".", 1)[0] in TIMING_MODULES}
+    if bool(config.text_states) != bool(text_model):
+        raise ValueError("a voice with Config.text_states needs its language model (--text-model), and no other voice takes one")
     model = Student(config)
     model.load_state_dict(weights)
+    if text_model:
+        model.text_model = TextModel.of(*text_model)
     state = {name: tensor.detach().to(torch.float32).contiguous().clone()
              for name, tensor in sorted(model.state_dict().items())}
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    save_file(state, str(out / WEIGHTS), metadata=METADATA)
+    # One key only: safetensors writes several in a random order.
+    save_file(state, str(out / WEIGHTS), metadata={VOCABULARY: model.text_model.vocabulary} if text_model else METADATA)
     write_json(release_config(config, state, sha256(checkpoint), step), out / CONFIG)
     paths = [out / WEIGHTS, out / CONFIG]
     if onnx:
@@ -179,6 +201,9 @@ def load(directory):
     if value.get("format") != FORMAT or value.get("format_version") != FORMAT_VERSION:
         raise ValueError(f"{directory / CONFIG} is not {FORMAT} version {FORMAT_VERSION}")
     model = Student(Config.from_dict(value["student_config"]))
+    if model.config.text_states:
+        with safe_open(str(directory / WEIGHTS), "pt") as file:
+            model.text_model = TextModel(file.metadata()[VOCABULARY])
     model.load_state_dict(load_file(str(directory / WEIGHTS)))
     return model.eval()
 
@@ -191,10 +216,11 @@ def main():
     parser.add_argument("--g2p", choices=G2PS, help="The phonemes that the voice reads, when the checkpoint does not say it")
     parser.add_argument("--breath-noise", action="store_true", help="Config.breath_noise, when the checkpoint does not say it")
     parser.add_argument("--eq", type=Path, help="A JSON file with the equalizer of the voice (Config.eq)")
+    parser.add_argument("--text-model", type=Path, nargs=2, metavar=("FOLDER", "SCALE"), help="The language model of a voice with Config.text_states, and the scale of its states")
     args = parser.parse_args()
     eq = json.loads(args.eq.read_text(encoding="utf-8")) if args.eq else None
     for path in release(args.checkpoint, args.out_dir, onnx=not args.no_onnx, g2p=args.g2p,
-                        breath_noise=args.breath_noise, eq=eq):
+                        breath_noise=args.breath_noise, eq=eq, text_model=args.text_model):
         print(f"{sha256(path)}  {path.name}  {path.stat().st_size} bytes")
 
 

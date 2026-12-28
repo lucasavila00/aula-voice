@@ -35,8 +35,8 @@ def _rows(directory: Path) -> list[dict]:
     return [json.loads(line) for line in (directory / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line]
 
 
-def _check(base: dict, part: dict, name: str):
-    keys = (set(base["settings"]) | set(part["settings"])) - set(ALLOWED)
+def _check(base: dict, part: dict, name: str, allowed=ALLOWED):
+    keys = (set(base["settings"]) | set(part["settings"])) - set(allowed)
     differ = sorted(k for k in keys if base["settings"].get(k) != part["settings"].get(k))
     if differ:
         raise ValueError(f"{name} has other settings than the base: {differ}")
@@ -46,8 +46,8 @@ def _check(base: dict, part: dict, name: str):
         raise ValueError(f"{name} is not finished")
 
 
-def merge(base: Path, parts: list[Path], out: Path, log=print) -> dict:
-    """Write the set `out`: the shards of `base`, then the shards of each set of `parts`."""
+def merge(base: Path, parts: list[Path], out: Path, log=print, allowed=ALLOWED) -> dict:
+    """Write the set `out`: the shards of `base`, then the shards of each set of `parts`. `allowed`: the settings that may differ."""
     base, out = Path(base), Path(out)
     parts = [Path(p) for p in parts]
     if out.resolve() in {p.resolve() for p in [base, *parts]}:
@@ -59,7 +59,7 @@ def merge(base: Path, parts: list[Path], out: Path, log=print) -> dict:
     if not first.get("complete"):
         raise ValueError(f"{base} is not finished")
     for path, manifest in zip(parts, manifests[1:]):
-        _check(first, manifest, path.name)
+        _check(first, manifest, path.name, allowed)
 
     shard_dirs, shard_sha, described = [], {}, []
     clips, hours, refused = Counter(), Counter(), Counter()

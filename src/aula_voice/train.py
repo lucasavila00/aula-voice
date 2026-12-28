@@ -341,7 +341,7 @@ class TrainingSystem(nn.Module):
         with torch.no_grad():
             hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
             frames, mask, _, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
-            states = m.prosody_stack(frames, mask)
+            states = m.prosody_stack(m.sides(frames)[0], mask)
             levels = high_levels(batch["wave"], condition[..., 1]) if m.config.high_levels else None
         # Computed again in the backward pass (checkpoint), after the critics: both do not fit on an 8 GB card at once.
         return checkpoint(lambda x: m.decode(x, condition, mask, levels), states, use_reentrant=False)

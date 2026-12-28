@@ -139,6 +139,16 @@ def test_render_resumes_from_the_first_missing_clip(tmp_path, monkeypatch):
     assert np.array_equal(first, again)
 
 
+def test_a_batch_gives_the_clips_of_one_text_at_a_time(tmp_path, monkeypatch):
+    texts = _render(tmp_path, monkeypatch)
+    monkeypatch.setattr(FakeMing, "together", lambda self, group, seeds: [self(t, s) for t, s in zip(group, seeds, strict=True)], raising=False)
+    ming.render(texts, tmp_path / "batch", tmp_path, tmp_path, "fp32", shard_size=4, log=lambda _: None, batch=3)
+    for n, (shard, index) in enumerate([(0, 0), (0, 1), (1, 0), (1, 1)]):
+        one, meta = ming.read_clip(tmp_path / "render" / f"{shard:05d}", index)
+        batch, other = ming.read_clip(tmp_path / "batch" / "00000", n)
+        assert np.array_equal(one, batch) and (meta["id"], meta["seed"]) == (other["id"], other["seed"])
+
+
 def test_render_makes_only_the_blocks_asked_for(tmp_path, monkeypatch):
     texts = tmp_path / "texts.jsonl"
     texts.write_text("".join(json.dumps({"id": f"t{i}", "text": t}) + "\n" for i, t in enumerate(TEXTS)))

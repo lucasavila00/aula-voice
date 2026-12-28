@@ -549,6 +549,13 @@ class Student(nn.Module):
             self.prosody_flow = ProsodyFlow(c)
         else:
             self.prosody_head = nn.Linear(c.channels, 3)
+        if c.reading_encoder:   # the text part of the two networks that sample (Config.reading_encoder)
+            self.reading_tokens = nn.Embedding(c.vocab_size, c.channels)
+            self.reading_encoder = Stack(c, c.encoder_layers)
+            self.reading_stack = Stack(c, c.prosody_layers)
+        if c.text_states:   # it starts at 0: a voice that had no such input is the same at the start of the training
+            self.text_states = nn.Linear(c.text_states, c.channels, bias=False)
+            nn.init.zeros_(self.text_states.weight)
         self.prosody_projection = nn.Linear(3, c.channels)
         self.acoustic_stack = Stack(c, c.acoustic_layers)
         # The head choice (Config.head): the ConvNeXt head, or the ConvNeXt head with a harmonic source as
@@ -560,10 +567,23 @@ class Student(nn.Module):
             vowels[VOWEL_IDS] = True
         self.register_buffer("vowel_tokens", vowels, persistent=False)
 
-    def encode(self, tokens, lengths, speakers):
+    def encode(self, tokens, lengths, speakers, known=None):
+        """The states of the tokens. With Config.reading_encoder they are twice as wide: `sides`. `known`: what the G2P gives for
+        each token, for a voice with Config.text_states."""
+        if (known is None) == bool(self.config.text_states):
+            raise ValueError("a voice with Config.text_states needs the states of its words, and no other voice takes them")
         mask = length_mask(lengths, tokens.shape[1])
-        x = (self.tokens(tokens) + self.voices(speakers)[:, None]) * mask[..., None]
-        return self.encoder(x, mask), mask
+        parts = [(self.tokens, self.encoder)]
+        if self.config.reading_encoder:
+            parts.append((self.reading_tokens, self.reading_encoder))
+        inputs = [table(tokens) + self.voices(speakers)[:, None] for table, _ in parts]
+        if known is not None:
+            inputs[-1] = inputs[-1] + self.text_states(known)
+        return torch.cat([encoder(x * mask[..., None], mask) for x, (_, encoder) in zip(inputs, parts)], dim=-1), mask
+
+    def sides(self, states):
+        """The states of tokens or frames for the sound part, and those for the networks of the lengths and of the pitch."""
+        return states.chunk(2, dim=-1) if self.config.reading_encoder else (states, states)
 
     def expand(self, hidden, durations, token_mask, speakers):
         """Repeat token states by integer durations and add each frame's place inside its token."""
@@ -580,15 +600,21 @@ class Student(nn.Module):
         features = torch.stack((relative, 1 - relative, torch.log1p(owned.to(hidden.dtype)) / 4), dim=-1)
         mask = frame < lengths[:, None]
         expanded = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1]))
-        expanded = expanded + self.frame_position(features) + self.frame_voices(speakers)[:, None]
+        place = [self.frame_position(features), self.frame_voices(speakers)[:, None]]
+        if self.config.reading_encoder:   # the same for both sides
+            place = [torch.cat((x, x), dim=-1) for x in place]
+        expanded = expanded + place[0] + place[1]
         return expanded * mask[..., None], mask, lengths, index
 
     def predict_prosody(self, frames, frame_mask, tokens, seed=0):
-        """(states, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed is for tests."""
-        hidden = self.prosody_stack(frames, frame_mask)
+        """(states for the sound part, curves). A voice that samples takes its noise from `tokens`. It has the seed 0; another seed
+        is for tests."""
+        sound, reading = self.sides(frames)
+        hidden = self.prosody_stack(sound, frame_mask)
         if self.config.prosody == FLOW:
             from .flow import text_key
-            return hidden, self.prosody_flow.sample(hidden, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
+            states = self.reading_stack(reading, frame_mask) if self.config.reading_encoder else hidden
+            return hidden, self.prosody_flow.sample(states, frame_mask, [text_key(row, seed) for row in tokens.tolist()])
         return hidden, self.prosody_head(hidden) * frame_mask[..., None]
 
     @staticmethod
@@ -606,18 +632,18 @@ class Student(nn.Module):
         """The frames of each token. A voice that samples takes its noise from `tokens`, as `predict_prosody` does."""
         if self.config.durations == FLOW:
             from .flow import DURATION_SEED, text_key
-            output = self.duration_flow.sample(hidden, mask, [text_key(row, seed, DURATION_SEED) for row in tokens.tolist()])[..., 0].float()
+            output = self.duration_flow.sample(self.sides(hidden)[1], mask, [text_key(row, seed, DURATION_SEED) for row in tokens.tolist()])[..., 0].float()
         else:
             output = self.duration(hidden, mask)[..., 0].float()
         frames = torch.round(torch.expm1(output.clamp(0, math.log1p(400))) / speed).long().clamp_min(1)
         return frames * mask
 
     @torch.inference_mode()
-    def synthesize(self, tokens, lengths, speakers, speed=1.0):
-        """Free-running synthesis: predicted durations, pitch, voicing and energy."""
+    def synthesize(self, tokens, lengths, speakers, speed=1.0, known=None):
+        """Free-running synthesis: predicted durations, pitch, voicing and energy. `known` as in `encode`."""
         if self.config.parts == "durations":
             raise RuntimeError("a durations model predicts frames, not audio")
-        hidden, mask = self.encode(tokens, lengths, speakers)
+        hidden, mask = self.encode(tokens, lengths, speakers, known)
         durations = self.predict_durations(hidden, mask, speed, tokens)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
         prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
@@ -638,6 +664,7 @@ def parameter_counts(model):
     groups = {
         "embeddings": present("tokens", "voices", "frame_voices", "frame_position"),
         "text encoder": present("encoder"),
+        "text part of the reading": present("reading_tokens", "reading_encoder", "reading_stack", "text_states"),
         "duration predictor": present("duration", "duration_flow"),
         "frame transformer A + prosody": present("prosody_stack", "prosody_head", "prosody_flow", "prosody_projection"),
         "frame transformer B": present("acoustic_stack"),
