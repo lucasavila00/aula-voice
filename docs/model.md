@@ -344,6 +344,20 @@ bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/ge
 - **The sound of a tag.** A tag must be low and not slow against the rest of its sentence. A recording whose tag is more than 1 semitone over the sentence, or more than 2 times as slow, is left out. The limits are the same for all tags (`TAG` in `scripts/patterns_set.py`).
 - **A second validation split.** The split `patterns` has new recordings that no training reads. The split `validation` does not change. `Clips(<set>, "patterns", ...)` reads it.
 
+### The recordings at 48 kHz
+
+The teacher gives 44.1 kHz, with sound up to about 20 kHz. `ming.py` stores it at 48 kHz. `scripts/george_48k.sh` records the texts of a 24 kHz set again and makes the same set at 48 kHz:
+
+```bash
+bash scripts/george_48k.sh check  runs/157-48khz data/ming data/george/full-148-patterns-all   # 25 texts against the stored clips
+bash scripts/george_48k.sh render runs/157-48khz data/ming data/george/full-148-patterns-all   # all the texts
+bash scripts/george_48k.sh set    runs/157-48khz data/ming data/george/full-148-patterns-all data/george/full-157-48khz
+```
+
+- **The labels.** The seed of a text is its id, so most of the takes are the stored ones, and they keep their labels. The rounding of a batch can move a take to another one: `set` finds it (`difference` in `scripts/set_48k.py`) and makes new labels, with the same checks.
+- **A part of the set.** The validation clips come first, then the training clips in a mixed order. `set` can run at any time, and the set then has the shards that are finished.
+- **The disk.** 38 hours are 13 GB. `set` deletes the audio of a shard of the render when the shard of the set is made.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
