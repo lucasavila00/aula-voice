@@ -303,6 +303,8 @@ With `Config.reading_encoder`, the networks of the lengths and of the pitch read
 
 With `Config.text_states`, the token table of this part also gets what the G2P knows of each token: its state at the letters of the token, and that of its last layer. One linear layer, which starts at 0, adds them. `python -m aula_voice.g2p.states` makes them for the clips of a set, and `learn_reading --text-states` uses them. The G2P does not train. This is a test: aula does not give these states.
 
+The states can also be those of a pretrained English text model, such as ModernBERT: `python -m aula_voice.meaning` makes them. Each token of a word gets the state of its word. This is also a test only.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.

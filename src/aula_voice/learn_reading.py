@@ -7,7 +7,8 @@ The two networks get their own copy of the text part: `reading_tokens`, `reading
 of the pitch on the same clips. All the other weights stay, so the sound part hears the states that it knows.
 
 With `--text-states`, the text part also gets what the G2P knows of each token (aula_voice.g2p.states, Config.text_states),
-through one linear layer that starts at 0. The run can start from a voice that has the copy already: it goes on from it.
+through one linear layer that starts at 0. With the folder of aula_voice.meaning, these are the states of an English text model
+for the words. The run can start from a voice that has the copy already: it goes on from it.
 
 The training needs only the reading side. So what trains is the voice with one text part, and `join` puts its text part and its
 networks into the new voice. The targets, the loss and the running mean of the weights are those of learn_flow. The set is small
@@ -86,7 +87,8 @@ class Split:
     """The clips of a split, with no states: each batch gets those of the weights of now."""
 
     def __init__(self, model, clips, device, known=None):
-        """`known`: {clip id: the states of the G2P [tokens, Config.text_states]}."""
+        """`known`: {clip id: (states [N, Config.text_states], the row of each token in them)}, as aula_voice.meaning writes them, or
+        {clip id: states [tokens, Config.text_states]}, as aula_voice.g2p.states does."""
         self.device = device
         self.data = {"prosody": States(model, clips, device, keep=False), "durations": Lengths(model, clips, device, keep=False)}
         # The states need no audio. The clone frees it.
@@ -94,8 +96,8 @@ class Split:
         if known:
             for row, item in zip(clips.rows, self.items):
                 item["known"] = known[row["id"]]
-                if len(item["known"]) != len(item["tokens"]):
-                    raise SystemExit(f"{row['id']}: the states of the G2P are those of another text")
+                if len(item["known"][1] if isinstance(item["known"], tuple) else item["known"]) != len(item["tokens"]):
+                    raise SystemExit(f"{row['id']}: the states of --text-states are those of another text")
 
     def batches(self, model, rows, generator, draws=1):
         """{network: (states, targets, mask)} of the clips `rows`. The lengths have `draws` rows for each clip."""
@@ -133,7 +135,7 @@ def parser():
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=2e-4, help="That of the two networks")
     p.add_argument("--text-learning-rate", type=float, default=5e-5, help="That of the text part. 0: it stays as it is")
-    p.add_argument("--text-states", type=Path, help="The folder of aula_voice.g2p.states")
+    p.add_argument("--text-states", type=Path, help="The folder of aula_voice.g2p.states or of aula_voice.meaning")
     p.add_argument("--states-learning-rate", type=float, default=1e-3, help="That of the layer of these states, which starts at 0")
     p.add_argument("--share", type=float, default=1.0, help="Train on this part of the clips. A smaller part is inside a larger one")
     p.add_argument("--fresh", action="store_true", help="What trains starts from random weights, not from those of the voice, which learned all the clips")
@@ -154,7 +156,9 @@ def main(argv=None):
     torch.manual_seed(args.seed)
     names = ("train", "validation")
     known = {name: torch.load(args.text_states / f"{name}.pt", weights_only=True) if args.text_states else {} for name in names}
-    model, voice = start(args.init_from, next(iter(known["train"].values())).shape[1] if args.text_states else 0, args.fresh)   # `model`: the running mean, which validates and which a checkpoint has
+    one = next(iter(known["train"].values()), None)
+    width = 0 if one is None else (one[0] if isinstance(one, tuple) else one).shape[1]
+    model, voice = start(args.init_from, width, args.fresh)   # `model`: the running mean, which validates and which a checkpoint has
     model.to(device)
     config = dataclasses.replace(model.config, reading_encoder=True)
     folders = {"train": args.data, "validation": args.validation_data or args.data}

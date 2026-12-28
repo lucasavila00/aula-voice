@@ -242,7 +242,9 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
              for row in map(json.loads, (shard / "rows.jsonl").read_text().splitlines())}
     (tmp_path / "states").mkdir()
     for split in ("train", "validation"):
-        torch.save(known, tmp_path / f"states/{split}.pt")
+        # Both forms of the files: a row for each token (aula_voice.g2p.states), and rows that tokens share (aula_voice.meaning).
+        one = {name: (value, torch.arange(len(value))) for name, value in known.items()} if split == "train" else known
+        torch.save(one, tmp_path / f"states/{split}.pt")
     learn_reading.main([*flags, "--init-from", str(tmp_path / "whole/latest.pt"), "--text-states", str(tmp_path / "states"), "--out", str(tmp_path / "more")])
     first, last = ([json.loads(line) for line in (tmp_path / name / "metrics.jsonl").read_text().splitlines()][n] for name, n in (("more", 0), ("whole", -1)))
     assert first["validation_loss"] == pytest.approx(last["validation_loss"], abs=1e-5)

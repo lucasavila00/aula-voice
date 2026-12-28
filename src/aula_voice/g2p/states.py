@@ -39,11 +39,12 @@ BATCH = 32
 
 
 @torch.inference_mode()
-def read(model, sentences):
-    """{sentence: (its phonemes from the best symbol of each slot, the states [characters of the phonemes, 2 * channels])}"""
+def outputs(model, sentences):
+    """For each different sentence: (the sentence, [(symbol, its run)], the run of each slot, the character of each slot, the states
+    of each slot [slots, 2 * channels]). A run is the slots one after the other with the same best symbol, or with no symbol."""
     codec, kept = Codec(model.config), {}
     hooks = [getattr(model, name).register_forward_hook(lambda _, __, value, name=name: kept.__setitem__(name, value)) for name in ("encoder", "decoder")]
-    order, out = sorted(set(sentences), key=len), {}
+    order = sorted(set(sentences), key=len)
     for at in range(0, len(order), BATCH):
         part = order[at:at + BATCH]
         codes = [torch.from_numpy(codec.encode(text).astype(np.int64)) for text in part]
@@ -53,12 +54,19 @@ def read(model, sentences):
             owner = torch.repeat_interleave(torch.arange(len(code)), model.slot_counts[code])
             states = torch.cat((kept["encoder"][row][owner], kept["decoder"][row, :totals[row]]), dim=-1)
             values, runs = best.unique_consecutive(return_inverse=True)
-            sums = torch.zeros(len(values), states.shape[1]).index_add_(0, runs, states)
-            means = sums / runs.bincount()[:, None]
-            symbols = [(codec.symbols[value - 1], n) for n, value in enumerate(values.tolist()) if value != BLANK]
-            out[text] = "".join(s for s, _ in symbols), means[[n for s, n in symbols for _ in s]]
+            yield text, [(codec.symbols[value - 1], n) for n, value in enumerate(values.tolist()) if value != BLANK], runs, owner, states
     for hook in hooks:
         hook.remove()
+
+
+@torch.inference_mode()
+def read(model, sentences):
+    """{sentence: (its phonemes from the best symbol of each slot, the states [characters of the phonemes, 2 * channels])}"""
+    out = {}
+    for text, symbols, runs, _, states in outputs(model, sentences):
+        count = runs.bincount()
+        means = torch.zeros(len(count), states.shape[1]).index_add_(0, runs, states) / count[:, None]
+        out[text] = "".join(s for s, _ in symbols), means[[n for s, n in symbols for _ in s]]
     return out
 
 

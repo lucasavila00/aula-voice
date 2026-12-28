@@ -64,7 +64,8 @@ def fresh_states(model, items, device):
     batch = collate(items, device)
     known = None
     if model.config.text_states:   # each item has them (learn_reading)
-        known = torch.nn.utils.rnn.pad_sequence([item["known"] for item in items], batch_first=True).to(device).float()
+        known = [item["known"][0][item["known"][1]] if isinstance(item["known"], tuple) else item["known"] for item in items]
+        known = torch.nn.utils.rnn.pad_sequence(known, batch_first=True).to(device).float()
     hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"], known)
     frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
     stack = model.prosody_stack(frames, mask)
