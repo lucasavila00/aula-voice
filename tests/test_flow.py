@@ -9,7 +9,7 @@ import torch
 from test_breath_noise import BREATH
 from test_train import fake_data
 
-from aula_voice import learn_symbol
+from aula_voice import learn_reading, learn_symbol
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
 from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
@@ -199,3 +199,67 @@ def test_a_voice_learns_the_hyphen_from_the_space(tmp_path):
     learn_symbol.main([*flags, "--out", str(tmp_path / "cut")])
     again = torch.load(tmp_path / "cut/milestone-00000004.pt", weights_only=True)["model"]
     assert all(torch.equal(again[name], value) for name, value in whole.items())
+
+
+def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_its_states(tmp_path):
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)
+    model = Student(config).eval()
+    torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
+    torch.nn.init.normal_(model.duration_flow.out.weight, std=0.1)
+    model.duration_flow.mean.fill_(2.0)
+    before = model.state_dict()
+    torch.save({"format": 1, "config": config.to_dict(), "model": before}, tmp_path / "start.pt")
+
+    # With copies that did not learn, it is the same voice.
+    both = dataclasses.replace(config, reading_encoder=True)
+    assert Config.from_dict(both.to_dict()) == both and "reading_encoder" not in config.to_dict()
+    own = Student(both).eval()
+    own.load_state_dict(learn_reading.join(before, before))
+    call = (torch.tensor([[0, 50, 60, 70, 0], [0, 80, 0, 0, 0]]), torch.tensor([5, 3]), torch.zeros(2, dtype=torch.long))
+    assert all(torch.equal(a, b) for a, b in zip(own.synthesize(*call), model.synthesize(*call)))
+    with pytest.raises(ValueError, match="one text part"):
+        export(own, tmp_path / "voice.onnx")
+
+    data = exact_data(tmp_path / "data")
+    flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--warmup", "1", "--steps", "4", "--eval-every", "2",
+             "--batch-frames", "500"]
+    learn_reading.main([*flags, "--out", str(tmp_path / "whole")])
+    whole = torch.load(tmp_path / "whole/latest.pt", weights_only=True)
+    assert Config.from_dict(whole["config"]) == both
+    joined = learn_reading.join(before, before)
+    changed = {name.split(".")[0] for name, value in whole["model"].items() if not torch.equal(value, joined[name])}
+    assert changed == {"reading_tokens", "reading_encoder", "reading_stack", "prosody_flow", "duration_flow"}
+    own.load_state_dict(whole["model"])
+    hidden, mask = own.encode(*call)
+    frames, frame_mask, _, _ = own.expand(hidden, call[0].clamp(1, 4) * mask, mask, call[2])
+    old, _ = model.encode(*call)
+    old, *_ = model.expand(old, call[0].clamp(1, 4) * mask, mask, call[2])
+    assert torch.equal(own.predict_prosody(frames, frame_mask, call[0])[0], model.predict_prosody(old, frame_mask, call[0])[0])
+
+    # The states of the G2P are one more input of the same text part. The layer starts at 0, so the voice is the same at the start.
+    known = {row["id"]: torch.randn(row["tokens"][1] - row["tokens"][0], 6) for shard in (data / "shards").iterdir()
+             for row in map(json.loads, (shard / "rows.jsonl").read_text().splitlines())}
+    (tmp_path / "states").mkdir()
+    for split in ("train", "validation"):
+        # Both forms of the files: a row for each token (aula_voice.g2p.states), and rows that tokens share (aula_voice.meaning).
+        one = {name: (value, torch.arange(len(value))) for name, value in known.items()} if split == "train" else known
+        torch.save(one, tmp_path / f"states/{split}.pt")
+    learn_reading.main([*flags, "--init-from", str(tmp_path / "whole/latest.pt"), "--text-states", str(tmp_path / "states"), "--out", str(tmp_path / "more")])
+    first, last = ([json.loads(line) for line in (tmp_path / name / "metrics.jsonl").read_text().splitlines()][n] for name, n in (("more", 0), ("whole", -1)))
+    assert first["validation_loss"] == pytest.approx(last["validation_loss"], abs=1e-5)
+    more = torch.load(tmp_path / "more/latest.pt", weights_only=True)
+    reader = Student(Config.from_dict(more["config"])).eval()
+    reader.load_state_dict(more["model"])
+    assert reader.config.text_states == 6 and more["model"]["text_states.weight"].any()
+    one, other = (reader.encode(*call, x)[0].chunk(2, -1) for x in (torch.zeros(2, 5, 6), torch.randn(2, 5, 6)))
+    assert torch.equal(one[0], other[0]) and not torch.equal(one[1], other[1])   # the sound part does not get them
+    with pytest.raises(ValueError, match="needs the states of the G2P"):
+        reader.synthesize(*call)
+
+    # From random weights, on a part of the clips: the sound part still does not change.
+    learn_reading.main([*flags, "--validation-data", str(data), "--share", "0.5", "--fresh", "--out", str(tmp_path / "fresh")])
+    fresh = torch.load(tmp_path / "fresh/latest.pt", weights_only=True)
+    assert fresh[learn_reading.SYSTEM]["share"] == 0.5
+    changed = {name.split(".")[0] for name, value in fresh["model"].items() if not torch.equal(value, joined[name])}
+    assert changed == {"reading_tokens", "reading_encoder", "reading_stack", "prosody_flow", "duration_flow"}

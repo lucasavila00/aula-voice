@@ -296,6 +296,19 @@ The English G2P gives `-` between two words that the text joins with a hyphen ([
 
 The validation loss of the lengths is 1% worse than in v0.0.14-george (0.354 against 0.350). That of the pitch is a little better (0.242 against 0.246).
 
+### The text part of the reading
+
+With `Config.reading_encoder`, the networks of the lengths and of the pitch read the text with their own copy of the token table, the text encoder and `prosody_stack`. The sound part keeps the states that it knows, so it does not change. No released voice has this copy.
+
+- `python -m aula_voice.learn_reading` starts the copy from the text part of a voice. The copy and both networks then train together: one pass of the encoder gets the loss of the lengths and the loss of the pitch. The copy has a smaller learning rate than the networks.
+- The embedding of the voice and the place of a frame in its token are the same for both parts. They do not train.
+- The noise of a text is the same as without the copy.
+- The copy has 2.4 million parameters. The export and aula's engine do not have it.
+
+With `Config.text_states`, the token table of this part also gets what the G2P knows of each token: its state at the letters of the token, and that of its last layer. One linear layer, which starts at 0, adds them. `python -m aula_voice.g2p.states` makes them for the clips of a set, and `learn_reading --text-states` uses them. The G2P does not train. This is a test: aula does not give these states.
+
+The states can also be those of a pretrained English text model, such as ModernBERT: `python -m aula_voice.meaning` makes them. Each token of a word gets the state of its word. This is also a test only.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.

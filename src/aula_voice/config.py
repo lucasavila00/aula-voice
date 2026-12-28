@@ -96,6 +96,13 @@ class Config:
     # How lively the voice reads, with prosody "flow" (aula_voice.lively, issue #240): an input of the network of the pitch, one
     # number for a text. 0 is the mean of the teacher's recordings, and 1 is one standard deviation more. None: no such input.
     lively: float | None = None
+    # The networks of the lengths and of the pitch read the text with their own copy of `tokens`, `encoder` and `prosody_stack`
+    # (`reading_tokens`, `reading_encoder`, `reading_stack`), which learns with them (aula_voice.learn_reading). The sound part
+    # keeps the states that it knows. False: one text part for all.
+    reading_encoder: bool = False
+    # How many numbers the G2P gives for each token (aula_voice.g2p.states). One linear layer adds them to the token of the text part
+    # of the reading, or to that of the only text part. 0: the voice knows the sounds of the text only.
+    text_states: int = 0
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's
     # free-running prosody, in synthesis and in the export. It corrects a pitch tracker that misses low,
     # creaky vowels. Run 4 (issue #63) has no tracker: its voicing is Kokoro's own, so the rule is off.
@@ -142,6 +149,8 @@ class Config:
             raise ValueError(f"prosody must be one of {PROSODIES}")
         if self.durations not in PROSODIES or self.durations == FLOW and self.parts != "full":
             raise ValueError(f"durations must be one of {PROSODIES}, and a timing model has {AVERAGE}")
+        if self.reading_encoder and not self.prosody == self.durations == FLOW:
+            raise ValueError(f"reading_encoder needs prosody and durations {FLOW}")
         if self.duration_labels not in DURATION_LABELS:
             raise ValueError(f"duration_labels must be one of {DURATION_LABELS}")
         if self.g2p not in G2PS:
@@ -195,6 +204,10 @@ class Config:
             del value["high_levels"]
         if self.lively is None:   # the same
             del value["lively"]
+        if not self.reading_encoder:   # the same
+            del value["reading_encoder"]
+        if not self.text_states:   # the same
+            del value["text_states"]
         if self.language == LANGUAGE_EN:   # the same: old checkpoints and English config.json have no language
             del value["language"]
         if self.parts == "full":   # the same: old checkpoints and English config.json have no parts

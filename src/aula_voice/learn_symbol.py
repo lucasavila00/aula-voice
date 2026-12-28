@@ -59,6 +59,20 @@ def learner(model):
     return live, {name: value for name, value in live.named_parameters() if value.requires_grad}
 
 
+def fresh_states(model, items, device):
+    """{network: [the states of each clip]} of the clips `items`, from the weights of `model`."""
+    batch = collate(items, device)
+    known = None
+    if model.config.text_states:   # each item has them (learn_reading)
+        known = [item["known"][0][item["known"][1]] if isinstance(item["known"], tuple) else item["known"] for item in items]
+        known = torch.nn.utils.rnn.pad_sequence(known, batch_first=True).to(device).float()
+    hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"], known)
+    frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
+    stack = model.prosody_stack(frames, mask)
+    return {"prosody": [row[:length] for row, length in zip(stack, batch["frame_lengths"].tolist())],
+            "durations": [row[:length] for row, length in zip(hidden, batch["token_lengths"].tolist())]}
+
+
 class Split:
     """The clips of a split: the states of both networks (learn_flow), and the clips that have a hyphen."""
 
@@ -73,12 +87,7 @@ class Split:
 
     def states(self, model, rows):
         """{network: {clip: states}} of clips with a hyphen, from the weights of `model`."""
-        batch = collate([self.items[i] for i in rows], self.device)
-        hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
-        frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
-        stack = model.prosody_stack(frames, mask)
-        return {"prosody": {i: stack[row, :length] for row, (i, length) in enumerate(zip(rows, batch["frame_lengths"].tolist()))},
-                "durations": {i: hidden[row, :length] for row, (i, length) in enumerate(zip(rows, batch["token_lengths"].tolist()))}}
+        return {what: dict(zip(rows, states)) for what, states in fresh_states(model, [self.items[i] for i in rows], self.device).items()}
 
     @torch.no_grad()
     def refresh(self, model):
