@@ -391,9 +391,11 @@ def noise_limit(c, condition, mask=None):
     return limit
 
 
-# The parts of the noise that beat with the voice (Config.pulse_noise): the noise in time x cos(k theta) and x sin(k theta), for
-# k = 1 .. PULSES, with theta the phase of the voice.
-PULSES = 2
+# The pops of the voice (Config.pops): a sharp pulse in each period, at this phase of the period. It is where the sound of George
+# has its pulses in all bands.
+POP_PLACE = -1.5
+POP_PHASES = tuple(-k * POP_PLACE for k in range(MAX_HARMONICS + 1))
+POP_START = -1.0   # the start value of the share of the pops, before the sigmoid: 27% of the power
 
 
 class SourcedHead(Head):
@@ -447,10 +449,10 @@ class ConvNeXtSourceHead(SourcedHead):
     level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
     (noise_limit).
 
-    With Config.pulse_noise, the aperiodic part of a voiced frame can beat with the voice, as the breath of a person does in
-    each opening of the vocal folds. A frame is longer than one period, so the magnitudes of the frames cannot do it.
-    The head gives 2 x PULSES numbers for each bin: how much of the noise x cos(k theta) and x sin(k theta) it adds,
-    on the scale of the aperiodic part. Together they are the depth and the moment of the beat.
+    With Config.pops, a part of the sound above the band limit of a voiced frame is a train of sharp pulses, one in each period.
+    The source of a voice with a lowered limit says nothing about the place of the pulses there, and the head alone makes them
+    blurred. The head gives two more numbers for each bin: the share of the pulses in the power, and their phase. The
+    magnitude stays that of the head.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -475,11 +477,12 @@ class ConvNeXtSourceHead(SourcedHead):
             # The STFT of the noise in time, for every frame up to max_frames. Not in the state: each model
             # makes its own.
             self.register_buffer("noise", time_noise_spectrum(c, c.max_frames), persistent=False)
-        if c.pulse_noise:   # it starts at 0: the sound of a voice that had no such part is the same at the start of the training
-            self.pulse_out = nn.Linear(c.head_channels, 2 * PULSES * self.bins)
-            nn.init.zeros_(self.pulse_out.weight)
-            nn.init.zeros_(self.pulse_out.bias)
-            self.register_buffer("noise_samples", time_noise(0, c.max_frames * c.hop), persistent=False)
+        if c.pops:
+            self.pop_out = nn.Linear(c.head_channels, 2 * self.bins)
+            nn.init.zeros_(self.pop_out.weight)
+            nn.init.zeros_(self.pop_out.bias)
+            with torch.no_grad():
+                self.pop_out.bias[:self.bins] = POP_START
 
     def noise_rows(self, frames):
         """The noise spectrum of frames 0 .. frames - 1 [frames, bins]: row t of the STFT of the noise in time."""
@@ -487,20 +490,15 @@ class ConvNeXtSourceHead(SourcedHead):
             return self.noise[:frames]
         return time_noise_spectrum(self.config, frames).to(self.noise.device)
 
-    def pulsed_noise(self, condition, mask):
-        """The STFT [B, T, 2 * PULSES, bins] of the noise in time x cos(k theta) and x sin(k theta), on the scale of noise_rows."""
+    def pop_spectrum(self, condition, mask):
+        """The STFT [B, T, bins] of a train of pulses with all harmonics, one pulse in each period. The mean power of a bin is 1."""
         c = self.config
         with torch.no_grad():
             f0 = held(self.frequency(condition[..., 0]), mask)
-            theta = running_phase(f0, c.sample_rate, c.hop)[0].float()
-            count = theta.shape[1]
-            noise = self.noise_samples[:count] if count <= len(self.noise_samples) else time_noise(0, count).to(theta.device)
-            waves = [noise * wave(k * theta) for k in range(1, PULSES + 1) for wave in (torch.cos, torch.sin)]
+            wave = harmonic_train(f0, c.sample_rate, c.hop, Config.harmonic_limit, POP_PHASES)
             if mask is not None:   # a row in a batch as alone
-                end = length_mask(mask.sum(1) * c.hop, count)
-                waves = [wave * end for wave in waves]
-            scale = hann(c.istft_fft, theta.device).square().sum().sqrt()
-            return torch.stack([self.source_spectrum(wave, f0.shape[1]) / scale for wave in waves], dim=2)
+                wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
+            return self.source_spectrum(wave, f0.shape[1]) / hann(c.istft_fft, wave.device).square().sum().sqrt()
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
@@ -524,8 +522,8 @@ class ConvNeXtSourceHead(SourcedHead):
 
     def parts(self, hidden, condition, mask, levels=None):
         """What the head says for each bin, before any rule: (log magnitude, phase on the source's phase, [log magnitude of
-        the aperiodic part] or [], phasor of the source). With Config.pulse_noise the list also has the amounts of the
-        pulsed noise [B, T, 2 * PULSES, bins]."""
+        the aperiodic part] or [], phasor of the source). With Config.pops the list
+        also has the share of the pops, before the sigmoid, and their phase."""
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
         extra = self.source_in(features.to(hidden.dtype))
@@ -536,20 +534,21 @@ class ConvNeXtSourceHead(SourcedHead):
         if levels is not None:
             log_magnitude = log_magnitude + self.level_out(levels)
         aperiodic = [part.clamp(max=6.0) for part in aperiodic]
-        if self.config.pulse_noise:
-            aperiodic.append(self.pulse_out(states).float().unflatten(-1, (2 * PULSES, self.bins)))
+        if self.config.pops:
+            aperiodic += self.pop_out(states).float().split(self.bins, dim=-1)
         return log_magnitude.clamp(max=6.0), phase, aperiodic, phasor
 
     def spectrum(self, hidden, condition, mask, levels=None):
         log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask, levels)
         total = torch.polar(torch.exp(log_magnitude), phase) * phasor
+        if self.config.pops:
+            share, turn = torch.sigmoid(aperiodic[1]), aperiodic[2]
+            pops = torch.polar(torch.exp(log_magnitude) * share.sqrt(), turn) * self.pop_spectrum(condition, mask)
+            where = source_band(self.config).to(total.device) & (condition[..., 1:2] >= 0.5)
+            total = torch.where(where, total * (1 - share).sqrt() + pops, total)
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])
-            steady = noise
-            if self.config.pulse_noise:
-                beat = (aperiodic[1] * self.pulsed_noise(condition, mask)).sum(2)
-                steady = noise + torch.where(condition[..., 1:2] < 0.5, 0.0, 1.0) * beat
-            total = total + torch.exp(aperiodic[0]) * steady
+            total = total + torch.exp(aperiodic[0]) * noise
             if self.config.unvoiced_noise:
                 # The level of the two parts together: the root of the sum of their powers.
                 level = torch.exp(torch.logaddexp(2 * log_magnitude, 2 * aperiodic[0]) / 2)

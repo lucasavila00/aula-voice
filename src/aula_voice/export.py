@@ -292,8 +292,8 @@ class Exportable(nn.Module):
 
     def __init__(self, model, given_durations=False):
         super().__init__()
-        if model.config.pulse_noise:
-            raise ValueError("the graph has no noise that beats with the voice (Config.pulse_noise)")
+        if model.config.pops:
+            raise ValueError("the graph has no pulses in the highs (Config.pops)")
         if model.config.text_states and not (model.config.reading_encoder and hasattr(model, "text_model")):
             raise ValueError("the graph of a voice with Config.text_states needs Config.reading_encoder and its language model (Student.text_model)")
         if model.config.reading_encoder and given_durations:

@@ -73,7 +73,7 @@ FREE = ("steps", "out", "data", "device", "precision", "save_minutes", "max_minu
         "milestone_every", "latest_every", "head",
         "pitch_labels", "source_phase", "head_fft",
         "source_aperiodic", "harmonic_limit", "source_fade", "unvoiced_noise", "breath_noise", "init_critics",
-        "high_levels", "pulse_noise", "switch_data")
+        "high_levels", "pops", "switch_data")
 # `head`, `source_phase`, `head_fft`, `source_aperiodic`, `harmonic_limit`, `source_fade`, `unvoiced_noise` and
 # `breath_noise` are in the model configuration, which a resume also checks; out
 # of the recipe, a run with the default head has the same recipe as before the choice existed.
@@ -448,8 +448,8 @@ def load_matching(model, weights):
     own = model.state_dict()
     fresh = sorted(k for k, v in own.items() if k in weights and weights[k].shape != v.shape)
     wrong = [k for k in fresh if not k.startswith("head.")]
-    # Config.high_levels and Config.pulse_noise on a voice that had no such part
-    new = {"head.level_in.weight", "head.level_out.weight", "head.pulse_out.weight", "head.pulse_out.bias"} & (set(own) - set(weights))
+    # Config.high_levels and Config.pops on a voice that had no such part
+    new = {"head.level_in.weight", "head.level_out.weight", "head.pop_out.weight", "head.pop_out.bias"} & (set(own) - set(weights))
     if wrong or set(own) - new != set(weights):
         raise ValueError(f"the checkpoint does not fit the model: {wrong or sorted(set(own) ^ set(weights))}")
     fresh = sorted({*fresh, *new})
@@ -488,8 +488,8 @@ class Trainer:
                 raise ValueError("--sound-part needs --init-from")
         if args.sound_part != bool(args.critic_weights or args.no_critics):
             raise ValueError("--sound-part needs --critic-weights or --no-critics, and they need --sound-part")
-        if args.pulse_noise and not args.sound_part:
-            raise ValueError("--pulse-noise needs --sound-part")
+        if args.pops and not args.sound_part:
+            raise ValueError("--pops needs --sound-part")
         if args.high_levels and not args.sound_part:
             raise ValueError("--high-levels needs --sound-part")
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
@@ -519,7 +519,7 @@ class Trainer:
             if wrong:
                 raise ValueError(f"the voice has other settings: {wrong}")
             # The checkpoint may not say its phonemes: the set does.
-            self.config = c = dataclasses.replace(voice, g2p=c.g2p, high_levels=args.high_levels, pulse_noise=args.pulse_noise)
+            self.config = c = dataclasses.replace(voice, g2p=c.g2p, high_levels=args.high_levels, pops=args.pops)
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -1204,8 +1204,8 @@ def parser():
                    help="With --sound-part, in place of --critic-weights: the mel loss alone. About 3 times as fast")
     p.add_argument("--high-levels", action="store_true",
                    help="With --sound-part: the levels of the highs of the voiced frames are an input (Config.high_levels)")
-    p.add_argument("--pulse-noise", action="store_true",
-                   help="With --sound-part: the noise of the voiced frames can beat with the voice (Config.pulse_noise)")
+    p.add_argument("--pops", action="store_true",
+                   help="With --sound-part: the highs of the voiced frames get sharp pulses (Config.pops)")
     p.add_argument("--init-critics", action="store_true",
                    help="With --init-from: also load the critics and the auxiliary mel head of the checkpoint. The "
                         "optimizers and the schedules start fresh")
