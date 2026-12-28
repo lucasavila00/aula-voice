@@ -7,7 +7,7 @@ and every token has at least one frame, as in Kokoro, so the duration predictor 
 
 The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over frame transformer
 B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
-inverse STFT (window 1,200, hop 300). The same tokens give the same audio.
+inverse STFT (window 1,200, hop 300, at 24 kHz). The same tokens give the same audio.
 `Config.head = "convnext-src"` adds a harmonic source at F0 (issue #78): its STFT is an input of the
 ConvNeXt head, and its phase is the base of the output phase (ConvNeXtSourceHead, issue #90).
 
@@ -22,7 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import FLOW, Config
-from .levels import BANDS
+from .levels import bands
 from .text import VOWEL_IDS
 
 
@@ -462,8 +462,8 @@ class ConvNeXtSourceHead(SourcedHead):
         self.source_in = nn.Linear(3 * self.bins, c.head_channels)
         if c.high_levels:   # an input of the blocks, and a direct way to the log magnitudes. Both start at 0: the sound of a voice
             # that had no such input is the same at the start of the training.
-            self.level_in = nn.Linear(BANDS, c.head_channels, bias=False)
-            self.level_out = nn.Linear(BANDS, self.bins, bias=False)
+            self.level_in = nn.Linear(bands(c.sample_rate), c.head_channels, bias=False)
+            self.level_out = nn.Linear(bands(c.sample_rate), self.bins, bias=False)
             nn.init.zeros_(self.level_in.weight)
             nn.init.zeros_(self.level_out.weight)
         if c.source_aperiodic:

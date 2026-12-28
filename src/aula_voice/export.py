@@ -45,7 +45,7 @@ from torch.nn import functional as F
 
 from .config import FLOW, Config
 from .flow import CURVES, DURATION_SEED, FLOW_SEED, LEVEL_SEED
-from .levels import BANDS
+from .levels import bands
 from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 from .text import PAD
 
@@ -333,7 +333,7 @@ class Exportable(nn.Module):
         if c.prosody == FLOW:
             start = flow_noise_graph(input_ids, total)
             if c.high_levels:   # as ProsodyFlow.noise
-                start = torch.cat((start, flow_noise_graph(input_ids, total, BANDS, FLOW_SEED + LEVEL_SEED)), dim=-1)
+                start = torch.cat((start, flow_noise_graph(input_ids, total, bands(c.sample_rate), FLOW_SEED + LEVEL_SEED)), dim=-1)
             prosody = m.prosody_flow.walk(start, pitch_states, None)
         else:
             prosody = m.prosody_head(prosody_hidden)

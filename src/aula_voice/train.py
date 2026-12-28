@@ -342,7 +342,7 @@ class TrainingSystem(nn.Module):
             hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
             frames, mask, _, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
             states = m.prosody_stack(m.sides(frames)[0], mask)
-            levels = high_levels(batch["wave"], condition[..., 1]) if m.config.high_levels else None
+            levels = high_levels(batch["wave"], condition[..., 1], m.config.sample_rate) if m.config.high_levels else None
         # Computed again in the backward pass (checkpoint), after the critics: both do not fit on an 8 GB card at once.
         return checkpoint(lambda x: m.decode(x, condition, mask, levels), states, use_reentrant=False)
 
@@ -545,7 +545,7 @@ class Trainer:
             self.critics = None
         elif args.sound_part:
             self.critics = None if args.no_critics else vocos_critics.Weighted(
-                (vocos_critics.load(), bigvgan_critics.load()), args.critic_weights).to(self.device)
+                (vocos_critics.load(c.sample_rate), bigvgan_critics.load(c.sample_rate)), args.critic_weights).to(self.device)
             self.mel_loss = vocos_critics.MelLoss(c.sample_rate).to(self.device)
         else:
             resolutions = ((512, 128), (1024, 256), (2048, 512)) + ((SHORT_CRITIC,) if args.short_windows else ())

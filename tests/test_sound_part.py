@@ -17,9 +17,9 @@ HEAD = ("--head", "convnext-src", "--pitch-labels", "exact", "--source-phase", "
         "--harmonic-limit", "0.1042", "--source-fade", "1", "--head-fft", "600", "--unvoiced-noise", "4000", "--breath-noise")
 
 
-def random_bigvgan():
+def random_bigvgan(sample_rate):
     """The critics with random weights and random filters: no download."""
-    model = bigvgan_critics.Critics()
+    model = bigvgan_critics.Critics(sample_rate)
     for critic in model.mrd:
         for buffer in critic.buffers():
             buffer.normal_(0, 0.1).abs_()

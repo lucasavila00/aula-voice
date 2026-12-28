@@ -14,7 +14,7 @@ from aula_voice.config import FLOW, Config
 from aula_voice.export import export
 from aula_voice.flow import CURVES, LEVEL_SEED, ProsodyFlow, noise
 from aula_voice.learn_flow import start
-from aula_voice.levels import BANDS, FLOOR, MEAN, SCALE, high_levels
+from aula_voice.levels import FLOOR, MEAN, SCALE, bands, high_levels
 from aula_voice.model import Student
 from aula_voice.release import CONFIG, load, release
 
@@ -39,7 +39,7 @@ def test_the_levels_are_the_log_power_of_35_bands_of_the_voiced_frames():
     frames, at = 40, torch.arange(40 * 300) / 24000
     voicing = (torch.arange(frames) < 30).float()[None]
     levels = high_levels(0.1 * torch.sin(2 * math.pi * 6100 * at)[None], voicing)
-    assert levels.shape == (1, frames, BANDS) == (1, frames, 35)
+    assert levels.shape == (1, frames, bands(24000)) == (1, frames, 35)
     assert (levels[0, 1:29].argmax(-1) == 5).all()   # 6,000 to 6,200 Hz
     assert not levels[0, 30:].any()   # unvoiced
     silence = high_levels(torch.zeros(1, frames * 300), voicing)
@@ -49,7 +49,7 @@ def test_the_levels_are_the_log_power_of_35_bands_of_the_voiced_frames():
 def test_the_levels_have_their_own_noise():
     flow = ProsodyFlow(dataclasses.replace(VOICE, high_levels=True))
     got = flow.noise(50, 7)
-    assert torch.equal(got[:, :CURVES], noise(50, 7)) and torch.equal(got[:, CURVES:], noise(50, 7 + LEVEL_SEED, BANDS))
+    assert torch.equal(got[:, :CURVES], noise(50, 7)) and torch.equal(got[:, CURVES:], noise(50, 7 + LEVEL_SEED, 35))
 
 
 def test_a_voice_that_gets_the_levels_sounds_the_same_at_the_start(tmp_path):

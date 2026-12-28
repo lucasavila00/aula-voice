@@ -16,7 +16,8 @@ AVERAGE, FLOW = PROSODIES = ("average", "flow")
 
 @dataclass(frozen=True)
 class Config:
-    # Audio: Kokoro's rate. One Kokoro duration frame (600 samples) is two student frames.
+    # Audio: Kokoro's rate. One Kokoro duration frame (600 samples) is two student frames. A voice at 48 kHz (aula_voice.to_48k)
+    # has twice the samples in each hop and window, so a frame is 12.5 ms and a bin 40 Hz of the head at both rates.
     sample_rate: int = 24000
     hop: int = 300
     n_fft: int = 1200
@@ -90,7 +91,7 @@ class Config:
     # energy far below that of the loudest frame of the text (model.noise_limit). False: a breath is as any unvoiced frame.
     breath_noise: bool = False
     # The level of the highs is an input of the sound part (aula_voice.levels): in a voiced frame, the levels of 35 bands of
-    # 200 Hz from 5 to 12 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
+    # 200 Hz from 5 to 12 kHz, and at 48 kHz of 8 bands of 1,000 Hz from 12 to 20 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
     # this input the voice learns their average, an even haze. False: no such input.
     high_levels: bool = False
     # The noise of a voiced frame can beat with the voice (model.ConvNeXtSourceHead), with source_aperiodic. Without it the noise

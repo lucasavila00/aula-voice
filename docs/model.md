@@ -358,6 +358,27 @@ bash scripts/george_48k.sh set    runs/157-48khz data/ming data/george/full-148-
 - **A part of the set.** The validation clips come first, then the training clips in a mixed order. `set` can run at any time, and the set then has the shards that are finished.
 - **The disk.** 38 hours are 13 GB. `set` deletes the audio of a shard of the render when the shard of the set is made.
 
+### The training at 48 kHz
+
+A voice at 24 kHz goes on at 48 kHz (`aula_voice.to_48k`). A frame keeps its time and a bin of the head keeps its 40 Hz, so the weights below 12 kHz are copied and the voice sounds the same there. The bins above 12 kHz start as the bin at 9.6 kHz, lower by 2.2 dB for each kHz.
+
+```bash
+# The sound part: 1,500 steps with the mel loss alone, then up to step 10,000 with the critics.
+bash scripts/sound_48k.sh runs/157-48khz/sound <24 kHz checkpoint with critics> data/george/full-157-48khz 1500 10000
+# The network of the pitch, which also samples the levels of the highs.
+bash scripts/pitch_48k.sh runs/157-48khz/pitch <24 kHz checkpoint> <its text states> data/george/full-157-48khz
+```
+
+| Part | At 48 kHz |
+| --- | --- |
+| Harmonic source | The same limit, 2,500 Hz. `harmonic_limit` is a fraction of the sample rate, so the number is half. |
+| Levels of the highs (`aula_voice.levels`) | The 35 bands of 200 Hz up to 12 kHz, and 8 bands of 1,000 Hz from 12 to 20 kHz. The teacher has almost nothing above 20 kHz. |
+| Mel loss | 123 mels up to 24 kHz. The first 100 are those of 24 kHz. |
+| Critics of Vocos | They hear the sound cut to 24 kHz, and start from the weights of the 24 kHz checkpoint. |
+| Critics of BigVGAN | They hear all the sound, and start from the public weights for 44.1 kHz (`nvidia/bigvgan_v2_44khz_128band_512x`, MIT). |
+
+The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. The release needs the sound part of the first in the voice of the second.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.

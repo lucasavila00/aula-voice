@@ -8,7 +8,10 @@ of the pitch on the same clips. All the other weights stay, so the sound part he
 
 With `--text-states`, the text part also gets what the G2P knows of each token (aula_voice.g2p.states, Config.text_states),
 through one linear layer that starts at 0. With the folder of aula_voice.meaning, these are the states of an English text model
-for the words. The run can start from a voice that has the copy already: it goes on from it.
+for the words. The run can start from a voice that has the copy already, and these states: it goes on from it.
+
+`--only-pitch` trains only the network of the pitch: for a voice of aula_voice.to_48k, which samples more levels of the highs. The text
+part and the lengths stay as they are.
 
 The training needs only the reading side. So what trains is the voice with one text part, and `join` puts its text part and its
 networks into the new voice. The targets, the loss and the running mean of the weights are those of learn_flow. The set is small
@@ -45,8 +48,8 @@ def start(path, text_states=0, fresh=False):
     what trains has random weights."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
-    if (config.prosody, config.durations) != (FLOW, FLOW) or config.text_states:
-        raise SystemExit(f"{path} is not a voice that samples its pitch and its lengths from the sounds")
+    if (config.prosody, config.durations) != (FLOW, FLOW) or config.text_states not in (0, text_states):
+        raise SystemExit(f"{path} is not a voice that samples its pitch and its lengths, or it knows other --text-states")
     weights = dict(state["model"])
     if config.reading_encoder:
         for name in [name for name in weights if name.partition(".")[0] in COPIES.values()]:
@@ -55,7 +58,7 @@ def start(path, text_states=0, fresh=False):
     model = Student(dataclasses.replace(config, reading_encoder=False, text_states=text_states))
     if fresh:   # the units of the networks stay
         weights |= {name: value.clone() for name, value in model.named_parameters() if name.partition(".")[0] in (*COPIES, *ALONE)}
-    if text_states:
+    if text_states and not config.text_states:
         weights["text_states.weight"] = model.text_states.weight.clone()
     model.load_state_dict(weights)
     return model.eval().requires_grad_(False), state["model"]
@@ -73,12 +76,12 @@ def join(voice, reader):
     return out
 
 
-def learner(model, dropout):
-    """A copy of `model` for the training, and its weights that train: {name: weight}."""
+def learner(model, dropout, parts=(*COPIES, *ALONE)):
+    """A copy of `model` for the training, and its weights that train, those of `parts`: {name: weight}."""
     live = Student(dataclasses.replace(model.config, dropout=dropout)).to(next(model.parameters()).device).requires_grad_(False)
     live.load_state_dict(model.state_dict())
     for name, part in live.named_children():
-        if name in (*COPIES, *ALONE):
+        if name in parts:
             part.requires_grad_(True).train()
     return live, {name: value for name, value in live.named_parameters() if value.requires_grad}
 
@@ -139,6 +142,7 @@ def parser():
     p.add_argument("--states-learning-rate", type=float, default=1e-3, help="That of the layer of these states, which starts at 0")
     p.add_argument("--share", type=float, default=1.0, help="Train on this part of the clips. A smaller part is inside a larger one")
     p.add_argument("--fresh", action="store_true", help="What trains starts from random weights, not from those of the voice, which learned all the clips")
+    p.add_argument("--only-pitch", action="store_true", help="Only the network of the pitch and of the levels of the highs trains")
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--warmup", type=int, default=500)
     p.add_argument("--batch-frames", type=int, default=12800)
@@ -166,7 +170,7 @@ def main(argv=None):
     train, held = splits["train"], splits["validation"]
     used = torch.randperm(len(train.items), generator=torch.Generator().manual_seed(0))[:round(len(train.items) * args.share)].tolist()
     seen = used[:len(held.items)]
-    live, weights = learner(model, args.dropout)
+    live, weights = learner(model, args.dropout, (NETWORKS["prosody"],)) if args.only_pitch else learner(model, args.dropout)
     means = dict(model.named_parameters())
     groups = [{"params": [v for k, v in weights.items() if k.partition(".")[0] in names], "lr": rate}
               for names, rate in ((COPIES, args.text_learning_rate), (NETWORKS.values(), args.learning_rate), (("text_states",), args.states_learning_rate))]
@@ -177,7 +181,7 @@ def main(argv=None):
     sampler = BucketSampler([train.data["prosody"].lengths[i] for i in used], args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
     recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "text_learning_rate", "dropout", "warmup", "batch_frames", "batch_clips", "seed")}
-    recipe |= {name: getattr(args, name) for name in ("share", "fresh") if getattr(args, name) != parser().get_default(name)}
+    recipe |= {name: getattr(args, name) for name in ("share", "fresh", "only_pitch") if getattr(args, name) != parser().get_default(name)}
     if args.text_states:
         recipe["states_learning_rate"] = args.states_learning_rate
     step, best, latest = 0, math.inf, args.out / "latest.pt"
@@ -221,6 +225,8 @@ def main(argv=None):
     while step < args.steps:
         loss = 0.0
         for what, (states, target, mask) in train.batches(live, [used[i] for i in sampler.next()], generator, DRAWS).items():
+            if args.only_pitch and what != "prosody":
+                continue
             times = shift(torch.rand(len(states), generator=generator, device=device))
             noise = torch.randn(target.shape, generator=generator, device=device)
             loss = loss + flow_loss(getattr(live, NETWORKS[what]), states, target, mask, times, noise).sum()

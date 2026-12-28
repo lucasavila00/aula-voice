@@ -80,12 +80,15 @@ class SpectralLoss(nn.Module):
     Frames whose centre lies beyond an utterance's length are masked, so padded
     batches give the same value as the utterances would alone. No parameters.
     With a NoiseRegion, the magnitudes in the region are smoothed levels in all the terms.
+    The sizes are those at 24 kHz: a voice at 48 kHz has windows of the same time.
     """
 
     def __init__(self, sample_rate, resolutions=((512, 128), (1024, 256), (2048, 512)), mel=(1024, 256, 80)):
         super().__init__()
         # mel None: the STFT terms only (the short windows of train.py --short-windows); the mel distance is None.
-        self.resolutions, self.mel = tuple(resolutions), None if mel is None else tuple(mel)
+        times = sample_rate // 24000
+        self.resolutions = tuple((fft * times, hop * times) for fft, hop in resolutions)
+        self.mel = None if mel is None else (mel[0] * times, mel[1] * times, mel[2])
         for fft in {fft for fft, _ in self.resolutions} | ({self.mel[0]} if self.mel else set()):
             self.register_buffer(f"window_{fft}", torch.hann_window(fft), persistent=False)
         if self.mel:

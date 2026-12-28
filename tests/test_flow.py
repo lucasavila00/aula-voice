@@ -255,6 +255,11 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
     with pytest.raises(ValueError, match="needs the states of its words"):
         reader.synthesize(*call)
 
+    # Only the network of the pitch, of a voice that knows these states already.
+    learn_reading.main([*flags, "--init-from", str(tmp_path / "more/latest.pt"), "--text-states", str(tmp_path / "states"), "--only-pitch", "--out", str(tmp_path / "pitch")])
+    pitch = torch.load(tmp_path / "pitch/latest.pt", weights_only=True)["model"]
+    assert {name.split(".")[0] for name, value in pitch.items() if not torch.equal(value, more["model"][name])} == {"prosody_flow"}
+
     # From random weights, on a part of the clips: the sound part still does not change.
     learn_reading.main([*flags, "--validation-data", str(data), "--share", "0.5", "--fresh", "--out", str(tmp_path / "fresh")])
     fresh = torch.load(tmp_path / "fresh/latest.pt", weights_only=True)

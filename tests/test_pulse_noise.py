@@ -40,7 +40,10 @@ def test_the_noise_beats_at_the_pitch_and_only_in_voiced_frames():
     head.pulse_out.bias[:head.bins] = 0.9   # 1 + 0.9 cos(theta)
     wave = head(hidden, condition)[0].double()
     power = wave[1200:-1200] ** 2
-    beat = lambda x, hz: abs((x * torch.exp(-2j * math.pi * hz * torch.arange(len(x)) / PLAIN.sample_rate)).sum() / x.sum())
+
+    def beat(x, hz):
+        return abs((x * torch.exp(-2j * math.pi * hz * torch.arange(len(x)) / PLAIN.sample_rate)).sum() / x.sum())
+
     assert beat(power, 120.0) > 0.4 and beat(power, 95.0) < 0.1
     condition[..., 1] = 0.0
     even = head(hidden, condition)
