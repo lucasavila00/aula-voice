@@ -307,6 +307,7 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-79` | 1,705,000 | The set 78, the 1,500 words and names of the tests `new_words` and `new_names` with their sentences, more copies of the short texts that a model read badly, and sentences with a small "w" and with "read" (`frames_letters_read_en.tsv`). It has no `new_words` and no `new_names` test | `set_79.py g2p-en-78 g2p-en-79` |
 | `g2p-en-140` | 1,704,442 | The set 79 with the hyphen in the phonemes of 74,197 rows | `set_140.py g2p-en-79 g2p-en-140` |
 | `g2p-en-142` | 1,768,299 | The set 140 and 63,859 rows that are only a word with a hyphen. It has the test `alone` | `set_142.py g2p-en-140 g2p-en-142` |
+| `g2p-en-149` | 1,787,474 | The set 142, and 19,175 rows with "A" at the start of a text: the letter before other letters and "dot" ("A Y dot example"), and the article before one letter and a noun ("A Y axis is vertical.") | `set_149.py g2p-en-142 g2p-en-149` |
 
 The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
