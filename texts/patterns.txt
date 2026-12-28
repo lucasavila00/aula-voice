@@ -1,0 +1,551 @@
+# Texts with the sentence patterns that the set of George almost never has, written for this repository by an LLM (Claude).
+# One text on each line, under a "## <group>" heading. scripts/pattern_texts.py reads them.
+## tag
+The bridge was never finished, you know.
+It takes longer in the winter, you know.
+We could simply ask her, you know.
+You don't have to answer tonight, you know.
+Cats can hear that too, you know.
+That chair is older than both of us, you know.
+He used to sing in a choir, you know.
+The shop closes at five, you know.
+There are other ways to learn this, you know.
+My sister built the whole thing herself, you know.
+Nobody reads the manual, you know.
+It isn't a race, you know.
+You were right about the paint, you know.
+They still write letters to each other, you know.
+The first version was much smaller, you know.
+Rain is good for the garden, you know.
+I did warn them, you know.
+Prices don't always go up, you know.
+The sum of the angles never changes, you see.
+The pipe had frozen overnight, you see.
+There was only one key, you see.
+Both numbers share a factor, you see.
+She had never been on a boat before, you see.
+The wheel turns freely in one direction only, you see.
+The map was printed before the war, you see.
+We are measuring the shadow and not the tree, you see.
+It will have to wait until Monday, I suppose.
+Someone has to go first, I suppose.
+That explains the noise, I suppose.
+They were tired after the long drive, I suppose.
+We can always paint over it, I suppose.
+It made sense at the time, I suppose.
+The answer is in the last chapter, I think.
+We turned left at the church, I think.
+This one is slightly heavier, I think.
+The second method is clearer, I think.
+She plays the cello, I think.
+The train leaves from platform four, I believe.
+The museum is free on Sundays, I believe.
+He studied chemistry in Leeds, I believe.
+The oldest copy is in Dublin, I believe.
+Dinner is almost ready, I hope.
+You kept the receipt, I hope.
+The worst is behind us now, I hope.
+The last bus has gone, I'm afraid.
+The results are not very good, I'm afraid.
+There is no shortcut here, I'm afraid.
+We have run out of milk, I'm afraid.
+Your ticket is for yesterday, I'm afraid.
+It was a stupid question, I guess.
+We'll never find out now, I guess.
+Old habits are hard to break, I guess.
+He will be here by noon, I expect.
+The dog has hidden it again, I expect.
+You will want a cup of tea, I expect.
+It must be lonely up there, I imagine.
+The view is better from the roof, I imagine.
+The road was built by the Romans, of course.
+The test has to pass first, of course.
+Nothing is ever completely safe, of course.
+You can pay by card, of course.
+Water expands when it freezes, of course.
+Not every graph has a cycle, of course.
+The soup was delicious, though.
+It works on my machine, though.
+The colour is a little dark, though.
+The price is fair, though.
+She never gave up, though.
+We did learn something, though.
+Let's start with the small one, then.
+You can close the window, then.
+I'll see you on Thursday, then.
+That settles it, then.
+The answer must be seven, then.
+We shall need a bigger boat, then.
+I would like a copy, too.
+The children enjoyed it, too.
+The moon has mountains, too.
+Plants need rest, too.
+I don't trust the second result, either.
+The other door wasn't locked, either.
+We can't use the same trick twice, either.
+It was too late to turn back, anyway.
+Nobody was using that room, anyway.
+The film wasn't very good, anyway.
+We were going to stop here, anyway.
+He came back, after all.
+The simple answer was right, after all.
+It was only a game, after all.
+Perhaps the table is big enough, after all.
+Nobody was hurt, at least.
+We know where the error starts, at least.
+The first half is easy, at least.
+The roof doesn't leak, at least.
+That is what the label says, at any rate.
+They seemed happy, at any rate.
+It is cheaper than flying, at any rate.
+It was not an easy climb, mind you.
+She was only twelve, mind you.
+That was before the internet, mind you.
+It was a great success, in fact.
+The two shapes are identical, in fact.
+There is no limit at all, in fact.
+It was my fault, in a way.
+Every map is wrong, in a way.
+The river keeps the time, in a way.
+The printer is the heart of the office, so to speak.
+The compiler reads between the lines, so to speak.
+The two of them speak the same language, so to speak.
+It was a strange summer, to be sure.
+There were some difficult days, to be sure.
+He has a plan for that as well, no doubt.
+They will blame the weather, no doubt.
+You could stay for lunch, perhaps.
+We should ask an expert, perhaps.
+Another colour would help, perhaps.
+It isn't very complicated, really.
+I just wanted some company, really.
+There are only two choices, really.
+You can take the day off, if you like.
+We could walk to the station, if you like.
+Call it a lucky guess, if you like.
+A cup of coffee and the bill, if you please.
+Two tickets for the front row, if you please.
+Bring me both reports, if possible.
+Keep the lid closed, if possible.
+A whale is a mammal, for example.
+Take the number twelve, for example.
+A bank keeps some of its cash, for example.
+You could plant beans, for instance.
+Look at the kitchen clock, for instance.
+The machine works, it seems.
+Everyone had the same idea, it seems.
+The letter never arrived, it seems.
+The second attempt went well, however.
+There is one more case, however.
+He was late, as usual.
+The cat got the best seat, as usual.
+Bring the blue folder as well, please, and the red one, too.
+The engine was running, at first.
+Nobody believed the story, at first.
+The rain stopped, at last.
+We could see the coast, at last.
+The queue was short, for once.
+You were on time, for once.
+Leave the settings alone, for now.
+That is all we need, for now.
+I met your cousin, by the way.
+The code is on the card, by the way.
+The two lines are parallel, more or less.
+We agreed on the price, more or less.
+It will cost more, naturally.
+The first guess was wrong, naturally.
+Someone has tried this before, surely.
+There must be a better way, surely.
+It was the wrong address, apparently.
+The meeting has been moved, apparently.
+Nobody checked the battery, apparently.
+I prefer the old one, actually.
+It is quite simple, actually.
+The numbers do add up, actually.
+The key was in my pocket, obviously.
+The larger pump uses more power, obviously.
+It was a slow start, to say the least.
+The reviews were mixed, to say the least.
+I would like to try, all the same.
+We thanked him, all the same.
+The door sticks in wet weather, as you know.
+The budget is fixed, as you know.
+It was not my decision, as I said.
+The deadline is Friday, as I said.
+It is harder than it looks, believe me.
+You will miss this place, believe me.
+We are quite comfortable here, thank you.
+I can manage on my own, thank you.
+I already have one, thanks.
+Read the last line, again.
+The light went out, again.
+The method is sound, in theory.
+Anyone can open the box, in theory.
+It takes about an hour, in practice.
+Nobody uses the third option, in practice.
+A buyer waits nine days, on average.
+The river rises two metres a year, on average.
+The house was built in a week, they say.
+A good knife lasts a lifetime, they say.
+She wants a second opinion, she says.
+The well has never run dry, he says.
+The tank holds forty litres, or so.
+I waited there for an hour, or so.
+The simplest plan is the best one, I reckon.
+We have about ten minutes left, I reckon.
+You should have told me sooner, I must say.
+The garden looks wonderful, I must say.
+It was a perfect copy, I assure you.
+There is nothing under the bed, I assure you.
+You left it on the train, I'm sure.
+They will find a way, I'm sure.
+It keeps the heat in, I mean.
+He never wrote it down, I mean.
+## tag question
+It's colder than yesterday, isn't it?
+That's the whole point, isn't it?
+You've met my brother, haven't you?
+The two sides are equal, aren't they?
+She can drive, can't she?
+We don't need both of them, do we?
+That wasn't so hard, was it?
+He won't mind, will he?
+You did lock the door, didn't you?
+There's enough for everyone, isn't there?
+The sum has to be even, doesn't it?
+They haven't left yet, have they?
+You wouldn't sell it, would you?
+It could be a coincidence, couldn't it?
+I should have asked first, shouldn't I?
+The signal gets weaker with distance, doesn't it?
+Nobody saw us, did they?
+Let's have some lunch, shall we?
+Pass me that spoon, would you?
+Close the gate behind you, will you?
+You like olives, don't you?
+We were lucky, weren't we?
+The files are still there, aren't they?
+It isn't raining, is it?
+That can't be right, can it?
+This is your seat, isn't it?
+He plays rather well, doesn't he?
+You weren't waiting long, were you?
+There wasn't any warning, was there?
+The answer looks obvious now, doesn't it?
+They'll need a new roof, won't they?
+A square is also a rectangle, isn't it?
+The price never came down, did it?
+You'd prefer the window seat, wouldn't you?
+We've done this one before, haven't we?
+The second curve is steeper, isn't it?
+It doesn't matter which one we pick, does it?
+You're not serious, are you?
+The bank would notice, wouldn't it?
+The cat was here a minute ago, wasn't it?
+I'm early, aren't I?
+She hadn't heard the news, had she?
+Every cell has the same copy, right?
+You want the big one, right?
+The loop stops at ten, right?
+Not a bad result, eh?
+Quite a view, eh?
+That would be cheating, wouldn't it?
+The kettle has boiled, hasn't it?
+You can hear the sea from here, can't you?
+## name or please
+Two coffees, please.
+Read that again, please.
+One moment, please.
+Take a seat over there, please.
+Could you hold the ladder, please?
+Turn the page, please.
+Hold on to the rail, please.
+Would you spell your name for me, please?
+Put the glass down slowly, please.
+Can I have the bill, please?
+Not in the kitchen, please.
+Send me the final version by Friday, please.
+Keep your voices down, please.
+A little further to the left, please.
+Mind the step, Martin.
+Thank you for the flowers, Helen.
+You can come in now, Daniel.
+What did the doctor say, Alice?
+We have been expecting you, Mr Clark.
+Is that your umbrella, Mrs Jones?
+Wait for me, Peter!
+I haven't seen you for years, Tom.
+You were wonderful tonight, Clara.
+Where did you put the scissors, Dad?
+The car is outside, sir.
+Your table is ready, madam.
+Is it serious, doctor?
+Good night, everyone.
+Follow me, children.
+Look up, Emma!
+Pass the salt, Ben.
+How was the journey, my dear?
+Don't be late, Robert.
+Give it one more try, Sarah.
+Are you listening, George?
+That was my favourite cup, Lucy.
+Happy birthday, Grandfather.
+Welcome aboard, Captain.
+Sit down, boys, please.
+It's your turn, Paul.
+I'm sorry about the noise, Mrs Hall.
+You were right all along, David.
+What time is it, Mum?
+Let me explain, Kate.
+Have you finished, Walter?
+## short question
+What?
+Why?
+How?
+When?
+Where?
+Who?
+Really?
+Already?
+Again?
+Seriously?
+Ready?
+Which one?
+How many?
+How far?
+How much?
+Since when?
+What else?
+Who else?
+Why not?
+What now?
+And then?
+So what?
+For whom?
+By when?
+Says who?
+Now?
+Me?
+Today?
+Tomorrow?
+Nothing?
+Anything else?
+Even here?
+Like this?
+Too late?
+Any questions?
+What for?
+Where to?
+No answer?
+All right?
+Forty?
+## contrast
+The problem is not the engine, but the fuel.
+We need a better question, not a faster answer.
+It isn't the size of the file that matters, it's the number of files.
+Measure the area, not the length.
+The error is not in the formula, but in the data that we gave it.
+This is a promise, not a value.
+He didn't lose the key; he gave it away.
+The light does not bend the glass, but the glass bends the light.
+Add the salt at the end, not at the start.
+The map shows the roads, not the hills.
+A model does not store the sentence. It stores what the sentence taught it.
+We are not looking for the largest number, but for the most common one.
+The clock is not slow. The train is early.
+That is a symptom, not a cause.
+It wasn't the cold that stopped them, but the dark.
+You pay for the time, not for the result.
+Sort the names first, and then the dates, not the other way round.
+The second graph is flat, not empty.
+A median tells you about the middle, not about the extremes.
+She doesn't want a new car, she wants a quiet one.
+The bank lends the money, but it does not lend your money.
+Keep the shape, but change the scale.
+The cache saves time, not space.
+It is a small change with a large effect, not a large change with a small one.
+Speed is not the goal here, but stability is.
+Heat flows from the warm side to the cold side, never the other way.
+Read the whole line, rather than only the last word.
+We copy the pointer instead of the picture.
+The test does not prove that the code is right, only that this case works.
+The loan is not a gift, but it is not a trap either.
+Water the roots, not the leaves.
+An average hides the outliers, but a histogram shows them.
+The first one is a guess; the second one is a measurement.
+Not the red wire, the blue one.
+Not today, but soon.
+Not a wall, but a window.
+The index does not hold the rows, but the places where the rows are.
+We moved the limit, not the target.
+It's not the note that is wrong, it's the rhythm.
+You don't need more memory, you need fewer copies.
+## list
+We need flour, butter, sugar and two eggs.
+The kit has a hammer, a saw, a tape measure and a box of nails.
+Open the file, read the header, skip the comments, and close it again.
+The colours are red, green, blue and white.
+She speaks English, Welsh, German and a little Greek.
+A cell needs water, sugar, oxygen and time.
+Pick a card, look at it, put it back, and shuffle the deck.
+The report covers sales, costs, staff and rent.
+Rain, snow, hail and sleet all start in the same cloud.
+You can go by train, by bus, by bike or on foot.
+The query filters the rows, groups them by month, adds the prices, and sorts the totals.
+The parser finds a name, an equals sign, a number and a semicolon.
+Bring a coat, a hat and some warm gloves.
+The orchestra has strings, brass, woodwind and percussion.
+The index gets smaller, the search gets faster, and the bill goes down.
+Each packet has an address, a length, a checksum and the data itself.
+Boil the water, warm the pot, add the leaves and wait.
+They sold bread, cheese, apples and honey.
+Monday, Wednesday and Friday are full.
+The four forces are gravity, electromagnetism, the strong force and the weak force.
+Lions, tigers, leopards and jaguars can roar.
+The server checks the name, the password, the time and the place.
+We tested it in spring, in summer, in autumn and in winter.
+Mercury, Venus, Earth and Mars are made of rock.
+He was tired, hungry, wet and very happy.
+The bank has cash, bonds, loans and a building.
+Squares, circles, triangles and stars go in the same box.
+We compare the cost, the speed and the quality.
+Add, subtract, multiply and divide.
+A verb can change with the person, the number, the time or the mood.
+## aside
+The answer, of course, depends on the weather.
+The second pump, however, was never switched on.
+A triangle, for example, has no diagonals.
+My neighbour, who used to be a pilot, is afraid of ladders.
+The result, in other words, does not depend on the order.
+This rule, as we shall see, has one exception.
+The oldest part of the house, the kitchen, is still in use.
+The cost, on the other hand, grows with every user.
+A hash table, unlike a list, does not keep its items in order.
+The signal, which started as a sharp click, arrives as a soft bump.
+The queue, if it is empty, returns nothing at all.
+Our galaxy, the Milky Way, has more than a hundred billion stars.
+The bank, at this point, has more loans than deposits.
+The gradient, in short, tells us which way is down.
+The driver, to his great surprise, was given a prize.
+This number, the remainder, is what we keep.
+The two teams, after a long talk, agreed on a new date.
+The enzyme, once it is warm enough, starts to cut the chain.
+The key, not the value, decides the order.
+An atom, contrary to what most drawings show, is nearly empty.
+The water, still warm from the sun, was full of small fish.
+The program, it turns out, was waiting for itself.
+Light, like sound, can be described as a wave.
+The proof, though short, uses three different ideas.
+The price of a bond, strange as it sounds, falls when the rate rises.
+The left side, by contrast, does not move at all.
+The patient, now fully awake, asked for a sandwich.
+Each worker, when it is free, takes the next job from the line.
+The letter — the one with no stamp — came first.
+The last step (the slow one) can run at night.
+The smaller number (here it is three) goes on the left.
+A deep breath — in through the nose — is all it takes.
+## colon or semicolon
+The rule is simple: never change the input.
+There are two costs: the time to write and the time to read.
+The door was open; the lights were off.
+Here is the trick: count the gaps and not the posts.
+One thing is clear: the first estimate was too low.
+The night was quiet; even the dogs were asleep.
+Remember the order: open, read, close.
+The loan is short; the building lasts for decades.
+She had one condition: no photographs.
+The value is copied; the original does not change.
+We have a choice: wait for the answer, or do something else.
+The reason is practical: a shorter name is easier to say.
+Some people save in the morning; others save at night.
+The first line is a heading; the rest is text.
+The result surprised everyone: the slower car won.
+Nobody was at home; we left a note.
+The formula has three parts: a sum, a square and a root.
+Speed costs energy; patience costs time.
+There was only one way out: over the roof.
+The pattern repeats: two short waves, then a long one.
+The river is wide here; it is not deep.
+Ask yourself one question: what could go wrong?
+The map is old; the coast has moved since then.
+His advice was short: read it twice.
+## technical
+The loop runs ten times, so the counter ends at nine.
+Take the first number, double it, and add the second one.
+At step three, the pointer moves to the end of the list.
+A packet that takes eighty milliseconds to cross the ocean needs another eighty to come back.
+The slope at this point is two, so a small step to the right lifts the curve by twice as much.
+Each worker takes one job from the queue, does it, and comes back for the next.
+When the array is sorted, we can throw away half of it with a single comparison.
+Suppose the bank has a hundred pounds in deposits and lends out ninety.
+The remaining ten stay in the vault, in case somebody wants cash.
+If the interest rate rises by one percent, the bond loses about seven percent of its value.
+Five times four is twenty, and twenty minus six is fourteen.
+The square root of two is about one point four.
+Three quarters of the samples are on the left of the line.
+The key goes through the hash function, and the result picks one of eight buckets.
+Two keys can land in the same bucket, and then the bucket holds a short list.
+The matrix has two rows and three columns, so it turns three numbers into two.
+Multiply each weight by its input, add them all up, and pass the sum through the curve.
+The error gets smaller with each step, but it never reaches zero.
+A cell copies its three billion letters in about eight hours.
+The electron does not travel along the wire like a car on a road. It drifts, slower than a snail.
+The voltage drops by half every two milliseconds.
+Sound travels about a kilometre in three seconds, so count the seconds after the flash and divide by three.
+The compiler sees that the value never changes, and it computes the answer once.
+On the first request, the cache is empty, so the server has to ask the database.
+On the second request, the answer is already there, and the database can rest.
+The transaction either happens completely or not at all.
+If the power fails here, between the two writes, the log tells us what to repeat.
+The browser asks for the address first, and only then does it open a connection.
+Every node sends its number to its neighbours and keeps the smallest one that it hears.
+After four rounds, all six nodes agree.
+There are twenty-four ways to put four books on a shelf.
+The probability of two heads in a row is one in four.
+Move the red point along the curve, and watch the length of the green line.
+At zero degrees the two scales disagree, and at minus forty they meet.
+The derivative is positive while the curve climbs, zero at the top, and negative on the way down.
+A token is not always a word; it can be a part of a word, or a single comma.
+The model reads the first twelve tokens and guesses the thirteenth.
+We start with a guess, measure how wrong it is, and change it a little.
+The lens bends the outer rays more than the inner ones, so they all meet at one point.
+The commit points to its parent, and the parent points to the one before it.
+A branch is cheap, because it is only a name with an address behind it.
+The first byte says how many bytes will follow.
+The stack grows down, the heap grows up, and between them is free space.
+The function returns before the file is written, and that is where the bug hides.
+A thread that waits for a lock does nothing, and it still costs memory.
+The planet moves faster when it is near the sun and slower when it is far away.
+Each year, the account earns three percent, and next year it earns three percent on that as well.
+After twenty-four years, the money has doubled.
+The red blood cell carries oxygen to the muscle and brings carbon dioxide back.
+Half of the atoms decay in the first hour, half of the rest in the second, and so on.
+A bit is one switch, a byte is eight of them, and a kilobyte is about a thousand bytes.
+The camera sees only brightness; the colours come from tiny filters in front of the sensor.
+Let the triangle turn around this corner until the two sides meet.
+The area of the square on the long side is the sum of the other two.
+Add one to both sides, and then divide by five.
+The pump lifts sixty litres a minute to a height of nine metres.
+The query reads a million rows and returns four of them.
+With the index, it reads five rows and returns the same four.
+The outer loop picks a row, and the inner loop picks a column.
+The sample has forty people, and thirty-one of them said yes.
+That is seventy-eight percent, but the true number could be ten points higher or lower.
+The signal is on for one millisecond and off for three, so the lamp glows at a quarter of its power.
+A key of one hundred and twenty-eight bits has more values than there are grains of sand on Earth.
+The tide comes in twice a day, because the Earth turns through both bulges.
+The wing pushes the air down, and the air pushes the wing up.
+The front of the queue is on the left, and new jobs arrive on the right.
+Now the buffer is full, and the sender has to wait.
+Watch the third bar: it grows, passes the fourth, and stops.
+The two curves cross here, at a price of six pounds.
+Below that price, people want more than the shops can sell.
+What happens when we remove the largest value? The average falls, and the median hardly moves.
+What does the zero mean here? It means that the two directions have nothing in common.
+Why does the second copy cost nothing? Because both names point to the same data.
+How does the receiver know that a packet is lost? It sees a gap in the numbers.
+First, we mark every second number. Then we mark every third. What remains is prime.
+The left half is sorted. The right half is sorted. Now we only need to merge them.
+The mean is fifty. The spread is four. A value of sixty is therefore very rare.
+The plan has three steps. We freeze the layers, train the head, and then let everything move.
+This is the slow path. It runs once a day. Nobody notices it.

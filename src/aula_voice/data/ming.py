@@ -142,7 +142,12 @@ class Ming:
         os.chdir(code)  # Ming reads some files by relative path
         from ming_tts import MingTTS  # noqa: E402
 
-        self.tts = MingTTS(str(weights), device=device, text_normalization=False, cache_prompts=False)
+        self.tts = MingTTS(str(weights), device="cpu", text_normalization=False, cache_prompts=False)
+        # The audio encoder is only for a prompt of audio, and this voice has none: it stays on the CPU (1.7 GB in fp32).
+        audio = self.tts.model.audio
+        encoder, audio.encoder = audio.encoder, None
+        self.tts.model.to(device)
+        audio.encoder, self.tts.device = encoder, device
         self.rate = self.tts.sample_rate
         import torch
 
@@ -166,9 +171,80 @@ class Ming:
         wave = wave.detach().float().cpu().reshape(-1).double()
         return torchaudio.functional.resample(wave, self.rate, SAMPLE_RATE).float().numpy()
 
+    def together(self, texts: list[str], seeds: list[int]) -> list[np.ndarray]:
+        """What `__call__` gives for each text, in one batch: the same prompt, noise, steps and trim. The noise of a clip comes from a
+        generator of its own, which starts at the seed of the clip, so it does not depend on the other clips. Only the rounding differs."""
+        import torch
+        import torchaudio
+        import tts_tasks
+        from ming_tts import SPEAKER_EMBEDDING_DIM, trim_trailing_silence
+
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+        made = [tts_tasks.build_task_generation_kwargs("IP", text=text, language_id="en", controls={"ip": VOICE}, instruction=None,
+                                                       instruction_schema=None, prompt_wav_path=None, prompt_text=None, spk_emb_path=None,
+                                                       use_spk_emb=False, use_zero_spk_emb=True, cfg=2.0, sigma=0.25, temperature=0.0)
+                for text in texts]
+        parts = [self.tts.prepare_text(m["text"], m["taskname"], m["text_language"], 24) for m in made]
+        noise = [torch.Generator(self.tts.model.device).manual_seed(seed) for seed in seeds]
+        waves = [[] for _ in texts]
+        for n in range(max(map(len, parts))):  # the first fragment of each text, then the second one of those that have it
+            rows = [i for i, p in enumerate(parts) if n < len(p)]
+            speaker = [torch.zeros(1, SPEAKER_EMBEDDING_DIM)]
+            with torch.inference_mode(), torch.autocast("cuda", dtype=self.tts.model.llm_dytpe):
+                latents = self._latents([self.tts.model.prepare_input_embed(
+                    prompt=made[i]["prompt"], text=parts[i][n], spk_emb=speaker, instruction=made[i]["instruction"],
+                    use_zero_spk_emb=True)[1] for i in rows], [noise[i] for i in rows], made[0]["cfg"])
+                for i, latent in zip(rows, latents):
+                    speech = self.tts.model.audio.decode(latent, past_key_values=None, use_cache=False, last_chunk=True)[0]
+                    waves[i].append(trim_trailing_silence(speech.cpu().float()[0], self.rate))
+        whole = [torch.cat(w, dim=-1).reshape(-1).double() for w in waves]
+        return [torchaudio.functional.resample(w, self.rate, SAMPLE_RATE).float().numpy() for w in whole]
+
+    def _latents(self, inputs: list, noise: list, cfg: float) -> list:
+        """The loop of Ming's `sample` for several texts: a text leaves the batch when its stop head says so."""
+        import torch
+        from transformers import DynamicCache
+
+        model = self.tts.model
+        n, longest = len(inputs), max(x.shape[1] for x in inputs)
+        x = inputs[0].new_zeros(n, longest, inputs[0].shape[-1])
+        mask = torch.zeros(n, longest, dtype=torch.long, device=x.device)
+        for i, row in enumerate(inputs):  # the padding is before the text, so all the texts end at the same place
+            x[i, longest - row.shape[1]:], mask[i, longest - row.shape[1]:] = row[0], 1
+        position = (mask.cumsum(-1) - 1).masked_fill(mask == 0, 1)
+        history = x.new_zeros(n, model.history_patch_size, model.latent_dim)
+        past, live, out = DynamicCache(), list(range(n)), [[] for _ in inputs]
+        for step in range(1000):  # Ming's max_decode_steps
+            # The language model with no word head: this loop reads only the last state.
+            found = model.model.model(attention_mask=mask, position_ids=position, inputs_embeds=x, use_cache=True, past_key_values=past)
+            z = found.last_hidden_state[:, -1:, :]
+            shape = (1, model.patch_size, model.latent_dim)
+            # The order of `FlowLoss.sample`: the start noise, then the noise of the 10 steps.
+            draws = [(torch.randn(shape, generator=noise[i], device=z.device, dtype=z.dtype),
+                      torch.randn((10, *shape), generator=noise[i], device=z.device, dtype=z.dtype)) for i in live]
+            latent = model.flowloss.cfm.sample(noise=torch.cat([a for a, _ in draws]), c=z, latent_history=history,
+                                               sde_noise=torch.cat([b for _, b in draws], dim=1), cfg_scale=cfg,
+                                               patch_size=model.patch_size, sigma=0.25, temperature=0.0)
+            for row, i in enumerate(live):
+                out[i].append(latent[row:row + 1])
+            stop = (model.stop_head(z)[:, 0].softmax(dim=-1)[:, 1] > 0.5) & (step > 3)
+            history = torch.cat([history[:, model.patch_size:], latent], dim=1)
+            x, position = model.linear_proj_audio(latent), position[:, -1:] + 1
+            mask = torch.cat([mask, mask.new_ones(len(mask), 1)], dim=1)
+            if stop.any():
+                stay = (~stop).nonzero()[:, 0]
+                live = [live[row] for row in stay.tolist()]
+                if not live:
+                    break
+                x, position, mask, history = x[stay], position[stay], mask[stay], history[stay]
+                past.batch_select_indices(stay)
+        return [torch.cat(row, dim=1) for row in out]
+
 
 def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_size: int = SHARD_SIZE,
-           worker: int = 0, workers: int = 1, limit: int | None = None, log=print, blocks: set[int] | None = None):
+           worker: int = 0, workers: int = 1, limit: int | None = None, log=print, blocks: set[int] | None = None,
+           batch: int = 1):
     rows = read_rows(texts)
     if limit:
         rows = rows[:limit]
@@ -193,23 +269,28 @@ def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_
             continue
         start_shard(directory, made, sha)
         began, audio_s, work_s = time.time(), 0.0, 0.0
-        for index, row in enumerate(part):
-            if clip_done(directory, index):
-                continue
+        left = [index for index in range(len(part)) if not clip_done(directory, index)]
+        if batch > 1:  # texts of about the same length together
+            left.sort(key=lambda index: len(part[index]["text"]))
+        for first in range(0, len(left), batch):
+            group = left[first:first + batch]
             if ming is None:
                 ming = Ming(code, weights)
                 log(json.dumps({"loaded": dtype, "gpu": getattr(ming, "gpu", None)}))
-            seed = seed_of(row["id"])
+            seeds = [seed_of(part[index]["id"]) for index in group]
+            texts_now = [part[index]["text"] for index in group]
             t = time.time()
-            audio = ming(row["text"], seed)
+            waves = ming.together(texts_now, seeds) if batch > 1 else [ming(texts_now[0], seeds[0])]
             spent = time.time() - t
-            seconds = len(audio) / SAMPLE_RATE
-            audio_s, work_s = audio_s + seconds, work_s + spent
-            progress["clips"] += 1
-            progress["audio_s"] += seconds
+            work_s += spent
             progress["work_s"] += spent
-            write_clip(directory, index, audio, {"id": row["id"], "seed": seed, "seconds": round(seconds, 4),
-                                                 "render_s": round(spent, 3), "nan": int(np.isnan(audio).sum())})
+            for index, seed, audio in zip(group, seeds, waves):
+                seconds = len(audio) / SAMPLE_RATE
+                audio_s += seconds
+                progress["clips"] += 1
+                progress["audio_s"] += seconds
+                write_clip(directory, index, audio, {"id": part[index]["id"], "seed": seed, "seconds": round(seconds, 4),
+                                                     "render_s": round(spent / len(group), 3), "nan": int(np.isnan(audio).sum())})
         done = {"shard": number, "settings": made, "texts_sha256": sha, "texts": len(part),
                 "audio_s": round(audio_s, 2), "render_s": round(work_s, 2), "wall_s": round(time.time() - began, 2)}
         _write(directory / "done.json", json.dumps(done, indent=1).encode())
@@ -231,13 +312,14 @@ def main():
     p.add_argument("--worker", type=int, default=0)
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--limit", type=int, help="only the first N texts (a smoke test)")
+    p.add_argument("--batch", type=int, default=1, help="texts at one time (`Ming.together`)")
     p.add_argument("--blocks", help="only these shards, comma-separated (e.g. 0,1,2)")
     a = p.parse_args()
     dtype = os.environ.get("MING_DTYPE", "bf16")
     a.out.mkdir(parents=True, exist_ok=True)
     render(a.texts.resolve(), a.out, a.ming_code.resolve(), a.ming_weights.resolve(), dtype, a.shard_size,
            a.worker, a.workers, a.limit, log=lambda s: print(s, flush=True),
-           blocks={int(b) for b in a.blocks.split(",")} if a.blocks else None)
+           blocks={int(b) for b in a.blocks.split(",")} if a.blocks else None, batch=a.batch)
 
 
 if __name__ == "__main__":

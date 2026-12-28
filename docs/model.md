@@ -309,6 +309,26 @@ With `Config.text_states`, the token table of this part also gets what the G2P k
 
 The states can also be those of a pretrained English text model, such as ModernBERT: `python -m aula_voice.meaning` makes them. Each token of a word gets the state of its word. This is also a test only.
 
+### The sentence patterns
+
+The set of George has almost no sentence with a tag at its end ("..., you know."), a name, an aside or a speaker inside a quote. So George says a tag slowly and almost at his level, and more training on the same set does not help. `full-148-patterns-all` adds 5,653 training recordings of these sentences by the same teacher, with the same settings and checks ([texts/patterns.jsonl](../texts/patterns.jsonl): 6,000 texts).
+
+| Step | Script |
+| --- | --- |
+| Count the patterns of a set or of a list | `scripts/text_patterns.py` |
+| Find sentences with the patterns in public-domain books | `scripts/pattern_candidates.py` |
+| Choose the texts, more for the larger gaps | `scripts/pattern_texts.py` |
+| Record, check and join them to the set of today | `scripts/george_patterns.sh` |
+
+```bash
+bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/george/full-140-george-hyphen data/george/<new set>
+```
+
+- **The texts.** 5,516 are sentences of Project Gutenberg books (public domain). 484 are written for this repository ([texts/patterns.txt](../texts/patterns.txt)).
+- **Several texts at one time.** `ming.py --batch 25` is about 8 times as fast as one text at a time on an RTX 2070. Each clip has its own noise, so it is the same recording but for the rounding: of 50 clips, 47 had the same length, and the largest difference was 0.1 s.
+- **The sound of a tag.** A tag must be low and not slow against the rest of its sentence. A recording whose tag is more than 1 semitone over the sentence, or more than 2 times as slow, is left out. The limits are the same for all tags (`TAG` in `scripts/patterns_set.py`).
+- **A second validation split.** The split `patterns` has new recordings that no training reads. The split `validation` does not change. `Clips(<set>, "patterns", ...)` reads it.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
@@ -320,6 +340,8 @@ These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([do
 | full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | No. All its clips are in full-015-george. |
 | full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | `r2:aula-voice/sets/full-015-george.tar` |
 | full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
+| full-140-george-hyphen | full-016-george-g2p with the hyphen in its phonemes ("The hyphen" above) | `scripts/george_hyphen.py` | No |
+| full-148-patterns-all | full-140-george-hyphen and the recordings of "The sentence patterns" above | `scripts/george_patterns.sh` | No |
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
