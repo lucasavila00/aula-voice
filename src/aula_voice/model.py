@@ -571,7 +571,7 @@ class Student(nn.Module):
         """The states of the tokens. With Config.reading_encoder they are twice as wide: `sides`. `known`: what the G2P gives for
         each token, for a voice with Config.text_states."""
         if (known is None) == bool(self.config.text_states):
-            raise ValueError("a voice with Config.text_states needs the states of the G2P, and no other voice takes them")
+            raise ValueError("a voice with Config.text_states needs the states of its words, and no other voice takes them")
         mask = length_mask(lengths, tokens.shape[1])
         parts = [(self.tokens, self.encoder)]
         if self.config.reading_encoder:

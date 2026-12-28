@@ -10,6 +10,8 @@ Outputs
     audio      float32 [1, samples]
     durations  int64 [1, N]    frames per token, of `hop` (300) samples
 
+A voice with Config.text_states has three more inputs (aula_voice.text_model): pieces, piece_words and words.
+
 ONNX has no inverse STFT, so the graph does it as a matrix product with the inverse-DFT basis, an
 overlap-add of the shifted hops (four for the default head), and a division by the window sum. The basis is built in the
 graph from its formula at run time (cos and sin of an integer product), so it adds no bytes to the
@@ -49,6 +51,7 @@ from .text import PAD
 
 INPUTS = ("input_ids", "voice", "speed")
 OUTPUTS = ("audio", "durations")
+TEXT_INPUTS = ("pieces", "piece_words", "words")
 DURATION_INPUTS = ("input_ids", "voice")
 DURATION_OUTPUTS = ("durations",)
 
@@ -289,24 +292,30 @@ class Exportable(nn.Module):
 
     def __init__(self, model, given_durations=False):
         super().__init__()
-        if model.config.reading_encoder or model.config.text_states:
-            raise ValueError("the graph has one text part, and it reads the sounds only: it cannot have a voice with Config.reading_encoder or Config.text_states")
+        if model.config.text_states and not (model.config.reading_encoder and hasattr(model, "text_model")):
+            raise ValueError("the graph of a voice with Config.text_states needs Config.reading_encoder and its language model (Student.text_model)")
+        if model.config.reading_encoder and given_durations:
+            raise ValueError("no graph of a voice with Config.reading_encoder takes the durations")
         self.model = model
         self.given_durations = given_durations
         self.source = source_graph(model)
         self.noise = noise_graph(model)
 
-    def forward(self, input_ids, voice, speed, given=None):
+    def forward(self, input_ids, voice, speed, *more):
         m = self.model
         c = m.config
         hidden = m.encoder(m.tokens(input_ids) + m.voices(voice)[:, None], None)
+        reading = hidden   # what the networks of the lengths and of the pitch read
+        if c.reading_encoder:
+            x = m.reading_tokens(input_ids) + m.voices(voice)[:, None]
+            reading = m.reading_encoder(x + m.text_states(m.text_model(*more)) if c.text_states else x, None)
         if c.durations == FLOW:
-            output = m.duration_flow.walk(flow_noise_graph(input_ids, input_ids.shape[1], 1, DURATION_SEED), hidden, None)[..., 0]
+            output = m.duration_flow.walk(flow_noise_graph(input_ids, input_ids.shape[1], 1, DURATION_SEED), reading, None)[..., 0]
         else:
             output = m.duration(hidden, None)[..., 0]
         durations = torch.round((torch.exp(output.clamp(0, math.log1p(400))) - 1) / speed).long().clamp_min(1)
         if self.given_durations:
-            durations = given + 0 * durations
+            durations = more[0] + 0 * durations
         ends = durations.cumsum(1)
         total = ends[0, -1]
         frame = torch.arange(total)[None]
@@ -315,14 +324,15 @@ class Exportable(nn.Module):
         offset = frame - (ends.gather(1, index) - owned)
         relative = (offset.to(hidden.dtype) + 0.5) / owned
         features = torch.stack((relative, 1 - relative, torch.log1p(owned.to(hidden.dtype)) / 4), dim=-1)
-        expanded = hidden.gather(1, index[..., None].expand(-1, -1, hidden.shape[-1]))
-        expanded = expanded + m.frame_position(features) + m.frame_voices(voice)[:, None]
-        prosody_hidden = m.prosody_stack(expanded, None)
+        def expand(states):
+            return states.gather(1, index[..., None].expand(-1, -1, states.shape[-1])) + m.frame_position(features) + m.frame_voices(voice)[:, None]
+        prosody_hidden = m.prosody_stack(expand(hidden), None)
+        pitch_states = m.reading_stack(expand(reading), None) if c.reading_encoder else prosody_hidden
         if c.prosody == FLOW:
             start = flow_noise_graph(input_ids, total)
             if c.high_levels:   # as ProsodyFlow.noise
                 start = torch.cat((start, flow_noise_graph(input_ids, total, BANDS, FLOW_SEED + LEVEL_SEED)), dim=-1)
-            prosody = m.prosody_flow.walk(start, prosody_hidden, None)
+            prosody = m.prosody_flow.walk(start, pitch_states, None)
         else:
             prosody = m.prosody_head(prosody_hidden)
         vowel = m.vowel_tokens[input_ids].gather(1, index)
@@ -412,6 +422,12 @@ def export(model, path, opset=17, given_durations=False):
     wrapper = Exportable(model.eval(), given_durations).eval()
     axes = {"input_ids": {1: "tokens"}, "audio": {1: "samples"}, "durations": {1: "tokens"}}
     inputs, names = example_inputs(), list(INPUTS)
+    if model.config.text_states:
+        # Eight words of two pieces, and the start and the end.
+        piece_words = torch.cat((torch.zeros(1), torch.arange(1, 9).repeat_interleave(2), torch.zeros(1))).long()[None]
+        inputs = (*inputs, torch.arange(18)[None] % model.text_model.tokens.num_embeddings, piece_words, torch.arange(inputs[0].shape[1])[None] % 9)
+        names += TEXT_INPUTS
+        axes |= {"pieces": {1: "pieces"}, "piece_words": {1: "pieces"}, "words": {1: "tokens"}}
     if given_durations:
         inputs = (*inputs, torch.randint(1, 20, inputs[0].shape))
         names.append("given_durations")

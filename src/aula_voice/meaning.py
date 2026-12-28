@@ -2,8 +2,8 @@
 
     python -m aula_voice.meaning <model folder> <out folder> <g2p.safetensors> <set folder:split>... [--layers 6,12]
 
-The model is an encoder of the Hugging Face transformers library, for example ModernBERT. It reads the whole text of a clip, as
-aula gives it to the G2P ("84" is "eighty four"). A test only: aula has no such model.
+The model is an encoder of the Hugging Face transformers library: George has ELECTRA-small. It reads the whole text of a clip, as
+aula gives it to the G2P ("84" is "eighty four"). aula's engine makes the same states, with the model of aula_voice.text_model.
 
 The slots of the G2P say which letter gave each symbol, so each word of the phonemes has its word of the text, also where the
 G2P adds a word ("hundred and"). From the phonemes of the G2P the states go to those of the clip as in aula_voice.g2p.states:

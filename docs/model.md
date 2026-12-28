@@ -53,7 +53,7 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 **The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The flat equalizers are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
 
-v0.0.17-george has `scripts/george_voiced_eq.json`. It lowers the band from 4,850 to 9,200 Hz by 6 dB, only in the voiced frames. On each side the cut goes back to 0 dB over 2,350 Hz, with the form of a half cosine. The three filters together follow this curve within 0.31 dB from 0 to 12 kHz. The band has a noise that the owner heard in the vowels of v0.0.16-george, and they chose these values by ear. The equalizer is temporary: the model still makes the noise, and a training that makes the equalizer unnecessary replaces it ([issue 245](https://github.com/lucasavila00/aula-voice/issues/245)).
+v0.0.17-george and v0.0.18-george have `scripts/george_voiced_eq.json`. It lowers the band from 4,850 to 9,200 Hz by 6 dB, only in the voiced frames. On each side the cut goes back to 0 dB over 2,350 Hz, with the form of a half cosine. The three filters together follow this curve within 0.31 dB from 0 to 12 kHz. The band has a noise that the owner heard in the vowels of v0.0.16-george, and they chose these values by ear. The equalizer is temporary: the model still makes the noise, and a training that makes the equalizer unnecessary replaces it ([issue 245](https://github.com/lucasavila00/aula-voice/issues/245)).
 
 | Key | What it is |
 | --- | --- |
@@ -298,16 +298,31 @@ The validation loss of the lengths is 1% worse than in v0.0.14-george (0.354 aga
 
 ### The text part of the reading
 
-With `Config.reading_encoder`, the networks of the lengths and of the pitch read the text with their own copy of the token table, the text encoder and `prosody_stack`. The sound part keeps the states that it knows, so it does not change. No released voice has this copy.
+With `Config.reading_encoder`, the networks of the lengths and of the pitch read the text with their own copy of the token table, the text encoder and `prosody_stack`. The sound part keeps the states that it knows, so it does not change. v0.0.18-george has this copy.
 
 - `python -m aula_voice.learn_reading` starts the copy from the text part of a voice. The copy and both networks then train together: one pass of the encoder gets the loss of the lengths and the loss of the pitch. The copy has a smaller learning rate than the networks.
 - The embedding of the voice and the place of a frame in its token are the same for both parts. They do not train.
 - The noise of a text is the same as without the copy.
-- The copy has 2.4 million parameters. The export and aula's engine do not have it.
+- The copy has 2.4 million parameters.
 
-With `Config.text_states`, the token table of this part also gets what the G2P knows of each token: its state at the letters of the token, and that of its last layer. One linear layer, which starts at 0, adds them. `python -m aula_voice.g2p.states` makes them for the clips of a set, and `learn_reading --text-states` uses them. The G2P does not train. This is a test: aula does not give these states.
+### The meaning of the words
 
-The states can also be those of a pretrained English text model, such as ModernBERT: `python -m aula_voice.meaning` makes them. Each token of a word gets the state of its word. This is also a test only.
+With `Config.text_states`, the token table of this part also gets what a language model knows of the word of each token. One linear layer, which starts at 0, adds it. v0.0.18-george has the language model ELECTRA-small of Google (Apache-2.0, 13.5 million parameters). It is a ready-made model and does not train here.
+
+1. The language model reads the whole text, with the words that the G2P reads ("84" is "eighty four").
+2. The states of a piece of a word are the outputs of its blocks 6 and 12, side by side: 512 numbers.
+3. The slots of the G2P say which word of the text each phoneme comes from. Each token of a word gets the mean of the pieces of its word. A mark and a hyphen get those of their own piece. A space and the two ends get 0.
+4. Each number is scaled to the mean 0 and the standard deviation 1 of the training set.
+
+| Step | Code |
+| --- | --- |
+| The states of the clips of a set | `python -m aula_voice.meaning` |
+| The training with these states | `python -m aula_voice.learn_reading --text-states` |
+| The language model in the release files | `python -m aula_voice.release --text-model <model folder> <scale.pt>` (`src/aula_voice/text_model.py`) |
+
+`model.safetensors` has the language model as `text_model.*`, and the list of its pieces in its metadata (`vocabulary`). `model.onnx` has three more inputs: the pieces, the word of each piece, and the word of each token.
+
+`python -m aula_voice.g2p.states` makes the states of the G2P in place of those of a language model. No voice has them.
 
 ### The sentence patterns
 
@@ -477,11 +492,32 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
     uv run --frozen python -m aula_voice.release milestone-00020000.pt out/ --eq scripts/george_voiced_eq.json
     ```
 
+22. Teach the networks of the lengths and of the pitch the new recordings and the meaning of the words ("The meaning of the words" above), with their own text part. Get google/electra-small-discriminator from Hugging Face, at the revision fa8239aadc095e9164941d05878b98afe9b953c3. The start is the voice of step 20, which never read the new recordings. It takes 7,000 steps:
+
+    ```bash
+    python -m aula_voice.meaning electra-small-discriminator states-electra data/george/full-140-george-hyphen/g2p.safetensors \
+      data/george/full-148-patterns-all:train data/george/full-140-george-hyphen:validation data/george/full-148-patterns-all:patterns --layers 6,12
+    python -m aula_voice.learn_reading --data data/george/full-148-patterns-all --validation-data data/george/full-140-george-hyphen \
+      --init-from milestone-00020000.pt --out runs/153-text-meaning/electra --steps 7000 --text-learning-rate 2e-4 --text-states states-electra
+    ```
+
+23. Release its last step. The sound part is that of v0.0.17-george. This is v0.0.18-george:
+
+    ```bash
+    python -m aula_voice.release runs/153-text-meaning/electra/latest.pt out/ --eq scripts/george_voiced_eq.json \
+      --text-model electra-small-discriminator states-electra/scale.pt
+    ```
+
+| Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
+| --- | ---: | ---: | ---: | ---: |
+| The pitch of the words: correlation with the teacher | 0.774 | 0.780 | 0.807 | 0.847 |
+| The lengths of the words: correlation with the teacher | 0.950 | 0.955 | 0.963 | 0.978 |
+
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george has the same weights.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -522,6 +558,8 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 137 at 5,000 (v0.0.14-george), the voice only | `r2:aula-voice/runs/137-high-levels/milestone-00005000.pt` | `2c38cbd12a203a8fdceb6dbbbcc9ac0ea37005b8b1541d526c210201ce7bf9dd` |
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
+| v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
+| The scale of the states of v0.0.18-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 
 ## The pitch stress test
 

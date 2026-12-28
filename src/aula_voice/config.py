@@ -100,7 +100,8 @@ class Config:
     # (`reading_tokens`, `reading_encoder`, `reading_stack`), which learns with them (aula_voice.learn_reading). The sound part
     # keeps the states that it knows. False: one text part for all.
     reading_encoder: bool = False
-    # How many numbers the G2P gives for each token (aula_voice.g2p.states). One linear layer adds them to the token of the text part
+    # How many numbers a language model gives for the word of each token (aula_voice.meaning, and aula_voice.text_model in a release),
+    # or the G2P for each token (aula_voice.g2p.states, a test). One linear layer adds them to the token of the text part
     # of the reading, or to that of the only text part. 0: the voice knows the sounds of the text only.
     text_states: int = 0
     # tiny-voca's rule "a vowel is voiced": the frames of a vowel token are kept voiced in training's

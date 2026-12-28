@@ -164,3 +164,51 @@ def test_a_removed_experiment_does_not_load():
 
     with pytest.raises(ValueError, match="synth_hop"):
         Config.from_dict({**V0_2_10, "synth_hop": 100})
+
+
+def language_model(folder):
+    """A small ELECTRA with random weights and its vocabulary, and a scale: (the folder, the file of the scale, the model)."""
+    from transformers import ElectraConfig, ElectraModel
+
+    pieces = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "a", "##b", "."]
+    theirs = ElectraModel(ElectraConfig(vocab_size=len(pieces))).eval()
+    theirs.save_pretrained(folder)
+    (folder / "vocab.txt").write_text("\n".join(pieces) + "\n")
+    torch.save({"layers": [6, 12], "mean": torch.randn(512), "scale": torch.rand(512) + 0.5}, folder / "scale.pt")
+    return folder, folder / "scale.pt", theirs
+
+
+def test_a_voice_that_knows_the_words_has_its_language_model(tmp_path):
+    """The release gives the states of the transformers library, and its graph says what PyTorch says."""
+    import numpy as np
+    import onnxruntime
+    import pytest
+
+    folder, scale, theirs = language_model(tmp_path / "electra")
+    torch.manual_seed(0)
+    model = Student(Config(head="convnext-src", source_phase="seeded", source_aperiodic=True, harmonic_limit=0.1042, head_fft=600,
+                           prosody="flow", durations="flow", reading_encoder=True, text_states=512)).eval()
+    torch.nn.init.normal_(model.text_states.weight, std=0.01)
+    torch.save({"config": model.config.to_dict(), "step": 7, "model": model.state_dict()}, tmp_path / "voice.pt")
+    with pytest.raises(ValueError, match="language model"):
+        release(tmp_path / "voice.pt", tmp_path / "out")
+    release(tmp_path / "voice.pt", tmp_path / "out", text_model=(folder, scale))
+    twice = release(tmp_path / "voice.pt", tmp_path / "twice", onnx=False, text_model=(folder, scale))
+    assert twice[0].read_bytes() == (tmp_path / "out" / WEIGHTS).read_bytes()
+    again = load(tmp_path / "out")
+    assert again.text_model.vocabulary.split("\n")[4:] == ["a", "##b", "."]
+    ids = torch.tensor([[0, 43, 44, 16, 45, 4, 0]])
+    pieces, piece_words, words = (torch.tensor([row]) for row in ([2, 4, 5, 4, 6, 3], [0, 1, 1, 2, 3, 0], [0, 1, 1, 0, 2, 3, 0]))
+    with torch.inference_mode():
+        hidden = theirs(pieces, output_hidden_states=True).hidden_states
+        states = torch.cat((hidden[6], hidden[12]), -1)[0]
+        s = torch.load(scale, weights_only=True)
+        a, b, mark = ((states[rows].mean(0) - s["mean"]) / s["scale"] for rows in ([1, 2], [3], [4]))
+        none = torch.zeros(512)
+        known = again.text_model(pieces, piece_words, words)
+        assert torch.allclose(known[0], torch.stack((none, a, a, none, b, mark, none)), atol=1e-4)
+        _, _, durations = again.synthesize(ids, torch.tensor([7]), torch.tensor([0]), known=known)
+    session = onnxruntime.InferenceSession(str(tmp_path / "out" / ONNX), providers=["CPUExecutionProvider"])
+    given = {"input_ids": ids, "voice": torch.tensor([0]), "pieces": pieces, "piece_words": piece_words, "words": words}
+    _, theirs_durations = session.run(None, {name: value.numpy() for name, value in given.items()} | {"speed": np.ones(1, np.float32)})
+    assert (theirs_durations == durations.numpy()).all()
