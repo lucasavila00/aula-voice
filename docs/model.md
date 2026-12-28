@@ -213,13 +213,14 @@ The teacher's vowels have dark and bright spots above 5 kHz, and they differ fro
 
 In training, the sound part gets the levels of the recording. The network of the pitch learns them in a run of its own, `python -m aula_voice.learn_flow --levels`. That run starts from a voice that samples its pitch: the new weights start at 0, so the pitch is the same at the start.
 
-These are 48 validation clips: the vowels from 6.2 to 9.4 kHz. In the first two rows a voice has the pitch, the rhythm and the levels of the teacher. In the last row it has its own.
+These are 48 validation clips: the vowels from 6.2 to 9.4 kHz. In the first three rows a voice has the pitch, the rhythm and the levels of the teacher. In the last row it has its own.
 
-| Measure | Teacher | v0.0.13-george (no levels) | v0.0.14-george |
-| --- | --- | --- | --- |
-| Match with the dark and bright spots of the teacher (correlation) | 1 | 0.77 | 0.97 |
-| Average error of the level | 0 | 3.9 dB | 1.5 dB |
-| Spread of the spots | 6.4 dB | 5.7 dB | 5.6 dB |
+| Measure | Teacher | v0.0.13-george (no levels) | v0.0.14-george and v0.0.15-george | v0.0.16-george |
+| --- | --- | --- | --- | --- |
+| Match with the dark and bright spots of the teacher (correlation) | 1 | 0.77 | 0.965 | 0.971 |
+| Average error of the level | 0 | 3.9 dB | 1.50 dB | 1.29 dB |
+| Average level of the quietest fifth, against the teacher | 0 | not measured | +0.43 dB | +0.60 dB |
+| Spread of the spots | 6.4 dB | 5.7 dB | 5.6 dB | not measured |
 
 ### The lengths
 
@@ -430,11 +431,13 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 19. Put the row of the hyphen, `prosody_flow` and `duration_flow` of its step 5,000 in the voice of v0.0.14-george. Release this voice with the command of step 17. This is v0.0.15-george.
 
+20. Train the sound part of step 16 on, to step 20,000: run its command again with `STEPS=20000`. Put its `acoustic_stack` and `head` in the voice of v0.0.15-george. The networks of the pitch and of the lengths do not change. Release this voice with the command of step 17. This is v0.0.16-george.
+
 The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -474,6 +477,7 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 132 at 27,000 (v0.0.13-george), the voice only | `r2:aula-voice/runs/132-both-critics/milestone-00027000.pt` | `42cd4523f27173476eeb01163b109ab4c646e8470660ea6df228546d1a625c3d` |
 | Arm 137 at 5,000 (v0.0.14-george), the voice only | `r2:aula-voice/runs/137-high-levels/milestone-00005000.pt` | `2c38cbd12a203a8fdceb6dbbbcc9ac0ea37005b8b1541d526c210201ce7bf9dd` |
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
+| v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 
 ## The pitch stress test
 
