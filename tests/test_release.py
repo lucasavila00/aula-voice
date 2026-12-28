@@ -112,7 +112,7 @@ def test_config_json_says_which_phonemes_the_voice_reads(tmp_path):
 def test_the_equalizer_is_only_a_setting_of_config_json(tmp_path):
     """A release with --eq has the same weights and the same graph, and its config.json has the values of the file."""
     _, path = checkpoint(tmp_path)
-    eq = json.loads((ROOT / "scripts" / "george_eq.json").read_text())
+    eq = json.loads((ROOT / "scripts" / "george_voiced_eq.json").read_text())
     plain = release(path, tmp_path / "plain")
     equalized = release(path, tmp_path / "eq", eq=eq)
     for a, b in zip(plain, equalized):
