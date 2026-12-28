@@ -254,3 +254,10 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
     assert torch.equal(one[0], other[0]) and not torch.equal(one[1], other[1])   # the sound part does not get them
     with pytest.raises(ValueError, match="needs the states of the G2P"):
         reader.synthesize(*call)
+
+    # From random weights, on a part of the clips: the sound part still does not change.
+    learn_reading.main([*flags, "--share", "0.5", "--fresh", "--out", str(tmp_path / "fresh")])
+    fresh = torch.load(tmp_path / "fresh/latest.pt", weights_only=True)
+    assert fresh[learn_reading.SYSTEM]["share"] == 0.5
+    changed = {name.split(".")[0] for name, value in fresh["model"].items() if not torch.equal(value, joined[name])}
+    assert changed == {"reading_tokens", "reading_encoder", "reading_stack", "prosody_flow", "duration_flow"}

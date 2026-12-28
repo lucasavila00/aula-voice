@@ -39,8 +39,9 @@ ALONE = (*NETWORKS.values(), "text_states")
 DRAWS = 4   # noises and times of the lengths for each clip of a step: a clip has far fewer tokens than frames
 
 
-def start(path, text_states=0):
-    """(the Student of a checkpoint with the text part of the reading as its only one, and the weights of the checkpoint)."""
+def start(path, text_states=0, fresh=False):
+    """(the Student of a checkpoint with the text part of the reading as its only one, and the weights of the checkpoint). `fresh`:
+    what trains has random weights."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
     if (config.prosody, config.durations) != (FLOW, FLOW) or config.text_states:
@@ -51,6 +52,8 @@ def start(path, text_states=0):
             part, _, rest = name.partition(".")
             weights[f"{next(old for old, new in COPIES.items() if new == part)}.{rest}"] = weights.pop(name)
     model = Student(dataclasses.replace(config, reading_encoder=False, text_states=text_states))
+    if fresh:   # the units of the networks stay
+        weights |= {name: value.clone() for name, value in model.named_parameters() if name.partition(".")[0] in (*COPIES, *ALONE)}
     if text_states:
         weights["text_states.weight"] = model.text_states.weight.clone()
     model.load_state_dict(weights)
@@ -131,6 +134,8 @@ def parser():
     p.add_argument("--text-learning-rate", type=float, default=5e-5, help="That of the text part. 0: it stays as it is")
     p.add_argument("--text-states", type=Path, help="The folder of aula_voice.g2p.states")
     p.add_argument("--states-learning-rate", type=float, default=1e-3, help="That of the layer of these states, which starts at 0")
+    p.add_argument("--share", type=float, default=1.0, help="Train on this part of the clips. A smaller part is inside a larger one")
+    p.add_argument("--fresh", action="store_true", help="What trains starts from random weights, not from those of the voice, which learned all the clips")
     p.add_argument("--dropout", type=float, default=0.1)
     p.add_argument("--warmup", type=int, default=500)
     p.add_argument("--batch-frames", type=int, default=12800)
@@ -148,12 +153,13 @@ def main(argv=None):
     torch.manual_seed(args.seed)
     names = ("train", "validation")
     known = {name: torch.load(args.text_states / f"{name}.pt", weights_only=True) if args.text_states else {} for name in names}
-    model, voice = start(args.init_from, next(iter(known["train"].values())).shape[1] if args.text_states else 0)   # `model`: the running mean, which validates and which a checkpoint has
+    model, voice = start(args.init_from, next(iter(known["train"].values())).shape[1] if args.text_states else 0, args.fresh)   # `model`: the running mean, which validates and which a checkpoint has
     model.to(device)
     config = dataclasses.replace(model.config, reading_encoder=True)
     splits = {name: Split(model, Clips(args.data, name, config, preload=False, pitch_labels=None), device, known[name]) for name in names}
     train, held = splits["train"], splits["validation"]
-    seen = torch.randperm(len(train.items), generator=torch.Generator().manual_seed(0))[:len(held.items)].tolist()
+    used = torch.randperm(len(train.items), generator=torch.Generator().manual_seed(0))[:round(len(train.items) * args.share)].tolist()
+    seen = used[:len(held.items)]
     live, weights = learner(model, args.dropout)
     means = dict(model.named_parameters())
     groups = [{"params": [v for k, v in weights.items() if k.partition(".")[0] in names], "lr": rate}
@@ -162,9 +168,10 @@ def main(argv=None):
     optimizer = torch.optim.AdamW(groups, betas=(0.9, 0.99), weight_decay=0.01)
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
                                                   * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
-    sampler = BucketSampler(train.data["prosody"].lengths, args.batch_frames, args.batch_clips, args.seed)
+    sampler = BucketSampler([train.data["prosody"].lengths[i] for i in used], args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
     recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "text_learning_rate", "dropout", "warmup", "batch_frames", "batch_clips", "seed")}
+    recipe |= {name: getattr(args, name) for name in ("share", "fresh") if getattr(args, name) != parser().get_default(name)}
     if args.text_states:
         recipe["states_learning_rate"] = args.states_learning_rate
     step, best, latest = 0, math.inf, args.out / "latest.pt"
@@ -207,7 +214,7 @@ def main(argv=None):
     total, began = 0.0, time.monotonic()
     while step < args.steps:
         loss = 0.0
-        for what, (states, target, mask) in train.batches(live, sampler.next(), generator, DRAWS).items():
+        for what, (states, target, mask) in train.batches(live, [used[i] for i in sampler.next()], generator, DRAWS).items():
             times = shift(torch.rand(len(states), generator=generator, device=device))
             noise = torch.randn(target.shape, generator=generator, device=device)
             loss = loss + flow_loss(getattr(live, NETWORKS[what]), states, target, mask, times, noise).sum()
