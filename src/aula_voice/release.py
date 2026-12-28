@@ -57,7 +57,7 @@ def _student_config(config):
     """The student settings of config.json. English omits `language`. The full student omits `parts`. A voice that
     reads misaki's phonemes omits `g2p`, and a voice without the noise rule of a breath omits `breath_noise`,
     a voice without an equalizer omits `eq`, a voice without the levels of the highs omits `high_levels`, a voice without a number
-    for how lively it reads omits `lively`, and a voice that does not sample omits `prosody`.
+    for how lively it reads omits `lively`, a voice with one text part omits `reading_encoder`, and a voice that does not sample omits `prosody`.
     `context` is always false: aula's engine checks it (the context encoder was removed, Config.REMOVED)."""
     value = asdict(config) | {"speakers": list(config.speakers), "context": False}
     if value.get("language") == LANGUAGE_EN:
@@ -73,6 +73,8 @@ def _student_config(config):
         del value["breath_noise"]
     if not value["high_levels"]:
         del value["high_levels"]
+    if not value["reading_encoder"]:
+        del value["reading_encoder"]
     for name in ("lively", "eq"):
         if value[name] is None:
             del value[name]

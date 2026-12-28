@@ -9,7 +9,7 @@ import torch
 from test_breath_noise import BREATH
 from test_train import fake_data
 
-from aula_voice import learn_symbol
+from aula_voice import learn_reading, learn_symbol
 from aula_voice.config import FLOW, Config
 from aula_voice.export import export, flow_noise_graph
 from aula_voice.flow import DURATION_SEED, FLOW_SEED, ProsodyFlow, grid, noise, shift, text_key
@@ -199,3 +199,40 @@ def test_a_voice_learns_the_hyphen_from_the_space(tmp_path):
     learn_symbol.main([*flags, "--out", str(tmp_path / "cut")])
     again = torch.load(tmp_path / "cut/milestone-00000004.pt", weights_only=True)["model"]
     assert all(torch.equal(again[name], value) for name, value in whole.items())
+
+
+def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_its_states(tmp_path):
+    torch.manual_seed(1)
+    config = dataclasses.replace(VOICE, prosody=FLOW, durations=FLOW)
+    model = Student(config).eval()
+    torch.nn.init.normal_(model.prosody_flow.out.weight, std=0.1)
+    torch.nn.init.normal_(model.duration_flow.out.weight, std=0.1)
+    model.duration_flow.mean.fill_(2.0)
+    before = model.state_dict()
+    torch.save({"format": 1, "config": config.to_dict(), "model": before}, tmp_path / "start.pt")
+
+    # With copies that did not learn, it is the same voice.
+    both = dataclasses.replace(config, reading_encoder=True)
+    assert Config.from_dict(both.to_dict()) == both and "reading_encoder" not in config.to_dict()
+    own = Student(both).eval()
+    own.load_state_dict(learn_reading.join(before, before))
+    call = (torch.tensor([[0, 50, 60, 70, 0], [0, 80, 0, 0, 0]]), torch.tensor([5, 3]), torch.zeros(2, dtype=torch.long))
+    assert all(torch.equal(a, b) for a, b in zip(own.synthesize(*call), model.synthesize(*call)))
+    with pytest.raises(ValueError, match="one text part"):
+        export(own, tmp_path / "voice.onnx")
+
+    data = exact_data(tmp_path / "data")
+    flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--warmup", "1", "--steps", "4", "--eval-every", "2",
+             "--batch-frames", "500"]
+    learn_reading.main([*flags, "--out", str(tmp_path / "whole")])
+    whole = torch.load(tmp_path / "whole/latest.pt", weights_only=True)
+    assert Config.from_dict(whole["config"]) == both
+    joined = learn_reading.join(before, before)
+    changed = {name.split(".")[0] for name, value in whole["model"].items() if not torch.equal(value, joined[name])}
+    assert changed == {"reading_tokens", "reading_encoder", "reading_stack", "prosody_flow", "duration_flow"}
+    own.load_state_dict(whole["model"])
+    hidden, mask = own.encode(*call)
+    frames, frame_mask, _, _ = own.expand(hidden, call[0].clamp(1, 4) * mask, mask, call[2])
+    old, _ = model.encode(*call)
+    old, *_ = model.expand(old, call[0].clamp(1, 4) * mask, mask, call[2])
+    assert torch.equal(own.predict_prosody(frames, frame_mask, call[0])[0], model.predict_prosody(old, frame_mask, call[0])[0])

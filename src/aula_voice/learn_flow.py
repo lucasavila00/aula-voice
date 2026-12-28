@@ -80,15 +80,16 @@ def start(path, what="prosody", **more):
 
 
 class States:
-    """The states of prosody_stack (float16) and the contours of all the clips of a split, on the device."""
+    """The states of prosody_stack (float16) and the contours of all the clips of a split, on the device. `keep` False: with no
+    states, because the text part trains too, and each batch gets its states (`fresh`)."""
 
     @torch.no_grad()
-    def __init__(self, model, clips, device):
+    def __init__(self, model, clips, device, keep=True):
         self.lengths = clips.lengths
         self.starts = [0]
         for length in self.lengths:
             self.starts.append(self.starts[-1] + length)
-        self.states = torch.empty(self.starts[-1], model.config.channels, dtype=torch.float16, device=device)
+        self.states = torch.empty(self.starts[-1] if keep else 0, model.config.channels, dtype=torch.float16, device=device)
         self.contours = torch.empty(self.starts[-1], 3, device=device)
         self.levels = torch.empty(self.starts[-1], BANDS, dtype=torch.float16, device=device) if model.config.high_levels else None
         lively = {}
@@ -99,14 +100,16 @@ class States:
             if model.config.lively is not None:
                 lively |= {i: liveliness(item["tokens"], item["durations"], *item["prosody"][:, :2].T) for i, item in zip(rows, items)}
             batch = collate(items, device)
-            hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
-            frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
-            states = model.prosody_stack(frames, mask)
+            if keep:
+                hidden, token_mask = model.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+                frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
+                states = model.prosody_stack(frames, mask)
             if self.levels is not None:
                 levels = high_levels(batch["wave"], batch["prosody"][..., 1])
             for row, i in enumerate(rows):
                 part = slice(self.starts[i], self.starts[i + 1])
-                self.states[part] = states[row, :self.lengths[i]].half()
+                if keep:
+                    self.states[part] = states[row, :self.lengths[i]].half()
                 self.contours[part] = batch["prosody"][row, :self.lengths[i]]
                 if self.levels is not None:
                     self.levels[part] = levels[row, :self.lengths[i]].half()
@@ -138,17 +141,17 @@ class States:
 
 
 class Lengths(States):
-    """The states of the text encoder and log(1 + frames) of each token, for all the clips of a split."""
+    """The states of the text encoder and log(1 + frames) of each token, for all the clips of a split. `keep` as in States."""
 
     @torch.no_grad()
-    def __init__(self, model, clips, device):
+    def __init__(self, model, clips, device, keep=True):
         items = [{name: item[name] for name in ("tokens", "durations")} for item in map(clips.__getitem__, range(len(clips)))]
         self.levels = self.lively = None
         self.lengths = [len(item["tokens"]) for item in items]
         self.starts = [0, *itertools.accumulate(self.lengths)]
-        self.states = torch.empty(self.starts[-1], model.config.channels, dtype=torch.float16, device=device)
+        self.states = torch.empty(self.starts[-1] if keep else 0, model.config.channels, dtype=torch.float16, device=device)
         self.contours = torch.cat([item["durations"] for item in items]).to(device).float()[:, None]
-        for i, item in enumerate(items):
+        for i, item in enumerate(items if keep else ()):
             tokens = item["tokens"][None].to(device)
             hidden, _ = model.encode(tokens, torch.tensor([tokens.shape[1]], device=device), torch.zeros(1, dtype=torch.long, device=device))
             self.states[self.starts[i]:self.starts[i + 1]] = hidden[0].half()

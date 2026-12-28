@@ -289,6 +289,8 @@ class Exportable(nn.Module):
 
     def __init__(self, model, given_durations=False):
         super().__init__()
+        if model.config.reading_encoder:
+            raise ValueError("the graph has one text part: it cannot have a voice with Config.reading_encoder")
         self.model = model
         self.given_durations = given_durations
         self.source = source_graph(model)
