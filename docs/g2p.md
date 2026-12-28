@@ -37,22 +37,23 @@ When the pin changes, make the sets again:
 
 ## The release
 
-The English model is in the release [v0.0.15-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.15-george), with the voice that reads its hyphen. It is run 140 at step 5,000, with the list of pronunciations and the known words, in int8. Its symbols are those of v0.0.5 and the hyphen, so an older English voice must not read them. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
+The English model is in the release [v0.0.15-george](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.15-george), with the voice that reads its hyphen. It is run 142 at step 5,000, with the list of pronunciations and the known words, in int8. Its symbols are those of v0.0.5 and the hyphen, so an older English voice must not read them. The model file has the license CC BY-SA 4.0, because it learns from Wiktionary and has a list from it; the code stays Apache 2.0.
 
 ```bash
 .venv/bin/python -m aula_voice.g2p.int8 <run>/g2p-with-list.safetensors <release folder>/g2p.safetensors     # from fp16 to int8: 5.81 MB to 3.15 MB
 ```
 
-The training has three parts: two of 10,000 steps at a learning rate of 1e-4, and the hyphen, 5,000 steps at 5e-5. [The sets](#the-sets) says what each set has.
+The training has four parts: two of 10,000 steps at a learning rate of 1e-4, and two for the hyphen, of 5,000 steps at 5e-5. [The sets](#the-sets) says what each set has.
 
 | Run | Start | Set |
 | --- | --- | --- |
 | 73 | v0.0.3 (run 56 at step 10,000) | `g2p-en-78` |
 | 80 (v0.0.5) | Run 73 at step 10,000 | `g2p-en-79` |
-| 140 (v0.0.15-george) | Run 80 at step 10,000 | `g2p-en-140` |
+| 140 | Run 80 at step 10,000 | `g2p-en-140` |
+| 142 (v0.0.15-george) | Run 140 at step 5,000 | `g2p-en-142` |
 
 ```bash
-python -m aula_voice.g2p.train --data data/g2p-en-140/en-GB --out runs/140-hyphen/g2p --start runs/80-small-last/checkpoint-00010000.pt \
+python -m aula_voice.g2p.train --data data/g2p-en-142/en-GB --out runs/142-hyphen-alone/g2p --start runs/140-hyphen/g2p/checkpoint-00005000.pt \
   --steps 5000 --learning-rate 5e-5 --warmup 300 --half-life 1500 --batch-slots 30000
 ```
 
@@ -60,20 +61,22 @@ The table has the texts that are all right. Both models read the same texts, in 
 
 | Test | v0.0.5 | v0.0.15-george |
 | --- | ---: | ---: |
-| Texts with a hyphen | 0 of 373 | 351 |
-| Technical language | 425 of 509 | 420 |
+| Texts with a hyphen | 0 of 373 | 352 |
+| Words with a hyphen, each alone (the training has them only in sentences) | 269 of 300 | 293 |
+| The same words with a full stop | 276 of 300 | 295 |
+| Technical language | 425 of 509 | 419 |
 | Sentences with tool names | 198 of 199 | 198 |
 | Texts of aula's videos | 223 of 225 | 223 |
-| Sentences | 3,005 of 3,038 | 3,008 |
+| Sentences | 3,005 of 3,038 | 3,010 |
 | Short sentences | 392 of 400 | 394 |
-| Sentences with a word of two pronunciations | 4,605 of 4,886 | 4,604 |
+| Sentences with a word of two pronunciations | 4,605 of 4,886 | 4,610 |
 | Letters in sentences | 780 of 785 | 778 |
-| Hard sentences | 70 of 71 | 70 |
+| Hard sentences | 70 of 71 | 71 |
 | Corrected words and rules | 31 of 31 | 31 |
-| Words that it never saw | 58 of 106 | 61 |
+| Words that it never saw | 58 of 106 | 62 |
 | Names that it never saw | 24 of 38 | 24 |
 
-Known faults: a text that is only a word with a hyphen can get wrong sounds ("take-off" is `tˈeɪktˈɒf`): 134 of the 1,500 most common ones. In a sentence, 5 of 374 test texts do. Some rare names are wrong ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
+Known faults: some words with a hyphen are wrong alone ("y-axis"). Some rare names are wrong ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
 
 To make the set of such a run, give `words.py` and `data.py` the new folder, and `data.py` also `--before <the train.jsonl of the last run>`. The [Portuguese part](#the-numbers) has the training command.
 
@@ -228,7 +231,7 @@ R2 keeps only what belongs to something that we released or published: its weigh
 | Run 56 at 10,000, the release v0.0.3. The folder also has the released model file | `r2:aula-voice/runs/56-g2p-en/milestone-00010000.pt` | `61dfe6454eb82c839aae6fcfb5f64ebd2d1f9a757f2d88d025a4bcef53911b08` |
 | The data of run 80 (`en-GB/` with its labels, the word list, the tests). It does not have `aula.jsonl` | `r2:aula-voice/sets/g2p-en-79.tar.zst` | `373f6301467c8d601109ead195ea6dded4bf9586b2de63743a524d4a044508a1` |
 | Run 80 at 10,000, the releases v0.0.4 and v0.0.5 | `r2:aula-voice/runs/80-small-last/checkpoint-00010000.pt` | `08f91588ecd3262c1f986e507906ca24578d3ea411ef35371028a35c719a65ae` |
-| Run 140 at 5,000, the release v0.0.15-george | `r2:aula-voice/runs/140-hyphen/g2p/milestone-00005000.pt` | `9d28ddb904c893d51be735eaa3a4b88d0d5833a8ea2543bca6263e7fa15f90a8` |
+| Run 142 at 5,000, the release v0.0.15-george | `r2:aula-voice/runs/142-hyphen-alone/g2p/milestone-00005000.pt` | `04fe2f89586d4cfe4e206e2a6aa85a6be63dbdce0f7a7495da50b98bbeac502d` |
 | The Portuguese data of run 54 (`pt-BR/`, the word list, the tests) | `r2:aula-voice/sets/g2p-pt-54.tar.zst` | `f992022de9f0b5c2c663e6a5095518c79bba8840cf913a592ca3d77fed4f8270` |
 | Portuguese run 54 at 10,000, the release v0.0.2-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/54-g2p-pt/milestone-00010000.pt` | `b4f7270eadd1c96f93cc823c61da1ae268078414b3ed2a1543741a261a1668b5` |
 | The Spanish data of run 55, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-55.tar.zst` | `5315c3961888ee6310ee5e4cb1cb23c8a704dd864f8ace0c0f57cb63378cf171` |
@@ -303,6 +306,7 @@ Each run changes one thing against the base, run 60. [Issue 207](https://github.
 | `g2p-en-78` | 1,680,000 | The set 75, short whole texts (a letter or a word alone with each mark, and 9,000 sentences of 2 to 5 words), and sentences for the words that a released model read badly | `set_78.py open`, then `set_78.py set g2p-en-75 g2p-en-78` |
 | `g2p-en-79` | 1,705,000 | The set 78, the 1,500 words and names of the tests `new_words` and `new_names` with their sentences, more copies of the short texts that a model read badly, and sentences with a small "w" and with "read" (`frames_letters_read_en.tsv`). It has no `new_words` and no `new_names` test | `set_79.py g2p-en-78 g2p-en-79` |
 | `g2p-en-140` | 1,704,442 | The set 79 with the hyphen in the phonemes of 74,197 rows | `set_140.py g2p-en-79 g2p-en-140` |
+| `g2p-en-142` | 1,768,299 | The set 140 and 63,859 rows that are only a word with a hyphen. It has the test `alone` | `set_142.py g2p-en-140 g2p-en-142` |
 
 The sets 60 to 65 have texts with digits: `evaluate` refuses their tests.
 
