@@ -295,7 +295,7 @@ The validation loss of the lengths is 1% worse than in v0.0.14-george (0.354 aga
 
 ### The sentence patterns
 
-The set of George has almost no sentence with a tag at its end ("..., you know."), a name, an aside or a speaker inside a quote. So George says a tag slowly and almost at his level, and more training on the same set does not help. `full-148-patterns` adds recordings of these sentences by the same teacher, with the same settings and checks ([texts/patterns.jsonl](../texts/patterns.jsonl): 6,000 texts).
+The set of George has almost no sentence with a tag at its end ("..., you know."), a name, an aside or a speaker inside a quote. So George says a tag slowly and almost at his level, and more training on the same set does not help. `full-148-patterns-all` adds 5,653 training recordings of these sentences by the same teacher, with the same settings and checks ([texts/patterns.jsonl](../texts/patterns.jsonl): 6,000 texts).
 
 | Step | Script |
 | --- | --- |
@@ -324,6 +324,8 @@ These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([do
 | full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | No. All its clips are in full-015-george. |
 | full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | `r2:aula-voice/sets/full-015-george.tar` |
 | full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
+| full-140-george-hyphen | full-016-george-g2p with the hyphen in its phonemes ("The hyphen" above) | `scripts/george_hyphen.py` | No |
+| full-148-patterns-all | full-140-george-hyphen and the recordings of "The sentence patterns" above | `scripts/george_patterns.sh` | No |
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
