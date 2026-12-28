@@ -54,6 +54,12 @@ def test_the_vowel_of_the_follows_the_next_word():
     assert label("The apple.", DICTIONARY).ipa == "ði ˈæpəl."
 
 
+def test_a_hyphen_between_two_spoken_words_stays():
+    dictionary = {**DICTIONARY, "Wi-Fi": entry(("wˈaɪfaɪ", "noun"))}
+    assert label("The cat-to-apple Wi-Fi sat.", dictionary).ipa == "ðə kˈæt-tu-ˈæpəl wˈaɪfaɪ sˈæt."
+    assert label("Cat- and cats sat - twenty.", dictionary).ipa == "kˈæt ənd kˈæts sˈæt twˈɛnti."
+
+
 def test_a_sentence_with_an_uncertain_word_has_no_label():
     for text, kind in (("The bass sat.", "reading"), ("The zorp sat.", "word"), ("The / cats.", "spoken")):
         found = label(text, DICTIONARY)
@@ -64,7 +70,7 @@ def test_a_sentence_with_an_uncertain_word_has_no_label():
 @pytest.mark.parametrize(("text", "wanted"), [
     ("A cat sat.", "ə kˈæt sˈæt."), ("The cat sat. A cat sat.", "ðə kˈæt sˈæt. ə kˈæt sˈæt."),
     ("Cat A sat.", "kˈæt ˈeɪ sˈæt."), ("Cat A", "kˈæt ˈeɪ"), ("The cat, A, sat.", "ðə kˈæt, ˈeɪ, sˈæt."),
-    ("A and cat A sat.", "ˈeɪ ənd kˈæt ˈeɪ sˈæt."), ("A is twenty.", "ˈeɪ ɪz twˈɛnti."), ("The A-cat sat.", "ði ˈeɪ kˈæt sˈæt."),
+    ("A and cat A sat.", "ˈeɪ ənd kˈæt ˈeɪ sˈæt."), ("A is twenty.", "ˈeɪ ɪz twˈɛnti."), ("The A-cat sat.", "ði ˈeɪ-kˈæt sˈæt."),
     ('The "A" sat.', 'ði "ˈeɪ" sˈæt.'),
     ("The A Cat sat.", None), ("Cat — A cat sat.", None), ("Cat-A-cat sat.", None), ("The cat said A cat sat.", None),
     ("G A M", "ʤˌiːˌeɪˈɛm"), ("A P I.", "ˌeɪpˌiːˈaɪ."), ("The A P I sat.", "ði ˌeɪpˌiːˈaɪ sˈæt."), ("A P I cats sat.", None), ("C P A cats sat.", "sˌiːpˌiːˈeɪ kˈæts sˈæt."),
@@ -89,7 +95,7 @@ def test_each_letter_frame_has_a_label_for_a_and_i():
     found = Counter()
     assert not any(re.search(r"\b[AI]\b", frame) for frame in frames)
     for row in fill([(frame, "", "") for frame in frames for _ in range(30)], Values(["cat"], known), random.Random(1)):
-        sounds = dict(zip(re.findall(r"[\w']+", row["text"]), re.findall(r"[^\s.,?]+", row["ipa"]), strict=True))
+        sounds = dict(zip(re.findall(r"[\w']+", row["text"]), re.findall(r"[^\s.,?-]+", row["ipa"]), strict=True))
         for letter in {"A", "I"} & sounds.keys():
             found[letter] += 1
             assert sounds[letter] == {"A": "ˈeɪ", "I": "ˈaɪ"}[letter]
@@ -320,6 +326,21 @@ def test_a_run_can_start_from_the_weights_of_another_run(tmp_path):
     before, after = (torch.load(path, weights_only=True) for path in (first, tmp_path / "second" / "checkpoint-00000001.pt"))
     assert after["step"] == 1
     assert all(torch.equal(before["model"][k], after["model"][k]) for k in before["model"])
+
+
+def test_a_model_with_no_hyphen_learns_it_from_the_space(tmp_path):
+    write_set(tmp_path / "set")
+    manifest = tmp_path / "set" / "manifest.json"
+    new = manifest.read_text()
+    manifest.write_text(json.dumps({**json.loads(new), "symbols": SYMBOLS[:-1]}))
+    train.main(command(tmp_path / "set", tmp_path / "first", 3))
+    manifest.write_text(new)
+    train.main([*command(tmp_path / "set", tmp_path / "second", 1), "--start", str(tmp_path / "first" / "checkpoint-00000003.pt"), "--learning-rate", "0"])
+    before, after = (load_model(tmp_path / name / "g2p.safetensors") for name in ("first", "second"))
+    codes = torch.from_numpy(Codec(SMALL).encode("the cat sat").astype(np.int64))[None]
+    old, grown = before(codes)[0], after(codes)[0]
+    assert torch.equal(grown[..., :-1], old)
+    assert torch.allclose(grown[..., -1], old[..., 1 + SYMBOLS.index(" ")] - train.LOWER, atol=1e-2)
 
 
 def test_a_corrected_row_comes_more_often(tmp_path):

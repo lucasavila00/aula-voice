@@ -142,18 +142,18 @@ class Names:
         if slot == "snake":
             return self.parts("_", (2, 2, 3, 3, 4))
         if slot == "kebab":
-            return self.parts("-")
+            return self.parts("-", spoken="-")
         if slot == "module":
             return self.parts("::")
         if slot in ("camel", "pascal"):
             return self.cased(slot == "pascal")
         if slot == "flag":
-            text, sounds = self.parts("-", (1, 1, 2, 2, 3))
+            text, sounds = self.parts("-", (1, 1, 2, 2, 3), "-")
             return f"--{text}", f"dˈæʃ dˈæʃ {sounds}"
         if slot == "dotted":
             names = [self.cased(False) if rng.random() < 0.25 else self.parts("_", (1, 1, 1, 2)) for _ in range(rng.choice((2, 2, 3)))]
         elif slot == "file":
-            names = [rng.choice((lambda: self.parts("-", (1, 1, 2)), lambda: self.parts("_", (1, 1, 2)), lambda: self.cased(False),
+            names = [rng.choice((lambda: self.parts("-", (1, 1, 2), "-"), lambda: self.parts("_", (1, 1, 2)), lambda: self.cased(False),
                                  lambda: self.cased(True)))()]
             if rng.random() < 0.3:
                 folder = "src" if rng.random() < 0.4 else rng.choice(self.plain)
@@ -187,7 +187,7 @@ def read_name(name: str, dictionary: dict) -> str | None:
         return one and add_s(one)
     if "-" in name:
         sounds = [part and read_name(part, dictionary) for part in name.split("-")]
-        return " ".join(sounds) if all(sounds) else None
+        return "-".join(sounds) if all(sounds) else None
     if re.fullmatch("[a-z]+|[A-Z][a-z]+|[A-Z]+", name):
         return _one(name, dictionary)
     parts = _CAMEL.findall(name)
@@ -207,7 +207,7 @@ def label_code(text: str, dictionary: dict) -> Label:
         if name.isalpha() and (name in dictionary or name[1:].islower() or name.islower()):
             return name
         if re.fullmatch("[A-Za-z]+(-[A-Za-z]+)+", name) and not re.search("[a-z][A-Z]", name):
-            return name  # "well-known": the hyphen is a space for `label`
+            return name  # "well-known": `label` keeps the hyphen
         sounds = read_name(name, dictionary)
         if sounds is None:
             return name

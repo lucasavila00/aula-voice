@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .choice import Answer, Shape
+from .choice import Answer, Shape, sounds_of
 from .front import inputs, refuse
 from .model import Codec, answer, load_model
 
@@ -45,10 +45,10 @@ def edits(a, b) -> int:
 def errors(pairs: list[tuple[str, str]], shape: Shape) -> dict[str, float]:
     """The errors of (output, label) pairs."""
     symbols = sum(len(label) for _, label in pairs)
-    words = sum(len(label.split()) for _, label in pairs)
+    words = sum(len(sounds_of(label)) for _, label in pairs)
     return {
         "phoneme_error": sum(edits(out, label) for out, label in pairs) / symbols,
-        "word_error": sum(edits(out.split(), label.split()) for out, label in pairs) / words,
+        "word_error": sum(edits(sounds_of(out), sounds_of(label)) for out, label in pairs) / words,
         "sentence_error": sum(out != label for out, label in pairs) / len(pairs),
         "malformed": sum(not shape.well_formed(w) for out, _ in pairs for w in sounds(out, shape)) / words,
     }
@@ -56,14 +56,14 @@ def errors(pairs: list[tuple[str, str]], shape: Shape) -> dict[str, float]:
 
 def sounds(ipa: str, shape: Shape) -> list[str]:
     """The words of `ipa` with no punctuation."""
-    return [word for part in ipa.split() if (word := "".join(c for c in part if c in shape.sounds))]
+    return [word for part in sounds_of(ipa) if (word := "".join(c for c in part if c in shape.sounds))]
 
 
 def mixes(rows: list[dict], found: list[str], shape: Shape) -> int:
     """How many heteronyms have an output that is none of their readings."""
     count = 0
     for row, out in zip(rows, found, strict=True):
-        label, words = row["ipa"].split(), out.split()
+        label, words = sounds_of(row["ipa"]), sounds_of(out)
         blocks = SequenceMatcher(None, label, words, autojunk=False).get_opcodes()
         for _, _, place, options in row.get("heteronyms", []):
             for tag, a, b, c, d in blocks:
@@ -78,7 +78,7 @@ def heteronyms(rows: list[dict], found: list[str]) -> dict[str, tuple[int, int]]
     place in the label, all readings)."""
     right, total = Counter(), Counter()
     for row, out in zip(rows, found, strict=True):
-        blocks = SequenceMatcher(None, row["ipa"].split(), out.split(), autojunk=False).get_matching_blocks()
+        blocks = SequenceMatcher(None, sounds_of(row["ipa"]), sounds_of(out), autojunk=False).get_matching_blocks()
         for word, reading, place, _ in row.get("heteronyms", []):
             total[f"{word} {reading}"] += 1
             right[f"{word} {reading}"] += any(b.a <= place < b.a + b.size for b in blocks)

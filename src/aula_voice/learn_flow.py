@@ -123,15 +123,15 @@ class States:
         return (torch.stack((pitch.mean(), pitch.new_tensor(0.5), energy.mean())),
                 torch.stack((pitch.std(), pitch.new_tensor(0.5), energy.std())))
 
-    def batch(self, rows, generator):
-        """(states, contours, mask) of the clips `rows`."""
+    def batch(self, rows, generator, fresh={}):
+        """(states, contours, mask) of the clips `rows`. `fresh`: the states of some clips, in place of those of the memory."""
         parts = [slice(self.starts[i], self.starts[i + 1]) for i in rows]
         pad = torch.nn.utils.rnn.pad_sequence
         lengths = torch.tensor([self.lengths[i] for i in rows], device=self.states.device)
         contours = pad([self.contours[p] for p in parts], batch_first=True)
         if self.levels is not None:
             contours = torch.cat((contours, pad([self.levels[p] for p in parts], batch_first=True).float()), dim=-1)
-        states = pad([self.states[p] for p in parts], batch_first=True).float()
+        states = pad([fresh[i] if i in fresh else self.states[p].float() for i, p in zip(rows, parts)], batch_first=True)
         if self.lively is not None:
             states = torch.cat((states, self.lively[list(rows)].to(states)[:, None, None].expand(-1, states.shape[1], 1)), dim=-1)
         return states, contours, length_mask(lengths)
@@ -157,8 +157,8 @@ class Lengths(States):
         value = self.contours.log1p()
         return value.mean(0), value.std(0)
 
-    def batch(self, rows, generator):
-        states, frames, mask = super().batch(rows, generator)
+    def batch(self, rows, generator, fresh={}):
+        states, frames, mask = super().batch(rows, generator, fresh)
         part = torch.rand(frames.shape, generator=generator, device=generator.device).to(frames)
         return states, (frames + part - 0.5).log1p() * mask[..., None], mask
 
@@ -174,11 +174,11 @@ def flow_loss(flow, states, contours, mask, times, noise):
 
 
 @torch.no_grad()
-def validate(flow, data):
-    """The loss on all validation clips, at fixed times and with fixed noise."""
+def validate(flow, data, among=None):
+    """The loss on all validation clips, or on the clips `among`, at fixed times and with fixed noise."""
     generator = torch.Generator().manual_seed(0)
     total, frames = 0.0, 0
-    rows = sorted(range(len(data.lengths)), key=lambda i: data.lengths[i])
+    rows = sorted(range(len(data.lengths)) if among is None else among, key=lambda i: data.lengths[i])
     for repeat in range(4):
         for first in range(0, len(rows), 16):
             states, contours, mask = data.batch(rows[first:first + 16], generator)

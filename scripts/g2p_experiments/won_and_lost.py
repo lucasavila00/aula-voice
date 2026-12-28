@@ -5,6 +5,7 @@ import sys
 import torch
 from collections import Counter
 from difflib import SequenceMatcher
+from aula_voice.g2p.choice import sounds_of
 from aula_voice.g2p.model import load_model
 from aula_voice.g2p.evaluate import answers
 from paths import ROOT
@@ -25,8 +26,8 @@ for n in ("aula", "hard", "technical", "sentences"):
     b = [x.ipa for x in answers(B, [r["text"] for r in T])]
     for r, x, y in zip(T, a, b):
         if (x == r["ipa"]) != (y == r["ipa"]):
-            g = r["ipa"].split()
-            z = (y if x == r["ipa"] else x).split()
+            g = sounds_of(r["ipa"])
+            z = sounds_of(y if x == r["ipa"] else x)
             print(
                 n,
                 "LOST" if x == r["ipa"] else "won",
@@ -49,7 +50,7 @@ ex = []
 def ok(r, o, p):
     return any(
         m.a <= p < m.a + m.size
-        for m in SequenceMatcher(None, r["ipa"].split(), o.split(), autojunk=False).get_matching_blocks()
+        for m in SequenceMatcher(None, sounds_of(r["ipa"]), sounds_of(o), autojunk=False).get_matching_blocks()
     )
 
 

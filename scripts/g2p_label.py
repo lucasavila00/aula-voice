@@ -40,6 +40,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from aula_voice.g2p import words
+from aula_voice.g2p.choice import sounds_of
 from aula_voice.g2p.front import inputs
 from aula_voice.g2p.inflect import add_s
 from aula_voice.g2p.sentences import Label, Token, _join, _lookup, label
@@ -676,7 +677,7 @@ def finish(row: dict, accepted: dict, dictionary: dict) -> dict | None:
     if None in answers.values():
         return None
     settled = found.settle(answers)
-    heteronyms = [[q["key"], answers[q["n"]], len(("".join(t.ipa for t in settled.tokens[: q["n"]]) + "x").split()) - 1]
+    heteronyms = [[q["key"], answers[q["n"]], len(sounds_of("".join(t.ipa for t in settled.tokens[: q["n"]]) + "x")) - 1]
                   for q in questions if q["type"] == "reading"]
     if "wanted" in row and any(key == row["wanted"][0] and ipa != row["wanted"][1] for key, ipa, _ in heteronyms):
         return None  # the blind answer is not the reading that the sentence was written for

@@ -8,6 +8,8 @@ word. Only these depend on the sentence:
 - "the" is /ðə/ before a consonant and /ði/ before a vowel. "to" is /tə/ and /tu/.
 - After "dot", the ending of a file name has its own reading: "data dot json", "main dot py".
 - A heteronym takes the reading of its part of speech, where the words next to it leave only one.
+- A hyphen between two spoken words stays, in the place of the space: "word-for-word" is /wˈɜːd-fə-wˈɜːd/. A word that is
+  said as one has none ("Wi-Fi").
 - "A" is the article or the letter: `_capital_a`. Letters with spaces ("A P I") are one word: `are_letters`.
 
 A reason is `(kind, position, options)`. scripts/g2p_label.py gives the sentences with one to an LLM.
@@ -18,6 +20,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from itertools import accumulate
 
+from .choice import HYPHEN
 from .inflect import add_s
 from .symbols import PUNCTUATION, STRESS, VOWELS
 from .words import LETTERS, read_hand, spell
@@ -100,7 +103,7 @@ class Label:
 
     @property
     def ipa(self) -> str | None:
-        """The phonemes, or None when a word is not certain. A space stands between two words, also at a hyphen."""
+        """The phonemes, or None when a word is not certain. A space or a hyphen stands between two words."""
         if self.reasons:
             return None
         return re.sub(" +", " ", "".join(t.ipa or "" for t in self.tokens)).strip()
@@ -337,9 +340,12 @@ def label(text: str, dictionary: dict) -> Label:
             else:
                 reasons.append(("reading", n, [r["ipa"] for r in fitting if r["ipa"]]))
     _join(tokens)
-    for token in tokens:
-        if token.kind in ("space", "hyphen"):
+    for n, token in enumerate(tokens):
+        if token.kind == "space":
             token.ipa = " "
+        elif token.kind == "hyphen":
+            inside = 0 < n < len(tokens) - 1 and tokens[n - 1].kind in WORDS and tokens[n + 1].kind in WORDS
+            token.ipa = HYPHEN if inside else " "
         elif token.kind == "mark":
             token.ipa = token.text
     return Label(tokens, reasons)

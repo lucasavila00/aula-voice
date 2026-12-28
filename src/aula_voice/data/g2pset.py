@@ -44,7 +44,7 @@ MARGIN = 3.0
 WORST = 20.0
 # misaki's letters in the symbols of the G2P.
 MISAKI = {"A": "eɪ", "I": "aɪ", "O": "əʊ", "Q": "əʊ", "W": "aʊ", "Y": "ɔɪ", "a": "æ", "ɐ": "ə", "ᵊ": "ə"}
-_WORD = re.compile("[^ " + re.escape(PUNCTUATION) + "]+")
+_WORD = re.compile("[^ " + re.escape(PUNCTUATION) + "-]+")
 
 
 def convert(word: str) -> str:

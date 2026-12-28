@@ -341,14 +341,14 @@ def make_set() -> None:
         if again := changed.keys() & tokens(row["text"]):
             found = technical.label_code(row["text"], _dictionary).ipa
             if found is None:
-                parts = row["ipa"].split()
+                parts = re.split("([ -])", row["ipa"])
                 for word in again:
                     was, new = changed[word]
                     parts = [
                         part.replace(was, new) if re.sub(r"[^\w]", "", part) == re.sub(r"[^\w]", "", was) else part
                         for part in parts
                     ]
-                found = " ".join(parts)
+                found = "".join(parts)
             counts["old: another reading"] += found != row["ipa"]
             row = {**row, "ipa": found}
         train.append(row)
