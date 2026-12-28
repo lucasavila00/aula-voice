@@ -18,6 +18,7 @@ import argparse
 import json
 import math
 import re
+import shutil
 from collections import Counter
 from pathlib import Path
 
@@ -34,8 +35,9 @@ from aula_voice.g2p.words import alike, load
 from aula_voice.text import VOCAB, tokenize
 from text_patterns import KINDS, patterns, sentences, tag
 
-# The limits of a tag against the rest of its sentence: its median pitch in semitones, and the length of its sounds.
-TAG = {"pitch_above": 1.0, "slower": 2.7}
+# The limits of a tag against the rest of its sentence: its median pitch in semitones, and the length of its sounds. The last vowel of a
+# sentence is long, so a tag of one or two sounds ("too") has no limit of length.
+TAG = {"pitch_above": 1.0, "slower": 2.0, "sounds": 3}
 HELD_OUT = {"tag at the end": 0.06, None: 0.022}
 SYMBOL = {n: s for s, n in VOCAB.items()}
 STOP, PAUSE = set(".!?…"), set(".!?…,;:—() \"“”-")
@@ -70,22 +72,22 @@ def tag_sounds(text: str, ids: np.ndarray, durations: np.ndarray, prosody: np.nd
             frames = np.concatenate([np.arange(starts[k], ends[k]) for k in keep]) if keep else np.zeros(0, int)
             voiced = frames[prosody[frames, 1] > 0.5]
             sounds = sum(symbols[k] not in "ˈˌː" for k in keep)
-            return prosody[voiced, 0] * OCTAVE, len(frames) / max(sounds, 1)
+            return prosody[voiced, 0] * OCTAVE, len(frames) / max(sounds, 1), sounds
 
-        body, rate = part(a, cut)
-        pitch, own = part(cut + 1, b)
+        body, rate, _ = part(a, cut)
+        pitch, own, sounds = part(cut + 1, b)
         if len(body) < 8 or len(pitch) < 3:
             continue
         out.append({"tag": name, "ms": int(ends[b - 1] - starts[cut + 1]) * 12.5, "pitch": round(float(np.median(pitch) - np.median(body)), 2),
                     "end": round(float(np.median(pitch[-4:]) - np.median(body)), 2), "slower": round(own / rate, 2),
-                    "pause_ms": float(durations[cut]) * 12.5})
+                    "pause_ms": float(durations[cut]) * 12.5, "sounds": sounds})
     return out
 
 
 def bad_tag(sound: dict) -> str | None:
     if sound["pitch"] > TAG["pitch_above"]:
         return "high"
-    return "slow" if sound["slower"] > TAG["slower"] else None
+    return "slow" if sound["slower"] > TAG["slower"] and sound["sounds"] >= TAG["sounds"] else None
 
 
 def other_readings(text: str, phonemes: str, dictionary: dict) -> tuple[list[tuple[int, int, str]], set[int]]:
@@ -106,6 +108,15 @@ def other_readings(text: str, phonemes: str, dictionary: dict) -> tuple[list[tup
     return places, unknown
 
 
+def same_pitch(base: dict, new: dict) -> dict:
+    """The pitch settings of the base for the new part. The hyphen is now a pause in the rule of the voicing. The base has the labels of a
+    space at that place, and a space is a pause too, so the labels are the same."""
+    pause = new["voicing"]["pause"].replace("-", "")
+    if {**new, "voicing": {**new["voicing"], "pause": pause}} != base:
+        raise ValueError("the new recordings have other pitch labels than the base")
+    return base
+
+
 def check(part: Path, dictionary: dict, aligner, out: Path, number: int, name: str, settings: dict, log) -> dict:
     """One shard of a build, checked: its new folder in `out`."""
     from aula_voice.g2p.front import inputs
@@ -115,7 +126,9 @@ def check(part: Path, dictionary: dict, aligner, out: Path, number: int, name: s
     want = {"settings": settings, "from": done["files"], "tag": TAG, "held_out": {str(k): v for k, v in HELD_OUT.items()}}
     if (new / "done.json").is_file() and json.loads((new / "done.json").read_text()).get("checked") == want:
         return json.loads((new / "done.json").read_text())
-    new.mkdir(parents=True, exist_ok=True)
+    if new.exists():
+        shutil.rmtree(new)  # a shard with other limits, or a stop
+    new.mkdir(parents=True)
     audio, prosody, ids, durations = (np.load(old / f"{n}.npy", mmap_mode="r") for n in ("audio", "prosody", "ids", "durations"))
     kept = [r for r in rows if r["kept"]]
     said = {r["id"]: " ".join(found) for r, found in zip(kept, inputs([r["text"] for r in kept], "en"), strict=True)}
@@ -184,7 +197,8 @@ def main() -> None:
     args = parser.parse_args()
     dictionary, aligner = load(args.dictionary), align.Aligner(args.device)
     manifests = [json.loads((p / "manifest.json").read_text()) for p in args.part]
-    settings = {**manifests[0]["settings"], "text": {**manifests[0]["settings"]["text"], "margin": g2pset.MARGIN, "worst": g2pset.WORST}}
+    settings = {**manifests[0]["settings"], "text": {**manifests[0]["settings"]["text"], "margin": g2pset.MARGIN, "worst": g2pset.WORST},
+                "pitch": same_pitch(json.loads((args.base / "manifest.json").read_text())["settings"]["pitch"], manifests[0]["settings"]["pitch"])}
     number, dones = 0, []
     for part, manifest in zip(args.part, manifests):
         if not manifest["complete"] or manifest["excluded_ids"]:

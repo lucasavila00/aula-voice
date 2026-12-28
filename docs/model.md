@@ -293,6 +293,26 @@ The English G2P gives `-` between two words that the text joins with a hyphen ([
 
 The validation loss of the lengths is 1% worse than in v0.0.14-george (0.354 against 0.350). That of the pitch is a little better (0.242 against 0.246).
 
+### The sentence patterns
+
+The set of George has almost no sentence with a tag at its end ("..., you know."), a name, an aside or a speaker inside a quote. So George says a tag slowly and almost at his level, and more training on the same set does not help. `full-148-patterns` adds recordings of these sentences by the same teacher, with the same settings and checks ([texts/patterns.jsonl](../texts/patterns.jsonl): 6,000 texts).
+
+| Step | Script |
+| --- | --- |
+| Count the patterns of a set or of a list | `scripts/text_patterns.py` |
+| Find sentences with the patterns in public-domain books | `scripts/pattern_candidates.py` |
+| Choose the texts, more for the larger gaps | `scripts/pattern_texts.py` |
+| Record, check and join them to the set of today | `scripts/george_patterns.sh` |
+
+```bash
+bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/george/full-140-george-hyphen data/george/<new set>
+```
+
+- **The texts.** 5,516 are sentences of Project Gutenberg books (public domain). 484 are written for this repository ([texts/patterns.txt](../texts/patterns.txt)).
+- **Several texts at one time.** `ming.py --batch 25` is about 8 times as fast as one text at a time on an RTX 2070. Each clip has its own noise, so it is the same recording but for the rounding: of 50 clips, 47 had the same length, and the largest difference was 0.1 s.
+- **The sound of a tag.** A tag must be low and not slow against the rest of its sentence. A recording whose tag is more than 1 semitone over the sentence, or more than 2 times as slow, is left out. The limits are the same for all tags (`TAG` in `scripts/patterns_set.py`).
+- **A second validation split.** The split `patterns` has new recordings that no training reads. The split `validation` does not change. `Clips(<set>, "patterns", ...)` reads it.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
