@@ -127,6 +127,7 @@ class Side:
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", type=Path, required=True, help="A data folder made by aula_voice.data")
+    p.add_argument("--validation-data", type=Path, help="The folder that gives the validation clips. A larger set is then measured on the clips of the first one. Default: that of --data")
     p.add_argument("--init-from", type=Path, required=True, help="The checkpoint of the voice")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
@@ -156,7 +157,8 @@ def main(argv=None):
     model, voice = start(args.init_from, next(iter(known["train"].values())).shape[1] if args.text_states else 0, args.fresh)   # `model`: the running mean, which validates and which a checkpoint has
     model.to(device)
     config = dataclasses.replace(model.config, reading_encoder=True)
-    splits = {name: Split(model, Clips(args.data, name, config, preload=False, pitch_labels=None), device, known[name]) for name in names}
+    folders = {"train": args.data, "validation": args.validation_data or args.data}
+    splits = {name: Split(model, Clips(folders[name], name, config, preload=False, pitch_labels=None), device, known[name]) for name in names}
     train, held = splits["train"], splits["validation"]
     used = torch.randperm(len(train.items), generator=torch.Generator().manual_seed(0))[:round(len(train.items) * args.share)].tolist()
     seen = used[:len(held.items)]

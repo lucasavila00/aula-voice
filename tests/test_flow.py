@@ -256,7 +256,7 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
         reader.synthesize(*call)
 
     # From random weights, on a part of the clips: the sound part still does not change.
-    learn_reading.main([*flags, "--share", "0.5", "--fresh", "--out", str(tmp_path / "fresh")])
+    learn_reading.main([*flags, "--validation-data", str(data), "--share", "0.5", "--fresh", "--out", str(tmp_path / "fresh")])
     fresh = torch.load(tmp_path / "fresh/latest.pt", weights_only=True)
     assert fresh[learn_reading.SYSTEM]["share"] == 0.5
     changed = {name.split(".")[0] for name, value in fresh["model"].items() if not torch.equal(value, joined[name])}
