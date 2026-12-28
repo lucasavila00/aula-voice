@@ -93,6 +93,9 @@ class Config:
     # 200 Hz from 5 to 12 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
     # this input the voice learns their average, an even haze. False: no such input.
     high_levels: bool = False
+    # The noise of a voiced frame can beat with the voice (model.ConvNeXtSourceHead), with source_aperiodic. Without it the noise
+    # between the harmonics is even within a period, which is a buzz under the vowels. False: no such part.
+    pulse_noise: bool = False
     # How lively the voice reads, with prosody "flow" (aula_voice.lively, issue #240): an input of the network of the pitch, one
     # number for a text. 0 is the mean of the teacher's recordings, and 1 is one standard deviation more. None: no such input.
     lively: float | None = None
@@ -144,6 +147,8 @@ class Config:
                              "a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
         if self.unvoiced_noise and not (self.source_aperiodic and 0 < self.unvoiced_noise < self.sample_rate / 2):
             raise ValueError("unvoiced_noise is a frequency in Hz below half the sample rate, and needs source_aperiodic")
+        if self.pulse_noise and not self.source_aperiodic:
+            raise ValueError("pulse_noise needs source_aperiodic")
         if self.breath_noise and not self.unvoiced_noise:
             raise ValueError("breath_noise needs unvoiced_noise")
         if self.prosody not in PROSODIES:
@@ -203,6 +208,8 @@ class Config:
             del value["breath_noise"]
         if not self.high_levels:   # the same
             del value["high_levels"]
+        if not self.pulse_noise:   # the same
+            del value["pulse_noise"]
         if self.lively is None:   # the same
             del value["lively"]
         if not self.reading_encoder:   # the same

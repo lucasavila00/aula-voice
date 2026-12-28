@@ -81,7 +81,7 @@ def _student_config(config):
         del value["breath_noise"]
     if not value["high_levels"]:
         del value["high_levels"]
-    for name in ("reading_encoder", "text_states"):
+    for name in ("pulse_noise", "reading_encoder", "text_states"):
         if not value[name]:
             del value[name]
     for name in ("lively", "eq"):
