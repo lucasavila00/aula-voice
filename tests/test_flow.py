@@ -252,7 +252,7 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
     assert reader.config.text_states == 6 and more["model"]["text_states.weight"].any()
     one, other = (reader.encode(*call, x)[0].chunk(2, -1) for x in (torch.zeros(2, 5, 6), torch.randn(2, 5, 6)))
     assert torch.equal(one[0], other[0]) and not torch.equal(one[1], other[1])   # the sound part does not get them
-    with pytest.raises(ValueError, match="needs the states of the G2P"):
+    with pytest.raises(ValueError, match="needs the states of its words"):
         reader.synthesize(*call)
 
     # From random weights, on a part of the clips: the sound part still does not change.
