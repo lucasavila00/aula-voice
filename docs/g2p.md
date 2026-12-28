@@ -79,7 +79,7 @@ The table has the texts that are all right. The models read the same texts, in t
 | Words that it never saw | 58 of 106 | 62 | 61 |
 | Names that it never saw | 24 of 38 | 24 | 24 |
 
-Known faults: some words with a hyphen are wrong alone. "A" and one letter before another word is the article, so "A B testing" is "uh B testing", as in "A T shirt". Some rare names are wrong ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
+Known faults: some words with a hyphen are wrong alone. "A" and one letter before another word can be the article: "A B testing" is "uh B testing", as in "A T shirt". Some rare names are wrong ("Dijkstra"). The pronoun "I" can get a stress ("the gate I opened"). "q", "z" and "w" alone are wrong, because a small letter has too few slots for its name. The model card has the full list.
 
 To make the set of such a run, give `words.py` and `data.py` the new folder, and `data.py` also `--before <the train.jsonl of the last run>`. The [Portuguese part](#the-numbers) has the training command.
 
