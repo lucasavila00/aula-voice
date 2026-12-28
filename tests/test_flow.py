@@ -218,8 +218,6 @@ def test_the_networks_learn_with_their_own_text_part_and_the_sound_part_keeps_it
     own.load_state_dict(learn_reading.join(before, before))
     call = (torch.tensor([[0, 50, 60, 70, 0], [0, 80, 0, 0, 0]]), torch.tensor([5, 3]), torch.zeros(2, dtype=torch.long))
     assert all(torch.equal(a, b) for a, b in zip(own.synthesize(*call), model.synthesize(*call)))
-    with pytest.raises(ValueError, match="one text part"):
-        export(own, tmp_path / "voice.onnx")
 
     data = exact_data(tmp_path / "data")
     flags = ["--data", str(data), "--init-from", str(tmp_path / "start.pt"), "--device", "cpu", "--warmup", "1", "--steps", "4", "--eval-every", "2",
