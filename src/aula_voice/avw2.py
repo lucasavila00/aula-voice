@@ -30,7 +30,8 @@ MAGIC = b"AVW2"
 
 # The networks that sample the pitch (and the levels of the highs) and the lengths. In i8 the pitch is 13 cents too low, and a small error can move a
 # length to the next frame. In f16 the error of the pitch is about 2 cents.
-F16 = re.compile(r"model\.(duration_flow|prosody_flow)\..*")
+# The layer that takes the harmonic source into the head. In i8 a voice of 48 kHz is up to 0.6 dB too quiet above 1 kHz.
+F16 = re.compile(r"model\.(duration_flow|prosody_flow|head\.source_in)\..*")
 
 
 def dtype_of(name, shape):

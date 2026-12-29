@@ -5,12 +5,15 @@ period critics of HiFi-GAN (weight 1), the critics of the complex STFT in 5 band
 the hinge loss, the distance of the inner values of the critics, and the distance of the log mel spectrograms (weight MEL).
 
 `load` gives critics that are trained: Vocos's own site has none, so they are those of a Vocos of the Barcelona Supercomputing
-Center (Apache-2.0, 22,050 Hz, 1.8 million steps on LibriTTS-R, LJ Speech and Catalan speech)."""
+Center (Apache-2.0, 22,050 Hz, 1.8 million steps on LibriTTS-R, LJ Speech and Catalan speech). They hear a voice at 48 kHz cut to
+24 kHz, the sound that they know. The critics of BigVGAN and the mel loss hear all of it."""
 
 import torch
 from torch import nn
 from torch.nn import functional as F
 from torch.nn.utils.parametrizations import weight_norm
+
+from .rate import half_rate
 
 MEL, SPECTRUM = 45.0, 0.1
 BETAS, WEIGHT_DECAY = (0.8, 0.9), 0.01
@@ -78,8 +81,9 @@ class SpectrumCritic(nn.Module):
 
 
 class Critics(nn.Module):
-    def __init__(self):
+    def __init__(self, sample_rate=24000):
         super().__init__()
+        self.hear = half_rate if sample_rate == 48000 else nn.Identity()   # what a critic gets of the sound
         self.periods = nn.ModuleList(PeriodCritic(period) for period in PERIODS)
         self.spectra = nn.ModuleList(SpectrumCritic(size) for size in SIZES)
 
@@ -123,7 +127,7 @@ def teach_critics(critics, real, fake, autocast, scale):
     total = 0.0
     for critic, weight, _, losses in critics.each():
         with autocast():
-            loss = weight * losses.critic_loss(critic(real), critic(fake.detach()))
+            loss = weight * losses.critic_loss(critic(losses.hear(real)), critic(losses.hear(fake.detach())))
         scale(loss).backward()
         total = total + loss.detach()
     return total
@@ -136,8 +140,8 @@ def advise(critics, real, fake, autocast, scale):
     for critic, _, weight, losses in critics.each():
         with autocast():
             with torch.no_grad():
-                answer = critic(real)
-            a, f = losses.voice_loss(answer, critic(heard))
+                answer = critic(losses.hear(real))
+            a, f = losses.voice_loss(answer, critic(losses.hear(heard)))
         scale(weight * (a + f)).backward()
         adversarial, features = adversarial + weight * a.detach(), features + weight * f.detach()
     critics.requires_grad_(True)
@@ -155,12 +159,12 @@ def mel_filters(sample_rate, size, mels):
 
 
 class MelLoss(nn.Module):
-    """The mean distance of the log mel spectrograms (natural log): 100 mels, a window of 1,024, a hop of 256."""
-
-    size, hop, mels = 1024, 256, 100
+    """The mean distance of the log mel spectrograms (natural log): 100 mels, a window of 1,024, a hop of 256.
+    At 48 kHz the window and the hop have the same time, and 123 mels up to 24 kHz are as wide as those 100 up to 12 kHz."""
 
     def __init__(self, sample_rate):
         super().__init__()
+        self.size, self.hop, self.mels = (2048, 512, 123) if sample_rate == 48000 else (1024, 256, 100)
         self.register_buffer("window", torch.hann_window(self.size), persistent=False)
         self.register_buffer("filters", mel_filters(sample_rate, self.size, self.mels), persistent=False)
 
@@ -174,7 +178,7 @@ class MelLoss(nn.Module):
             return (self.mel(fake) - self.mel(real)).abs().mean()
 
 
-def load():
+def load(sample_rate=24000):
     """The trained critics, from Hugging Face's cache or its site."""
     from huggingface_hub import hf_hub_download
 
@@ -185,7 +189,7 @@ def load():
     with torch.serialization.safe_globals(empty):
         state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)["state_dict"]
     kinds = {"multiperioddisc.discriminators.": "periods.", "multiresddisc.discriminators.": "spectra."}
-    model = Critics()
+    model = Critics(sample_rate)
     model.load_state_dict({new + k.removeprefix(old): v for old, new in kinds.items() for k, v in state.items()
                            if k.startswith(old) and not k.endswith("spec_fn.window")})
     return model

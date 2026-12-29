@@ -7,7 +7,7 @@ and every token has at least one frame, as in Kokoro, so the duration predictor 
 
 The head replaces tiny-voca's source-filter synthesizer: 8 ConvNeXt blocks over frame transformer
 B's output with the pitch, voicing and energy, then a log magnitude and a phase per bin, then an
-inverse STFT (window 1,200, hop 300). The same tokens give the same audio.
+inverse STFT (window 1,200, hop 300, at 24 kHz). The same tokens give the same audio.
 `Config.head = "convnext-src"` adds a harmonic source at F0 (issue #78): its STFT is an input of the
 ConvNeXt head, and its phase is the base of the output phase (ConvNeXtSourceHead, issue #90).
 
@@ -22,7 +22,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from .config import FLOW, Config
-from .levels import BANDS
+from .levels import bands
 from .text import VOWEL_IDS
 
 
@@ -194,8 +194,12 @@ class Head(nn.Module):
         self.out = nn.Linear(c.head_channels, self.outputs * self.bins)
 
     def trunk(self, hidden, condition, mask, extra=None):
-        """The ConvNeXt blocks and the output layer: [B, T, outputs * bins]. `extra` [B, T, head_channels]
-        is added to the input layer's output (ConvNeXtSourceHead)."""
+        """The ConvNeXt blocks and the output layer: [B, T, outputs * bins]."""
+        return self.out(self.states(hidden, condition, mask, extra)).float()
+
+    def states(self, hidden, condition, mask, extra=None):
+        """What the output layer gets: [B, T, head_channels]. `extra` [B, T, head_channels] is added to the input
+        layer's output (ConvNeXtSourceHead)."""
         x = torch.cat((hidden, condition), dim=-1)
         if mask is not None:
             x = x * mask[..., None]
@@ -205,7 +209,7 @@ class Head(nn.Module):
         x = self.norm_in(x)
         for block in self.blocks:
             x = block(x, mask)
-        return self.out(self.norm_out(x)).float()
+        return self.norm_out(x)
 
     def spectrum(self, hidden, condition, mask):
         log_magnitude, phase = self.trunk(hidden, condition, mask).split(self.bins, dim=-1)
@@ -234,7 +238,7 @@ def held(values, mask):
 
 
 SEED = 20261203
-MAX_HARMONICS = 256
+MAX_HARMONICS = 512   # enough for Config.pops at 48 kHz: 452 at the lowest F0, 50 Hz
 
 
 def hash32(value):
@@ -298,6 +302,18 @@ def fade_level(k, harmonics, fade):
     return 0.5 + 0.5 * torch.cos(math.pi * x)
 
 
+def running_phase(f0, sample_rate, hop):
+    """(the phase of the fundamental in [0, 2 pi), its frequency in Hz) of each sample [B, T*hop], in float64. The pitch
+    goes from frame to frame in a straight line on a log scale."""
+    knots = torch.log(f0.double().clamp_min(1.0))
+    knots = torch.cat((knots, knots[:, -1:]), dim=1)
+    position = torch.arange(f0.shape[1] * hop, device=f0.device, dtype=torch.float64) / hop
+    low = position.floor().long()
+    weight = position - low
+    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
+    return torch.remainder(2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1), 2 * math.pi), frequency
+
+
 def harmonic_train(f0, sample_rate, hop, limit, phases, fade=0.0):
     """A sum of harmonics [B, T*hop] with a fixed start phase for each (phases[k] for harmonic k), with
     the same pitch curve, levels and band limit as pulse_train: every harmonic below
@@ -309,14 +325,7 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, fade=0.0):
     With `fade` > 0 (Config.source_fade, issue #138), the harmonics go on up to limit x 2^fade, at the
     level fade_level: 1 below the limit, then a raised cosine to 0. The amplitude stays sqrt(2 / H), so
     the harmonics below the limit keep their level."""
-    frames = f0.shape[1]
-    knots = torch.log(f0.double().clamp_min(1.0))
-    knots = torch.cat((knots, knots[:, -1:]), dim=1)
-    position = torch.arange(frames * hop, device=f0.device, dtype=torch.float64) / hop
-    low = position.floor().long()
-    weight = position - low
-    frequency = torch.exp(knots[:, low] * (1 - weight) + knots[:, low + 1] * weight)
-    theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / sample_rate, dim=1), 2 * math.pi)
+    theta, frequency = running_phase(f0, sample_rate, hop)
     harmonics = (limit * sample_rate / frequency).clamp_min(1.0)
     # The harmonics in the source: up to the limit, or up to the end of the soft edge.
     present = (limit * 2.0 ** fade * sample_rate / frequency).clamp_min(1.0) if fade else harmonics
@@ -382,6 +391,13 @@ def noise_limit(c, condition, mask=None):
     return limit
 
 
+# The pops of the voice (Config.pops): a sharp pulse in each period, at this phase of the period. It is where the sound of George
+# has its pulses in all bands.
+POP_PLACE = -1.5
+POP_PHASES = tuple(-k * POP_PLACE for k in range(MAX_HARMONICS + 1))
+POP_START = -1.0   # the start value of the share of the pops, before the sigmoid: 27% of the power
+
+
 class SourcedHead(Head):
     """A head with a harmonic source at the F0 of the condition: the source and its STFT."""
 
@@ -432,6 +448,11 @@ class ConvNeXtSourceHead(SourcedHead):
     With Config.unvoiced_noise, the bins above that frequency in an unvoiced frame are the noise only, at the
     level of the two parts together. With Config.breath_noise, all the bins of a breath are the noise
     (noise_limit).
+
+    With Config.pops, a part of the sound above the band limit of a voiced frame is a train of sharp pulses, one in each period.
+    The source of a voice with a lowered limit says nothing about the place of the pulses there, and the head alone makes them
+    blurred. The head gives two more numbers for each bin: the share of the pulses in the power, and their phase. The
+    magnitude stays that of the head.
     """
 
     # With the padded frames silent (spectrum) and their windows out of the window sum, a row in a
@@ -443,8 +464,8 @@ class ConvNeXtSourceHead(SourcedHead):
         self.source_in = nn.Linear(3 * self.bins, c.head_channels)
         if c.high_levels:   # an input of the blocks, and a direct way to the log magnitudes. Both start at 0: the sound of a voice
             # that had no such input is the same at the start of the training.
-            self.level_in = nn.Linear(BANDS, c.head_channels, bias=False)
-            self.level_out = nn.Linear(BANDS, self.bins, bias=False)
+            self.level_in = nn.Linear(bands(c.sample_rate), c.head_channels, bias=False)
+            self.level_out = nn.Linear(bands(c.sample_rate), self.bins, bias=False)
             nn.init.zeros_(self.level_in.weight)
             nn.init.zeros_(self.level_out.weight)
         if c.source_aperiodic:
@@ -456,12 +477,28 @@ class ConvNeXtSourceHead(SourcedHead):
             # The STFT of the noise in time, for every frame up to max_frames. Not in the state: each model
             # makes its own.
             self.register_buffer("noise", time_noise_spectrum(c, c.max_frames), persistent=False)
+        if c.pops:
+            self.pop_out = nn.Linear(c.head_channels, 2 * self.bins)
+            nn.init.zeros_(self.pop_out.weight)
+            nn.init.zeros_(self.pop_out.bias)
+            with torch.no_grad():
+                self.pop_out.bias[:self.bins] = POP_START
 
     def noise_rows(self, frames):
         """The noise spectrum of frames 0 .. frames - 1 [frames, bins]: row t of the STFT of the noise in time."""
         if frames <= self.noise.shape[0]:
             return self.noise[:frames]
         return time_noise_spectrum(self.config, frames).to(self.noise.device)
+
+    def pop_spectrum(self, condition, mask):
+        """The STFT [B, T, bins] of a train of pulses with all harmonics, one pulse in each period. The mean power of a bin is 1."""
+        c = self.config
+        with torch.no_grad():
+            f0 = held(self.frequency(condition[..., 0]), mask)
+            wave = harmonic_train(f0, c.sample_rate, c.hop, Config.harmonic_limit, POP_PHASES)
+            if mask is not None:   # a row in a batch as alone
+                wave = wave * length_mask(mask.sum(1) * c.hop, wave.shape[1])
+            return self.source_spectrum(wave, f0.shape[1]) / hann(c.istft_fft, wave.device).square().sum().sqrt()
 
     def source_features(self, spectrum):
         """[B, T, 3 * bins]: the log magnitude (scaled to about -1 to 1) of each bin of the source's STFT, and
@@ -485,21 +522,30 @@ class ConvNeXtSourceHead(SourcedHead):
 
     def parts(self, hidden, condition, mask, levels=None):
         """What the head says for each bin, before any rule: (log magnitude, phase on the source's phase, [log magnitude of
-        the aperiodic part] or [], phasor of the source)."""
+        the aperiodic part] or [], phasor of the source). With Config.pops the list
+        also has the share of the pops, before the sigmoid, and their phase."""
         source = self.source_spectrum(self.source(condition, mask), hidden.shape[1])
         features, phasor = self.source_features(source)
         extra = self.source_in(features.to(hidden.dtype))
         if levels is not None:
             extra = extra + self.level_in(levels)
-        output = self.trunk(hidden, condition, mask, extra=extra)
-        log_magnitude, phase, *aperiodic = output.split(self.bins, dim=-1)
+        states = self.states(hidden, condition, mask, extra)
+        log_magnitude, phase, *aperiodic = self.out(states).float().split(self.bins, dim=-1)
         if levels is not None:
             log_magnitude = log_magnitude + self.level_out(levels)
-        return log_magnitude.clamp(max=6.0), phase, [part.clamp(max=6.0) for part in aperiodic], phasor
+        aperiodic = [part.clamp(max=6.0) for part in aperiodic]
+        if self.config.pops:
+            aperiodic += self.pop_out(states).float().split(self.bins, dim=-1)
+        return log_magnitude.clamp(max=6.0), phase, aperiodic, phasor
 
     def spectrum(self, hidden, condition, mask, levels=None):
         log_magnitude, phase, aperiodic, phasor = self.parts(hidden, condition, mask, levels)
         total = torch.polar(torch.exp(log_magnitude), phase) * phasor
+        if self.config.pops:
+            share, turn = torch.sigmoid(aperiodic[1]), aperiodic[2]
+            pops = torch.polar(torch.exp(log_magnitude) * share.sqrt(), turn) * self.pop_spectrum(condition, mask)
+            where = source_band(self.config).to(total.device) & (condition[..., 1:2] >= 0.5)
+            total = torch.where(where, total * (1 - share).sqrt() + pops, total)
         if aperiodic:   # Config.source_aperiodic
             noise = self.noise_rows(total.shape[1])
             total = total + torch.exp(aperiodic[0]) * noise

@@ -7,7 +7,7 @@ ming.py renders the audio in Ming's own environment. `build` reads it and makes 
 usual shards (build.py), with these changes for each clip:
 
 - the phonemes are those of our G2P (`--g2p`), which reads the text as aula gives it (g2p/front.py);
-- the audio is the stored render (24 kHz), padded with silence to a whole frame of 300 samples;
+- the audio is the stored render (48 kHz) cut to 24 kHz, padded with silence to a whole frame of 300 samples;
 - the speed is 1 for every clip: Ming has no speed control for its built-in voice;
 - the pitch is RMVPE's (rmvpe.py) and the energy the RMS of prosody.py;
 - the durations come from forced alignment (align.py); a clip that does not align, or whose aligned
@@ -25,6 +25,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from . import align, ming, phonevoice
 from .build import SAMPLE_RATE, Tools, from_pcm, pitch_settings, sha256, to_pcm
@@ -32,6 +33,7 @@ from ..config import Config
 from ..g2p import front
 from ..g2p.evaluate import read_texts
 from ..g2p.model import load_model
+from ..rate import half_rate
 from ..text import tokenize
 
 
@@ -87,8 +89,16 @@ class MingTools(Tools):
         directory, index = self._find(row["id"])
         audio, meta = ming.read_clip(directory, index)
         extra = {"seed": meta["seed"]}
-        if meta.get("nan") or not np.isfinite(audio).all():
-            return audio[np.isfinite(audio)], None, {**extra, "reason": "nan"}
+        audio = half_rate(torch.from_numpy(audio)).numpy()
+        if meta["nan"]:
+            return audio, None, {**extra, "reason": "nan"}
+        audio, durations, found = self.label(audio, ids)
+        return audio, durations, {**extra, **found}
+
+    def label(self, audio: np.ndarray, ids: list[int]) -> tuple[np.ndarray, np.ndarray | None, dict]:
+        """The labels of 24 kHz audio that says `ids` (no pads): the audio in whole frames, the durations and the fields for the row
+        (a "reason" refuses the clip). `prosody` then gives the pitch, the voicing and the energy."""
+        extra = {}
         frames = max(1, -(-len(audio) // self.config.hop))
         audio = from_pcm(to_pcm(np.pad(audio, (0, frames * self.config.hop - len(audio)))))
         labels = self._prosody_now(audio, frames)

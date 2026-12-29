@@ -8,7 +8,7 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 | Head | 8 ConvNeXt blocks (256 channels, 768 inside), then magnitude and phase, then an inverse STFT. Its input is the output of frame transformer B, with the predicted pitch, voicing and energy | about 4M |
 | Total | | about 8.5M |
 
-- **Audio:** 24 kHz, Kokoro's rate. The hop is 300 samples and the window is 1,200. One Kokoro duration frame (600 samples) is exactly two student frames, so Kokoro's durations are whole-number labels.
+- **Audio:** 24 kHz, Kokoro's rate. George has 48 kHz ("The training at 48 kHz" below). At 24 kHz the hop is 300 samples and the window is 1,200. One Kokoro duration frame (600 samples) is exactly two student frames, so Kokoro's durations are whole-number labels.
 - **Voice:** one, `bf_emma`. The voice input stays, so another Kokoro voice can be added later.
 - **Front end:** Kokoro's own: misaki's British G2P with eSpeak NG `en-gb` for unknown words (in aula's engine, byte-equal to Python misaki 0.9.4), then Kokoro's token table. Stress marks and punctuation are tokens with durations.
 - **The same text gives the same audio.** A voice may sample ("The predictor that samples" below): its noise is a function of the text, and not an input.
@@ -31,6 +31,7 @@ The parts of convnext-src:
 - **The aperiodic part** (`--source-aperiodic`, `Config.source_aperiodic`; issue #101). A third output for each bin: the log magnitude of a noise part, added to the harmonic part before the inverse STFT. It is for breath, /s/, /t/ and the noise between harmonics, but the head almost does not use it: in v0.0.1-george it has 0.02% of the energy above 4 kHz. It starts quiet (`Config.aperiodic_bias`). The noise is a noise in time (issue #146). Sample n is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance (`time_noise`). It is a function of the sample index only, and it does not repeat for 2³² samples (49 hours). Its STFT has the frames of the source, divided by the square root of the sum of the squared window, so each bin has a mean power of 1 (`time_noise_spectrum`). The aperiodic part is exp(log magnitude) × this STFT: the noise branch of NSF and DDSP. The output then has the level that the head requests (within 0.5 dB, `tests/test_time_noise.py`). In training, the STFT for `max_frames` is a buffer that is not saved. The ONNX graph makes the same samples from the sample index, with integer arithmetic only (`export.TimeNoiseGraph`, issue #147). The releases from v0.2.12 use it (v0.2.13: arm 38 at 100,000). The checkpoints and releases before (arm 36 and earlier, v0.2.11 and earlier) used a fixed phase table, which was removed: they load, but with the noise in time, which is not the sound that they learned.
 - **Noise in unvoiced highs** (`--unvoiced-noise <Hz>`, `Config.unvoiced_noise`; [issue #187](https://github.com/lucasavila00/aula-voice/issues/187)). In a frame with voicing 0, the bins above this frequency are the noise in time only. Its level is that of the harmonic and aperiodic parts together: the root of the sum of their powers. Voiced frames do not change. Without the rule, the harmonic part imitates the noise of /s/, /t/ and /f/, and they sound metallic. In training, the phase loss does not count this region, and the STFT and mel losses compare levels: the root mean square over 1 kHz and one frame (`losses.NoiseRegion`). The ONNX graph and aula's engine have the rule. The George releases from v0.0.2-george use 4,000 Hz. 0 is off: the other releases do not have it.
 - **Noise in breaths** (`--breath-noise`, `Config.breath_noise`; [issue #201](https://github.com/lucasavila00/aula-voice/issues/201)). A breath has most of its energy below 4 kHz, and there the harmonic part imitates its noise: a metallic ring. With this setting, all the bins of a breath are the noise in time only, at the level of the rule above. A breath is an unvoiced frame whose energy is more than 30 dB below that of the loudest frame of the text (`BREATH_BELOW` in `src/aula_voice/model.py`). Pauses are below this limit; most consonants are above it. All other frames do not change. The rule changes no weights, so a voice needs no training for it. The George releases before v0.0.4-george and the other voices do not have it.
+- **The pops** (`--pops`, `Config.pops`). Above the band limit, a voiced frame also gets a train of sharp pulses, one in each period. The source says nothing about the place of the pulses there, and the head alone makes them blurred, which is a buzz. "The rule of the pops" below has the formula.
 - **The band limit** (`--harmonic-limit`, `Config.harmonic_limit`; issue #101). The highest harmonic, as a fraction of the sample rate (0.47 by default; the releases from v0.2.8 use 0.1042, 2.5 kHz). Above the limit the source has no bins, and the trunk sets the phase.
 - **The soft edge** (`--source-fade <octaves>`, `Config.source_fade`; issue #138, arm 36). With a lowered limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0 (a raised cosine). The input of the head sees the source up to the end of the edge; the output phase is the source's only below the limit. 0 is off.
 - **The window** (`--head-fft <N>`, `Config.head_fft`; issues #90 and #122). The size and the window of the head's inverse STFT, a whole number of hops; the hop stays 300. 0 is n_fft (1,200). The releases from v0.2.7 use 600 (25 ms), so a stop and the next vowel do not share one 50 ms window. The labels and the mel targets keep n_fft.
@@ -53,7 +54,7 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 **The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The flat equalizers are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
 
-v0.0.17-george and v0.0.18-george have `scripts/george_voiced_eq.json`. It lowers the band from 4,850 to 9,200 Hz by 6 dB, only in the voiced frames. On each side the cut goes back to 0 dB over 2,350 Hz, with the form of a half cosine. The three filters together follow this curve within 0.31 dB from 0 to 12 kHz. The band has a noise that the owner heard in the vowels of v0.0.16-george, and they chose these values by ear. The equalizer is temporary: the model still makes the noise, and a training that makes the equalizer unnecessary replaces it ([issue 245](https://github.com/lucasavila00/aula-voice/issues/245)).
+George has no equalizer from v0.0.19-george: his `config.json` has no `eq`. `scripts/george_voiced_eq.json` is that of v0.0.17-george and v0.0.18-george. It lowers the band from 4,850 to 9,200 Hz by 6 dB, only in the voiced frames.
 
 | Key | What it is |
 | --- | --- |
@@ -64,6 +65,21 @@ v0.0.17-george and v0.0.18-george have `scripts/george_voiced_eq.json`. It lower
 | `hz` | The frequency |
 | `q` | The width of `peaking`, or the resonance of `highpass` and `lowpass`. It is linear: 0.7 is a Butterworth filter. A shelf has none |
 | `db` | The gain of `peaking` and of the shelves, in decibels |
+
+**The rule of the pops** (`Config.pops`, `ConvNeXtSourceHead.spectrum`). The tensors are `head.pop_out.weight` [2 x bins, 256] and `head.pop_out.bias`. Its input is the input of `head.out`.
+
+1. *The train.* It is made as the harmonic source (`harmonic_train`), from the same phase `theta` of the fundamental. The limit is 0.47 of the sample rate, with no soft edge. For each sample, with `H = max(1, 0.47 x rate / F0)`:
+
+   `p = sqrt(2 / H) x sum over k of clamp(H - (k - 1), 0, 1) x cos(k x (theta + 1.5))`
+
+   So the pulse is at `theta` = -1.5. At the lowest F0 (50 Hz), `k` goes up to 226 at 24 kHz and to 452 at 48 kHz.
+2. *Its STFT*, `P`, with the window and the frames of the source, divided by the square root of the sum of the squared window: 15 at 24 kHz, 21.2132 at 48 kHz.
+3. *The mix.* `pop_out` gives for each bin `a` (the first half) and `b` (the second half). `share = sigmoid(a)`. `m` is the log magnitude of the harmonic part, with the levels of the highs and the clamp, and `X` is that part, with its phase:
+
+   `X' = sqrt(1 - share) x X + sqrt(share) x exp(m) x e^(i b) x P`
+
+   This is only for the bins above the band limit (from bin 65, at both rates) of a frame with voicing 1. All other bins keep `X`.
+4. The aperiodic part and the rules of the noise come after it, with no change. The level in the rule of the unvoiced highs is still from `m`.
 
 **The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. `Config.unvoiced_noise` adds Less, `Config.breath_noise` adds And and ReduceMax. `Config.prosody` "flow" adds Gemm, Identity, Not and Sigmoid. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
 
@@ -344,6 +360,52 @@ bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/ge
 - **The sound of a tag.** A tag must be low and not slow against the rest of its sentence. A recording whose tag is more than 1 semitone over the sentence, or more than 2 times as slow, is left out. The limits are the same for all tags (`TAG` in `scripts/patterns_set.py`).
 - **A second validation split.** The split `patterns` has new recordings that no training reads. The split `validation` does not change. `Clips(<set>, "patterns", ...)` reads it.
 
+### The recordings at 48 kHz
+
+The teacher gives 44.1 kHz, with sound up to about 20 kHz. `ming.py` stores it at 48 kHz. `scripts/george_48k.sh` records the texts of a 24 kHz set again and makes the same set at 48 kHz:
+
+```bash
+bash scripts/george_48k.sh check  runs/157-48khz data/ming data/george/full-148-patterns-all   # 25 texts against the stored clips
+bash scripts/george_48k.sh render runs/157-48khz data/ming data/george/full-148-patterns-all   # all the texts
+bash scripts/george_48k.sh set    runs/157-48khz data/ming data/george/full-148-patterns-all data/george/full-157-48khz
+```
+
+- **The labels.** The seed of a text is its id, so most of the takes are the stored ones, and they keep their labels. The rounding of a batch can move a take to another one: `set` finds it (`difference` in `scripts/set_48k.py`) and makes new labels, with the same checks.
+- **A part of the set.** The validation clips come first, then the training clips in a mixed order. `set` can run at any time, and the set then has the shards that are finished.
+- **The disk.** 38 hours are 13 GB. `set` deletes the audio of a shard of the render when the shard of the set is made.
+
+### The training at 48 kHz
+
+A voice at 24 kHz goes on at 48 kHz (`aula_voice.to_48k`). A frame keeps its time and a bin of the head keeps its 40 Hz, so the weights below 12 kHz are copied and the voice sounds the same there. The bins above 12 kHz start as the bin at 9.6 kHz, lower by 2.2 dB for each kHz.
+
+```bash
+# The sound part: 1,500 steps with the mel loss alone, then 4,000 steps with the critics.
+bash scripts/sound_48k.sh runs/157-48khz/sound runs/158-pops/train/latest.pt data/george/full-157-48khz 1500 4000
+# The network of the pitch, which also samples the levels of the highs: 10,000 steps.
+bash scripts/pitch_48k.sh runs/157-48khz/pitch runs/153-text-meaning/electra/latest.pt states-electra data/george/full-157-48khz 10000
+```
+
+| Part | At 48 kHz |
+| --- | --- |
+| Harmonic source | The same limit, 2,500 Hz. `harmonic_limit` is a fraction of the sample rate, so the number is half. |
+| Levels of the highs (`aula_voice.levels`) | The 35 bands of 200 Hz up to 12 kHz, and 8 bands of 1,000 Hz from 12 to 20 kHz. The teacher has almost nothing above 20 kHz. |
+| Mel loss | 123 mels up to 24 kHz. The first 100 are those of 24 kHz. |
+| Critics of Vocos | They hear the sound cut to 24 kHz, and start from the weights of the 24 kHz checkpoint. |
+| Critics of BigVGAN | They hear all the sound, and start from the public weights for 44.1 kHz (`nvidia/bigvgan_v2_44khz_128band_512x`, MIT). |
+
+| | |
+| --- | --- |
+| The set | 24,747 recordings. 3,071 are left out, and 21,676 clips stay: 30.4 h |
+| The clips left out | 3,058 are new takes of texts whose readings were checked on the old take. The other 13 fail the checks of a new take |
+| The sound part | 8 clips a step, and 6 GB at most on an 8 GB card. The 4,000 steps with the critics take about 2.5 hours on an RTX 2070 |
+| The network of the pitch | About 20 minutes |
+
+The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file (step 27 of the George recipe):
+
+```bash
+python -m aula_voice.join --sound runs/157-48khz/sound/train/milestone-00004000.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
+```
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
@@ -357,6 +419,7 @@ These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([do
 | full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
 | full-140-george-hyphen | full-016-george-g2p with the hyphen in its phonemes ("The hyphen" above) | `scripts/george_hyphen.py` | No |
 | full-148-patterns-all | full-140-george-hyphen and the recordings of "The sentence patterns" above | `scripts/george_patterns.sh` | No |
+| full-157-48khz | The texts of full-148-patterns-all, recorded again at 48 kHz ("The recordings at 48 kHz" above) | `scripts/george_48k.sh` | No |
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
@@ -484,7 +547,7 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 19. Put the row of the hyphen, `prosody_flow` and `duration_flow` of its step 5,000 in the voice of v0.0.14-george. Release this voice with the command of step 17. This is v0.0.15-george.
 
-20. Train the sound part of step 16 on, to step 20,000: run its command again with `STEPS=20000`. Put its `acoustic_stack` and `head` in the voice of v0.0.15-george. The networks of the pitch and of the lengths do not change. Release this voice with the command of step 17. This is v0.0.16-george.
+20. Train the sound part of step 16 on, to step 20,000: run its command again with `STEPS=20000`. Put its `acoustic_stack` and `head` in the voice of v0.0.15-george (`python -m aula_voice.join`). The networks of the pitch and of the lengths do not change. Release this voice with the command of step 17. This is v0.0.16-george.
 
 21. v0.0.17-george is the same checkpoint as v0.0.16-george, with the equalizer of the voiced frames:
 
@@ -508,6 +571,24 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
       --text-model electra-small-discriminator states-electra/scale.pt
     ```
 
+24. Train the sound part of step 20 on, to step 22,000 (`STEPS=22000`). Then give it the pops, for 1,000 steps. This is run 158:
+
+    ```bash
+    STEPS=1000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/137-high-levels/critics/latest.pt runs/158-pops/train \
+      --high-levels --pops --init-critics --gan-start 0
+    ```
+
+25. Record the texts again at 48 kHz ("The recordings at 48 kHz" above).
+
+26. Train the sound part from step 24 and the network of the pitch from step 22 at 48 kHz ("The training at 48 kHz" above).
+
+27. Join the two, and release the voice with no equalizer. This is v0.0.19-george:
+
+    ```bash
+    python -m aula_voice.join --sound runs/157-48khz/sound/train/milestone-00004000.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
+    python -m aula_voice.release joined.pt out/ --text-model electra-small-discriminator states-electra/scale.pt
+    ```
+
 | Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
 | --- | ---: | ---: | ---: | ---: |
 | The pitch of the words: correlation with the teacher | 0.774 | 0.780 | 0.807 | 0.847 |
@@ -517,7 +598,7 @@ The runs resume from their own checkpoints: run the same command again after a s
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts. v0.0.19-george has the sound part at 48 kHz (steps 24 to 26 of the recipe).
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -559,7 +640,8 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george and v0.0.19-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 
 ## The pitch stress test
 

@@ -19,8 +19,8 @@ For each text, in the shards of `build` (shard k: texts [k * shard_size, (k + 1)
   audio, prompt caching off, Ming's text normalization off (it needs pynini; aula's texts give no
   digits to Ming's model that it does not read), Ming's own split of long texts at clauses and its
   trim of the trailing silence;
-- the audio (44.1 kHz) is resampled to 24 kHz on the CPU and stored as float32 `<index>.npy`, with
-  `<index>.json` (the id, the seed, the time). Both are written to a temporary name first, the
+- the audio (44.1 kHz) is resampled to 48 kHz on the CPU and stored as int16 `<index>.npy` (the full scale is 32,767),
+  with `<index>.json` (the id, the seed, the time). Both are written to a temporary name first, the
   `.json` last, so a clip counts only when its `.json` is there;
 - a clip with a NaN sample is stored too, and `build` refuses it.
 
@@ -46,7 +46,7 @@ MING_REPO = "inclusionAI/Ming-3.0-tts-0.5B"
 MING_REVISION = "ffd36ab5764c39c7e5565dfed66a3aeeced58ab9"
 MING_WEIGHTS_SHA256 = "45c4d78d8ad6b1d942e3da86ba035fece02de569f7b2ca7e9d121dfaf18d674c"  # model.safetensors
 VOICE = "UK_George"
-SAMPLE_RATE = 24000
+SAMPLE_RATE = 48000
 SEED = 20261207
 SHARD_SIZE = 256
 
@@ -110,14 +110,15 @@ def write_clip(directory: Path, index: int, audio: np.ndarray, meta: dict):
     import io
 
     buffer = io.BytesIO()
-    np.save(buffer, np.asarray(audio, np.float32))
+    np.save(buffer, np.rint(np.clip(np.nan_to_num(audio), -1.0, 1.0) * 32767).astype(np.int16))
     _write(directory / f"{index:04d}.npy", buffer.getvalue())
     _write(directory / f"{index:04d}.json", json.dumps(meta, ensure_ascii=False).encode())
 
 
 def read_clip(directory: Path, index: int) -> tuple[np.ndarray, dict]:
+    """The clip as float32, and its `.json`."""
     meta = json.loads((directory / f"{index:04d}.json").read_text())
-    return np.load(directory / f"{index:04d}.npy"), meta
+    return np.load(directory / f"{index:04d}.npy").astype(np.float32) / 32767, meta
 
 
 def start_shard(directory: Path, made: dict, sha: str):
@@ -132,6 +133,13 @@ def start_shard(directory: Path, made: dict, sha: str):
         shutil.rmtree(directory)
     directory.mkdir(parents=True)
     _write(marker, json.dumps(want).encode())
+
+
+def stored(wave, rate: int) -> np.ndarray:
+    """Ming's audio at `SAMPLE_RATE`. The filter is sharp (64 zero crossings), so the sound up to 21 kHz keeps its level."""
+    import torchaudio
+
+    return torchaudio.functional.resample(wave.double(), rate, SAMPLE_RATE, lowpass_filter_width=64).float().numpy()
 
 
 class Ming:
@@ -154,11 +162,10 @@ class Ming:
         self.gpu = torch.cuda.get_device_name(0) if device.startswith("cuda") else None
 
     def __call__(self, text: str, seed: int) -> np.ndarray:
-        """24 kHz float32 audio of `text`."""
+        """48 kHz float32 audio of `text`."""
         import random
 
         import torch
-        import torchaudio
 
         random.seed(seed)
         np.random.seed(seed)
@@ -168,14 +175,13 @@ class Ming:
         torch.backends.cudnn.benchmark = False
         wave = self.tts.synthesize(task="IP", text=text, language_id="en", controls={"ip": VOICE},
                                    use_zero_spk_emb=True)
-        wave = wave.detach().float().cpu().reshape(-1).double()
-        return torchaudio.functional.resample(wave, self.rate, SAMPLE_RATE).float().numpy()
+        wave = wave.detach().float().cpu().reshape(-1)
+        return stored(wave, self.rate)
 
     def together(self, texts: list[str], seeds: list[int]) -> list[np.ndarray]:
         """What `__call__` gives for each text, in one batch: the same prompt, noise, steps and trim. The noise of a clip comes from a
         generator of its own, which starts at the seed of the clip, so it does not depend on the other clips. Only the rounding differs."""
         import torch
-        import torchaudio
         import tts_tasks
         from ming_tts import SPEAKER_EMBEDDING_DIM, trim_trailing_silence
 
@@ -198,8 +204,7 @@ class Ming:
                 for i, latent in zip(rows, latents):
                     speech = self.tts.model.audio.decode(latent, past_key_values=None, use_cache=False, last_chunk=True)[0]
                     waves[i].append(trim_trailing_silence(speech.cpu().float()[0], self.rate))
-        whole = [torch.cat(w, dim=-1).reshape(-1).double() for w in waves]
-        return [torchaudio.functional.resample(w, self.rate, SAMPLE_RATE).float().numpy() for w in whole]
+        return [stored(torch.cat(w, dim=-1).reshape(-1), self.rate) for w in waves]
 
     def _latents(self, inputs: list, noise: list, cfg: float) -> list:
         """The loop of Ming's `sample` for several texts: a text leaves the batch when its stop head says so."""

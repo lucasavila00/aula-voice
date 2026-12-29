@@ -1,7 +1,7 @@
 """The ONNX export of the head convnext-src (issue #90): the source is in the graph."""
 
+import dataclasses
 import json
-import math
 import warnings
 
 import numpy as np
@@ -13,7 +13,7 @@ from torch import nn
 
 from aula_voice.config import Config
 from aula_voice.export import SourceGraph, export, export_head
-from aula_voice.model import Student
+from aula_voice.model import SEEDED_PHASES, Student, harmonic_train
 from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 SRC = Config(head="convnext-src", source_phase="seeded")
@@ -44,7 +44,8 @@ class Source(nn.Module):
         self.source = SourceGraph(config)
 
     def forward(self, f0):
-        return self.source.wave(f0)
+        c = self.source.config
+        return self.source.wave(f0, c.harmonic_limit, c.source_fade, SEEDED_PHASES)
 
 
 def test_the_source_in_the_graph_is_the_source_of_the_head(tmp_path):
@@ -96,8 +97,10 @@ def test_the_whole_graph_gives_the_audio_and_durations_of_pytorch(tmp_path, leng
 
 
 def test_the_lowest_pitch_has_all_its_harmonics():
-    graph = SourceGraph(SRC)
-    assert graph.top == math.ceil(SRC.harmonic_limit * SRC.sample_rate / SRC.f0_min)
+    f0 = torch.full((1, 6), SRC.f0_min)
+    for c in (SRC, dataclasses.replace(SRC, sample_rate=48000, hop=600, n_fft=2400)):
+        got = SourceGraph(c).wave(f0, c.harmonic_limit, 0.0, SEEDED_PHASES)
+        torch.testing.assert_close(got, harmonic_train(f0, c.sample_rate, c.hop, c.harmonic_limit, SEEDED_PHASES), rtol=0, atol=1e-4)
 
 
 def test_the_training_export_check_passes(tmp_path):

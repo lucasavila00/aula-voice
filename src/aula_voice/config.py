@@ -16,7 +16,8 @@ AVERAGE, FLOW = PROSODIES = ("average", "flow")
 
 @dataclass(frozen=True)
 class Config:
-    # Audio: Kokoro's rate. One Kokoro duration frame (600 samples) is two student frames.
+    # Audio: Kokoro's rate. One Kokoro duration frame (600 samples) is two student frames. A voice at 48 kHz (aula_voice.to_48k)
+    # has twice the samples in each hop and window, so a frame is 12.5 ms and a bin 40 Hz of the head at both rates.
     sample_rate: int = 24000
     hop: int = 300
     n_fft: int = 1200
@@ -90,9 +91,12 @@ class Config:
     # energy far below that of the loudest frame of the text (model.noise_limit). False: a breath is as any unvoiced frame.
     breath_noise: bool = False
     # The level of the highs is an input of the sound part (aula_voice.levels): in a voiced frame, the levels of 35 bands of
-    # 200 Hz from 5 to 12 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
+    # 200 Hz from 5 to 12 kHz, and at 48 kHz of 8 bands of 1,000 Hz from 12 to 20 kHz. The teacher's highs have dark and bright spots there that differ from take to take, so without
     # this input the voice learns their average, an even haze. False: no such input.
     high_levels: bool = False
+    # The highs of a voiced frame get sharp pulses, one in each period (model.ConvNeXtSourceHead), with source_aperiodic and a lowered
+    # harmonic_limit. Without them the pulses above the limit are blurred, which is a buzz. False: no such part.
+    pops: bool = False
     # How lively the voice reads, with prosody "flow" (aula_voice.lively, issue #240): an input of the network of the pitch, one
     # number for a text. 0 is the mean of the teacher's recordings, and 1 is one standard deviation more. None: no such input.
     lively: float | None = None
@@ -144,6 +148,8 @@ class Config:
                              "a lowered harmonic_limit; limit x 2^source_fade stays below 0.5")
         if self.unvoiced_noise and not (self.source_aperiodic and 0 < self.unvoiced_noise < self.sample_rate / 2):
             raise ValueError("unvoiced_noise is a frequency in Hz below half the sample rate, and needs source_aperiodic")
+        if self.pops and not (self.source_aperiodic and self.harmonic_limit < Config.harmonic_limit):
+            raise ValueError("pops needs source_aperiodic and a lowered harmonic_limit")
         if self.breath_noise and not self.unvoiced_noise:
             raise ValueError("breath_noise needs unvoiced_noise")
         if self.prosody not in PROSODIES:
@@ -203,6 +209,8 @@ class Config:
             del value["breath_noise"]
         if not self.high_levels:   # the same
             del value["high_levels"]
+        if not self.pops:   # the same
+            del value["pops"]
         if self.lively is None:   # the same
             del value["lively"]
         if not self.reading_encoder:   # the same

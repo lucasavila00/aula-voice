@@ -111,7 +111,7 @@ class FakeMing:
     def __call__(self, text, seed):
         FakeMing.calls.append(text)
         rng = np.random.default_rng(seed)
-        return (0.1 * rng.standard_normal(int(24000 * 1.5))).astype(np.float32)
+        return (0.1 * rng.standard_normal(int(ming.SAMPLE_RATE * 1.5))).astype(np.float32)
 
 
 def _render(tmp_path, monkeypatch):

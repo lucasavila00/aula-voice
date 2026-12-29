@@ -5,7 +5,9 @@ period critics of HiFi-GAN (MIT, Copyright (c) 2020 Jungil Kong) and the critics
 Amphion (MIT, Copyright (c) 2023 Amphion). The loss is the sum over the critics of the squared errors of the scores, and 2 times
 the distance of the inner values. The transform is that of nnAudio (MIT, Copyright (c) 2018 Kin Wai Cheuk) at 48 kHz.
 
-`load` gives critics that are trained: those of nvidia/bigvgan_v2_24khz_100band_256x (MIT, 5 million steps)."""
+`load` gives critics that are trained (MIT, 5 million steps): those of nvidia/bigvgan_v2_24khz_100band_256x, or for a voice at 48 kHz those
+of nvidia/bigvgan_v2_44khz_128band_512x. These hear the sound as if it was at 44.1 kHz: 8% lower. The period critics hear all of it, and
+the critics of the CQT up to 18 kHz."""
 
 import torch
 from torch import nn
@@ -15,10 +17,11 @@ from torch.nn.utils.parametrizations import weight_norm
 from .critics import PERIODS, PeriodCritic, distance
 
 FEATURES = 2.0
-REPOSITORY, REVISION = "nvidia/bigvgan_v2_24khz_100band_256x", "c329ede9e9bbc100ddf5c91e2330a61921262370"
+SOURCES = {24000: ("nvidia/bigvgan_v2_24khz_100band_256x", "c329ede9e9bbc100ddf5c91e2330a61921262370"),
+           48000: ("nvidia/bigvgan_v2_44khz_128band_512x", "95a9d1dcb12906c03edd938d77b9333d6ded7dfb")}
 CHECKPOINT = "bigvgan_discriminator_optimizer.pt"
 OCTAVES, WIDTH, DILATIONS = 9, 128, (1, 2, 4)
-SIZES = ((512, 24, 256), (256, 36, 512), (256, 48, 512))   # (hop at 48 kHz, bins in an octave, samples of a kernel)
+SIZES = ((512, 24, 256), (256, 36, 512), (256, 48, 512))   # (hop at twice the rate, bins in an octave, samples of a kernel at 24 kHz)
 
 
 class Transform(nn.Module):
@@ -44,7 +47,7 @@ class Transform(nn.Module):
 
 
 class Resample(nn.Module):
-    """24 to 48 kHz"""
+    """To twice the rate"""
 
     def __init__(self):
         super().__init__()
@@ -79,10 +82,11 @@ class ConstantQCritic(nn.Module):
 
 
 class Critics(nn.Module):
-    def __init__(self):
+    def __init__(self, sample_rate=24000):
         super().__init__()
+        self.hear = nn.Identity()
         self.mpd = nn.ModuleList(PeriodCritic(period, first=True) for period in PERIODS)
-        self.mrd = nn.ModuleList(ConstantQCritic(*size) for size in SIZES)
+        self.mrd = nn.ModuleList(ConstantQCritic(hop, bins, size * (sample_rate // 24000)) for hop, bins, size in SIZES)
 
     def each(self):
         for critic in (*self.mpd, *self.mrd):
@@ -98,12 +102,13 @@ class Critics(nn.Module):
         return (1 - fake[0].float()).square().mean(), FEATURES * distance(real, fake)
 
 
-def load():
+def load(sample_rate=24000):
     """The trained critics, from Hugging Face's cache or its site. The file (1.4 GB) also has their optimizers: they stay on the disk."""
     from huggingface_hub import hf_hub_download
 
-    path = hf_hub_download(REPOSITORY, CHECKPOINT, revision=REVISION)
+    repository, revision = SOURCES[sample_rate]
+    path = hf_hub_download(repository, CHECKPOINT, revision=revision)
     state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
-    model = Critics()
+    model = Critics(sample_rate)
     model.load_state_dict({f"{kind}.{name.removeprefix('discriminators.')}": value for kind in ("mpd", "mrd") for name, value in state[kind].items()})
     return model

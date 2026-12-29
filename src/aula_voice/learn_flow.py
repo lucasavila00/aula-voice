@@ -30,7 +30,7 @@ import torch
 from .config import FLOW, Config
 from .dataset import BucketSampler, Clips, collate
 from .flow import CURVES, shift
-from .levels import BANDS, high_levels
+from .levels import bands, high_levels
 from .lively import liveliness, scores
 from .model import Student, length_mask
 from .train import atomic_save
@@ -91,7 +91,7 @@ class States:
             self.starts.append(self.starts[-1] + length)
         self.states = torch.empty(self.starts[-1] if keep else 0, model.config.channels, dtype=torch.float16, device=device)
         self.contours = torch.empty(self.starts[-1], 3, device=device)
-        self.levels = torch.empty(self.starts[-1], BANDS, dtype=torch.float16, device=device) if model.config.high_levels else None
+        self.levels = torch.empty(self.starts[-1], bands(model.config.sample_rate), dtype=torch.float16, device=device) if model.config.high_levels else None
         lively = {}
         order = sorted(range(len(clips)), key=lambda i: self.lengths[i])
         for first in range(0, len(order), 8):
@@ -105,7 +105,7 @@ class States:
                 frames, mask, _, _ = model.expand(hidden, batch["durations"], token_mask, batch["speakers"])
                 states = model.prosody_stack(frames, mask)
             if self.levels is not None:
-                levels = high_levels(batch["wave"], batch["prosody"][..., 1])
+                levels = high_levels(batch["wave"], batch["prosody"][..., 1], model.config.sample_rate)
             for row, i in enumerate(rows):
                 part = slice(self.starts[i], self.starts[i + 1])
                 if keep:

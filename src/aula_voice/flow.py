@@ -20,7 +20,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .levels import BANDS
+from .levels import bands
 from .model import SEED, Attention, hash32, hash32_array, rotary_table
 from .text import PAD
 
@@ -144,7 +144,7 @@ class Flow(nn.Module):
 
 class ProsodyFlow(Flow):
     def __init__(self, c):
-        super().__init__(c, CURVES + BANDS * c.high_levels, inputs=c.lively is not None)
+        super().__init__(c, CURVES + bands(c.sample_rate) * c.high_levels, inputs=c.lively is not None)
         self.lively = c.lively   # Config.lively: the last number of each state
 
     def noise(self, places, key):
