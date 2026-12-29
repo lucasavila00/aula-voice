@@ -14,7 +14,7 @@ from aula_voice.levels import bands, high_levels
 from aula_voice.model import Student
 from aula_voice.rate import half_rate
 
-LEVELS = dataclasses.replace(VOICE, high_levels=True)
+LEVELS = dataclasses.replace(VOICE, high_levels=True, pops=True)
 
 
 def both():
@@ -22,6 +22,7 @@ def both():
     old = voice(LEVELS)
     with torch.no_grad():   # levels as in speech
         old.head.out.bias[:] = -1.0
+        torch.nn.init.normal_(old.head.pop_out.weight, std=0.01)
     config, weights = to_48k.convert(old.config, old.state_dict())
     new = Student(config).eval()
     new.load_state_dict(weights)

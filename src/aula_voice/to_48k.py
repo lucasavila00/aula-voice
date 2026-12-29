@@ -8,7 +8,8 @@ weights of a bin are copied. The inverse STFT divides by its size, so the levels
 above 12 kHz are new:
 
 - their two levels start as the bin at 9.6 kHz, `SLOPE` lower for each kHz above it. So they follow the sounds from the first step.
-- their phase starts from random weights, and they do not hear the source, which has nothing there.
+- their pulses (`Config.pops`) have the share and the phase of the bin at 9.6 kHz.
+- the rest of their phase starts from random weights, and they do not hear the source, which has nothing there.
 - the network of the pitch, if it has the levels of the highs, also gives those of the new bands. They start as the band at 9.6 kHz, lower
   by the same slope, and the network does not hear them yet.
 
@@ -67,6 +68,10 @@ def head_weights(config, old, new):
         out["level_in.weight"] = corner(old["level_in.weight"], torch.zeros_like(new["level_in.weight"]))
         rows = torch.cat((old["level_out.weight"], old["level_out.weight"][LIKE].expand(more - bins, -1)))
         out["level_out.weight"] = corner(rows, torch.zeros_like(new["level_out.weight"]))
+    if config.pops:
+        for name in ("pop_out.weight", "pop_out.bias"):
+            value = old[name].unflatten(0, (2, bins))
+            out[name] = torch.cat((value, value[:, LIKE:LIKE + 1].expand(2, more - bins, *value.shape[2:])), dim=1).flatten(0, 1)
     return out
 
 

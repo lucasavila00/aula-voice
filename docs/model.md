@@ -31,6 +31,7 @@ The parts of convnext-src:
 - **The aperiodic part** (`--source-aperiodic`, `Config.source_aperiodic`; issue #101). A third output for each bin: the log magnitude of a noise part, added to the harmonic part before the inverse STFT. It is for breath, /s/, /t/ and the noise between harmonics, but the head almost does not use it: in v0.0.1-george it has 0.02% of the energy above 4 kHz. It starts quiet (`Config.aperiodic_bias`). The noise is a noise in time (issue #146). Sample n is hash32(`NOISE_SEED` + n), scaled to zero mean and unit variance (`time_noise`). It is a function of the sample index only, and it does not repeat for 2³² samples (49 hours). Its STFT has the frames of the source, divided by the square root of the sum of the squared window, so each bin has a mean power of 1 (`time_noise_spectrum`). The aperiodic part is exp(log magnitude) × this STFT: the noise branch of NSF and DDSP. The output then has the level that the head requests (within 0.5 dB, `tests/test_time_noise.py`). In training, the STFT for `max_frames` is a buffer that is not saved. The ONNX graph makes the same samples from the sample index, with integer arithmetic only (`export.TimeNoiseGraph`, issue #147). The releases from v0.2.12 use it (v0.2.13: arm 38 at 100,000). The checkpoints and releases before (arm 36 and earlier, v0.2.11 and earlier) used a fixed phase table, which was removed: they load, but with the noise in time, which is not the sound that they learned.
 - **Noise in unvoiced highs** (`--unvoiced-noise <Hz>`, `Config.unvoiced_noise`; [issue #187](https://github.com/lucasavila00/aula-voice/issues/187)). In a frame with voicing 0, the bins above this frequency are the noise in time only. Its level is that of the harmonic and aperiodic parts together: the root of the sum of their powers. Voiced frames do not change. Without the rule, the harmonic part imitates the noise of /s/, /t/ and /f/, and they sound metallic. In training, the phase loss does not count this region, and the STFT and mel losses compare levels: the root mean square over 1 kHz and one frame (`losses.NoiseRegion`). The ONNX graph and aula's engine have the rule. The George releases from v0.0.2-george use 4,000 Hz. 0 is off: the other releases do not have it.
 - **Noise in breaths** (`--breath-noise`, `Config.breath_noise`; [issue #201](https://github.com/lucasavila00/aula-voice/issues/201)). A breath has most of its energy below 4 kHz, and there the harmonic part imitates its noise: a metallic ring. With this setting, all the bins of a breath are the noise in time only, at the level of the rule above. A breath is an unvoiced frame whose energy is more than 30 dB below that of the loudest frame of the text (`BREATH_BELOW` in `src/aula_voice/model.py`). Pauses are below this limit; most consonants are above it. All other frames do not change. The rule changes no weights, so a voice needs no training for it. The George releases before v0.0.4-george and the other voices do not have it.
+- **The pops** (`--pops`, `Config.pops`). Above the band limit, a voiced frame also gets a train of sharp pulses, one in each period. The source says nothing about the place of the pulses there, and the head alone makes them blurred, which is a buzz. "The rule of the pops" below has the formula.
 - **The band limit** (`--harmonic-limit`, `Config.harmonic_limit`; issue #101). The highest harmonic, as a fraction of the sample rate (0.47 by default; the releases from v0.2.8 use 0.1042, 2.5 kHz). Above the limit the source has no bins, and the trunk sets the phase.
 - **The soft edge** (`--source-fade <octaves>`, `Config.source_fade`; issue #138, arm 36). With a lowered limit, the source goes on above the limit for this many octaves, its level falling from 1 to 0 (a raised cosine). The input of the head sees the source up to the end of the edge; the output phase is the source's only below the limit. 0 is off.
 - **The window** (`--head-fft <N>`, `Config.head_fft`; issues #90 and #122). The size and the window of the head's inverse STFT, a whole number of hops; the hop stays 300. 0 is n_fft (1,200). The releases from v0.2.7 use 600 (25 ms), so a stop and the next vowel do not share one 50 ms window. The labels and the mel targets keep n_fft.
@@ -64,6 +65,21 @@ v0.0.17-george and v0.0.18-george have `scripts/george_voiced_eq.json`. It lower
 | `hz` | The frequency |
 | `q` | The width of `peaking`, or the resonance of `highpass` and `lowpass`. It is linear: 0.7 is a Butterworth filter. A shelf has none |
 | `db` | The gain of `peaking` and of the shelves, in decibels |
+
+**The rule of the pops** (`Config.pops`, `ConvNeXtSourceHead.spectrum`). The tensors are `head.pop_out.weight` [2 x bins, 256] and `head.pop_out.bias`. Its input is the input of `head.out`.
+
+1. *The train.* It is made as the harmonic source (`harmonic_train`), from the same phase `theta` of the fundamental. The limit is 0.47 of the sample rate, with no soft edge. For each sample, with `H = max(1, 0.47 x rate / F0)`:
+
+   `p = sqrt(2 / H) x sum over k of clamp(H - (k - 1), 0, 1) x cos(k x (theta + 1.5))`
+
+   So the pulse is at `theta` = -1.5. At the lowest F0 (50 Hz), `k` goes up to 226 at 24 kHz and to 452 at 48 kHz.
+2. *Its STFT*, `P`, with the window and the frames of the source, divided by the square root of the sum of the squared window: 15 at 24 kHz, 21.2132 at 48 kHz.
+3. *The mix.* `pop_out` gives for each bin `a` (the first half) and `b` (the second half). `share = sigmoid(a)`. `m` is the log magnitude of the harmonic part, with the levels of the highs and the clamp, and `X` is that part, with its phase:
+
+   `X' = sqrt(1 - share) x X + sqrt(share) x exp(m) x e^(i b) x P`
+
+   This is only for the bins above the band limit (from bin 65, at both rates) of a frame with voicing 1. All other bins keep `X`.
+4. The aperiodic part and the rules of the noise come after it, with no change. The level in the rule of the unvoiced highs is still from `m`.
 
 **The ONNX export of convnext-src** (`SourceGraph` in `src/aula_voice/export.py`). The graph computes the source from its inputs: the pitch curve and the running phase of the fundamental in float64 (CumSum), 226 harmonics (enough for 50 Hz) with the 226 start phases as stored numbers, the STFT as a matrix product with a DFT basis from its formula (in float64), and the features. A harmonic above the band limit gets the weight 0, so the sum is that of `harmonic_train`. The graph uses opset 17 and only these ops: Add, Cast, Clip, Concat, Constant, ConstantOfShape, Conv, Cos, CumSum, Div, Equal, Erf, Exp, Expand, Floor, Gather, GatherElements, Greater, LayerNormalization, Log, MatMul, Mod, Mul, Neg, Pad, Range, Reciprocal, Reshape, Round, ScatterElements, ScatterND, Shape, Sin, Slice, Softmax, Split, Sqrt, Squeeze, Sub, Transpose, Unsqueeze, Where. `Config.unvoiced_noise` adds Less, `Config.breath_noise` adds And and ReduceMax. `Config.prosody` "flow" adds Gemm, Identity, Not and Sigmoid. CumSum, Log, Exp, Clip, Floor, MatMul and the arithmetic also run on float64.
 
@@ -364,7 +380,7 @@ A voice at 24 kHz goes on at 48 kHz (`aula_voice.to_48k`). A frame keeps its tim
 
 ```bash
 # The sound part: 1,500 steps with the mel loss alone, then up to step 10,000 with the critics.
-bash scripts/sound_48k.sh runs/157-48khz/sound <24 kHz checkpoint with critics> data/george/full-157-48khz 1500 10000
+bash scripts/sound_48k.sh runs/157-48khz/sound runs/158-pops/train/latest.pt data/george/full-157-48khz 1500 10000
 # The network of the pitch, which also samples the levels of the highs.
 bash scripts/pitch_48k.sh runs/157-48khz/pitch <24 kHz checkpoint> <its text states> data/george/full-157-48khz
 ```
@@ -376,6 +392,8 @@ bash scripts/pitch_48k.sh runs/157-48khz/pitch <24 kHz checkpoint> <its text sta
 | Mel loss | 123 mels up to 24 kHz. The first 100 are those of 24 kHz. |
 | Critics of Vocos | They hear the sound cut to 24 kHz, and start from the weights of the 24 kHz checkpoint. |
 | Critics of BigVGAN | They hear all the sound, and start from the public weights for 44.1 kHz (`nvidia/bigvgan_v2_44khz_128band_512x`, MIT). |
+
+The start checkpoint and its critics are those of run 158 at step 1,000, the first voice with pops.
 
 The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file:
 

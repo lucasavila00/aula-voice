@@ -25,6 +25,8 @@ With `Config.source_aperiodic`, the aperiodic part multiplies the STFT of a nois
 model.time_noise, bit for bit, with integer arithmetic only (opset 17 has no bitwise operators). With `Config.unvoiced_noise`, the graph
 has the rule of ConvNeXtSourceHead.spectrum: the highs of an unvoiced frame are this noise only, and with `Config.breath_noise` all of a breath (model.noise_limit).
 
+With `Config.pops`, the graph also has the train of pulses (`SourceGraph.pops`), and the head mixes it into the highs of the voiced frames.
+
 With `Config.prosody` "flow", the graph has the 8 steps of the network one after the other, and it makes the noise from
 `input_ids` (`flow_noise_graph`). So the inputs are the same for each voice. `Config.durations` "flow" is the same, on tokens.
 With `Config.high_levels`, the network also gives the levels of the highs, from their own noise, and the head gets them.
@@ -46,7 +48,7 @@ from torch.nn import functional as F
 from .config import FLOW, Config
 from .flow import CURVES, DURATION_SEED, FLOW_SEED, LEVEL_SEED
 from .levels import bands
-from .model import NOISE_SEED, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
+from .model import NOISE_SEED, POP_PHASES, SEEDED_PHASES, harmonic_sum, hash32, noise_limit, source_band, ConvNeXtSourceHead, Student, hann, istft_crop
 from .text import PAD
 
 INPUTS = ("input_ids", "voice", "speed")
@@ -188,41 +190,55 @@ class SourceGraph(nn.Module):
 
     def __init__(self, config):
         super().__init__()
-        self.config = c = config
-        self.top = math.ceil(c.harmonic_limit * 2.0 ** c.source_fade * c.sample_rate / c.f0_min)
-        if self.top >= len(SEEDED_PHASES):
-            raise ValueError("f0_min too low for the table of start phases")
+        self.config = config
 
-    def wave(self, f0):
-        """f0 [1, T] in Hz to the source [1, T * hop] (model.harmonic_train with SEEDED_PHASES)."""
+    def hertz(self, log_f0):
+        """log(F0 / reference), the pitch of the condition, in Hz. It is computed here (as SourcedHead.frequency), so that
+        to_fp16 keeps it in float32."""
+        c = self.config
+        return (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
+
+    def wave(self, f0, limit, fade, phases):
+        """f0 [1, T] in Hz to a sum of harmonics [1, T * hop] (model.harmonic_train)."""
         c = self.config
         knots = torch.log(f0.double().clamp_min(1.0))
         following = torch.cat((knots[:, 1:], knots[:, -1:]), dim=1)
         weight = torch.arange(c.hop, dtype=torch.float64) / c.hop
         frequency = torch.exp(knots[..., None] * (1 - weight) + following[..., None] * weight).reshape(1, -1)
         theta = torch.remainder(2 * math.pi * torch.cumsum(frequency / c.sample_rate, dim=1), 2 * math.pi)
-        harmonics = (c.harmonic_limit * c.sample_rate / frequency).clamp_min(1.0)
-        fade = c.source_fade   # the soft edge (issue #138): harmonics up to limit x 2^fade, at fade_level
-        present = (c.harmonic_limit * 2.0 ** fade * c.sample_rate / frequency).clamp_min(1.0) if fade else harmonics
+        harmonics = (limit * c.sample_rate / frequency).clamp_min(1.0)
+        # `fade`: the soft edge (issue #138): harmonics up to limit x 2^fade, at fade_level
+        present = (limit * 2.0 ** fade * c.sample_rate / frequency).clamp_min(1.0) if fade else harmonics
         theta, harmonics, present = theta.float(), harmonics.float(), present.float()
-        return harmonic_sum(theta, harmonics, present, self.top, SEEDED_PHASES, fade) * torch.sqrt(2.0 / harmonics)
+        top = math.ceil(limit * 2.0 ** fade * c.sample_rate / c.f0_min)
+        if top >= len(phases):
+            raise ValueError("f0_min too low for the table of start phases")
+        return harmonic_sum(theta, harmonics, present, top, phases, fade) * torch.sqrt(2.0 / harmonics)
 
-    def forward(self, log_f0, zero):
-        """log(F0 / reference) [1, T] (the pitch of the condition) to (features [1, T, 3 * bins], phasor
-        real, phasor imaginary [1, T, bins]). The Hz are computed here (as SourcedHead.frequency), so that
-        to_fp16 keeps them in float32 too."""
-        c = self.config
-        f0 = (c.pitch_reference_hz * torch.exp(log_f0.float())).clamp(c.f0_min, c.f0_max)
-        size, hop = c.istft_fft, c.hop
+    def spectrum(self, wave, zero):
+        """The STFT of `wave`: (real, imaginary) [1, T, bins], and the window."""
+        size, hop = self.config.istft_fft, self.config.hop
         parts, pad = size // hop, (size - hop) // 2
-        chunks = F.pad(self.wave(f0), (pad, pad)).reshape(1, -1, hop)   # [1, T + parts - 1, hop]
+        chunks = F.pad(wave, (pad, pad)).reshape(1, -1, hop)   # [1, T + parts - 1, hop]
         last = chunks.shape[1] - (parts - 1)
         segments = torch.cat([chunks[:, k:last + k] for k in range(parts)], dim=-1)   # [1, T, size]
         window = hann(size) + zero[0].to(torch.float32)
         # The DFT in float64: the phase of a weak bin (between harmonics, where the head may still put sound)
         # then follows torch.fft.rfft as closely as its own rounding allows.
         spectrum = (segments * window).double() @ forward_dft_basis(size, zero).double()
-        real, imaginary = spectrum.float().split(size // 2 + 1, dim=-1)
+        return (*spectrum.float().split(size // 2 + 1, dim=-1), window)
+
+    def pops(self, log_f0, zero):
+        """The STFT of the pulses of Config.pops: (real, imaginary) [1, T, bins] (ConvNeXtSourceHead.pop_spectrum)."""
+        real, imaginary, window = self.spectrum(self.wave(self.hertz(log_f0), Config.harmonic_limit, 0.0, POP_PHASES), zero)
+        scale = window.square().sum().sqrt()
+        return real / scale, imaginary / scale
+
+    def forward(self, log_f0, zero):
+        """log(F0 / reference) [1, T] (the pitch of the condition) to (features [1, T, 3 * bins], phasor
+        real, phasor imaginary [1, T, bins])."""
+        c = self.config
+        real, imaginary, _ = self.spectrum(self.wave(self.hertz(log_f0), c.harmonic_limit, c.source_fade, SEEDED_PHASES), zero)
         magnitude = torch.sqrt(real.square() + imaginary.square())
         band = source_band(c, c.source_fade)
         if band is not None:   # above a lowered band limit and its soft edge: no source (model.source_band)
@@ -252,7 +268,8 @@ def head_spectrum(head, source, hidden, condition, zero, noise=None, levels=None
     extra = head.source_in(features)
     if levels is not None:
         extra = extra + head.level_in(levels)
-    output = head.trunk(hidden, condition, None, extra=extra)
+    states = head.states(hidden, condition, None, extra)
+    output = head.out(states).float()
     if levels is not None:   # to the log magnitudes only, which are the first of the three parts
         output = output + F.pad(head.level_out(levels), (0, 2 * head.bins))
     log_magnitude, phase, *aperiodic = output.split(head.bins, -1)
@@ -260,6 +277,15 @@ def head_spectrum(head, source, hidden, condition, zero, noise=None, levels=None
     magnitude = torch.exp(log_magnitude)
     real, imaginary = magnitude * torch.cos(phase), magnitude * torch.sin(phase)
     real, imaginary = real * phasor_real - imaginary * phasor_imaginary, real * phasor_imaginary + imaginary * phasor_real
+    if head.config.pops:   # as ConvNeXtSourceHead.spectrum
+        share, turn = head.pop_out(states).float().split(head.bins, -1)
+        share = torch.sigmoid(share)
+        pop_real, pop_imaginary = source.pops(condition[..., 0], zero)
+        level, old = magnitude * torch.sqrt(share), torch.sqrt(1 - share)
+        where = source_band(head.config) & (condition[..., 1:2] >= 0.5)
+        mixed_real = real * old + level * (torch.cos(turn) * pop_real - torch.sin(turn) * pop_imaginary)
+        mixed_imaginary = imaginary * old + level * (torch.cos(turn) * pop_imaginary + torch.sin(turn) * pop_real)
+        real, imaginary = torch.where(where, mixed_real, real), torch.where(where, mixed_imaginary, imaginary)
     if aperiodic:   # Config.source_aperiodic
         frame = torch.cumsum(torch.ones_like(phase[0, :, 0], dtype=torch.int64), 0) - 1
         level = torch.exp(aperiodic[0])

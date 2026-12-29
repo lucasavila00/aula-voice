@@ -2,7 +2,7 @@
 
     python -m aula_voice.join --sound <checkpoint of train.py --sound-part> --voice <checkpoint of learn_reading or learn_flow> --out <file>
 
-The sound part is `acoustic_stack` and `head`. All else is that of `--voice`. The sound part reads the states of the other parts,
+The sound part is `acoustic_stack` and `head`, and `Config.pops`. All else is that of `--voice`. The sound part reads the states of the other parts,
 so it must have trained on the same ones: this stops if they differ. Only the row of the hyphen in the token table may differ, which
 `aula_voice.learn_symbol` trains.
 """
@@ -26,9 +26,10 @@ OWN = (*COPIES.values(), *ALONE)   # what the sound part does not read
 def join(sound, voice):
     """(the Config, the weights) of the voice `voice` with the sound part of `sound`: two checkpoints."""
     config, other = Config.from_dict(voice["config"]), Config.from_dict(sound["config"])
+    config = dataclasses.replace(config, pops=other.pops)
     if dataclasses.replace(other, reading_encoder=config.reading_encoder, text_states=config.text_states) != config:
         raise SystemExit("the two voices have other settings")
-    out = dict(voice["model"])
+    out = {name: value for name, value in voice["model"].items() if name.partition(".")[0] not in SOUND}
     for name, value in sound["model"].items():
         part = name.partition(".")[0]
         if part in SOUND:

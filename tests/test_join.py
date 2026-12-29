@@ -17,9 +17,11 @@ from aula_voice.learn_symbol import HYPHEN
 from aula_voice.release import CONFIG, load, release
 
 
-@pytest.mark.parametrize("rate", (24000, 48000))
-def test_the_release_has_the_sound_part_of_one_and_the_reading_of_the_other(tmp_path, rate):
-    before = voice(dataclasses.replace(VOICE, high_levels=True, durations=FLOW))
+@pytest.mark.parametrize("rate, pops", ((24000, False), (24000, True), (48000, True)))
+def test_the_release_has_the_sound_part_of_one_and_the_reading_of_the_other(tmp_path, rate, pops):
+    before = voice(dataclasses.replace(VOICE, high_levels=True, durations=FLOW, pops=pops))
+    if pops:
+        torch.nn.init.normal_(before.head.pop_out.weight, std=0.05)
     before.duration_flow.mean.fill_(2.0)
     torch.nn.init.normal_(before.duration_flow.out.weight, std=0.1)
     before.head.out.bias.data[:] = -3.0   # levels as in speech
@@ -33,13 +35,14 @@ def test_the_release_has_the_sound_part_of_one_and_the_reading_of_the_other(tmp_
     reading["tokens.weight"] = weights["tokens.weight"].clone()
     reading["tokens.weight"][HYPHEN] += 1
     both = dataclasses.replace(config, reading_encoder=True)
+    reading = {k: v for k, v in reading.items() if not k.startswith("head.pop_out.")}   # a voice of before the pops
     paths = {name: tmp_path / f"{name}.pt" for name in ("sound", "voice", "out")}
     torch.save({"config": config.to_dict(), "model": sound, "step": 5}, paths["sound"])
-    torch.save({"config": both.to_dict(), "model": reading, "step": 7}, paths["voice"])
+    torch.save({"config": dataclasses.replace(both, pops=False).to_dict(), "model": reading, "step": 7}, paths["voice"])
     flags = [word for name, path in paths.items() for word in (f"--{name}", str(path))]
     main(flags)
     state = torch.load(paths["out"], weights_only=True)
-    assert Config.from_dict(state["config"]) == both and set(state["model"]) == set(reading)
+    assert Config.from_dict(state["config"]) == both and set(state["model"]) == set(reading) | set(sound)
     assert all(torch.equal(v, (sound if k.startswith(("acoustic_stack.", "head.")) else reading)[k]) for k, v in state["model"].items())
 
     release(paths["out"], tmp_path / "release")
