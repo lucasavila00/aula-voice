@@ -40,6 +40,7 @@ def test_the_scheme_by_name():
     assert [dtype_of(n, s) for n, s in SHAPES] == ["i8", "i8", "f32", "i8", "i8", "i8", "i8", "f32", "i8", "f16", "f32"]
     assert dtype_of("model.prosody_flow.blocks.0.expand.weight", (128, 512)) == "f16"
     assert dtype_of("model.duration_flow.blocks.0.expand.weight", (128, 512)) == "f16"
+    assert dtype_of("model.head.source_in.weight", (903, 256)) == "f16"
     assert dtype_of("model.duration_flow.blocks.0.expand.bias", (512,)) == "f32"
     assert dtype_of("model.voices.weight", (1, 192)) == "f32"
 
