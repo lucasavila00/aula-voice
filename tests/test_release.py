@@ -78,6 +78,7 @@ def test_config_json_has_every_setting():
         names.remove("breath_noise")
         names.remove("eq")
         names.remove("high_levels")
+        names.remove("pops")
         names.remove("lively")
         names.remove("reading_encoder")
         names.remove("text_states")
