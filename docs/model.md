@@ -397,7 +397,7 @@ bash scripts/pitch_48k.sh runs/157-48khz/pitch runs/153-text-meaning/electra/lat
 | --- | --- |
 | The set | 24,747 recordings. 3,071 are left out, and 21,676 clips stay: 30.4 h |
 | The clips left out | 3,058 are new takes of texts whose readings were checked on the old take. The other 13 fail the checks of a new take |
-| The sound part | 8 clips a step, and 5.5 GB at most on an 8 GB card. The 4,000 steps with the critics take about 2.5 hours on an RTX 2070 |
+| The sound part | 8 clips a step, and 6 GB at most on an 8 GB card. The 4,000 steps with the critics take about 2.5 hours on an RTX 2070 |
 | The network of the pitch | About 20 minutes |
 
 The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file (step 27 of the George recipe):
