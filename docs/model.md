@@ -397,7 +397,7 @@ bash scripts/pitch_48k.sh runs/157-48khz/pitch runs/153-text-meaning/electra/lat
 | --- | --- |
 | The set | 24,747 recordings. 3,071 are left out, and 21,676 clips stay: 30.4 h |
 | The clips left out | 3,058 are new takes of texts whose readings were checked on the old take. The other 13 fail the checks of a new take |
-| The sound part | 8 clips a step, and 6 GB at most on an 8 GB card. The 4,000 steps with the critics take about 2.5 hours on an RTX 2070 |
+| The sound part | 8 clips a step, and 6 GB at most on an 8 GB card. 4,000 steps with the critics take about 2.5 hours on an RTX 2070, and 24,000 take about 15 hours |
 | The network of the pitch | About 20 minutes |
 
 The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file (step 27 of the George recipe):
@@ -589,6 +589,8 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
     python -m aula_voice.release joined.pt out/ --text-model electra-small-discriminator states-electra/scale.pt
     ```
 
+28. Train the sound part of step 26 on, to step 24,000: run its command again with 24000 as the last number. The network of the pitch does not change. Then join and release as in step 27, with `milestone-00024000.pt`. This is v0.0.20-george.
+
 | Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
 | --- | ---: | ---: | ---: | ---: |
 | The pitch of the words: correlation with the teacher | 0.774 | 0.780 | 0.807 | 0.847 |
@@ -598,7 +600,7 @@ The runs resume from their own checkpoints: run the same command again after a s
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts. v0.0.19-george has the sound part at 48 kHz (steps 24 to 26 of the recipe).
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts. v0.0.19-george has the sound part at 48 kHz (steps 24 to 26 of the recipe), at step 4,000 with the critics, and v0.0.20-george has step 24,000 of the same run.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -640,8 +642,9 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george and v0.0.19-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george, v0.0.19-george and v0.0.20-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
+| v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
 
 ## The pitch stress test
 
