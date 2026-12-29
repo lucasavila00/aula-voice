@@ -27,7 +27,7 @@ from . import bigvgan_critics
 from .config import FLOW, Config
 from .flow import CURVES
 from .levels import BIN_HZ, HIGH, LOW, SCALE
-from .model import PULSES, Student, source_band
+from .model import Student, source_band
 from .train import atomic_save
 
 TWICE = math.log(2)
@@ -67,10 +67,6 @@ def head_weights(config, old, new):
         out["level_in.weight"] = corner(old["level_in.weight"], torch.zeros_like(new["level_in.weight"]))
         rows = torch.cat((old["level_out.weight"], old["level_out.weight"][LIKE].expand(more - bins, -1)))
         out["level_out.weight"] = corner(rows, torch.zeros_like(new["level_out.weight"]))
-    if config.pulse_noise:
-        for name in ("pulse_out.weight", "pulse_out.bias"):
-            value = old[name].unflatten(0, (2 * PULSES, bins))
-            out[name] = corner(value, torch.zeros(2 * PULSES, more, *value.shape[2:])).flatten(0, 1)
     return out
 
 

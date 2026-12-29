@@ -14,15 +14,14 @@ from aula_voice.levels import bands, high_levels
 from aula_voice.model import Student
 from aula_voice.rate import half_rate
 
-LEVELS = dataclasses.replace(VOICE, high_levels=True, pulse_noise=True)
+LEVELS = dataclasses.replace(VOICE, high_levels=True)
 
 
 def both():
     """(a voice at 24 kHz, the same voice at 48 kHz)"""
     old = voice(LEVELS)
-    with torch.no_grad():   # levels as in speech, and a part that beats
+    with torch.no_grad():   # levels as in speech
         old.head.out.bias[:] = -1.0
-        torch.nn.init.normal_(old.head.pulse_out.weight, std=0.01)
     config, weights = to_48k.convert(old.config, old.state_dict())
     new = Student(config).eval()
     new.load_state_dict(weights)

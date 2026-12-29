@@ -13,10 +13,9 @@ PY=${PY:-.venv/bin/python}
 export PYTHONPATH="$HERE/src" PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 OMP_NUM_THREADS=${OMP_NUM_THREADS:-4}
 mkdir -p "$OUT"
 [ -f "$OUT/start.pt" ] || "$PY" -m aula_voice.to_48k voice --init-from "$VOICE" --out "$OUT/start.pt"
-PULSE=$("$PY" -c 'import sys, torch; print("--pulse-noise" if torch.load(sys.argv[1], weights_only=True, mmap=True)["config"].get("pulse_noise") else "")' "$OUT/start.pt")
 # 8 crops of 0.68 s are as many samples as the 16 crops of a training at 24 kHz, so the critics need the same memory.
 sound() {
-  "$PY" -m aula_voice.train --data "$SET" --sound-part --high-levels $PULSE --switch-data --no-preload \
+  "$PY" -m aula_voice.train --data "$SET" --sound-part --high-levels --switch-data --no-preload \
     --head convnext-src --pitch-labels exact --source-phase seeded --source-aperiodic --harmonic-limit 0.0521 --source-fade 1 --head-fft 1200 \
     --unvoiced-noise 4000 --breath-noise --learning-rate 2e-4 --warmup 1 --lr-half-life 1e12 --batch-frames 12800 --max-batch 8 \
     --crop-samples 32768 --crops 1 --sample-every 0 --no-export-check --save-minutes 600 --keep 1 "$@"

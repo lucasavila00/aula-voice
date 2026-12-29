@@ -377,7 +377,12 @@ bash scripts/pitch_48k.sh runs/157-48khz/pitch <24 kHz checkpoint> <its text sta
 | Critics of Vocos | They hear the sound cut to 24 kHz, and start from the weights of the 24 kHz checkpoint. |
 | Critics of BigVGAN | They hear all the sound, and start from the public weights for 44.1 kHz (`nvidia/bigvgan_v2_44khz_128band_512x`, MIT). |
 
-The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. The release needs the sound part of the first in the voice of the second.
+The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file:
+
+```bash
+python -m aula_voice.join --sound runs/157-48khz/sound/train/latest.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
+python -m aula_voice.release joined.pt out/ --text-model electra-small-discriminator scale.pt
+```
 
 ## The George recipe
 
@@ -519,7 +524,7 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 19. Put the row of the hyphen, `prosody_flow` and `duration_flow` of its step 5,000 in the voice of v0.0.14-george. Release this voice with the command of step 17. This is v0.0.15-george.
 
-20. Train the sound part of step 16 on, to step 20,000: run its command again with `STEPS=20000`. Put its `acoustic_stack` and `head` in the voice of v0.0.15-george. The networks of the pitch and of the lengths do not change. Release this voice with the command of step 17. This is v0.0.16-george.
+20. Train the sound part of step 16 on, to step 20,000: run its command again with `STEPS=20000`. Put its `acoustic_stack` and `head` in the voice of v0.0.15-george (`python -m aula_voice.join`). The networks of the pitch and of the lengths do not change. Release this voice with the command of step 17. This is v0.0.16-george.
 
 21. v0.0.17-george is the same checkpoint as v0.0.16-george, with the equalizer of the voiced frames:
 
