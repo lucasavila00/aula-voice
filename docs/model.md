@@ -8,7 +8,7 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 | Head | 8 ConvNeXt blocks (256 channels, 768 inside), then magnitude and phase, then an inverse STFT. Its input is the output of frame transformer B, with the predicted pitch, voicing and energy | about 4M |
 | Total | | about 8.5M |
 
-- **Audio:** 24 kHz, Kokoro's rate. The hop is 300 samples and the window is 1,200. One Kokoro duration frame (600 samples) is exactly two student frames, so Kokoro's durations are whole-number labels.
+- **Audio:** 24 kHz, Kokoro's rate. George has 48 kHz ("The training at 48 kHz" below). At 24 kHz the hop is 300 samples and the window is 1,200. One Kokoro duration frame (600 samples) is exactly two student frames, so Kokoro's durations are whole-number labels.
 - **Voice:** one, `bf_emma`. The voice input stays, so another Kokoro voice can be added later.
 - **Front end:** Kokoro's own: misaki's British G2P with eSpeak NG `en-gb` for unknown words (in aula's engine, byte-equal to Python misaki 0.9.4), then Kokoro's token table. Stress marks and punctuation are tokens with durations.
 - **The same text gives the same audio.** A voice may sample ("The predictor that samples" below): its noise is a function of the text, and not an input.
@@ -54,7 +54,7 @@ bash scripts/arm81.sh data/sets/es-419-002-kokoro-g2p runs/49-dora-es/milestone-
 
 **The equalizer** (`Config.eq`, `aula_voice.release --eq <file>`; [aula#2994](https://github.com/lucasavila00/aula/issues/2994)). A voice can have a gain and a list of filters. aula's engine applies them to each sentence that it makes, so a change of the tone needs no training. It is only a setting of `config.json`. The model, the training, its losses, its measurements, the ONNX graph and the listening samples of this repository have the sound **before** the equalizer: the model learns from the teacher, and the equalizer is not an error to correct. It can hide a defect, for example a ringing on vowels, and the defect is still in the model. The flat equalizers are in `scripts/george_eq.json`, `scripts/pt_br_eq.json` and `scripts/es_419_eq.json`: each gain is 0, so the sound does not change. The `config.json` of v0.0.7-george has other values: they lower the level around 1.4 kHz.
 
-v0.0.17-george and v0.0.18-george have `scripts/george_voiced_eq.json`. It lowers the band from 4,850 to 9,200 Hz by 6 dB, only in the voiced frames. On each side the cut goes back to 0 dB over 2,350 Hz, with the form of a half cosine. The three filters together follow this curve within 0.31 dB from 0 to 12 kHz. The band has a noise that the owner heard in the vowels of v0.0.16-george, and they chose these values by ear. The equalizer is temporary: the model still makes the noise, and a training that makes the equalizer unnecessary replaces it ([issue 245](https://github.com/lucasavila00/aula-voice/issues/245)).
+George has no equalizer from v0.0.19-george: his `config.json` has no `eq`. `scripts/george_voiced_eq.json` is that of v0.0.17-george and v0.0.18-george. It lowers the band from 4,850 to 9,200 Hz by 6 dB, only in the voiced frames.
 
 | Key | What it is |
 | --- | --- |
@@ -379,10 +379,10 @@ bash scripts/george_48k.sh set    runs/157-48khz data/ming data/george/full-148-
 A voice at 24 kHz goes on at 48 kHz (`aula_voice.to_48k`). A frame keeps its time and a bin of the head keeps its 40 Hz, so the weights below 12 kHz are copied and the voice sounds the same there. The bins above 12 kHz start as the bin at 9.6 kHz, lower by 2.2 dB for each kHz.
 
 ```bash
-# The sound part: 1,500 steps with the mel loss alone, then up to step 10,000 with the critics.
-bash scripts/sound_48k.sh runs/157-48khz/sound runs/158-pops/train/latest.pt data/george/full-157-48khz 1500 10000
-# The network of the pitch, which also samples the levels of the highs.
-bash scripts/pitch_48k.sh runs/157-48khz/pitch <24 kHz checkpoint> <its text states> data/george/full-157-48khz
+# The sound part: 1,500 steps with the mel loss alone, then 4,000 steps with the critics.
+bash scripts/sound_48k.sh runs/157-48khz/sound runs/158-pops/train/latest.pt data/george/full-157-48khz 1500 4000
+# The network of the pitch, which also samples the levels of the highs: 10,000 steps.
+bash scripts/pitch_48k.sh runs/157-48khz/pitch runs/153-text-meaning/electra/latest.pt states-electra data/george/full-157-48khz 10000
 ```
 
 | Part | At 48 kHz |
@@ -393,13 +393,17 @@ bash scripts/pitch_48k.sh runs/157-48khz/pitch <24 kHz checkpoint> <its text sta
 | Critics of Vocos | They hear the sound cut to 24 kHz, and start from the weights of the 24 kHz checkpoint. |
 | Critics of BigVGAN | They hear all the sound, and start from the public weights for 44.1 kHz (`nvidia/bigvgan_v2_44khz_128band_512x`, MIT). |
 
-The start checkpoint and its critics are those of run 158 at step 1,000, the first voice with pops.
+| | |
+| --- | --- |
+| The set | 24,747 recordings. 3,071 are left out, and 21,676 clips stay: 30.4 h |
+| The clips left out | 3,058 are new takes of texts whose readings were checked on the old take. The other 13 fail the checks of a new take |
+| The sound part | 8 clips a step, and 5.5 GB at most on an 8 GB card. The 4,000 steps with the critics take about 2.5 hours on an RTX 2070 |
+| The network of the pitch | About 20 minutes |
 
-The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file:
+The two trainings are apart: the sound part learns from the levels of the recordings, and the network of the pitch never changes the sound part. `aula_voice.join` puts the sound part of the first in the voice of the second, and the release is made from that file (step 27 of the George recipe):
 
 ```bash
-python -m aula_voice.join --sound runs/157-48khz/sound/train/latest.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
-python -m aula_voice.release joined.pt out/ --text-model electra-small-discriminator scale.pt
+python -m aula_voice.join --sound runs/157-48khz/sound/train/milestone-00004000.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
 ```
 
 ## The George recipe
@@ -415,6 +419,7 @@ These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([do
 | full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
 | full-140-george-hyphen | full-016-george-g2p with the hyphen in its phonemes ("The hyphen" above) | `scripts/george_hyphen.py` | No |
 | full-148-patterns-all | full-140-george-hyphen and the recordings of "The sentence patterns" above | `scripts/george_patterns.sh` | No |
+| full-157-48khz | The texts of full-148-patterns-all, recorded again at 48 kHz ("The recordings at 48 kHz" above) | `scripts/george_48k.sh` | No |
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
@@ -566,6 +571,24 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
       --text-model electra-small-discriminator states-electra/scale.pt
     ```
 
+24. Train the sound part of step 20 on, to step 22,000 (`STEPS=22000`). Then give it the pops, for 1,000 steps. This is run 158:
+
+    ```bash
+    STEPS=1000 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/137-high-levels/critics/latest.pt runs/158-pops/train \
+      --high-levels --pops --init-critics --gan-start 0
+    ```
+
+25. Record the texts again at 48 kHz ("The recordings at 48 kHz" above).
+
+26. Train the sound part from step 24 and the network of the pitch from step 22 at 48 kHz ("The training at 48 kHz" above).
+
+27. Join the two, and release the voice with no equalizer. This is v0.0.19-george:
+
+    ```bash
+    python -m aula_voice.join --sound runs/157-48khz/sound/train/milestone-00004000.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
+    python -m aula_voice.release joined.pt out/ --text-model electra-small-discriminator states-electra/scale.pt
+    ```
+
 | Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
 | --- | ---: | ---: | ---: | ---: |
 | The pitch of the words: correlation with the teacher | 0.774 | 0.780 | 0.807 | 0.847 |
@@ -575,7 +598,7 @@ The runs resume from their own checkpoints: run the same command again after a s
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts. v0.0.19-george has the sound part at 48 kHz (steps 24 to 26 of the recipe).
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
