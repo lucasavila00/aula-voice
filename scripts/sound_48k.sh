@@ -23,7 +23,7 @@ sound() {
 }
 [ -f "$OUT/start-critics.pt" ] || {
   sound --out "$OUT/mel" --init-from "$OUT/start.pt" --no-critics --gan-start 0 --steps "$MEL" --eval-every 500 --latest-every 250 --milestone-every 0 ${MORE:-}
-  "$PY" -m aula_voice.to_48k critics --voice "$OUT/mel/latest.pt" --init-from "$VOICE" --out "$OUT/start-critics.pt"
+  "$PY" -m aula_voice.to_48k critics --voice "$OUT/mel/checkpoint-$(printf %08d "$MEL").pt" --init-from "$VOICE" --out "$OUT/start-critics.pt"
 }
 sound --out "$OUT/train" --init-from "$OUT/start-critics.pt" --init-critics --critic-weights 0.641 1.3051 --gan-start "${CRITICS_FIRST:-500}" --steps "$STEPS" \
   --eval-every 1000 --latest-every 250 --milestone-every 2500 ${MORE:-}
