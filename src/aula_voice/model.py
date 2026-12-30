@@ -668,6 +668,15 @@ class Student(nn.Module):
         return torch.stack((prediction[..., 0].clamp(-2.0, 1.5), (prediction[..., 1] > 0).to(prediction.dtype),
                             prediction[..., 2].clamp(-4.5, 3.0)), dim=-1)
 
+    def sound_inputs(self, prosody, tokens, owner, frame_mask):
+        """(the condition of the sound part, the levels of the highs or None) from the curves of `predict_prosody`."""
+        # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
+        vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
+        prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
+                             prosody[..., 2:]), dim=-1)
+        condition = self.hard_prosody(prosody)
+        return condition, prosody[..., 3:] * condition[..., 1:2] if self.config.high_levels else None
+
     def decode(self, prosody_hidden, condition, frame_mask, levels=None):
         """`levels`: aula_voice.levels.high_levels, for a voice with Config.high_levels."""
         hidden = self.acoustic_stack((prosody_hidden + self.prosody_projection(condition)) * frame_mask[..., None],
@@ -693,12 +702,7 @@ class Student(nn.Module):
         durations = self.predict_durations(hidden, mask, speed, tokens)
         frames, frame_mask, frame_lengths, owner = self.expand(hidden, durations, mask, speakers)
         prosody_hidden, prosody = self.predict_prosody(frames, frame_mask, tokens)
-        # A vowel is voiced: keep its frames voiced (tiny-voca's `voiced_vowels`).
-        vowel = self.vowel_tokens[tokens].gather(1, owner) & frame_mask
-        prosody = torch.cat((prosody[..., :1], torch.where(vowel, prosody[..., 1].clamp_min(2.0), prosody[..., 1])[..., None],
-                             prosody[..., 2:]), dim=-1)
-        condition = self.hard_prosody(prosody)
-        levels = prosody[..., 3:] * condition[..., 1:2] if self.config.high_levels else None
+        condition, levels = self.sound_inputs(prosody, tokens, owner, frame_mask)
         wave = self.decode(prosody_hidden, condition, frame_mask, levels)
         return wave, frame_lengths * self.config.hop, durations
 

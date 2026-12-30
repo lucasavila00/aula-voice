@@ -148,6 +148,21 @@ def advise(critics, real, fake, autocast, scale):
     return adversarial, features, heard.grad
 
 
+def judge(critics, real, fake, autocast, teach_scale, scale):
+    """`teach_critics` and `advise` for a `real` that is not the same sound as `fake`, so without the feature loss. -> (the critics' loss, their
+    scaled gradient at `fake`)"""
+    lesson = teach_critics(critics, real, fake, autocast, teach_scale)
+    heard = fake.detach().float().requires_grad_(True)
+    critics.requires_grad_(False)
+    for critic, _, weight, losses in critics.each():
+        with autocast():
+            answer = critic(losses.hear(heard))
+            said = losses.voice_loss((answer[0], []), (answer[0], []))[0]
+        scale(weight * said).backward()
+    critics.requires_grad_(True)
+    return lesson, heard.grad
+
+
 def mel_filters(sample_rate, size, mels):
     """[mels, bins]: triangles on the HTK mel scale with a peak of 1, as torchaudio makes them."""
     top = 2595 * torch.log10(torch.tensor(1 + sample_rate / 2 / 700, dtype=torch.float64))

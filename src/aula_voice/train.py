@@ -28,6 +28,7 @@ check every `--sample-every` steps.
 the duration loss alone, at weight 1. There is no adversarial phase, no critics and no audio check.
 `--sound-part` trains only the acoustic stack and the head of a voice, with the mel loss of Vocos and the critics
 of Vocos and BigVGAN v2 (`aula_voice.critics`, `aula_voice.bigvgan_critics`) in place of all the losses above.
+With `--own-curves`, it also trains on the curves that the voice itself gives, and learns holes as deep as the teacher's (`aula_voice.holes`).
 """
 
 import argparse
@@ -53,6 +54,7 @@ from torch.utils.checkpoint import checkpoint
 
 from . import bigvgan_critics
 from . import critics as vocos_critics
+from . import holes
 from .config import AULA_EN, AULA_ES, AULA_PT, HEADS, LANGUAGE_EN, LANGUAGE_ES, LANGUAGE_PT, MISAKI, PARTS, SOURCE_PHASES, Config
 from .data.pins import KOKORO_VOICE
 from .dataset import PITCH_LABELS, BucketSampler, Clips, collate
@@ -64,6 +66,8 @@ from .model import Student, noise_limit
 CHECKPOINT_FORMAT = 1
 WEIGHTS = {"duration": 1.0, "pitch": 2.0, "pitch_spread": 2.0, "voicing": 1.0, "energy": 1.0, "mel_head": 2.0,
            "stft": 2.0, "mel": 10.0}
+OWN_CLIPS = 4       # --own-curves: the clips of the second pass of a step
+KEEP_MEAN = 0.98    # --own-curves: the voice of a milestone is the running mean of the weights, that keeps this part at each step
 SEMITONES = 12 / math.log(2)
 # Normalization of the log mel target of the auxiliary mel head (tiny-voca's mel_mean, mel_scale).
 MEL_MEAN, MEL_SCALE = -5.0, 5.0
@@ -335,13 +339,19 @@ class TrainingSystem(nn.Module):
             }
         return loss, terms, {}
 
+    @torch.no_grad()
+    def sound_states(self, batch):
+        """(the states of the frames for the sound part, their mask), with the lengths of the recording."""
+        m = self.model
+        hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+        frames, mask, _, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
+        return m.prosody_stack(m.sides(frames)[0], mask), mask
+
     def sound(self, batch):
         """The sound [B, samples] of the voice on the labels. Only the acoustic stack and the head have a gradient."""
         m, condition = self.model, batch["prosody"]
+        states, mask = self.sound_states(batch)
         with torch.no_grad():
-            hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
-            frames, mask, _, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
-            states = m.prosody_stack(m.sides(frames)[0], mask)
             levels = high_levels(batch["wave"], condition[..., 1], m.config.sample_rate) if m.config.high_levels else None
         # Computed again in the backward pass (checkpoint), after the critics: both do not fit on an 8 GB card at once.
         return checkpoint(lambda x: m.decode(x, condition, mask, levels), states, use_reentrant=False)
@@ -477,6 +487,11 @@ def same_config(value, config):
     return old == config
 
 
+def voice_of(state):
+    """The weights of the voice of a checkpoint: with --own-curves, the running mean of what trains. A single step moves the levels up and down."""
+    return {**state["model"], **(state.get("mean") or {})}
+
+
 class Trainer:
     def __init__(self, args, log=print):
         self.args, self.log = args, log
@@ -492,6 +507,8 @@ class Trainer:
             raise ValueError("--pops needs --sound-part")
         if args.high_levels and not args.sound_part:
             raise ValueError("--high-levels needs --sound-part")
+        if args.own_curves and not (args.high_levels and args.critic_weights):
+            raise ValueError("--own-curves needs --high-levels and --critic-weights")
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
             raise ValueError("--harmonic-limit is for the heads with a source, not for the head convnext")
         if args.init_critics and not args.init_from:
@@ -520,6 +537,8 @@ class Trainer:
                 raise ValueError(f"the voice has other settings: {wrong}")
             # The checkpoint may not say its phonemes: the set does.
             self.config = c = dataclasses.replace(voice, g2p=c.g2p, high_levels=args.high_levels, pops=args.pops)
+            if args.own_curves and c.sample_rate != 48000:
+                raise ValueError("--own-curves needs a voice at 48 kHz")
         self.device = torch.device(args.device)
         self.precision = pick_precision(args.precision, self.device)
         torch.manual_seed(args.seed)
@@ -547,6 +566,7 @@ class Trainer:
             self.critics = None if args.no_critics else vocos_critics.Weighted(
                 (vocos_critics.load(c.sample_rate), bigvgan_critics.load(c.sample_rate)), args.critic_weights).to(self.device)
             self.mel_loss = vocos_critics.MelLoss(c.sample_rate).to(self.device)
+            self.goals = holes.Goals(c.sample_rate, args.learning_rate, vocos_critics.BETAS, self.device) if args.own_curves else None
         else:
             resolutions = ((512, 128), (1024, 256), (2048, 512)) + ((SHORT_CRITIC,) if args.short_windows else ())
             self.critics = Discriminators(resolutions=resolutions).to(self.device)
@@ -581,18 +601,23 @@ class Trainer:
                                                        betas=betas, weight_decay=0.0)
             self.prosody_scaler = torch.amp.GradScaler(self.device.type, enabled=fp16)
         self.sampler = BucketSampler(self.train_set.lengths, args.batch_frames, args.max_batch, args.seed)
+        if args.own_curves:   # the clips with curves have a sampler of their own
+            self.own = torch.load(args.own_curves, map_location="cpu", weights_only=True)
+            self.own_clips = [i for i, row in enumerate(self.train_set.rows) if row["id"] in self.own]
+            self.own_sampler = BucketSampler([self.train_set.lengths[i] for i in self.own_clips], args.batch_frames // 2, OWN_CLIPS, args.seed + 1)
         self.recipe = {k: v for k, v in vars(args).items() if k not in FREE}
         self.recipe["weights"] = {**WEIGHTS, **{k: float(v) for k, v in args.weights.items()}}
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
-                     "sound_part", "critic_weights", "no_critics"):   # the same: written only when on
+                     "sound_part", "critic_weights", "no_critics", "own_curves"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
             self.recipe.pop("parts", None)
         self.datasets = [self.train_set.fingerprint, self.validation_set.fingerprint]
         self.step, self.nonfinite = 0, 0
+        self.mean = None   # KEEP_MEAN
         self.out = Path(args.out)
         self.out.mkdir(parents=True, exist_ok=True)
         self.resumed_from = None
@@ -604,16 +629,21 @@ class Trainer:
         elif args.init_from:
             state = torch.load(args.init_from, map_location="cpu", weights_only=True)
             refuse_other_language(args.data, state)
-            fresh = load_matching(self.system.model, state["model"])
+            fresh = load_matching(self.system.model, voice_of(state))
             self.log(json.dumps({"init_from": str(args.init_from), "step": state.get("step"), "fresh": fresh}))
             if args.init_critics:
                 self.system.mel_head.load_state_dict({k.removeprefix("mel_head."): v for k, v in state["system"].items()
                                                       if k.startswith("mel_head.")})
                 self.critics.load_state_dict(state["critics"])
+                if args.own_curves:
+                    self.goals.start_from(state)
                 if self.prosody_critic is not None and "prosody_critic" in state:
                     self.prosody_critic.load_state_dict(state["prosody_critic"])
                 elif self.prosody_critic is not None:   # a voice that trained without it: it starts new
                     self.log(json.dumps({"init_critics": "the critic of pitch contours is new"}))
+        if args.own_curves:   # the voice of --init-from, also after a resume
+            self.first = copy.deepcopy(self.system.model).eval().requires_grad_(False)
+            load_matching(self.first, voice_of(torch.load(args.init_from, map_location="cpu", weights_only=True)))
 
     # --- checkpoints ---------------------------------------------------------------------------
 
@@ -637,6 +667,8 @@ class Trainer:
                 critic_scheduler=self.critic_scheduler.state_dict(),
                 critic_scaler=self.critic_scaler.state_dict(),
             )
+        if self.args.own_curves:
+            value.update(self.goals.state(), mean=self.mean, own_sampler=self.own_sampler.state())
         if self.prosody_critic is not None:
             value.update(prosody_critic=self.prosody_critic.state_dict(),
                          prosody_optimizer=self.prosody_optimizer.state_dict(),
@@ -665,6 +697,10 @@ class Trainer:
             self.critic_scheduler.load_state_dict(state["critic_scheduler"])
             if self.critic_scaler.is_enabled() and state["critic_scaler"]:
                 self.critic_scaler.load_state_dict(state["critic_scaler"])
+        if self.args.own_curves:
+            self.goals.load(state)
+            self.own_sampler.load_state(state["own_sampler"])
+            self.mean = state["mean"] and {k: v.to(self.device) for k, v in state["mean"].items()}
         if self.prosody_critic is not None:
             self.prosody_critic.load_state_dict(state["prosody_critic"])
             self.prosody_optimizer.load_state_dict(state["prosody_optimizer"])
@@ -718,7 +754,7 @@ class Trainer:
             # Milestones are never deleted (named apart from the rotating checkpoints). Those of a --sound-part training are the voice
             # alone, to listen to and to release: 40 MB, and 1.1 GB with the critics.
             if self.args.sound_part:
-                state = {k: state[k] for k in ("format", "config", "model", "step")}
+                state = {"model": voice_of(state), **{k: state[k] for k in ("format", "config", "step")}}
             atomic_save(state, self.out / f"milestone-{self.step:08d}.pt")
         return time.monotonic() - began
 
@@ -768,10 +804,13 @@ class Trainer:
         voice_trains = self.step >= args.gan_start
         with torch.set_grad_enabled(voice_trains), self.autocast():
             wave = system.sound(batch)
-        fake, real, _ = crops(wave, batch["wave"], batch["frame_lengths"] * self.config.hop, args.crop_samples, args.crops)
+        fake, real, index = crops(wave, batch["wave"], batch["frame_lengths"] * self.config.hop, args.crop_samples, args.crops)
         mel = self.mel_loss(fake, real)
         loss = vocos_critics.MEL * mel
         metrics = {"mel": mel}
+        if args.own_curves and voice_trains:
+            mel_push = torch.autograd.grad(loss, wave, retain_graph=True)[0].norm()
+            loss = loss + self._hole_losses(batch, wave, fake, real, index, metrics, mel_push)
         if critics is not None:
             self.critic_optimizer.zero_grad(set_to_none=True)
             metrics["discriminator"] = vocos_critics.teach_critics(critics, real, fake, self.autocast,
@@ -794,6 +833,8 @@ class Trainer:
                 total = total + (fake.float() * push).sum()
                 loss = loss + adversarial + features
             total.backward()
+            if args.own_curves:
+                self._own_pass(metrics, mel_push)
             self.scaler.unscale_(self.optimizer)
             metrics["grad_norm"] = grad = gradient_norm(system.trainable())
             if self.finite(grad, self.scaler):
@@ -811,8 +852,67 @@ class Trainer:
             if critics is not None:
                 self.critic_scheduler.step()
         self.step += 1
+        if args.own_curves and voice_trains:
+            live = {k: p.detach() for k, p in system.model.named_parameters() if k.partition(".")[0] in ("acoustic_stack", "head")}
+            if self.mean is None:
+                self.mean = {k: p.clone() for k, p in live.items()}
+            keep = min(KEEP_MEAN, (self.step + 1) / (self.step + 11))
+            for k, p in live.items():
+                self.mean[k].lerp_(p, 1 - keep)
         return {**{k: float(v.detach()) for k, v in metrics.items()}, "loss": float(loss.detach()),
                 "frames": int(batch["frame_lengths"].sum()), "utterances": len(batch["frame_lengths"])}
+
+    def _hole_losses(self, batch, wave, fake, real, index, metrics, size):
+        """The losses of `aula_voice.holes` on the curves of the recording. `size`: that of the push of the mel loss."""
+        voiced = batch["prosody"][..., 1].gather(1, index // self.config.hop).view(fake.shape)
+        push = self.goals.push(fake, real, voiced, metrics, "", size, self.step)
+        depth = self.goals.depth(fake, real, voiced, metrics, "")
+        on = (batch["prosody"][..., 1] > 0.5).float()   # 0 in the padding
+        power, goal = (holes.frame_power(x, on.shape[1], self.config.sample_rate) for x in (wave, batch["wave"]))
+        metrics["power"] = near = holes.near_power(power, goal, on)
+        # The unvoiced sounds too: they have the same weights, so a push on the voiced ones moves them.
+        off = (torch.arange(on.shape[1], device=on.device) < batch["frame_lengths"][:, None]) * (1 - on)
+        level = sum(self.goals.level(holes.mean_power(power, x), holes.mean_power(goal, x), metrics, name) for x, name in ((on, ""), (off, "unvoiced_")))
+        pushed = (fake.float() * push).sum()   # its gradient is the push, and its value is no loss
+        return holes.DEPTH * depth + holes.POWER * near + holes.LEVEL * level + pushed - pushed.detach()
+
+    def _own_pass(self, metrics, size):
+        """The second pass of a step, on the curves that the voice gives (--own-curves). The lengths are those of the recording, but not the curves, so
+        nothing compares point by point with it."""
+        goals, hop = self.goals, self.config.hop
+        picked = [self.own_clips[i] for i in self.own_sampler.next()]
+        batch = collate([self.train_set[i] for i in picked], self.device)
+        curves = nn.utils.rnn.pad_sequence([self.own[self.train_set.rows[i]["id"]].float() for i in picked], batch_first=True).to(self.device)
+        condition, levels = curves[..., :3], curves[..., 3:]
+        with torch.no_grad(), self.autocast():
+            states, mask = self.system.sound_states(batch)
+            before = self.first.decode(states, condition, mask, levels)
+        with self.autocast():
+            wave = self.system.model.decode(states, condition, mask, levels)
+        fake, real, index = crops(wave, batch["wave"], batch["frame_lengths"] * hop, self.args.crop_samples, self.args.crops)
+        both = (condition[..., 1] * batch["prosody"][..., 1]).gather(1, index // hop).view(fake.shape)
+        depth = goals.depth(fake, real, both, metrics, "own_")
+        # From 5 kHz the goal is the power that the curves ask for. They say nothing below it: there the voice moves as before this training, and the
+        # first pass sets its mean.
+        on = condition[..., 1] * mask
+        power, before, recorded = (holes.frame_power(x, on.shape[1], self.config.sample_rate) for x in (wave, before, batch["wave"]))
+        asked = holes.asked_power(levels, self.config.sample_rate)
+        low = holes.mean_power(before, on)[:5]
+        goal = torch.cat((before[..., :5] * (holes.mean_power(power, on)[:5] / low).detach(), asked), dim=-1)
+        metrics["own_power"] = near = holes.near_power(power, goal, on)
+        level = goals.level(holes.mean_power(power, on), torch.cat((low, holes.mean_power(asked, on))), metrics, "own_", first=5)
+        off = mask * (condition[..., 1] < 0.5) * (batch["prosody"][..., 1] < 0.5)   # the same sounds in the recording
+        level = level + goals.level(holes.mean_power(power, off), holes.mean_power(recorded, off), metrics, "own_unvoiced_")
+        push = goals.push(fake, real, both, metrics, "own_", size, self.step)
+        loss = holes.DEPTH * depth + holes.POWER * near + holes.LEVEL * level + (fake.float() * push).sum()
+        self.stop_if_not_finite(metrics)
+        self.critic_optimizer.zero_grad(set_to_none=True)
+        metrics["own_discriminator"], said = vocos_critics.judge(self.critics, real, fake, self.autocast, self.critic_scaler.scale, self.scaler.scale)
+        self.critic_scaler.unscale_(self.critic_optimizer)
+        if self.finite(gradient_norm(self.critics.parameters()), self.critic_scaler):
+            self.critic_scaler.step(self.critic_optimizer)
+        self.critic_scaler.update()
+        (self.scaler.scale(loss) + (fake.float() * said).sum()).backward()
 
     def stop_if_not_finite(self, losses):
         values = {k: float(v.detach()) for k, v in losses.items() if not k.endswith("grad_norm")}
@@ -1203,6 +1303,8 @@ def parser():
                         "train alone until --gan-start. The head flags must be those of the voice")
     p.add_argument("--critic-weights", type=float, nargs=2, metavar=("VOCOS", "BIGVGAN"),
                    help="With --sound-part: the weight of what each set of critics says to the voice")
+    p.add_argument("--own-curves", help="With --sound-part: the file of aula_voice.own_curves. The voice also trains on its own curves, and learns holes "
+                                        "as deep as those of the recording (aula_voice.holes)")
     p.add_argument("--no-critics", action="store_true",
                    help="With --sound-part, in place of --critic-weights: the mel loss alone. About 3 times as fast")
     p.add_argument("--high-levels", action="store_true",

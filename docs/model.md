@@ -241,6 +241,37 @@ These are 48 validation clips: the vowels from 6.2 to 9.4 kHz. In the first thre
 | Average level of the quietest fifth, against the teacher | 0 | not measured | +0.43 dB | +0.60 dB |
 | Spread of the spots | 6.4 dB | 5.7 dB | 5.6 dB | not measured |
 
+### The holes of the highs
+
+Between the bright spots of the teacher's vowels there are dark ones, the holes. Nothing tells the sound part where each hole is, so a loss that compares point by point gives it a safe answer: the average, an even haze. George has two trainings that make his holes as deep as the teacher's. The first one is for the network of the pitch and of the levels, and the second one is for the sound part.
+
+**The network of the pitch** (`python -m aula_voice.learn_curves`). The loss of the flow sees one call of the network at a time. Here the solver runs as in speech, with all its calls, and the losses compare the curves that come out. The movement of the levels goes to that of the teacher. The pitch, the voicing, the energy and the level of each sentence stay.
+
+**The sound part** (`python -m aula_voice.train --sound-part --own-curves <file>`). In speech, the sound part gets the curves of George and not those of a recording. So each step has a second pass on his own curves, which `python -m aula_voice.own_curves` makes for 2,400 clips. `src/aula_voice/holes.py` has the losses. They are the same in both passes, and none of them says where a hole is:
+
+| Loss | What it does | Weight |
+| --- | --- | --- |
+| A critic that hears only the holes, from 4 to 12 kHz | It tells the holes of the recording from those of the voice | 0.3 of the push of the mel loss |
+| The mean depth of the holes, from 5 to 9 kHz | It goes to that of the recording | 20 |
+| The power of each 1,000 Hz over 0.11 s | It goes to its goal, so a deeper hole does not make the sound louder or quieter | 20 |
+| The mean power of each 1,000 Hz | It goes to its goal | 4 |
+
+- **The goal of the power** is that of the recording. In the second pass it is the power that George's own levels ask for, from 5 kHz.
+- **The first pass** also has the mel loss and the critics of Vocos and BigVGAN, as in "The sound part" below.
+- **The second pass** has no loss that compares point by point, because the recording has other curves. The critics of Vocos and BigVGAN give only their score there.
+- **The voice of a milestone** is the running mean of the weights over about 50 steps. A single step moves the levels up and down.
+
+60 test sentences that the voice says with its own lengths, pitch and levels:
+
+| | Teacher | v0.0.20-george | v0.0.21-george |
+| --- | ---: | ---: | ---: |
+| Depth of the holes in the voiced sounds, 5 to 7 kHz | 7.79 dB | 7.25 dB | 7.82 dB |
+| The same, 7 to 9 kHz | 7.23 dB | 6.80 dB | 7.26 dB |
+| Level of S, 5 to 12 kHz | 21.31 dB | 20.41 dB | 21.36 dB |
+| Level of T, 5 to 12 kHz | 14.43 dB | 13.40 dB | 14.26 dB |
+
+The highs in the vowels are not quieter than in v0.0.20-george: only the holes are deeper. The slow movement of the highs, over 0.12 s, is still a little weaker than the teacher's.
+
 ### The lengths
 
 The duration predictor also gives an average, so George's vowels differ less in length than the teacher's. `Config.durations` "flow" puts a network of the same kind in its place (`DurationFlow`; [issue #224](https://github.com/lucasavila00/aula-voice/issues/224)). It uses the blocks and the solver of the network above, on tokens and not on frames.
@@ -591,6 +622,41 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 28. Train the sound part of step 26 on, to step 24,000: run its command again with 24000 as the last number. The network of the pitch does not change. Then join and release as in step 27, with `milestone-00024000.pt`. This is v0.0.20-george.
 
+29. Teach the network of the pitch with the curves that it gives ("The holes of the highs" above). It starts from the network of step 26:
+
+    ```bash
+    python -m aula_voice.learn_curves --data data/george/full-157-48khz --init-from runs/157-48khz/pitch/train/latest.pt \
+      --text-states states-electra --out runs/164-loudness/curves/peaks
+    ```
+
+30. Join it with the newest sound part, and make its curves for 2,400 clips:
+
+    ```bash
+    python -m aula_voice.join --sound start.pt --voice runs/164-loudness/curves/peaks/latest.pt --out joined.pt
+    python -m aula_voice.own_curves --voice joined.pt --data data/george/full-157-48khz --text-states states-electra --out own-curves.pt
+    ```
+
+31. Train the sound part on them. `start.pt` is the checkpoint of the sound part with its critics:
+
+    ```bash
+    python -m aula_voice.train --data data/george/full-157-48khz --sound-part --high-levels --pops --switch-data --no-preload \
+      --head convnext-src --pitch-labels exact --source-phase seeded --source-aperiodic --harmonic-limit 0.0521 --source-fade 1 --head-fft 1200 \
+      --unvoiced-noise 4000 --breath-noise --learning-rate 1e-4 --warmup 50 --lr-half-life 400 --batch-frames 12800 --max-batch 6 \
+      --crop-samples 32768 --crops 1 --sample-every 0 --no-export-check --save-minutes 600 --keep 1 \
+      --out runs/166-sound/train-last --init-from start.pt --init-critics --critic-weights 0.641 1.3051 --gan-start 0 --steps 750 \
+      --own-curves own-curves.pt --eval-every 750 --latest-every 150 --milestone-every 150
+    ```
+
+32. Join and release as in step 27, with `runs/166-sound/train-last/milestone-00000600.pt` and `runs/164-loudness/curves/peaks/latest.pt`. This is v0.0.21-george.
+
+**What these steps give again.** The sound part of v0.0.21-george went through four trainings. They started from the run of step 28 at its step 26,500, and had 2,000, 500, 750 and 600 steps. The first three had earlier versions of the losses in `holes.py`, which are not in the code. Step 31 is the last one, and its `start.pt` is the result of the first three. That file is not public. The steps from 26,500 with the code of today alone were not tried, so they can need another number of steps and give another voice.
+
+| | On an RTX 2070 |
+| --- | --- |
+| Step 29 | 2,000 steps, about 15 minutes |
+| Step 30 | On the CPU, about 10 minutes |
+| Step 31 | 600 steps, about 30 minutes, and 4.4 GB at most |
+
 | Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
 | --- | ---: | ---: | ---: | ---: |
 | The pitch of the words: correlation with the teacher | 0.774 | 0.780 | 0.807 | 0.847 |
@@ -600,7 +666,7 @@ The runs resume from their own checkpoints: run the same command again after a s
 
 ### The sound part
 
-The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts. v0.0.19-george has the sound part at 48 kHz (steps 24 to 26 of the recipe), at step 4,000 with the critics, and v0.0.20-george has step 24,000 of the same run.
+The acoustic stack and the head make the sound from the pitch, the voicing, the energy and the lengths. From v0.0.9-george, these two parts trained for 10,000 more steps for v0.0.10-george, for 20,000 for v0.0.12-george, and for 27,000 for v0.0.13-george (`--sound-part`). For v0.0.14-george they trained from step 28,516, for 5,000 steps, with the levels of the highs as an input (`--high-levels`). v0.0.15-george has the sound part of v0.0.14-george. For v0.0.16-george the same run went on to 20,000 steps, and v0.0.17-george and v0.0.18-george have the same weights in these two parts. v0.0.19-george has the sound part at 48 kHz (steps 24 to 26 of the recipe), at step 4,000 with the critics, and v0.0.20-george has step 24,000 of the same run. v0.0.21-george has the sound part of step 31, which trained on from step 26,500 of that run.
 
 ```bash
 bash scripts/arm132.sh data/sets/full-016-george-g2p runs/89-george-durations/best.pt runs/132-both-critics
@@ -622,7 +688,7 @@ The critics start from public weights, which the code downloads from Hugging Fac
 
 ### The checkpoints on R2
 
-Each checkpoint has a `.sha256` file beside it.
+The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 
 | Checkpoint | Path | SHA-256 |
 | --- | --- | --- |
@@ -642,9 +708,10 @@ Each checkpoint has a `.sha256` file beside it.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george, v0.0.19-george and v0.0.20-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george and v0.0.21-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 | v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
+| v0.0.21-george (step 32 of the recipe) | `r2:aula-voice/runs/168-release-0.0.21/train-last-600.pt` | `e80ee1908c82a71ab56dc760a993b9318a27c0204e0b95c27e923e475765cf8d` |
 
 ## The pitch stress test
 
