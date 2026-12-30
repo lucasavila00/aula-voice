@@ -1,8 +1,8 @@
-"""What an English text model knows of each word of the clips of a voice: an input for the text part of the reading (Config.text_states).
+"""What a text model of its language knows of each word of the clips of a voice: an input for the text part of the reading (Config.text_states).
 
     python -m aula_voice.meaning <model folder> <out folder> <g2p.safetensors> <set folder:split>... [--layers 6,12]
 
-The model is an encoder of the Hugging Face transformers library: George has ELECTRA-small. It reads the whole text of a clip, as
+The model is an encoder of the Hugging Face transformers library: George has ELECTRA-small, and for Spanish there is SELECTRA small. It reads the whole text of a clip, as
 aula gives it to the G2P ("84" is "eighty four"). aula's engine makes the same states, with the model of aula_voice.text_model.
 
 The slots of the G2P say which letter gave each symbol, so each word of the phonemes has its word of the text, also where the
@@ -31,7 +31,7 @@ from .g2p.choice import HYPHEN
 from .g2p.front import MARKS, inputs
 from .g2p.model import load_model
 from .g2p.states import carry, outputs
-from .text import tokenize
+from .text import VOCAB
 from .train import atomic_save
 
 BREAKS = MARKS + HYPHEN + " "
@@ -100,9 +100,9 @@ def of_span(span, offsets, values, count):
     return values[found].mean(0)
 
 
-def of_clips(model, tokenizer, g2p, rows, layers, device):
+def of_clips(model, tokenizer, g2p, rows, layers, device, language="en"):
     """({clip id: (states [N, C], the row of each token in them)}, the counts, some clips that do not map exactly)."""
-    texts, count, clips, examples, found = inputs([row["text"] for row in rows], "en"), Counter(), {}, [], {}
+    texts, count, clips, examples, found = inputs([row["text"] for row in rows], language), Counter(), {}, [], {}
     for text, symbols, runs, owner, _ in outputs(g2p, [sentence for text in texts for sentence in text]):
         one = Counter()
         found[text] = *places(text, symbols, runs, owner, one), one
@@ -117,9 +117,10 @@ def of_clips(model, tokenizer, g2p, rows, layers, device):
             at += len(sentence) + 1
         means = {span: of_span(span, offsets, values, own) for span in {span for span in spans if span}}
         theirs = torch.stack([means[span] if span else empty[0] for span in spans])
-        if len(tokenize(row["phonemes"])) != len(row["phonemes"]) or row["tokens"][1] - row["tokens"][0] != len(row["phonemes"]) + 2:
+        said = "".join(c for c in row["phonemes"] if c in VOCAB)   # the voice has no token for "¿" and "¡"
+        if row["tokens"][1] - row["tokens"][0] != len(said) + 2:
             raise SystemExit(f"{row['id']}: a character is not one token")
-        value = torch.cat((empty, carry(ipa, theirs, row["phonemes"], own), empty))
+        value = torch.cat((empty, carry(ipa, theirs, said, own), empty))
         clips[row["id"]] = value.unique_consecutive(dim=0, return_inverse=True)
         count.update(own)
         count["clips"] += 1
@@ -153,7 +154,8 @@ def main(argv=None):
     mean = scale = None
     for name in args.sets:
         folder, split = name.rsplit(":", 1)
-        clips, count, examples = of_clips(model, tokenizer, g2p, rows_of(Path(folder), split), args.layers, args.device)
+        language = json.loads((Path(folder) / "manifest.json").read_text())["settings"].get("language", "en")[:2]
+        clips, count, examples = of_clips(model, tokenizer, g2p, rows_of(Path(folder), split), args.layers, args.device, language)
         if mean is None:
             every = torch.cat([few[index[::4]] for few, index in clips.values()])
             every = every[every.any(-1)]

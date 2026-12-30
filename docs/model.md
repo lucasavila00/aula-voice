@@ -393,17 +393,49 @@ bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/ge
 
 ### The recordings at 48 kHz
 
-The teacher gives 44.1 kHz, with sound up to about 20 kHz. `ming.py` stores it at 48 kHz. `scripts/george_48k.sh` records the texts of a 24 kHz set again and makes the same set at 48 kHz:
+The teacher gives 44.1 kHz, with sound up to about 20 kHz. `ming.py` stores it at 48 kHz. `scripts/ming_48k.sh` records the texts of a 24 kHz set again and makes the same set at 48 kHz:
 
 ```bash
-bash scripts/george_48k.sh check  runs/157-48khz data/ming data/george/full-148-patterns-all   # 25 texts against the stored clips
-bash scripts/george_48k.sh render runs/157-48khz data/ming data/george/full-148-patterns-all   # all the texts
-bash scripts/george_48k.sh set    runs/157-48khz data/ming data/george/full-148-patterns-all data/george/full-157-48khz
+bash scripts/ming_48k.sh check  en runs/157-48khz data/ming data/george/full-148-patterns-all   # 25 texts against the stored clips
+bash scripts/ming_48k.sh render en runs/157-48khz data/ming data/george/full-148-patterns-all   # all the texts
+bash scripts/ming_48k.sh set    en runs/157-48khz data/ming data/george/full-148-patterns-all data/george/full-157-48khz
 ```
 
 - **The labels.** The seed of a text is its id, so most of the takes are the stored ones, and they keep their labels. The rounding of a batch can move a take to another one: `set` finds it (`difference` in `scripts/set_48k.py`) and makes new labels, with the same checks.
 - **A part of the set.** The validation clips come first, then the training clips in a mixed order. `set` can run at any time, and the set then has the shards that are finished.
-- **The disk.** 38 hours are 13 GB. `set` deletes the audio of a shard of the render when the shard of the set is made.
+- **The disk.** 38 hours are 13 GB for the render, and as much for the set. Delete the render when the set is good.
+
+### The recordings of Jorge
+
+Jorge is the Spanish voice ([issue #192](https://github.com/lucasavila00/aula-voice/issues/192)). His teacher is the one of George, with `language_id="es"`. The scripts are the same:
+
+```bash
+export G2P=<g2p.safetensors of Spanish> MORE=runs/171-jorge/more
+python scripts/set_48k.py add --base <the set of Dora> --list texts/es-419/patterns.jsonl --aula <aula clone> --work $MORE
+bash scripts/ming_48k.sh render es runs/171-jorge/main data/ming <the set of Dora>
+bash scripts/ming_48k.sh set    es runs/171-jorge/main data/ming <the set of Dora> data/jorge/full-171-jorge-48khz
+```
+
+- **The texts.** Those of the Spanish set of Dora, 23,175, with the same validation clips. The recordings, the phonemes and all the labels are new.
+- **New texts.** 5,488 with the sentence patterns ([texts/es-419/patterns.jsonl](../texts/es-419/patterns.jsonl)): 4,551 from 160 books of Project Gutenberg (412 of them with a tag that we put at their end), 272 of our own, and 665 with a letter that is a name ("el plan A no funcionó"). `scripts/pattern_texts.py --language es` chooses them.
+- **What the teacher reads** (`aula_voice.data.said`). The text after the text step of aula, with "z", "ce" and "ci" written with "s": "la servesa". The teacher otherwise says some of them as in Spain. The hiss of "z", "ce" and "ci" was weak in 25% of the places as written, in 8% with "s", and in 6% of the real "s".
+- **The aligner.** It has the labels of eSpeak NG for Spain. Those of one sound of our G2P count as one (`ONE_SOUND` in `aula_voice.data.align`).
+
+### The lengths against the recording
+
+`python -m aula_voice.data.borders <set>` finds the start and the end of each hiss, and each burst, in the recording and compares them with the labels. 249 clips of Jorge, median of the recording less the label, and the part within 33 ms:
+
+| Sound | Before rule 7 of `align.py` | With it |
+| --- | --- | --- |
+| Burst, in a word | +10 ms, 96% | +10 ms, 96% |
+| Start of a hiss, in a word | +3 ms, 99% | +3 ms, 99% |
+| Start of a hiss after a pause | +36 ms, 42% | +2 ms, 100% |
+| End of a hiss before a vowel, in a word | -20 ms, 88% | 0 ms, 100% |
+| End of a hiss before "b", "d" or "g" of the next word | -38 ms, 33% | -2 ms, 100% |
+| End of a hiss before another voiced consonant of the next word | -50 ms, 18% | +9 ms, 100% |
+| End of a hiss before "p", "t" or "k", in a word | -54 ms, 3% | -54 ms, 3% |
+
+The last row is no error: "p", "t" and "k" start at their burst, and the closure before it is part of the sound before. The labels and the test find a hiss with the same function, so the test says that the borders are there, and not that the function is right. The labels of George are from before rule 7.
 
 ### The training at 48 kHz
 
@@ -437,6 +469,15 @@ The two trainings are apart: the sound part learns from the levels of the record
 python -m aula_voice.join --sound runs/157-48khz/sound/train/milestone-00004000.pt --voice runs/157-48khz/pitch/train/latest.pt --out joined.pt
 ```
 
+### A voice of another language
+
+A new language starts from George, who has the sound of the teacher. `aula_voice.g2p.start --language es-419` makes the start: all the weights of George, new rows in both token tables for the sounds that English does not have (`NEW`), and 0 for the layer of the language model. Then the two trainings run as for George, with two differences:
+
+- **The sound part** also trains what it reads of the text: the tokens, the encoder and the first stack (`aula_voice.train --sound-part --text-part`). For George these stay as they are. `aula_voice.join --text-part` then takes them from the sound part.
+- **The networks of the pitch and of the lengths** train with their text part (`aula_voice.learn_reading`, with no `--only-pitch`).
+
+The words get their states from a text model of the language (`aula_voice.meaning`). For Spanish this is SELECTRA small (`Recognai/selectra_small`, Apache-2.0 on its model card).
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
@@ -450,7 +491,7 @@ These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([do
 | full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
 | full-140-george-hyphen | full-016-george-g2p with the hyphen in its phonemes ("The hyphen" above) | `scripts/george_hyphen.py` | No |
 | full-148-patterns-all | full-140-george-hyphen and the recordings of "The sentence patterns" above | `scripts/george_patterns.sh` | No |
-| full-157-48khz | The texts of full-148-patterns-all, recorded again at 48 kHz ("The recordings at 48 kHz" above) | `scripts/george_48k.sh` | No |
+| full-157-48khz | The texts of full-148-patterns-all, recorded again at 48 kHz ("The recordings at 48 kHz" above) | `scripts/ming_48k.sh` | No |
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 

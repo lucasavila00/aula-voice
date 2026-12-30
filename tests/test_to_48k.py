@@ -117,3 +117,7 @@ def test_the_start_has_the_critics_of_the_old_voice_and_the_public_ones(checkpoi
     made = torch.load(tmp_path / "critics.pt", weights_only=True)
     assert "sets.0.a" in made["critics"] and "sets.1.a" not in made["critics"] and any(k.startswith("sets.1.mpd") for k in made["critics"])
     assert made["config"]["sample_rate"] == 48000
+
+    monkeypatch.setattr(critics, "load", critics.Critics)   # a voice with no critics: the public ones
+    to_48k.main(["critics", "--voice", str(tmp_path / "mel.pt"), "--init-from", str(tmp_path / "start.pt"), "--out", str(tmp_path / "critics.pt")])
+    assert any(k.startswith("sets.0.periods") for k in torch.load(tmp_path / "critics.pt", weights_only=True)["critics"])

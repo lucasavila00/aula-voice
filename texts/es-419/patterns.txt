@@ -1,0 +1,318 @@
+# Spanish texts with the sentence patterns that the old set almost never has (issue #192), written for this repository by an LLM (Claude).
+# One text on each line, under a "## <group>" heading. scripts/pattern_texts.py --language es reads them. License: Apache-2.0.
+## tag
+El puente nunca se terminó, claro.
+En invierno se tarda más, claro.
+Todo eso cuesta dinero, claro.
+Nadie leyó el manual, claro.
+La primera versión era mucho más pequeña, claro está.
+Los precios no siempre suben, claro está.
+Puedes preguntarle a ella, por supuesto.
+El resultado es el mismo, por supuesto.
+Hay otras maneras de aprenderlo, por supuesto.
+Yo también quiero ir, por supuesto.
+La tienda cierra a las cinco, creo.
+El tren sale del segundo andén, creo.
+Eran seis y no siete, creo.
+Ese fue el primer intento, creo yo.
+Habrá que esperar hasta el lunes, supongo.
+Ya no queda pan, supongo.
+Se quedaron sin batería, supongo.
+Alguien cambió la clave, supongo.
+Van a llegar tarde, me parece.
+La respuesta está en la tabla, me parece.
+Falta un tornillo, me parece.
+Es más fácil de lo que creíamos, parece.
+Mañana llueve, parece.
+La carta se perdió en el correo, según parece.
+El dueño vive en otra ciudad, al parecer.
+Nadie midió el segundo lado, al parecer.
+El sensor estaba roto, al parecer.
+Eso se arregla en un minuto, digo yo.
+Algo habrá que comer, digo yo.
+Los números no mienten, ya sabes.
+Mi hermana lo construyó sola, ya sabes.
+A esa hora no hay nadie, ya sabes.
+Con el frío todo se encoge, ya ves.
+Al final no hizo falta, ya ves.
+No esperaba tanto, la verdad.
+El segundo libro es mejor, la verdad.
+No entendí la pregunta, la verdad.
+Me gustó mucho, de verdad.
+No hace falta que vengas, de verdad.
+La casa sigue en pie, después de todo.
+No era tan difícil, después de todo.
+Tenías razón, después de todo.
+Llegó a tiempo, al menos.
+El techo no gotea, al menos.
+Aprendimos algo, por lo menos.
+Queda una copia, por lo menos.
+Así son las cosas, en fin.
+Cada uno hizo lo que pudo, en fin.
+La luz volvió, por fin.
+El programa terminó, por fin.
+Encontramos la llave, al fin.
+Es más barato, además.
+Pesa menos, además.
+La misma regla vale aquí, además.
+A mí me pasó lo mismo, también.
+Los gatos lo oyen, también.
+Eso no lo sabía, tampoco.
+La segunda prueba no pasó, tampoco.
+La suma no cambia, sin embargo.
+Nadie se quejó, sin embargo.
+La reunión es mañana, por cierto.
+Ese café estaba frío, por cierto.
+Es una buena idea, desde luego.
+No fue un accidente, desde luego.
+Va a ser un año largo, sin duda.
+Es el más antiguo de todos, sin duda.
+Mañana lo sabremos, quizá.
+Era otra persona, quizá.
+Vuelva en primavera, quizás.
+La semana que viene, tal vez.
+Fue culpa del viento, tal vez.
+Vámonos, pues.
+Que lo intente otra vez, pues.
+Lo dejamos para mañana, entonces.
+Nos vemos a las ocho, entonces.
+La fórmula es correcta, entonces.
+Va a nevar, dicen.
+Es un lugar tranquilo, dicen.
+El viejo molino está encantado, según dicen.
+Son diez kilómetros, más o menos.
+Tardamos una hora, más o menos.
+Con un mapa, por ejemplo.
+En una noche sin luna, por ejemplo.
+Es una sola ecuación, en realidad.
+Nadie ganó, en realidad.
+La plata sube, en cambio.
+Mi hermano prefiere el té, en cambio.
+Es un buen método, en general.
+Los inviernos son suaves, en general.
+Debería funcionar, en teoría.
+Las dos dan lo mismo, en la práctica.
+El motor hace un ruido raro, a veces.
+Se levantó a las seis, como siempre.
+Olvidó el paraguas, como siempre.
+El agua hierve a cien grados, como sabes.
+La línea no es recta, como ves.
+Podemos empezar ya, si quieres.
+Te lo explico otra vez, si quieres.
+Quiero una mesa junto a la ventana, si es posible.
+Estoy bien así, gracias.
+Ya comí, gracias.
+No necesito nada más, muchas gracias.
+Estarán cansados, imagino.
+Todo saldrá bien, espero.
+Con esto basta, por ahora.
+Dejamos fuera el caso difícil, por ahora.
+Nadie salió herido, por suerte.
+Guardé una copia, por suerte.
+La foto se borró, por desgracia.
+La puerta quedó abierta, otra vez.
+Se cayó el servidor, otra vez.
+Empezamos desde cero, de nuevo.
+Los dos caminos llegan al río, naturalmente.
+Había una fila enorme, naturalmente.
+Se olvidó de la cita, seguramente.
+Es un error de copia, probablemente.
+No me sorprende, a decir verdad.
+Son la misma idea, en el fondo.
+Es un mapa del pasado, por así decirlo.
+No vas a arrepentirte, te lo aseguro.
+Yo no toqué nada, te lo juro.
+El café es excelente, eso sí.
+Hay que leer todo el contrato, eso sí.
+El examen es el martes, eso creo.
+Todos se pusieron de acuerdo, al final.
+El segundo diseño es mejor, a mi juicio.
+Hay que pagar, de todos modos.
+Lo vamos a intentar, de todas formas.
+Tenemos tiempo hasta el viernes, en todo caso.
+Es una curva, o mejor dicho, una familia de curvas.
+Ya está listo, o casi.
+Mide tres metros, o así.
+Eran diez hojas, nada más.
+Quiero un vaso de agua, nada más.
+## tag question
+Hoy hace más frío que ayer, ¿no?
+Tú ya habías visto esta película, ¿no?
+La última página está en blanco, ¿no?
+Entonces el resultado es cero, ¿no?
+Podemos quitar ese paso, ¿verdad?
+No te molesta el ruido, ¿verdad?
+Los dos lados miden lo mismo, ¿verdad?
+Ella nunca volvió al pueblo, ¿verdad?
+Esto es más rápido, ¿cierto?
+El orden no importa, ¿cierto?
+Mañana traes el libro, ¿sí?
+Me avisas cuando llegues, ¿sí?
+Dejamos la luz encendida, ¿de acuerdo?
+Primero tú y luego yo, ¿de acuerdo?
+El puente nunca se terminó, ¿sabes?
+Mi abuelo trabajó aquí, ¿sabes?
+Es una pregunta difícil, ¿no crees?
+Falta un poco de sal, ¿no crees?
+Queda mejor en azul, ¿no te parece?
+Ya es hora de irnos, ¿no te parece?
+La sombra se mueve hacia el este, ¿ves?
+Aquí la curva deja de subir, ¿ves?
+Nadie puede abrir esa caja, ¿entiendes?
+Cada paso depende del anterior, ¿entiendes?
+Qué calor hace aquí, ¿eh?
+Así que tú eres el nuevo, ¿eh?
+## name or please
+Dos cafés, por favor.
+La cuenta, por favor.
+Un boleto de ida y vuelta, por favor.
+Cierra la ventana, por favor.
+Repítelo más despacio, por favor.
+Escriba su nombre aquí, por favor.
+No toques el cable rojo, por favor.
+Apaguen los teléfonos, por favor.
+Espere un momento, señora.
+Su mesa está lista, señor.
+El doctor la espera, señora.
+Aquí tiene su recibo, señor.
+Cuidado con el escalón, Martín.
+Ven a ver esto, Lucía.
+Ya casi terminamos, Andrés.
+Eso no es lo que dije, Elena.
+Pásame la llave, Tomás.
+Te llaman por teléfono, Carmen.
+Mira hacia arriba, Diego.
+Buenas noches, abuela.
+Hasta mañana, papá.
+Ya voy, mamá.
+No corras tanto, hijo.
+Bienvenidos a bordo, amigos.
+Abran el libro en la página diez, muchachos.
+Muchas gracias por la ayuda, vecino.
+Buen trabajo, equipo.
+No se preocupe, profesora.
+Tiene toda la razón, maestro.
+Siéntense, por favor, y saquen una hoja.
+Gracias por venir, Sofía.
+Cuéntame otra vez el final, abuelo.
+## short question
+¿Listo?
+¿Ahora?
+¿De veras?
+¿Y luego?
+¿Otra vez?
+¿Tan pronto?
+¿Para qué?
+¿Desde cuándo?
+¿Quién más?
+¿Cuántos?
+¿Cuál?
+¿En serio?
+¿Hoy mismo?
+¿Con quién?
+¿Y tú?
+¿Nada más?
+¿Seguro?
+¿Hasta dónde?
+¿De quién?
+¿Algo más?
+## contrast
+No es el precio, sino el tiempo.
+No fue el lunes, sino el martes.
+Mide el área, no el perímetro.
+Quiero la verdad, no una excusa.
+Cambia una sola cosa, no todo el plan.
+El problema no es la velocidad, sino la dirección.
+No digo que sea falso, sino que falta una prueba.
+No solo es más rápido, sino también más barato.
+Usa la mediana en lugar de la media.
+En vez de sumar, multiplicamos.
+Aquí manda el orden, no el tamaño.
+La luz no se detiene, sino que se dobla.
+No es un río, sino un brazo del mar.
+Pregunta por qué, no solo cómo.
+Es una pausa, no un final.
+El segundo mapa muestra la altura, no la distancia.
+No buscamos el culpable, sino la causa.
+Fue ella, no él.
+No llegó tarde, sino al día siguiente.
+La memoria es rápida, pero no es grande.
+Confía en los datos, no en la gráfica.
+No era miedo, sino prudencia.
+## list
+Necesitamos harina, azúcar, mantequilla y dos huevos.
+Trae agua, pan, una manta y la linterna.
+El kit tiene un cable, una pila y tres sensores.
+Pasamos por el puente, la plaza, el mercado y la estación.
+Mide el largo, el ancho y la altura.
+Se puede ir a pie, en bicicleta o en tren.
+La semana pasada llovió el lunes, el martes y el jueves.
+Hay versiones para niños, jóvenes y adultos.
+Vende libros, mapas, sellos y monedas antiguas.
+Elige un color, un tamaño y una forma.
+Un átomo tiene protones, neutrones y electrones.
+Lee, subraya, resume y repasa.
+Suma, resta, multiplica y divide.
+Vinieron Ana, Pablo, Rosa y sus dos primos.
+El gato, el perro y el loro duermen en la cocina.
+## aside
+La respuesta, por supuesto, depende del clima.
+El resultado, sin embargo, fue el mismo.
+Mi hermano, que vive en el campo, no usa reloj.
+El segundo motor, en cambio, casi no hace ruido.
+La casa, según dicen, tiene cien años.
+Esa palabra, por cierto, viene del árabe.
+El agua, como sabes, se expande al congelarse.
+La primera prueba, creo, salió bien.
+El tren, por suerte, también venía tarde.
+Este número, por ejemplo, no tiene divisores.
+La ciudad vieja (la que está junto al río) se inundó dos veces.
+El error — uno muy común — está en el último paso.
+Tres de ellos — los más jóvenes — cruzaron primero.
+La profesora, una mujer muy paciente, repitió la pregunta.
+Cada celda, si te fijas, tiene seis lados.
+El viento, al parecer, cambió de dirección durante la noche.
+La curva, a pesar de todo, sigue subiendo.
+Los gatos, es verdad, no siempre caen de pie.
+Un buen mapa, en realidad, deja muchas cosas fuera.
+El Sol, visto desde aquí, parece una estrella más.
+La reunión (la tercera de la semana) duró dos horas.
+Su abuelo, zapatero de toda la vida, nunca tuvo un par nuevo.
+La puerta, claro, estaba cerrada.
+Esa isla, aunque pequeña, tiene su propio volcán.
+## quote
+"Vete a casa", dijo ella, "antes de que llueva".
+"No toques nada", susurró él, "hasta que yo vuelva".
+"Mañana", dijo el capitán, "cruzamos el río".
+"Si no te gusta", respondió ella, "puedes cocinar tú".
+"El problema", explicó la ingeniera, "está en la última pieza".
+"Yo no fui", dijo el niño, "pero sé quién fue".
+"Cuando era joven", contó mi abuela, "aquí no había luz".
+"La pregunta", dijo el profesor, "no es cuánto, sino por qué".
+"Espera", gritó Marta, "que falta uno".
+"En esta mesa", repitió el dueño, "nadie habla de trabajo".
+"¿Vienes?", preguntó ella. "Ya es tarde".
+"¡Cuidado!", gritó el conductor. "¡Hay hielo!".
+"No entiendo nada", dijo Pablo.
+"Ya está todo pagado", respondió la mujer.
+"¿Dónde están las llaves?", preguntó mi hermano.
+"¡Lo logramos!", gritó todo el equipo.
+"El mapa está al revés", dijo ella con una sonrisa.
+"Nunca vi una noche tan clara", escribió el astrónomo.
+Entonces dijo: "No hay más preguntas".
+El cartel decía: "Prohibido el paso".
+Mi madre siempre repetía: "Primero mide, después corta".
+Ella preguntó: "¿Y si lo hacemos al revés?".
+## colon or semicolon
+La regla es simple: nunca cambies la entrada.
+Solo falta una cosa: la firma.
+Hay dos opciones: esperar o caminar.
+La idea es esta: dividir el problema en partes.
+El primero es rápido; el segundo es seguro.
+No fue suerte: fue trabajo.
+Unos leen el mapa; otros siguen el río.
+El resultado es claro: la temperatura sube.
+Me gustan los dos; no puedo elegir.
+Una advertencia: el agua está muy fría.
+Llegó la noche; el puerto quedó en silencio.
+Queda una pregunta: ¿quién encendió la luz?

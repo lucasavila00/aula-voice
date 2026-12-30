@@ -14,7 +14,7 @@ above 12 kHz are new:
   by the same slope, and the network does not hear them yet.
 
 `critics`: the voice, with the critics that its next training loads (train.py --init-critics). Those of Vocos hear the sound cut to
-24 kHz, so they are those of the 24 kHz checkpoint, which know this voice. Those of BigVGAN are the public ones for 44.1 kHz.
+24 kHz, so they are those of the 24 kHz checkpoint, which know this voice, or the public ones if it has none. Those of BigVGAN are the public ones for 44.1 kHz.
 """
 
 import argparse
@@ -25,6 +25,7 @@ from pathlib import Path
 import torch
 
 from . import bigvgan_critics
+from . import critics as vocos_critics
 from .config import FLOW, Config
 from .flow import CURVES
 from .levels import BIN_HZ, HIGH, LOW, SCALE
@@ -119,7 +120,9 @@ def main(argv=None):
         value = {"format": 1, "config": config.to_dict(), "model": weights, "step": 0}
     else:
         voice = torch.load(args.voice, map_location="cpu", weights_only=True, mmap=True)
-        critics = {k: v for k, v in old["critics"].items() if k.startswith(VOCOS)}
+        critics = {k: v for k, v in old.get("critics", {}).items() if k.startswith(VOCOS)}
+        if not critics:
+            critics = {f"{VOCOS}{k}": v for k, v in vocos_critics.load(48000).state_dict().items()}
         critics |= {f"sets.1.{k}": v for k, v in bigvgan_critics.load(48000).state_dict().items()}
         value = {**{k: voice[k] for k in ("format", "config", "model", "system", "step")}, "critics": critics}
     atomic_save(value, args.out)
