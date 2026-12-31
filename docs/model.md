@@ -409,7 +409,7 @@ The average of the takes of one text has no chance, but the averages of two text
 | --- | --- |
 | `all` | All of them |
 | `steady` | The quarter with the level nearest to the normal level |
-| `lively` | First the nearest half, then the half of these with the widest pitch |
+| `lively` | First the nearest 6 of 16, then the 4 of these with the widest pitch |
 
 - **The level** of a take is its mean pitch before the last 0.5 s of voice. The end is the widest move of a sentence, and a question must keep its rise.
 - **The normal level** is the median of the sentences of the same kind and length. The kinds are the statement, the exclamation, the question that rises and the question that falls. The length is the class of the number of words.

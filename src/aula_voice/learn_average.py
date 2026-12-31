@@ -224,7 +224,7 @@ def choose(items, choice):
         nearest = away.abs().argsort()
         chosen = nearest[:many if choice == "all" else many // 4]
         if choice == "lively":
-            chosen = nearest[:many // 2]
+            chosen = nearest[:many * 3 // 8]
             chosen = chosen[wide[chosen].argsort(descending=True)[:many // 4]]
         item["curves"], item["away"] = average(item["takes"][chosen]), float(away[nearest[:many // 4]].mean())
     return normal
@@ -326,7 +326,7 @@ def parser():
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
     p.add_argument("--choice", choices=("all", "steady", "lively"), default="all", help="The takes that make the target. steady: the quarter whose level is nearest to the normal level "
-                   "of such a sentence. lively: of the nearest half, the half with the widest pitch")
+                   "of such a sentence. lively: of the nearest 6 of 16, the 4 with the widest pitch")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--limit", type=int, help="Only so many sentences")
