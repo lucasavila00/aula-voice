@@ -403,6 +403,17 @@ The teacher was recorded with a new start for each text, so his pitch, range, sp
 | Points of the training | The 8 times of the solver |
 | What trains | `duration_flow` and `prosody_flow`. They keep their form, so aula's engine needs no change |
 
+v0.0.22-george is this voice, after 100,000 steps from v0.0.21-george. The numbers are from aula's engine, with the quantized voice file:
+
+| | v0.0.21-george | v0.0.22-george |
+| --- | ---: | ---: |
+| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.61 | 0.15 |
+| The same, spread of the range of the pitch, semitones | 0.34 | 0.10 |
+| The same, spread of the length | 2.9% | 0.5% |
+| The same, spread of the loudness, dB | 0.46 | 0.09 |
+| The 500 held sentences against the average of 64 samples: mean pitch, semitones | 0.78 | 0.26 |
+| The same, length | 3.4% | 1.1% |
+
 ### The recordings at 48 kHz
 
 The teacher gives 44.1 kHz, with sound up to about 20 kHz. `ming.py` stores it at 48 kHz. `scripts/george_48k.sh` records the texts of a 24 kHz set again and makes the same set at 48 kHz:
@@ -661,6 +672,17 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 32. Join and release as in step 27, with `runs/166-sound/train-last/milestone-00000600.pt` and `runs/164-loudness/curves/peaks/latest.pt`. This is v0.0.21-george.
 
+33. Teach the networks of the pitch and of the lengths the average of 16 samples ("One way to say a sentence" above). The start is v0.0.21-george. `train.jsonl` and `short.jsonl` are the texts of its set, and `intonation.jsonl` has those that `scripts/intonation_texts.py` makes. `without.jsonl` has the sentences of a listening page, which no training reads.
+
+    ```bash
+    python -m aula_voice.learn_average --voice train-last-600.pt --g2p g2p.safetensors --text-model electra-small-discriminator scale.pt \
+      --texts data/texts/train.jsonl data/texts/short.jsonl intonation.jsonl texts/patterns.jsonl --without without.jsonl \
+      --out runs/173-average/full --steps 100000 --eval-every 500 --keep 100000
+    python -m aula_voice.release runs/173-average/full/step-00100000.pt out/ --text-model electra-small-discriminator scale.pt
+    ```
+
+    The checkpoint is the whole voice, so there is nothing to join. This is v0.0.22-george.
+
 **What these steps give again.** The sound part of v0.0.21-george went through four trainings. They started from the run of step 28 at its step 26,500, and had 2,000, 500, 750 and 600 steps. The first three had earlier versions of the losses in `holes.py`, which are not in the code. Step 31 is the last one, and its `start.pt` is the result of the first three. That file is not public. The steps from 26,500 with the code of today alone were not tried, so they can need another number of steps and give another voice.
 
 | | On an RTX 2070 |
@@ -668,6 +690,7 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 | Step 29 | 2,000 steps, about 15 minutes |
 | Step 30 | On the CPU, about 10 minutes |
 | Step 31 | 600 steps, about 30 minutes, and 4.4 GB at most |
+| Step 33 | 100,000 steps, about 5.5 hours, after about 1 hour for the targets |
 
 | Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
 | --- | ---: | ---: | ---: | ---: |
@@ -720,10 +743,11 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george and v0.0.21-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george and v0.0.22-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 | v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
 | v0.0.21-george (step 32 of the recipe) | `r2:aula-voice/runs/168-release-0.0.21/train-last-600.pt` | `e80ee1908c82a71ab56dc760a993b9318a27c0204e0b95c27e923e475765cf8d` |
+| v0.0.22-george (step 33 of the recipe) | `r2:aula-voice/runs/173-release-george-0.0.22/step-00100000.pt` | `8ba59311b9260580e833f9608a5f80491c702a496b2955dc8c9937514441e950` |
 
 ## The pitch stress test
 
