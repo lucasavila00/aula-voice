@@ -358,7 +358,7 @@ With `Config.text_states`, the token table of this part also gets what a languag
 
 1. The language model reads the whole text, with the words that the G2P reads ("84" is "eighty four").
 2. The states of a piece of a word are the outputs of its blocks 6 and 12, side by side: 512 numbers.
-3. The slots of the G2P say which word of the text each phoneme comes from. Each token of a word gets the mean of the pieces of its word. A mark and a hyphen get those of their own piece. A space and the two ends get 0.
+3. The slots of the G2P say which word of the text each phoneme comes from. Each token of a word gets the mean of the pieces of its word. A mark and a hyphen get those of their own piece. A space and the two ends get 0. The voice has no token for "¿" and "¡", so they do not count as a part of the word after them.
 4. Each number is scaled to the mean 0 and the standard deviation 1 of the training set.
 
 | Step | Code |

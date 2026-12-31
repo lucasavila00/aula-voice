@@ -4,6 +4,7 @@ from collections import Counter
 
 import torch
 
+from aula_voice.g2p.states import carry
 from aula_voice.meaning import of_span, places
 
 
@@ -21,3 +22,11 @@ def test_of_span():
     pieces, values, count = [(0, 3), (3, 7), (8, 9)], torch.tensor([[1.0], [3.0], [9.0]]), Counter()
     assert of_span((0, 7), pieces, values, count) == 2 and not count
     assert of_span((7, 8), pieces, values, count) == 0 and count["places with no piece of the model"] == 1
+
+
+def test_a_word_after_an_opening_mark_has_its_own_states():
+    # The G2P gives "¿" and "¡", and the voice has no token for them.
+    read, said, count = "sˈi, ¿la kˈasa? ¡nˈo!", "sˈi, la kˈasa? nˈo!", Counter()
+    states = torch.arange(len(read)).float()[:, None]
+    assert carry(read, states, said, count)[:, 0].tolist() == [at for at, symbol in enumerate(read) if symbol not in "¿¡"]
+    assert not count["words with other phonemes"] and not count["spaces and marks with 0"]
