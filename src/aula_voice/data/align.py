@@ -37,6 +37,13 @@ the rules of durfix.py for the edges and the marks:
    done before rule 3, so a pause never takes the hiss of the word after it, and the breath in a
    pause, weak above 3 kHz, stays in the pause.
 
+7. **A hiss ends where it is heard**, and starts there after a pause (issue #192: the label of the sound after a hiss was 20 to 50 ms
+   late, and that of a hiss after a pause 36 ms early). `hiss_run` finds the hiss at each millisecond. The sound after it starts at its
+   end, or where its label was if that is earlier. Not for these:
+   - a sound that has a hiss too: there is no border to find.
+   - "p", "t" and "k": they start at their burst, and the closure before it is part of the sound before, as after a vowel.
+   - a hiss with a pause after it: rule 3 has the border.
+
 Every token keeps at least 1 frame, and the windows cover all the frames of the clip.
 
 The phoneme check: `distance` is the edit distance between the aligner's greedy labels and the
@@ -65,6 +72,10 @@ HISS_HZ = 3000.0
 HISS_DB = 12.0
 HISS_SHARE_DB = -6.0  # a quarter of the energy above HISS_HZ
 HISS_MAX = 16  # frames: 200 ms
+HISS_MS = 8  # the window of rule 7
+HISS_FAINT_DB = 45.0  # a hiss this far under the loudest place of the clip is not clear
+BURST = "ptk"
+FRAME_MS = 12.5
 
 # A Kokoro token (misaki, British) -> the aligner's label. A token missing here keeps its own symbol
 # when the aligner has it, else it gets "ə".
@@ -72,6 +83,12 @@ LABEL = {"A": "eɪ", "I": "aɪ", "W": "aʊ", "Y": "ɔɪ", "Q": "oʊ", "O": "oʊ"
          "ʤ": "dʒ", "r": "ɹ", "ɝ": "ɜː"}
 # A vowel and the length mark after it -> one long label.
 LONG = {"i": "iː", "ɔ": "ɔː", "u": "uː", "ɑ": "ɑː", "ɜ": "ɜː", "ɛ": "ɛː", "ə": "ɜː", "e": "eː", "o": "oː", "a": "aː"}
+# Spanish (`language` "es"): the aligner has the symbols of the G2P but one, and a vowel is itself.
+LABEL_ES = {"ʧ": "tʃ"}
+# The labels that the aligner gives to one Spanish sound: the soft b, d and ɡ between vowels, the ways to say "ll", the two r, and a
+# diphthong as one label. The symbol of the G2P gets the best of them (`one_sound`).
+ONE_SOUND = {"es": {"b": ["β", "v"], "d": ["ð"], "ɡ": ["ɣ"], "ʝ": ["ʎ", "ɟ", "ʒ", "dʒ"], "ɾ": ["r"], "r": ["ɾ"], "e": ["ɛ", "eɪ"], "o": ["ɔ", "oɪ"],
+                    "a": ["æ", "ɐ", "aɪ", "ai", "aʊ", "au"], "x": ["h", "χ", "ç"], "n": ["ŋ"], "s": ["θ", "z"], "i": ["ɪ"], "u": ["ʊ"]}}
 # The two tokens of a diphthong (aula_voice.g2p) -> one label, the one of its misaki letter. The parts of /ɪə/ and
 # /ʊə/ keep a label each, as in misaki's phonemes.
 PAIR = {"eɪ": "eɪ", "aɪ": "aɪ", "aʊ": "aʊ", "ɔɪ": "ɔɪ", "əʊ": "oʊ", "ɛə": "ɛː"}
@@ -79,15 +96,16 @@ SYMBOL = {number: symbol for symbol, number in VOCAB.items()}
 LENGTH = VOCAB["ː"]
 
 
-def settings() -> dict:
-    return {"rule": "forced alignment (issue #143)", "aligner": {"repo": ALIGNER_REPO, "revision": ALIGNER_REVISION},
+def settings(language: str = "en") -> dict:
+    return {"rule": "forced alignment (issue #143)", **({"one_sound": ONE_SOUND[language]} if language in ONE_SOUND else {}),
+            "aligner": {"repo": ALIGNER_REPO, "revision": ALIGNER_REVISION},
             "loud_db": LOUD_DB, "pause_db": PAUSE_DB, "pause_min_frames": PAUSE_MIN, "early_start_frames": EARLY_START,
             "decay_frames": DECAY, "max_distance": MAX_DISTANCE,
             "hiss": {"tokens": HISS, "above_hz": HISS_HZ, "db": HISS_DB, "share_db": HISS_SHARE_DB,
-                     "max_frames": HISS_MAX}}
+                     "max_frames": HISS_MAX, "end_window_ms": HISS_MS}}
 
 
-def sounds(ids, vocab: dict) -> tuple[list[int], list[int]]:
+def sounds(ids, vocab: dict, language: str = "en") -> tuple[list[int], list[int]]:
     """The positions of the tokens with a sound in `ids` (with the pads), and the aligner label of each."""
     ids = [int(i) for i in ids]
     positions, labels = [], []
@@ -96,6 +114,10 @@ def sounds(ids, vocab: dict) -> tuple[list[int], list[int]]:
         if CLASS[token] not in (VOICED, UNV) or k in (0, second, len(ids) - 1):
             continue
         symbol = SYMBOL[token]
+        if language == "es":
+            positions.append(k)
+            labels.append(vocab[LABEL_ES.get(symbol, symbol)])
+            continue
         pair = PAIR.get(symbol + SYMBOL[ids[k + 1]])
         if pair in vocab:
             label, second = pair, k + 1
@@ -205,6 +227,37 @@ def hiss_db(audio: np.ndarray, frames: int, sample_rate: int = 24000, hop: int =
     return np.stack([10 * np.log10(above), 10 * np.log10(above / total)], axis=-1)
 
 
+def envelopes(wave, sample_rate, window_ms, above):
+    """(the energy above `above` Hz, all the energy), in dB, at each ms: a window of `window_ms` around it."""
+    step, size = sample_rate // 1000, sample_rate * window_ms // 1000
+    count = len(wave) // step
+    padded = np.pad(np.asarray(wave, np.float64), (size // 2, size))
+    pieces = np.lib.stride_tricks.sliding_window_view(padded, size)[::step][:count] * np.hanning(size)
+    power = np.abs(np.fft.rfft(pieces, max(256, size))) ** 2
+    high = np.fft.rfftfreq(max(256, size), 1 / sample_rate) >= above
+    return tuple(10 * np.log10(p + 1e-8) for p in (power[:, high].sum(1), power.sum(1)))
+
+
+def hiss_run(high, total, a, b, low, top):
+    """(the first ms of the hiss of a sound, the ms after its last one), or None with no clear hiss. The sound is at [a, b), and its hiss is
+    inside [low, top). `high`, `total`: `envelopes` above HISS_HZ. From its loudest place, a hiss goes on while its energy above HISS_HZ is no
+    more than HISS_DB under that place, and is at least HISS_SHARE_DB of all its energy."""
+    a, b, low, top = max(a, 0), min(b, len(high)), max(low, 0), min(top, len(high))
+    if a >= b:
+        return None
+    share = high - total
+    inside = np.where(share[a:b] >= HISS_SHARE_DB, high[a:b], -np.inf)
+    if inside.max() < total.max() - HISS_FAINT_DB:
+        return None
+    peak = a + int(inside.argmax())
+    first, last = peak, peak + 1
+    while first > low and high[first - 1] >= high[peak] - HISS_DB and share[first - 1] >= HISS_SHARE_DB:
+        first -= 1
+    while last < top and high[last] >= high[peak] - HISS_DB and share[last] >= HISS_SHARE_DB:
+        last += 1
+    return first, last
+
+
 def _hiss_starts(ids, positions: list[int], start: list[int], end: list[int], hiss: np.ndarray, quiet: np.ndarray):
     """Rule 6: move the start of each fricative with a hiss back to where its hiss is heard."""
     level, share = hiss[:, 0], hiss[:, 1]
@@ -221,10 +274,10 @@ def _hiss_starts(ids, positions: list[int], start: list[int], end: list[int], hi
 
 
 def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: np.ndarray,
-              hiss: np.ndarray | None = None) -> np.ndarray:
+              hiss: np.ndarray | None = None, fine: tuple | None = None) -> np.ndarray:
     """The duration of each token of `ids` (with the pads) in student frames, from the aligned
     `spans` (CTC frames) of the tokens at `positions`, the log RMS energy of each student frame and
-    its energy above 3 kHz in dB (`hiss_db`; None: no rule 6)."""
+    its energy above 3 kHz in dB (`hiss_db`; None: no rule 6). `fine`: that of each ms (`envelopes`; None: no rule 7)."""
     ids = np.asarray(ids, np.int64)
     n, frames = len(ids), len(log_rms)
     kind = CLASS[ids]
@@ -237,6 +290,22 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
     start[0] = min(start[0], max(onset, start[0] - EARLY_START))
     if hiss is not None:
         _hiss_starts(ids, positions, start, end, np.asarray(hiss, np.float64), quiet)
+    names = [SYMBOL.get(int(ids[k]), "") for k in positions]
+    runs = [None] * len(positions)
+    if fine is not None:
+        ms = [s * FRAME_MS for s in (*start, frames)]
+        for j, name in enumerate(names):
+            if name in HISS:
+                runs[j] = hiss_run(*fine, round(ms[j]), round(ms[j + 1]), round(ms[max(j - 1, 0)]), round(ms[min(j + 2, len(ms) - 1)]))
+    if runs[0]:
+        start[0] = max(start[0], min(round(runs[0][0] / FRAME_MS), start[0] + HISS_MAX))
+    sooner = list(start)   # rule 7: the starts with no pause before them
+    for j in range(len(positions) - 1):
+        if runs[j] and names[j + 1] not in HISS and names[j + 1] not in BURST:
+            at = max(start[j] + 1, round(runs[j][1] / FRAME_MS))
+            while at < start[j + 1] and quiet[at]:
+                at += 1
+            sooner[j + 1] = min(at, start[j + 1])
     b = np.zeros(n + 1, np.int64)  # b[k]: the first frame of token k; b[n]: the end
     b[n] = frames
     # Rule 2: before the first sound, the stress marks just before it are its prefix; the other
@@ -273,9 +342,11 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
             run = _quiet_run(quiet, min(end[j], start[j + 1]), start[j + 1])
             if run is not None:
                 p0, p1 = run
+                if runs[j + 1]:
+                    p1 = max(p1, min(round(runs[j + 1][0] / FRAME_MS), p1 + HISS_MAX))
                 start[j + 1] = p1
             else:
-                p1 = start[j + 1]
+                p1 = start[j + 1] = sooner[j + 1]
                 p0 = p1 - (pause[-1] - pause[0] + 1)
             middle = list(range(pause[0], pause[-1] + 1))
             b[middle[0]] = p0
@@ -287,7 +358,7 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
         else:
             suffix = [k for k in between if kind[k] != ZERO_NEXT]
             prefix = [k for k in between if kind[k] == ZERO_NEXT]
-            stop = start[j + 1]
+            stop = start[j + 1] = sooner[j + 1]
         stops.append(stop)
         suffixes.append(suffix)
         prefixes.append(prefix)
@@ -306,13 +377,13 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
 
 
 class Aligner:
-    """The pinned CTC aligner on `device`."""
+    """The pinned CTC aligner on `device`, for the phonemes of `language` ("en" or "es")."""
 
-    def __init__(self, device: str = "cuda"):
+    def __init__(self, device: str = "cuda", language: str = "en"):
         import torch
         from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC
 
-        self.torch, self.device = torch, device
+        self.torch, self.device, self.language = torch, device, language
         self.features = Wav2Vec2FeatureExtractor.from_pretrained(ALIGNER_REPO, revision=ALIGNER_REVISION)
         self.model = Wav2Vec2ForCTC.from_pretrained(ALIGNER_REPO, revision=ALIGNER_REVISION).eval().to(device)
         import json
@@ -333,20 +404,32 @@ class Aligner:
 
     def __call__(self, ids, audio: np.ndarray, sample_rate: int, log_rms: np.ndarray):
         """(durations, distance), or (None, distance) when the tokens do not fit the audio."""
-        if not sounds(ids, self.vocab)[0]:
+        if not sounds(ids, self.vocab, self.language)[0]:
             return None, 1.0
-        return place(ids, self.vocab, self.log_probs(audio, sample_rate), audio, sample_rate, log_rms, self.blank)
+        return place(ids, self.vocab, self.log_probs(audio, sample_rate), audio, sample_rate, log_rms, self.blank, self.language)
+
+
+def one_sound(log_probs: np.ndarray, vocab: dict, language: str) -> np.ndarray:
+    """`log_probs` with the labels of one sound as one label (`ONE_SOUND`): the symbol of the G2P gets the best of them."""
+    out, same = log_probs.copy(), ONE_SOUND.get(language, {})
+    for symbol, others in same.items():
+        out[:, vocab[symbol]] = log_probs[:, [vocab[s] for s in (symbol, *others)]].max(1)
+    for other in {o for others in same.values() for o in others} - set(same):
+        out[:, vocab[other]] = -np.inf
+    return out
 
 
 def place(ids, vocab: dict, log_probs: np.ndarray, audio: np.ndarray, sample_rate: int, log_rms: np.ndarray,
-          blank: int = 0):
+          blank: int = 0, language: str = "en"):
     """What `Aligner` gives, from its `log_probs`."""
-    positions, labels = sounds(ids, vocab)
+    positions, labels = sounds(ids, vocab, language)
+    log_probs = one_sound(log_probs, vocab, language)
     distance = greedy_distance(log_probs, labels, blank)
     spans = viterbi(log_probs, labels, blank)
     if spans is None:
         return None, distance
     try:
-        return durations(ids, spans, positions, log_rms, hiss_db(audio, len(log_rms), sample_rate)), distance
+        return durations(ids, spans, positions, log_rms, hiss_db(audio, len(log_rms), sample_rate),
+                         envelopes(audio, sample_rate, HISS_MS, HISS_HZ)), distance
     except ValueError:
         return None, distance

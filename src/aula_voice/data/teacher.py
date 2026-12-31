@@ -41,8 +41,10 @@ class MingTools(Tools):
     """Tools that read the Ming render, align it and label it with RMVPE."""
 
     def __init__(self, render: Path, g2p: Path, device: str = "cuda", batch: int = 32, rmvpe_dir: Path = Path("data/rmvpe"),
-                 dtype: str | None = None):
-        super().__init__(Path("."), device, 1, batch, "rmvpe", rmvpe_dir)
+                 dtype: str | None = None, language: str = "en-GB"):
+        """`language`: that of the set ("en-GB" or "es-419"). The G2P, the aligner and Whisper use it."""
+        super().__init__(Path("."), device, 1, batch, "rmvpe", rmvpe_dir, language=language)
+        self.short = language[:2]
         self.render, self.g2p = Path(render), Path(g2p)
         self.text = {"g2p": sha256(self.g2p.read_bytes()), "aula": front.pin()}
         self.dtype = dtype
@@ -58,20 +60,20 @@ class MingTools(Tools):
         voicing = {**phonevoice.settings(offset=0), "and_tracker_voiced": True}
         del voicing["and_kokoro_f0_hz_above"]
         return {"teacher": render, "pitch": {**pitch, "voicing": voicing, "labels": "exact"},
-                "durations": align.settings()}
+                "durations": align.settings(self.short)}
 
     def render_settings(self) -> dict:
         for done in sorted(self.render.glob("*/done.json")):
             return json.loads(done.read_text())["settings"]
         if self.dtype is None:
             raise ValueError(f"{self.render} holds no finished render shard")
-        return ming.settings(self.dtype)
+        return ming.settings(self.dtype, self.short)
 
     def speed(self, row: dict) -> float:
         return 1.0
 
     def tokens(self, texts: list[str]) -> list[list[dict]]:
-        said = read_texts(load_model(self.g2p).to(self.device), texts, "en")
+        said = read_texts(load_model(self.g2p).to(self.device), texts, self.short)
         return [[{"phonemes": ipa, "ids": tokenize(ipa)}] for ipa in said]
 
     def _find(self, clip_id: str) -> tuple[Path, int]:
@@ -103,7 +105,7 @@ class MingTools(Tools):
         audio = from_pcm(to_pcm(np.pad(audio, (0, frames * self.config.hop - len(audio)))))
         labels = self._prosody_now(audio, frames)
         if self._aligner is None:
-            self._aligner = align.Aligner(self.device)
+            self._aligner = align.Aligner(self.device, self.short)
         padded = [0, *ids, 0]
         durations, distance = self._aligner(padded, audio, SAMPLE_RATE, labels[:, 2])
         extra["phone_distance"] = round(float(distance), 4)

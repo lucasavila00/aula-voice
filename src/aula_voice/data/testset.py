@@ -66,7 +66,7 @@ class TestSet:
 
     @classmethod
     def from_aula(cls, aula: Path) -> "TestSet":
-        files = sorted((aula / "projects").glob("*/*.ts"))
+        files = sorted(path for depth in ("*/*.ts", "*/*/*.ts") for path in (aula / "projects").glob(depth) if "node_modules" not in path.parts)
         if not files:
             raise ValueError(f"no chapter modules in {aula / 'projects'}")
         cues = [cue for path in files for cue in chapter_cues(path.read_text(encoding="utf-8"))]

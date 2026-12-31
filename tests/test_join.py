@@ -14,6 +14,7 @@ from aula_voice.config import FLOW, Config
 from aula_voice.join import main
 from aula_voice.learn_reading import COPIES
 from aula_voice.learn_symbol import HYPHEN
+from aula_voice.train import TEXT_PART
 from aula_voice.release import CONFIG, load, release
 
 
@@ -53,6 +54,14 @@ def test_the_release_has_the_sound_part_of_one_and_the_reading_of_the_other(tmp_
     audio, frames = session.run(None, {"input_ids": np.array([IDS]), "voice": np.array([0]), "speed": np.ones(1, np.float32)})
     assert np.array_equal(frames, durations.numpy()) and audio.shape == wave.shape == (1, frames.sum() * rate // 80)
     assert np.square(audio - wave.numpy()).sum() < 1e-3 * np.square(wave.numpy()).sum()   # 30 dB
+
+    trained = {k: v + 1 if k.partition(".")[0] in TEXT_PART else v for k, v in sound.items()}
+    torch.save({"config": config.to_dict(), "model": trained, "step": 5}, paths["sound"])
+    with pytest.raises(SystemExit, match="another"):
+        main(flags)
+    main([*flags, "--text-part"])
+    model = torch.load(paths["out"], weights_only=True)["model"]
+    assert all(torch.equal(model[k], (trained if k.partition(".")[0] in (*TEXT_PART, "acoustic_stack", "head") else reading)[k]) for k in model)
 
     sound["voices.weight"] = sound["voices.weight"] + 1
     torch.save({"config": config.to_dict(), "model": sound, "step": 5}, paths["sound"])

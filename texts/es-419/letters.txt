@@ -1,0 +1,64 @@
+# Spanish sentences with a letter that is a name (issue #192), written for this repository by an LLM (Claude). License: Apache-2.0.
+# "{L}" is a letter. A second "{M}" is the next letter. scripts/pattern_texts.py --language es puts the letters in, more often those that are
+# also a word (A, E, O, Y, U).
+El plan {L} no funcionó.
+El plan {L} es más caro.
+Pasamos al plan {L}.
+Si falla el plan {L}, usamos el plan {M}.
+La opción {L} es más barata.
+La opción {L} no sirve.
+Elige la opción {L}.
+La respuesta correcta es la {L}.
+La respuesta no es la {L}, sino la {M}.
+El punto {L} está sobre la recta.
+Unimos el punto {L} con el punto {M}.
+La distancia entre {L} y {M} es la misma.
+El grupo {L} ganó, y el grupo {M} perdió.
+El grupo {L} recibe el medicamento.
+Los alumnos del grupo {L} salen primero.
+La clase {L} tiene dos puertas.
+El tipo {L} es el más común.
+La sangre de tipo {L} es rara.
+La vitamina {L} se pierde con el calor.
+El vértice {L} no se mueve.
+El conjunto {L} está dentro del conjunto {M}.
+La columna {L} tiene los precios.
+La fila {L} está vacía.
+La celda {L} dos tiene un error.
+La salida {L} está cerrada.
+La puerta {L} da al jardín.
+El avión sale por la puerta {L}.
+El edificio {L} está junto al río.
+La línea {L} del metro llega hasta el puerto.
+El autobús {L} pasa cada diez minutos.
+La letra {L} aparece dos veces.
+La palabra empieza con la letra {L}.
+Falta una {L} en esa palabra.
+Escribe una {L} mayúscula.
+¿Es una {L} o una {M}?
+¿Qué pasa en el punto {L}?
+¿Por qué falló el plan {L}?
+¿Está en la zona {L}?
+La nota más alta es una {L}.
+La parte {L} es más larga que la parte {M}.
+El paso {L} depende del paso {M}.
+La muestra {L} pesa menos.
+La ruta {L} es la más corta.
+El caso {L} ocurre pocas veces.
+La versión {L} de la página tuvo más visitas.
+El usuario {L} escribe, y el usuario {M} lee.
+El servidor {L} no responde.
+Si {L} es mayor que {M}, cambia el orden.
+De {L} a {M} hay tres caminos.
+Tenemos dos cajas, la {L} y la {M}.
+El modelo {L} gasta la mitad.
+El equipo {L} juega en casa.
+La cara {L} del disco es mejor.
+El anexo {L} explica las reglas.
+El tema {L} entra en el examen.
+La fase {L} dura un mes.
+El producto {L} se vende más.
+La calle {L} cruza el parque.
+El eje {L} mide la altura.
+{L} y {M} son vecinos.
+{L} es el primer punto.

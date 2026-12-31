@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 import torch
 
 from aula_voice.config import Config
@@ -167,25 +168,25 @@ def test_a_removed_experiment_does_not_load():
         Config.from_dict({**V0_2_10, "synth_hop": 100})
 
 
-def language_model(folder):
+def language_model(folder, table=128):
     """A small ELECTRA with random weights and its vocabulary, and a scale: (the folder, the file of the scale, the model)."""
     from transformers import ElectraConfig, ElectraModel
 
     pieces = ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "a", "##b", "."]
-    theirs = ElectraModel(ElectraConfig(vocab_size=len(pieces))).eval()
+    theirs = ElectraModel(ElectraConfig(vocab_size=len(pieces), embedding_size=table)).eval()
     theirs.save_pretrained(folder)
     (folder / "vocab.txt").write_text("\n".join(pieces) + "\n")
     torch.save({"layers": [6, 12], "mean": torch.randn(512), "scale": torch.rand(512) + 0.5}, folder / "scale.pt")
     return folder, folder / "scale.pt", theirs
 
 
-def test_a_voice_that_knows_the_words_has_its_language_model(tmp_path):
+@pytest.mark.parametrize("table", (128, 256))   # ELECTRA-small, SELECTRA small
+def test_a_voice_that_knows_the_words_has_its_language_model(tmp_path, table):
     """The release gives the states of the transformers library, and its graph says what PyTorch says."""
     import numpy as np
     import onnxruntime
-    import pytest
 
-    folder, scale, theirs = language_model(tmp_path / "electra")
+    folder, scale, theirs = language_model(tmp_path / "electra", table)
     torch.manual_seed(0)
     model = Student(Config(head="convnext-src", source_phase="seeded", source_aperiodic=True, harmonic_limit=0.1042, head_fft=600,
                            prosody="flow", durations="flow", reading_encoder=True, text_states=512)).eval()

@@ -28,6 +28,7 @@ check every `--sample-every` steps.
 the duration loss alone, at weight 1. There is no adversarial phase, no critics and no audio check.
 `--sound-part` trains only the acoustic stack and the head of a voice, with the mel loss of Vocos and the critics
 of Vocos and BigVGAN v2 (`aula_voice.critics`, `aula_voice.bigvgan_critics`) in place of all the losses above.
+With `--text-part`, what the sound part reads of the text (`TEXT_PART`) trains too: for a language that is new to the voice.
 With `--own-curves`, it also trains on the curves that the voice itself gives, and learns holes as deep as the teacher's (`aula_voice.holes`).
 """
 
@@ -101,6 +102,8 @@ SOUND_PART_FLAG_ERRORS = (
 # The settings of the voice that the flags also give. With --sound-part, both must be the same.
 SOUND_PART_CONFIG = ("head", "source_phase", "head_fft", "source_aperiodic", "harmonic_limit", "source_fade",
                      "unvoiced_noise", "breath_noise", "language")
+# What the sound part hears of the text. With Config.reading_encoder, the networks of the pitch and of the lengths have a copy of their own.
+TEXT_PART = ("tokens", "encoder", "prosody_stack")
 # --short-windows (issue #143, arm 38): STFT terms, a phase term and a critic on short windows, which see edges
 # of a few ms (the shortest of the default terms is 512 samples, 21 ms). Each new resolution has the weight of
 # one resolution of its kind: the STFT terms are a mean over 3 resolutions, the phase term over 2.
@@ -177,10 +180,10 @@ class TrainingSystem(nn.Module):
     """The student and its training-only part: the auxiliary mel head."""
 
     def __init__(self, config, phase_loss=0.0, pitch_edge_frames=0, stored_condition=False,
-                 freeze_predictors=False, short_windows=False, sound_part=False):
+                 freeze_predictors=False, short_windows=False, sound_part=False, text_part=False):
         super().__init__()
-        # `--sound-part`: only the acoustic stack and the head train, on the labels. All other weights stay.
-        self.sound_part = sound_part
+        # `--sound-part`: only the acoustic stack and the head train, on the labels, and with `--text-part` TEXT_PART. All other weights stay.
+        self.sound_part, self.text_part = sound_part, text_part
         # `--short-windows`: the STFT and phase terms on short windows (SHORT_STFT, SHORT_PHASE).
         self.short_windows = short_windows
         # The weight of the phase loss (`--phase-loss`, issue #90); 0: off.
@@ -213,7 +216,8 @@ class TrainingSystem(nn.Module):
 
     def trainable(self):
         if self.sound_part:
-            return [*self.model.acoustic_stack.parameters(), *self.model.head.parameters()]
+            parts = ("acoustic_stack", "head", *(TEXT_PART if self.text_part else ()))
+            return [p for name in parts for p in getattr(self.model, name).parameters()]
         if self.freeze_predictors:
             return [p for name, p in self.named_parameters() if not name.startswith(FROZEN)]
         return [p for name, p in self.named_parameters()]
@@ -339,18 +343,20 @@ class TrainingSystem(nn.Module):
             }
         return loss, terms, {}
 
-    @torch.no_grad()
     def sound_states(self, batch):
         """(the states of the frames for the sound part, their mask), with the lengths of the recording."""
         m = self.model
-        hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"])
+        # The states of the words (Config.text_states) are for the other side alone, which nothing here reads.
+        known = torch.zeros(*batch["tokens"].shape, m.config.text_states, device=batch["tokens"].device) if m.config.text_states else None
+        hidden, token_mask = m.encode(batch["tokens"], batch["token_lengths"], batch["speakers"], known)
         frames, mask, _, _ = m.expand(hidden, batch["durations"], token_mask, batch["speakers"])
         return m.prosody_stack(m.sides(frames)[0], mask), mask
 
     def sound(self, batch):
-        """The sound [B, samples] of the voice on the labels. Only the acoustic stack and the head have a gradient."""
+        """The sound [B, samples] of the voice on the labels. Only what trains has a gradient."""
         m, condition = self.model, batch["prosody"]
-        states, mask = self.sound_states(batch)
+        with torch.set_grad_enabled(self.text_part and torch.is_grad_enabled()):
+            states, mask = self.sound_states(batch)
         with torch.no_grad():
             levels = high_levels(batch["wave"], condition[..., 1], m.config.sample_rate) if m.config.high_levels else None
         # Computed again in the backward pass (checkpoint), after the critics: both do not fit on an 8 GB card at once.
@@ -507,6 +513,8 @@ class Trainer:
             raise ValueError("--pops needs --sound-part")
         if args.high_levels and not args.sound_part:
             raise ValueError("--high-levels needs --sound-part")
+        if args.text_part and (args.own_curves or not args.sound_part):
+            raise ValueError("--text-part needs --sound-part, and no --own-curves: those are the curves of a text part that stays")
         if args.own_curves and not (args.high_levels and args.critic_weights):
             raise ValueError("--own-curves needs --high-levels and --critic-weights")
         if args.harmonic_limit != Config.harmonic_limit and args.head == "convnext":
@@ -558,7 +566,7 @@ class Trainer:
                                      stored_condition=args.stored_condition,
                                      freeze_predictors=args.freeze_predictors,
                                      short_windows=args.short_windows,
-                                     sound_part=args.sound_part).to(self.device)
+                                     sound_part=args.sound_part, text_part=args.text_part).to(self.device)
         # Critics right after the student, as before: their initial weights draw the next random numbers.
         if args.parts == "durations":
             self.critics = None
@@ -610,7 +618,7 @@ class Trainer:
         if not args.phase_loss:   # written only when on: the recipes of older runs stay as they were
             del self.recipe["phase_loss"]
         for name in ("pitch_edge_frames", "stored_condition", "freeze_predictors", "short_windows", "prosody_critic",
-                     "sound_part", "critic_weights", "no_critics", "own_curves"):   # the same: written only when on
+                     "sound_part", "text_part", "critic_weights", "no_critics", "own_curves"):   # the same: written only when on
             if not self.recipe.get(name):
                 self.recipe.pop(name, None)
         if args.parts == "full":   # omitted when it is the whole student: old recipes have no such key
@@ -1301,6 +1309,8 @@ def parser():
                    help="Train only the acoustic stack and the head of the voice of --init-from, on the labels. The losses are the "
                         "mel loss of Vocos and what the critics of Vocos and BigVGAN v2 say. The critics start from public weights, and "
                         "train alone until --gan-start. The head flags must be those of the voice")
+    p.add_argument("--text-part", action="store_true",
+                   help="With --sound-part: the tokens, the encoder and the stack that the sound part reads train too")
     p.add_argument("--critic-weights", type=float, nargs=2, metavar=("VOCOS", "BIGVGAN"),
                    help="With --sound-part: the weight of what each set of critics says to the voice")
     p.add_argument("--own-curves", help="With --sound-part: the file of aula_voice.own_curves. The voice also trains on its own curves, and learns holes "

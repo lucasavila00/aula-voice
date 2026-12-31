@@ -65,6 +65,15 @@ def test_the_critics_train_alone_and_then_only_the_sound_part_trains_with_them(f
         assert old and all(torch.equal(value, new[i][name]) for i, values in old.items() for name, value in values.items())
 
 
+def test_the_text_part_trains_too_for_another_language(flags):
+    trainer = Trainer(arguments(*flags, "--text-part"), log=lambda _: None)
+    voice = {k: v.clone() for k, v in trainer.system.model.state_dict().items()}
+    trainer.train_step()
+    assert not changed(trainer.system.model, voice)
+    trainer.train_step()
+    assert {name.split(".")[0] for name in changed(trainer.system.model, voice)} == {"acoustic_stack", "head", "tokens", "encoder", "prosody_stack"}
+
+
 @pytest.mark.parametrize("extra, message", [(("--phase-loss", "2"), "its own losses"), (("--head-fft", "0"), "other settings")])
 def test_flags_that_do_not_fit_are_an_error(flags, extra, message):
     with pytest.raises(ValueError, match=message):
