@@ -63,7 +63,7 @@ def whole(lengths):
 def sentences(paths, language, without=()):
     """Each different sentence that aula speaks for the texts, in a fixed mixed order."""
     texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
-    cut = [part for text in inputs(texts, language) for part in text]
+    cut = [part for text in inputs(texts, language) for part in text if any(c.isalnum() for c in part)]   # "..." has nothing to say
     out = [json.loads(line)["text"] for path in without for line in path.read_text(encoding="utf-8").splitlines()]
     skip = {part for text in inputs(out, language) for part in text} if out else set()
     return sorted(set(cut) - skip, key=lambda text: hashlib.sha256(text.encode()).digest())
