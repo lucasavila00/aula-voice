@@ -198,8 +198,9 @@ def settings(
     are written only when they are not the English defaults, so an English shard keeps its hash.
     `teacher`: the settings of another teacher than Kokoro (teacher.py), with its pitch and durations."""
     if teacher is not None:
-        made = settings(min_seconds, max_seconds, shard_size, "pyin", exact_words)
+        made = settings(min_seconds, max_seconds, shard_size, "pyin", exact_words, language)
         del made["kokoro"]
+        made.pop("voice", None)
         return {**made, **teacher}
     language = language or LANGUAGE_EN
     if language not in (LANGUAGE_EN, LANGUAGE_PT, LANGUAGE_ES):
@@ -305,6 +306,10 @@ class Tools:
 
             self._whisper = Whisper(self.device, language=None if self.language == LANGUAGE_EN else self.language)
         return self._whisper.screen(waves, texts, SAMPLE_RATE)
+
+    def compare(self, text: str, heard: str) -> dict:
+        """Another text against a transcript of `screen`."""
+        return self._whisper.normalizer.compare(text, heard)
 
     def prosody(self, audio: np.ndarray, frames: int) -> concurrent.futures.Future:
         if self.pitch_tracker == "rmvpe":

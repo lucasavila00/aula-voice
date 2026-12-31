@@ -14,7 +14,7 @@ from aula_voice.data.testset import TestSet
 from aula_voice.dataset import Clips
 from aula_voice.g2p import model as g2p_model
 from aula_voice.g2p import evaluate
-from aula_voice.g2p.start import START, start_rows
+from aula_voice.g2p.start import NEW, START, main, start_rows
 from aula_voice.g2p.symbols import SYMBOLS
 from aula_voice.text import VOCAB, VOCAB_SIZE, tokenize
 
@@ -111,6 +111,18 @@ def test_the_start_changes_only_the_rows_of_the_new_sounds():
     changed = {n for n in range(VOCAB_SIZE) if not torch.equal(rows[n], table[n])}
     assert changed == {VOCAB[s] for s in START["en-GB"]}
     assert torch.equal(rows[VOCAB["æ"]], table[VOCAB["a"]])
+
+
+def test_a_spanish_voice_starts_from_george(tmp_path):
+    table, config = torch.randn(VOCAB_SIZE, 8), {"g2p": "aula-en", "text_states": 4}
+    model = {"tokens.weight": table, "reading_tokens.weight": table + 1, "text_states.weight": torch.ones(8, 4), "head.out.bias": torch.ones(2)}
+    torch.save({"format": 1, "config": config, "model": model, "step": 9}, tmp_path / "george.pt")
+    main([str(tmp_path / "george.pt"), str(tmp_path / "start.pt"), "--language", "es-419"])
+    made = torch.load(tmp_path / "start.pt", weights_only=True)
+    assert made["config"] == {**config, "language": "es-419", "g2p": "aula-es"}
+    for name in ("tokens.weight", "reading_tokens.weight"):
+        assert {n for n in range(VOCAB_SIZE) if not torch.equal(made["model"][name][n], model[name][n])} == {VOCAB[s] for s in NEW["es-419"]}
+    assert not made["model"]["text_states.weight"].any() and made["model"]["head.out.bias"].all()
 
 
 def test_the_new_set_keeps_the_audio_and_the_split_and_resumes(tmp_path, monkeypatch):
