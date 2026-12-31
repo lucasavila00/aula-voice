@@ -1,4 +1,4 @@
-"""Train a predictor that samples (aula_voice.flow) for a voice that has the predictor of the average.
+"""Train a predictor that samples (aula_voice.flow) for a voice that has the predictor of the average. A step of the pretraining.
 
     python -m aula_voice.learn_flow [--what durations] --data <set folder> --init-from <checkpoint> --out <run folder>
 
@@ -33,7 +33,7 @@ from .flow import CURVES, shift
 from .levels import bands, high_levels
 from .lively import liveliness, scores
 from .model import Student, length_mask
-from .train import atomic_save
+from .pretrain import atomic_save
 
 LEFT = 0.05
 EMA = 0.999

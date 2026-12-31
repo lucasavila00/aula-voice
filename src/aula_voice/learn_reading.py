@@ -1,4 +1,4 @@
-"""Teach a voice that samples its pitch and its lengths (aula_voice.flow) to read the text for them (Config.reading_encoder).
+"""Teach a voice that samples its pitch and its lengths (aula_voice.flow) to read the text for them (Config.reading_encoder). A step of the pretraining.
 
     python -m aula_voice.learn_reading --data <set folder> --init-from <checkpoint> --out <run folder>
 
@@ -35,7 +35,7 @@ from .flow import shift
 from .learn_flow import EMA, Lengths, States, flow_loss, validate
 from .learn_symbol import NETWORKS, fresh_states
 from .model import Student
-from .train import atomic_save
+from .pretrain import atomic_save
 
 SYSTEM = "learn_reading"
 COPIES = {"tokens": "reading_tokens", "encoder": "reading_encoder", "prosody_stack": "reading_stack"}

@@ -7,7 +7,7 @@ prints, for each kind of sound, the recording less the label: the median, and th
 Three sounds have a clear start or end that a program can find: a hiss ("s", "f"), and the burst of "p", "t" and "k". `events` finds them in a
 clip, at each millisecond, near the place of the label:
 
-- **The hiss.** `align.hiss_run` finds it, which the labels of Ming's clips use too (rule 7 of `align.py`). A hiss beside another hiss has no border to find there.
+- **The hiss.** `sound_times.hiss_run` finds it, which the labels of Ming's clips use too (rule 7 of `sound_times.py`). A hiss beside another hiss has no border to find there.
 - **The burst.** The steepest rise of the energy above 1 kHz in 5 ms, of 10 dB or more, after a closure: 15 ms that are 15 dB or more under the
   sound after the rise.
 """
@@ -21,7 +21,7 @@ import numpy as np
 import torch
 
 from ..rate import half_rate
-from .align import BURST, HISS_HZ, HISS_MS, SYMBOL, envelopes, hiss_run
+from .sound_times import BURST, HISS_HZ, HISS_MS, SYMBOL, envelopes, hiss_run
 
 HISS = "sʃf"
 NEAR = "szʃʒfvʧʤx"        # beside one of these, the border of a hiss is not clear

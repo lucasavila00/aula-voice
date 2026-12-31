@@ -14,7 +14,7 @@ from aula_voice.g2p.model import load_model
 from aula_voice.g2p.evaluate import read_texts
 from aula_voice.model import Student
 from aula_voice.text import tokenize
-from aula_voice.train import write_wav
+from aula_voice.pretrain import write_wav
 from paths import ROOT
 
 torch.set_num_threads(4)

@@ -1,9 +1,9 @@
-"""Join two trainings of one voice: the sound part of one checkpoint in the voice of another. The result is the checkpoint of a release.
+"""Join two trainings of the pretraining: the sound part of one checkpoint in the voice of another. The result is the checkpoint of a release.
 
-    python -m aula_voice.join --sound <checkpoint of train.py --sound-part> --voice <checkpoint of learn_reading or learn_flow> --out <file>
+    python -m aula_voice.join --sound <checkpoint of pretrain.py --sound-part> --voice <checkpoint of learn_reading or learn_flow> --out <file>
 
 The sound part is `acoustic_stack` and `head`, and `Config.pops`. All else is that of `--voice`. The sound part reads the states of the other parts,
-so it must have trained on the same ones: this stops if they differ. A sound part of `train.py --text-part` brings the ones that it reads (`TEXT_PART`). Only the row of the hyphen in the token table may differ, which
+so it must have trained on the same ones: this stops if they differ. A sound part of `pretrain.py --text-part` brings the ones that it reads (`TEXT_PART`). Only the row of the hyphen in the token table may differ, which
 `aula_voice.learn_symbol` trains.
 """
 
@@ -17,7 +17,7 @@ from .config import Config
 from .learn_reading import ALONE, COPIES
 from .learn_symbol import HYPHEN
 from .model import Student
-from .train import TEXT_PART, atomic_save
+from .pretrain import TEXT_PART, atomic_save
 
 SOUND = ("acoustic_stack", "head")
 OWN = (*COPIES.values(), *ALONE)   # what the sound part does not read
@@ -49,7 +49,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for name in ("sound", "voice", "out"):
         p.add_argument(f"--{name}", type=Path, required=True)
-    p.add_argument("--text-part", action="store_true", help="the sound part is one of train.py --text-part")
+    p.add_argument("--text-part", action="store_true", help="the sound part is one of pretrain.py --text-part")
     args = p.parse_args(argv)
     sound, voice = (torch.load(path, map_location="cpu", weights_only=True, mmap=True) for path in (args.sound, args.voice))
     config, weights = join(sound, voice, args.text_part)

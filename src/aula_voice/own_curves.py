@@ -1,5 +1,5 @@
 """The curves that a voice gives for clips of its training set: the pitch, the voicing, the energy and the levels of the highs, with the lengths of the
-teacher. The sound part then trains on them too (`aula_voice.train --own-curves`).
+teacher. The sound part then trains on them too (`aula_voice.pretrain --own-curves`). A step of the pretraining.
 
     python -m aula_voice.own_curves --voice <joined voice> --data <set folder> --text-states <folder> --out own-curves.pt
 
@@ -15,7 +15,7 @@ import torch
 from .config import Config
 from .dataset import Clips
 from .model import Student
-from .train import atomic_save
+from .pretrain import atomic_save
 
 SHORTEST = 160   # frames, 2 s
 

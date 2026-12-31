@@ -5,12 +5,12 @@ import math
 import numpy as np
 import pytest
 import torch
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 from aula_voice.config import Config
 from aula_voice.listen import student_from_checkpoint
 from aula_voice.model import ConvNeXtSourceHead, Student, parameter_counts
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 SRC = Config(head="convnext-src", source_phase="seeded")
 HOP = SRC.hop

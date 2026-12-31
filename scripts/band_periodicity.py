@@ -12,7 +12,7 @@ the recorded pitch, voicing and energy: teacher forcing, `TrainingSystem.objecti
 in float32 and eval mode. A row also has:
 - above_4k_db and low_60_100_db: the energy above 4 kHz and at 60-100 Hz, over the voiced frames, in dB
   of the total energy of these frames (2,048-point STFT);
-- teacher_mel, teacher_stft, predicted_mel, predicted_stft: the losses of train.py's validation on the
+- teacher_mel, teacher_stft, predicted_mel, predicted_stft: the losses of pretrain.py's validation on the
   same clips (teacher: the acoustic stack gets the labels; predicted: it gets the model's own prosody,
   and the head still gets the labels), the mean over the clips.
 
@@ -151,7 +151,7 @@ def score_checkpoint(path, data, pitch_labels, device, limit):
 
     from aula_voice.config import Config
     from aula_voice.dataset import collate
-    from aula_voice.train import TrainingSystem
+    from aula_voice.pretrain import TrainingSystem
 
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])
@@ -182,7 +182,7 @@ def main(argv=None):
     import torch
 
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("checkpoints", nargs="*", type=Path, help="checkpoints of aula_voice.train")
+    parser.add_argument("checkpoints", nargs="*", type=Path, help="checkpoints of aula_voice.pretrain")
     parser.add_argument("--data", type=Path, required=True, help="a data set folder (its validation clips)")
     parser.add_argument("--pitch-labels", help="the --pitch-labels of the runs (kokoro for runs 4 and 5)")
     parser.add_argument("--kokoro", action="store_true", help="add a row for Kokoro's own audio")

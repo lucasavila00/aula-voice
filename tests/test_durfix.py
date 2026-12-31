@@ -13,10 +13,10 @@ from aula_voice.data.phonevoice import relabel as phonevoice
 from aula_voice.data.phonevoice import relabel_clip
 from aula_voice.dataset import Clips
 from aula_voice.text import tokenize
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 from test_phonevoice import kokoro_set, snapshot
-from test_train import arguments
+from test_pretrain import arguments
 
 
 def ids_of(phonemes):

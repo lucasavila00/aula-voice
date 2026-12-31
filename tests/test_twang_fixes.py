@@ -7,12 +7,12 @@ import numpy as np
 import onnxruntime as ort
 import pytest
 import torch
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 from aula_voice.config import Config
 from aula_voice.export import export
 from aula_voice.model import Student
-from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 BASE = Config(head="convnext-src", source_phase="seeded")
 APERIODIC = Config(head="convnext-src", source_phase="seeded", source_aperiodic=True)

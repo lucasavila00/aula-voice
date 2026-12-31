@@ -1,4 +1,4 @@
-"""The critics that BigVGAN v2 trains with (`aula_voice.train --sound-part`). Training only.
+"""The critics that BigVGAN v2 trains with (`aula_voice.pretrain --sound-part`). A part of the pretraining.
 
 They are those of https://github.com/NVIDIA/BigVGAN (MIT, Copyright (c) 2024 NVIDIA CORPORATION), with the names of its weights: the
 period critics of HiFi-GAN (MIT, Copyright (c) 2020 Jungil Kong) and the critics of the constant-Q transform (CQT) at 3 sizes of

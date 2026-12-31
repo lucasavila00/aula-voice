@@ -63,7 +63,7 @@ export default AulaChapter({
     const farStudent = studentWave({ ...LOW, bottom: -1.95, top: -0.8 });
     return [
       paragraph`The student says a text, and the training measures how far it is from the teacher.`({
-        sources: ["../src/aula_voice/train.py", "shared/curves.json"],
+        sources: ["../src/aula_voice/pretrain.py", "shared/curves.json"],
       }),
       say`Then the student practises, it says a text that the teacher has said.`,
       show`the teal wave of the teacher is at the top, and the white wave of the student is drawn under it``40%`((s) => {
@@ -81,7 +81,7 @@ export default AulaChapter({
       }),
 
       paragraph`The sound is compared through windows of three lengths.`({
-        sources: ["../src/aula_voice/train.py", "../docs/model.md"],
+        sources: ["../src/aula_voice/pretrain.py", "../docs/model.md"],
       }),
       say`The sound is the hard one, so the training looks at it through three windows.`,
       show`the first half second of both waves comes in large, and three amber windows of different widths open on both``50%`((s) => {
@@ -94,7 +94,7 @@ export default AulaChapter({
       }),
 
       paragraph`Eight critics learn to tell the student from the teacher.`({
-        sources: ["../src/aula_voice/train.py", "../src/aula_voice/losses.py"],
+        sources: ["../src/aula_voice/pretrain.py", "../src/aula_voice/losses.py"],
       }),
       say`After these measures, there are eight critics.`,
       show`the windows leave, and a row of eight pink circles comes in between the two waves``50%`((s) => {

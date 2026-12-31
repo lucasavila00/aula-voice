@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 import torch
 from test_time_noise import FLAGS, TIME
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 from test_twang_fixes import gliding_condition
 
 from aula_voice.config import Config
 from aula_voice.export import export_head
 from aula_voice.losses import NoiseRegion, PhaseLoss, SpectralLoss
 from aula_voice.model import Student
-from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 ABOVE = 4000.0
 RULE = replace(TIME, unvoiced_noise=ABOVE)

@@ -8,12 +8,12 @@ import onnxruntime as ort
 import pytest
 import torch
 from test_convnext_src_export import Source, gliding_condition
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 from aula_voice.config import Config
 from aula_voice.export import export
 from aula_voice.model import SEEDED_PHASES, Student, harmonic_train
-from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 LIMIT = 0.1042   # 2.5 kHz, arm 35
 ARM35 = Config(head="convnext-src", source_phase="seeded", source_aperiodic=True, harmonic_limit=LIMIT, head_fft=600)

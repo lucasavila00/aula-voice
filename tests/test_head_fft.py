@@ -6,11 +6,11 @@ import math
 import numpy as np
 import pytest
 import torch
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 from aula_voice.config import Config
 from aula_voice.model import Student, hann, parameter_counts
-from aula_voice.train import EXPORT_MIN_SNR_DB, Trainer
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB, Trainer
 
 WIDE = Config(head_fft=2400)
 HOP = WIDE.hop
@@ -83,7 +83,7 @@ def test_the_export_matches_pytorch(tmp_path):
 def test_init_from_keeps_all_but_the_head_bins():
     """--init-from a model with the default head into a 600 head (issue #122): every weight loads, except the
     head's weights whose shape follows the bins, which start fresh. A change outside the head is an error."""
-    from aula_voice.train import load_matching
+    from aula_voice.pretrain import load_matching
 
     torch.manual_seed(0)
     old = Student(Config(head="convnext-src", source_aperiodic=True))

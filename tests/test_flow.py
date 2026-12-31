@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import torch
 from test_breath_noise import BREATH
-from test_train import fake_data
+from test_pretrain import fake_data
 
 from aula_voice import learn_reading, learn_symbol
 from aula_voice.config import FLOW, Config

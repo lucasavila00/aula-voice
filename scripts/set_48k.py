@@ -13,7 +13,7 @@ The base gives the language, the texts and the splits:
   two readings (`sounds` of its row): the stored reading is that of the old take.
 - **A set of another teacher** (Dora, for Jorge). Only the texts and the splits stay. Each take is new, and its phonemes are those of `--g2p`.
 
-New labels are Whisper, the forced alignment, the pitch and the tags, with the limits of `aula_voice.data.build` and of `patterns_set.py`.
+New labels are Whisper, the forced aligner, the pitch and the tags, with the limits of `aula_voice.data.build` and of `patterns_set.py`.
 
 `texts` writes `texts.jsonl`, the text list of the render: the clips of the split `validation`, those of `patterns`, then those of `train` in a
 mixed order. So the first shards are a small set of their own. `said` is what the teacher reads (aula_voice.data.said). With a base that Ming spoke

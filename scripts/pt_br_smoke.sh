@@ -27,6 +27,6 @@ esac
 MAIN="--pitch-labels kokoro --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 \
   --source-aperiodic --harmonic-limit 0.1042 --source-fade 1 --head-fft 600 --pitch-edge-frames 2"
 mkdir -p "$OUT"
-PYTHONUNBUFFERED=1 uv run --frozen --no-default-groups --group gpu python -m aula_voice.train \
+PYTHONUNBUFFERED=1 uv run --frozen --no-default-groups --group gpu python -m aula_voice.pretrain \
   --data "$SET" --out "$OUT" --steps 200000 --precision fp16 \
   --latest-every 1000 --milestone-every 10000 --save-minutes 10 $MAIN >> "$OUT/train.log" 2>&1

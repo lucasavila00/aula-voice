@@ -102,7 +102,7 @@ def test_config_json_says_which_phonemes_the_voice_reads(tmp_path):
     """A voice of the set of our G2P writes `g2p`. For a checkpoint that does not say it, the caller does."""
     import pytest
 
-    from aula_voice.train import set_g2p
+    from aula_voice.pretrain import set_g2p
 
     assert (set_g2p({"text": {}}), set_g2p({"text": {"g2p": "a hash"}})) == ("misaki", "aula-en")
     config = Config()

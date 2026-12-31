@@ -18,10 +18,10 @@ from aula_voice.dataset import Clips, continuous_pitch
 from aula_voice.model import Student
 from aula_voice.release import release_config
 from aula_voice.text import VOWEL_IDS
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 from test_data import CHAPTER, FakeTools, write_texts
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 HOP = 300
 

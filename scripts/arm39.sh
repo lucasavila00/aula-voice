@@ -18,7 +18,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 PY=${PY:-.venv/bin/python}
 mkdir -p "$OUT"
 cd "$HERE"
-PYTHONUNBUFFERED=1 $PY -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-200000}" \
+PYTHONUNBUFFERED=1 $PY -m aula_voice.pretrain --data "$SET" --out "$OUT" --steps "${STEPS:-200000}" \
   --precision "${PRECISION:-fp16}" --device cuda --latest-every 1000 --milestone-every 5000 --sample-every 10000 \
   --save-minutes 10 --init-from "$INIT" \
   --pitch-labels exact --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \

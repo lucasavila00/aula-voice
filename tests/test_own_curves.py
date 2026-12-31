@@ -9,13 +9,13 @@ import torch
 from test_flow import exact_data
 from test_levels import VOICE, voice
 from test_sound_part import random_bigvgan
-from test_train import arguments
+from test_pretrain import arguments
 
 from aula_voice import bigvgan_critics, critics, holes, learn_curves, own_curves, to_48k
 from aula_voice.config import FLOW, Config
 from aula_voice.learn_reading import join
 from aula_voice.levels import high_levels
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 HEAD = ("--head", "convnext-src", "--pitch-labels", "exact", "--source-phase", "seeded", "--source-aperiodic", "--harmonic-limit", "0.0521",
         "--source-fade", "1", "--head-fft", "1200", "--unvoiced-noise", "4000", "--breath-noise", "--high-levels", "--pops")
