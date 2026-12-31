@@ -518,7 +518,11 @@ The words get their states from a text model of the language (`aula_voice.meanin
 
 ### The Jorge recipe
 
-These steps are the pretraining of the voice v0.0.1-jorge, which has no alignment. They start from v0.0.21-george and the set of "The recordings of Jorge". `JORGE` is `data/jorge/full-171-jorge-48khz`: 26,920 training clips, and 38.8 hours with the validation clips.
+These steps make the voice v0.0.2-jorge: the pretraining (steps 1 to 5), then the alignment (step 6). They start from v0.0.21-george and the set of "The recordings of Jorge".
+
+#### The pretraining of Jorge
+
+`JORGE` is `data/jorge/full-171-jorge-48khz`: 26,920 training clips, and 38.8 hours with the validation clips.
 
 ```bash
 # 1. The start: George with the sounds of Spanish. train-last-600.pt is v0.0.21-george on R2.
@@ -530,23 +534,48 @@ python -m aula_voice.learn_reading --data $JORGE --init-from runs/171-jorge/soun
   --out runs/171-jorge/reading-20k --steps 20000 --text-learning-rate 2e-4
 # 4. The sound part: 3,000 steps with the mel loss alone, then the steps with the critics. start.pt is there, so its second argument is not read.
 MORE=--text-part CRITICS_FIRST=500 bash scripts/sound_48k.sh runs/171-jorge/sound runs/171-jorge/sound/start.pt $JORGE 3000 24000
-# 5. The voice and its release.
+# 5. The voice. This is v0.0.1-jorge.
 python -m aula_voice.join --text-part --sound runs/171-jorge/sound/train/checkpoint-00006353.pt --voice runs/171-jorge/reading-20k/latest.pt --out jorge-0.0.1.pt
-python -m aula_voice.release jorge-0.0.1.pt out/ --text-model selectra-small runs/171-jorge/states/scale.pt
 ```
 
 - **The critics** start from the public weights, because the checkpoint of v0.0.21-george has none.
-- **Step 4 stopped at step 6,353 of 24,000.** The step of George for the holes of the highs (steps 29 to 32 of his recipe) was not done. So v0.0.1-jorge is an early version.
+- **Step 4 stopped at step 6,353 of 24,000.** The step of George for the holes of the highs (steps 29 to 32 of his recipe) was not done. So his sound is that of an early version.
 - **The language model** is 22.4 of the 35.7 million numbers of the voice, because its table has 50,000 pieces of 256 numbers. The quantized voice has 38.8 MB; George has 29.7 MB.
 
-**The word after "¿" or "¡".** The phonemes of a clip have these two marks, but `PUNCTUATION`, which cuts the words in `carry` (`aula_voice.g2p.states`), does not. So "¿la" is one word there, and each of its tokens has the mean over its characters: for "¿la", one part of the mark and two of the word. The release and aula give each token the states of its word alone. 180 texts that are not in the training compare the two:
+**The word after "¿" or "¡".** The voice has no token for these two marks. The states of the pretraining had an error: "¿la" counted as one word, so each of its tokens had the mean over the mark and the word. Now `carry` (`aula_voice.g2p.states`) gives each token the states of its word alone, and so do the alignment, the release and aula. 180 texts that are not in the training compare the two in the voice of step 5:
 
-| | As in the training | As in the release |
+| | As in its training | Now |
 | --- | ---: | ---: |
 | Error of the lengths against the teacher (RMS of the log) | 0.299 | 0.299 |
 | Error of the pitch against the teacher, semitones | 3.15 | 3.13 |
 
 151 of 11,395 lengths differ between them.
+
+#### The alignment of Jorge
+
+[How it works](#alignment). `main/texts.jsonl` and `more/texts.jsonl` have the texts of the set. `without.jsonl` has the sentences of a listening page, which no training reads.
+
+```bash
+# 6. The takes are of v0.0.1-jorge, and the training starts from it too.
+python -m aula_voice.align --choice lively --language es --voice jorge-0.0.1.pt \
+  --g2p g2p.safetensors --text-model selectra-small runs/171-jorge/states/scale.pt \
+  --texts runs/171-jorge/main/texts.jsonl runs/171-jorge/more/texts.jsonl --without without.jsonl \
+  --out runs/178-steady-jorge/lively --steps 20000 --eval-every 500 --keep 2500 5000 10000 15000 20000
+python -m aula_voice.release runs/178-steady-jorge/lively/step-00015000.pt out/ --text-model selectra-small runs/171-jorge/states/scale.pt
+```
+
+- **The step.** The plan has 20,000 steps, and v0.0.2-jorge is step 15,000. It is the first kept step that is within 3% of the best kept one on the 500 held sentences, in the pitch, the spread of the pitch of one text, the energy and the speed.
+- **The sentences.** 33,728 of 38,799 stay: the others have no takes near the normal level.
+- **The time** on an RTX 2070: about 1 hour 20 minutes, after about 40 minutes for the takes.
+
+The numbers are from aula's engine, with the quantized voice file. The alignment read none of these sentences:
+
+| | v0.0.1-jorge | v0.0.2-jorge |
+| --- | ---: | ---: |
+| Spread of the pitch level between 60 test statements, semitones | 1.08 | 0.56 |
+| Range of the pitch in a sentence, before its last 0.5 s, semitones | 4.14 | 4.19 |
+| Step of the level to the next sentence, in a passage of a lesson, semitones | 1.58 | 0.68 |
+| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.83 | 0.33 |
 
 ## The George recipe
 
@@ -856,7 +885,8 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | v0.0.22-george (step 33 of the recipe) | `r2:aula-voice/runs/173-release-george-0.0.22/step-00100000.pt` | `8ba59311b9260580e833f9608a5f80491c702a496b2955dc8c9937514441e950` |
 | v0.0.23-george (step 34 of the recipe) | `r2:aula-voice/runs/177-release-george-0.0.23/step-00010000.pt` | `a30f97b09a1e36d02447a4cca70076a87bbfcbcec7f0d945dfc24dc2d2e223ea` |
 | v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
-| Its sound part at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
+| v0.0.2-jorge (step 6 of the Jorge recipe) | `r2:aula-voice/runs/178-release-jorge-0.0.2/step-00015000.pt` | `011f49b52cc83b91e3b88ea3e78aef4187ea1f2629e19aba3551278d130fff42` |
+| The sound part of v0.0.1-jorge at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
 
 ## The pitch stress test
 
