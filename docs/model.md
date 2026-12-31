@@ -478,6 +478,38 @@ A new language starts from George, who has the sound of the teacher. `aula_voice
 
 The words get their states from a text model of the language (`aula_voice.meaning`). For Spanish this is SELECTRA small (`Recognai/selectra_small`, Apache-2.0 on its model card).
 
+### The Jorge recipe
+
+These steps make the voice v0.0.1-jorge from v0.0.21-george and the set of "The recordings of Jorge". `JORGE` is `data/jorge/full-171-jorge-48khz`: 26,920 training clips, and 38.8 hours with the validation clips.
+
+```bash
+# 1. The start: George with the sounds of Spanish. train-last-600.pt is v0.0.21-george on R2.
+python -m aula_voice.g2p.start train-last-600.pt runs/171-jorge/sound/start.pt --language es-419
+# 2. The states of the words.
+python -m aula_voice.meaning selectra-small runs/171-jorge/states g2p.safetensors $JORGE:train $JORGE:validation $JORGE:patterns --layers 6,12 --device cpu
+# 3. The networks of the pitch and of the lengths, with their text part.
+python -m aula_voice.learn_reading --data $JORGE --init-from runs/171-jorge/sound/start.pt --text-states runs/171-jorge/states \
+  --out runs/171-jorge/reading-20k --steps 20000 --text-learning-rate 2e-4
+# 4. The sound part: 3,000 steps with the mel loss alone, then the steps with the critics. start.pt is there, so its second argument is not read.
+MORE=--text-part CRITICS_FIRST=500 bash scripts/sound_48k.sh runs/171-jorge/sound runs/171-jorge/sound/start.pt $JORGE 3000 24000
+# 5. The voice and its release.
+python -m aula_voice.join --text-part --sound runs/171-jorge/sound/train/checkpoint-00006353.pt --voice runs/171-jorge/reading-20k/latest.pt --out jorge-0.0.1.pt
+python -m aula_voice.release jorge-0.0.1.pt out/ --text-model selectra-small runs/171-jorge/states/scale.pt
+```
+
+- **The critics** start from the public weights, because the checkpoint of v0.0.21-george has none.
+- **Step 4 stopped at step 6,353 of 24,000.** The step of George for the holes of the highs (steps 29 to 32 of his recipe) was not done. So v0.0.1-jorge is an early version.
+- **The language model** is 22.4 of the 35.7 million numbers of the voice, because its table has 50,000 pieces of 256 numbers. The quantized voice has 38.8 MB; George has 29.7 MB.
+
+**The word after "¿" or "¡".** The phonemes of a clip have these two marks, but `PUNCTUATION`, which cuts the words in `carry` (`aula_voice.g2p.states`), does not. So "¿la" is one word there, and each of its tokens has the mean over its characters: for "¿la", one part of the mark and two of the word. The release and aula give each token the states of its word alone. 180 texts that are not in the training compare the two:
+
+| | As in the training | As in the release |
+| --- | ---: | ---: |
+| Error of the lengths against the teacher (RMS of the log) | 0.299 | 0.299 |
+| Error of the pitch against the teacher, semitones | 3.15 | 3.13 |
+
+151 of 11,395 lengths differ between them.
+
 ## The George recipe
 
 These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
@@ -753,6 +785,8 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 | v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
 | v0.0.21-george (step 32 of the recipe) | `r2:aula-voice/runs/168-release-0.0.21/train-last-600.pt` | `e80ee1908c82a71ab56dc760a993b9318a27c0204e0b95c27e923e475765cf8d` |
+| v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
+| Its sound part at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
 
 ## The pitch stress test
 
