@@ -391,6 +391,18 @@ bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/ge
 - **The sound of a tag.** A tag must be low and not slow against the rest of its sentence. A recording whose tag is more than 1 semitone over the sentence, or more than 2 times as slow, is left out. The limits are the same for all tags (`TAG` in `scripts/patterns_set.py`).
 - **A second validation split.** The split `patterns` has new recordings that no training reads. The split `validation` does not change. `Clips(<set>, "patterns", ...)` reads it.
 
+### One way to say a sentence
+
+The teacher was recorded with a new start for each text, so his pitch, range, speed and loudness change from text to text by chance. A voice that samples learns this chance too, and draws it again for each sentence. A lesson then sounds like many takes. `python -m aula_voice.learn_average` teaches the two networks that sample the average of the voice's own ways. It needs no recording.
+
+| Part | Choice |
+| --- | --- |
+| Texts | The sentences of the text lists, as aula speaks them. 500 are held out |
+| Target | The average of 16 samples of the voice (64 for the held sentences): first the lengths, then on these lengths the pitch, the voicing and the energy |
+| Levels of the highs | They stay sampled, because their average is a buzz. The new network gives the levels that the old one gives from the same noise, when its pitch is held at the average |
+| Points of the training | The 8 times of the solver |
+| What trains | `duration_flow` and `prosody_flow`. They keep their form, so aula's engine needs no change |
+
 ### The recordings at 48 kHz
 
 The teacher gives 44.1 kHz, with sound up to about 20 kHz. `ming.py` stores it at 48 kHz. `scripts/george_48k.sh` records the texts of a 24 kHz set again and makes the same set at 48 kHz:

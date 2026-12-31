@@ -1,0 +1,364 @@
+"""Teach a voice that samples (aula_voice.flow) to say each text in one way: the average of its own ways.
+
+    python -m aula_voice.learn_average --voice <joined checkpoint> --g2p <g2p.safetensors> --text-model <folder> <scale.pt> \\
+        --texts <texts.jsonl>... [--language en] --out <run folder>
+
+The teacher was recorded with a new start for each text, so a voice that samples draws a new pitch, range, speed and loudness for
+each sentence, and a lesson sounds like many takes. The average of many samples has none of that chance. No recording is needed:
+
+1. The texts are cut into the sentences that aula speaks. --samples samples of the voice give the average length of each token,
+   and then, on these lengths, the average pitch (over the samples that are voiced there), share of voiced samples and energy of
+   each frame. They are in <out>/targets, in parts, so a stop loses only one part.
+2. `duration_flow` and `prosody_flow` learn them. All other weights stay, so the sound part hears the states that it knows.
+
+The networks keep their form and their solver, so aula needs no change. From any noise they now go to the one average.
+
+The levels of the highs stay sampled, because their average is a buzz. They must fit the average pitch. So the first network walks
+with the average pitch, voicing and energy in place of its own (`held_walk`), and gives the levels that belong to them. The new network
+learns to give the same levels from the same noise. It learns at the times of the solver only, on the points where the solver comes.
+
+A checkpoint is the whole voice, with the running mean of the trained weights. --keep keeps those of some steps. A run resumes from latest.pt in its folder.
+"""
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+import time
+from pathlib import Path
+
+import torch
+
+from . import meaning
+from .config import FLOW, Config
+from .dataset import BucketSampler
+from .flow import CURVES, DURATION_SEED, STEPS, Flow, grid, text_key
+from .g2p.evaluate import read_texts
+from .g2p.front import inputs
+from .g2p.model import load_model
+from .model import Student
+from .text import tokenize
+from .train import atomic_save
+
+SYSTEM = "learn_average"
+EMA = 0.999
+PART = 1024   # sentences in a file of the targets
+HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
+LONGEST = 400   # tokens
+PICKS = 2   # calls of the solver for each sentence of a step
+SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
+
+
+def pad(items):
+    return torch.nn.utils.rnn.pad_sequence(items, batch_first=True)
+
+
+def whole(lengths):
+    """Whole frames, at least 1 for a token. The ends are rounded and not the lengths, so the sentence keeps its length."""
+    ends = lengths.cumsum(-1).round()
+    return torch.diff(ends, dim=-1, prepend=ends.new_zeros(*ends.shape[:-1], 1)).long().clamp_min(1)
+
+
+def sentences(paths, language, without=()):
+    """Each different sentence that aula speaks for the texts, in a fixed mixed order."""
+    texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    cut = [part for text in inputs(texts, language) for part in text]
+    out = [json.loads(line)["text"] for path in without for line in path.read_text(encoding="utf-8").splitlines()]
+    skip = {part for text in inputs(out, language) for part in text} if out else set()
+    return sorted(set(cut) - skip, key=lambda text: hashlib.sha256(text.encode()).digest())
+
+
+def read(texts, g2p, text_model, language, device):
+    """[{text, tokens, known (rows, index)}] of sentences: the tokens and what the language model knows of each."""
+    reader = load_model(g2p)
+    rows = [{"id": str(i), "text": text, "phonemes": said, "tokens": [0, len(tokenize(said)) + 2]}
+            for i, (text, said) in enumerate(zip(texts, read_texts(reader, texts, language), strict=True))]
+    folder, scale = text_model
+    scale = torch.load(scale, map_location="cpu", weights_only=True)
+    known = meaning.of_clips(*meaning.load(folder, device), reader, rows, scale["layers"], device, language)[0]
+    out = []
+    for row in rows:
+        few, index = known[row["id"]]
+        few = torch.where(few.any(-1, keepdim=True), (few - scale["mean"]) / scale["scale"], 0.0).half()
+        out.append({"text": row["text"], "tokens": torch.tensor([0, *tokenize(row["phonemes"]), 0]), "known": (few, index)})
+    return out
+
+
+class Reading:
+    """The text part of a voice: it does not train."""
+
+    def __init__(self, voice, device):
+        self.voice, self.device = voice, device
+        self.speaker = 0
+
+    @torch.no_grad()
+    def tokens(self, items):
+        """(the states of the tokens for both sides, those of the network of the lengths, the mask)"""
+        tokens = pad([item["tokens"] for item in items]).to(self.device)
+        lengths = torch.tensor([len(item["tokens"]) for item in items], device=self.device)
+        known = pad([item["known"][0][item["known"][1]] for item in items]).to(self.device).float() if self.voice.config.text_states else None
+        voice = torch.full((len(items),), self.speaker, device=self.device)
+        hidden, mask = self.voice.encode(tokens, lengths, voice, known)
+        return hidden, self.voice.sides(hidden)[1], mask
+
+    @torch.no_grad()
+    def frames(self, hidden, mask, durations):
+        """(the states of the network of the pitch, the mask of the frames)"""
+        voice = torch.full((len(hidden),), self.speaker, device=self.device)
+        frames, frame_mask, _, _ = self.voice.expand(hidden, durations, mask, voice)
+        stack = self.voice.reading_stack if self.voice.config.reading_encoder else self.voice.prosody_stack
+        return stack(self.voice.sides(frames)[1], frame_mask), frame_mask
+
+
+def noises(like, curves, generator):
+    return torch.randn(*like.shape[:2], curves, generator=generator, device=like.device)
+
+
+@torch.inference_mode()
+def averages(reading, items, samples, generator):
+    """For each sentence: (the mean frames of its tokens, [frames, 3]: pitch, share of voiced samples, energy)."""
+    voice, n = reading.voice, len(items)
+    hidden, states, mask = reading.tokens(items)
+    many = lambda x: x.repeat_interleave(samples, 0)   # noqa: E731
+    wave = noises(many(states), 1, generator) * many(mask)[..., None]
+    lengths = Flow.walk(voice.duration_flow, wave, many(states), many(mask))[..., 0].float()
+    lengths = torch.expm1(lengths.clamp(0, math.log1p(400))).round().clamp_min(1) * many(mask)
+    mean = lengths.unflatten(0, (n, samples)).mean(1)
+    durations = whole(mean) * mask
+    states, frame_mask = reading.frames(hidden, mask, durations)
+    noise = noises(many(states), len(voice.prosody_flow.mean), generator) * many(frame_mask)[..., None]
+    curves = voice.prosody_flow.walk(noise, many(states), many(frame_mask))[..., :CURVES].float().unflatten(0, (n, samples))
+    voiced = (curves[..., 1] > 0).float()
+    share = voiced.mean(1)
+    pitch = torch.where(share > 0, (curves[..., 0] * voiced).sum(1) / voiced.sum(1).clamp_min(1), curves[..., 0].mean(1))
+    target = torch.stack((pitch, share, curves[..., 2].mean(1)), dim=-1)
+    sizes = [len(item["tokens"]) for item in items]
+    return [(mean[i, :size].cpu(), target[i, :int(frame_mask[i].sum())].half().cpu()) for i, size in enumerate(sizes)]
+
+
+def make_targets(args, voice, device):
+    """(the sentences, the ones that are not too long with their targets), from the parts in <out>/targets."""
+    folder = args.out / "targets"
+    folder.mkdir(parents=True, exist_ok=True)
+    texts = sentences(args.texts, args.language, args.without)[:args.limit]
+    reading, out, began = Reading(voice, device), [], time.monotonic()
+    # The held sentences are the first part, with more samples: their average is what the voice is measured on.
+    for number, part in enumerate([0, *range(HELD, len(texts), PART)]):
+        path, some, samples = folder / f"{number:04d}.pt", texts[part:part + PART if number else HELD], args.samples if number else HELD_SAMPLES
+        if path.is_file():
+            items = torch.load(path, weights_only=True)
+            if items["made"] != [samples, some]:
+                raise SystemExit(f"{path} is of other texts or of another number of samples")
+            out += items["items"]
+            continue
+        items = [item for item in read(some, args.g2p, args.text_model, args.language, device) if len(item["tokens"]) <= LONGEST]
+        items.sort(key=lambda item: len(item["tokens"]))
+        generator, first = torch.Generator(device).manual_seed(part), 0
+        while first < len(items):   # about the same work for each batch: a token has about 6 frames
+            size = max(1, args.batch_samples // (samples * 6 * len(items[first]["tokens"])))
+            batch = items[first:first + size]
+            with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
+                for item, (lengths, curves) in zip(batch, averages(reading, batch, samples, generator), strict=True):
+                    item["lengths"], item["curves"] = lengths, curves
+            first += size
+        atomic_save({"made": [samples, some], "items": items}, path)
+        out += items
+        print(json.dumps({"targets": len(out), "of": len(texts), "seconds": round(time.monotonic() - began)}), flush=True)
+    return texts, out
+
+
+@torch.no_grad()
+def held_walk(flow, noise, states, mask, target):
+    """The calls of the solver when the first curves are `target` (in the units of the network) and the network gives the rest:
+    [(x, the answer)], and the last answer is the end."""
+    seen = []
+
+    def look(x, end):
+        end = torch.cat((target, end[..., target.shape[-1]:].float()), dim=-1) * mask[..., None]
+        seen.append((x, end))
+        return end
+
+    Flow.walk(flow, noise * mask[..., None], states, mask, look=look)
+    return seen
+
+
+def loss_of(flow, first, states, mask, target, generator):
+    """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels
+    count as one curve. `first`: the network that gives the levels, if there are any."""
+    curves, noise = target.shape[-1], noises(states, len(flow.mean), generator)
+    target = (target - flow.mean[:curves]) / flow.scale[:curves] * mask[..., None]
+    pick = torch.randint(STEPS + 1, (PICKS, len(states)), generator=generator, device=states.device).clamp_max(STEPS - 1)
+    times = torch.tensor(grid(STEPS)[:-1], device=states.device)[pick].flatten()
+    if curves == len(flow.mean):   # the solver goes straight from the noise to the target
+        end, at = target.repeat(PICKS, 1, 1), times[:, None, None]
+        x = (at * end + (1 - at) * noise.repeat(PICKS, 1, 1)) * mask.repeat(PICKS, 1)[..., None]
+    else:
+        seen, row = held_walk(first, noise, states, mask, target), torch.arange(len(states), device=states.device).expand(PICKS, -1)
+        x, end = (torch.stack([call[i] for call in seen])[pick, row].flatten(0, 1) for i in (0, 1))
+    double = lambda x: x.repeat(PICKS, *[1] * (x.dim() - 1))   # noqa: E731
+    error = (flow(x, double(states), times, double(mask)).float() - end)[double(mask)].square().mean(0)
+    return torch.cat((error[:CURVES], error[CURVES:].mean(0, keepdim=True))) if len(error) > CURVES else error
+
+
+def targets_of(items, device):
+    return pad([item["lengths"] for item in items]).to(device), pad([item["curves"] for item in items]).to(device).float()
+
+
+@torch.no_grad()
+def validate(voice, first, items, device, seeds=4):
+    """What the voice says of the held sentences by itself, against the average. The noise is that of speech, with `seeds` seeds. The pitch is on the
+    lengths of the target. `levels`: against those of the first network for the average pitch and the same noise."""
+    reading, total, count = Reading(voice, device), {}, 0
+    order = sorted(items, key=lambda item: len(item["curves"]))
+    for at in range(0, len(order), 16):
+        batch = order[at:at + 16]
+        hidden, side, mask = reading.tokens(batch)
+        lengths, target = targets_of(batch, device)
+        states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
+        ids, found, times, away = [item["tokens"].tolist() for item in batch], [], [], []
+        for seed in range(1, seeds + 1):
+            times.append(voice.duration_flow.sample(side, mask, [text_key(row, seed, DURATION_SEED) for row in ids])[..., 0])
+            noise = torch.stack([voice.prosody_flow.noise(states.shape[1], text_key(row, seed)) for row in ids]).to(states)
+            found.append(voice.prosody_flow.walk(noise * frame_mask[..., None], states, frame_mask))
+            if voice.config.high_levels:
+                units = (target - first.mean[:CURVES]) / first.scale[:CURVES]
+                theirs = held_walk(first, noise, states, frame_mask, units)[-1][1][..., CURVES:]
+                away.append((((found[-1][..., CURVES:] - first.mean[CURVES:]) / first.scale[CURVES:] - theirs).square().mean(-1), theirs.square().mean(-1)))
+        times, found = torch.stack(times), torch.stack(found)   # [seeds, B, places(, curves)]
+        times = torch.expm1(times).round().clamp_min(1) * mask
+        voiced = frame_mask & (target[..., 1] > 0.5)
+        both = voiced & (found[..., 1] > 0)
+        mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
+        level = mean(found[..., 0], both)
+        wide = (mean((found[..., 0] - level[..., None]).square(), both)).sqrt()
+        middle = mean(target[..., 0], voiced)
+        each = {
+            "pitch_error_semitones": mean((found[..., 0] - target[..., 0]).square(), both).sqrt().mean(0) * SEMITONES,
+            "pitch_spread_semitones": level.std(0) * SEMITONES,
+            "range_spread_semitones": wide.std(0) * SEMITONES,
+            "range_semitones": wide.mean(0) * SEMITONES,
+            "range_of_target": mean((target[..., 0] - middle[:, None]).square(), voiced).sqrt() * SEMITONES,
+            "voicing_wrong_percent": 100 * mean(((found[..., 1] > 0) != (target[..., 1] > 0.5)).float(), frame_mask).mean(0),
+            "energy_error_db": mean((found[..., 2] - target[..., 2]).square(), frame_mask).sqrt().mean(0) * DECIBELS * voice.config.energy_scale,
+            "energy_spread_db": mean(found[..., 2], voiced).std(0) * DECIBELS * voice.config.energy_scale,
+            "length_error_frames": mean((times - lengths).abs(), mask).mean(0),
+            "speed_spread_percent": 100 * times.sum(-1).log().std(0),
+            "speed_against_target_percent": 100 * (times.sum(-1) / lengths.sum(-1) - 1).mean(0)}
+        if away:
+            each["levels_error"] = torch.stack([mean(a, voiced) / mean(b, voiced) for a, b in away]).mean(0)   # a part of their power
+        for name, value in each.items():
+            total[name] = total.get(name, 0.0) + float(value.sum())
+        count += len(batch)
+    return {name: round(value / count, 4) for name, value in total.items()}
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--voice", type=Path, required=True, help="The checkpoint of a voice that samples its pitch and its lengths (aula_voice.join)")
+    p.add_argument("--g2p", type=Path, required=True)
+    p.add_argument("--text-model", type=Path, nargs=2, metavar=("FOLDER", "SCALE"), required=True, help="As in aula_voice.release")
+    p.add_argument("--texts", type=Path, nargs="+", required=True, help="JSON lines with a `text`")
+    p.add_argument("--without", type=Path, nargs="*", default=[], help="JSON lines with a `text`: these sentences are for a test, and no training reads them")
+    p.add_argument("--language", choices=("en", "pt", "es"), default="en")
+    p.add_argument("--out", type=Path, required=True, help="The run folder")
+    p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
+    p.add_argument("--limit", type=int, help="Only so many sentences")
+    p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
+    p.add_argument("--learning-rate", type=float, default=3e-4)
+    p.add_argument("--warmup", type=int, default=200)
+    p.add_argument("--batch-frames", type=int, default=12800)
+    p.add_argument("--batch-clips", type=int, default=64)
+    p.add_argument("--batch-samples", type=int, default=60000, help="Frames of all the samples that are made at one time")
+    p.add_argument("--eval-every", type=int, default=1000)
+    p.add_argument("--keep", type=int, nargs="*", default=[], help="The voice of each of these steps stays, as <out>/step-<step>.pt")
+    p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--device", default="cuda")
+    return p
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    device = torch.device(args.device)
+    args.out.mkdir(parents=True, exist_ok=True)
+    state = torch.load(args.voice, map_location="cpu", weights_only=True)
+    config = Config.from_dict(state["config"])
+    if (config.prosody, config.durations) != (FLOW, FLOW) or config.lively is not None:
+        raise SystemExit(f"{args.voice} is not a voice that samples its pitch and its lengths")
+    voice = Student(config)
+    voice.load_state_dict(state["model"])
+    voice.to(device).eval().requires_grad_(False)
+    texts, items = make_targets(args, voice, device)
+    own = set(texts[:HELD])
+    held, items = [item for item in items if item["text"] in own], [item for item in items if item["text"] not in own]
+    first = copy.deepcopy(voice.prosody_flow)   # `voice` gets the running mean
+    names = ("duration_flow", "prosody_flow")
+    live = torch.nn.ModuleDict({name: copy.deepcopy(getattr(voice, name)).requires_grad_(True) for name in names}).eval()   # no dropout: the targets have no chance
+    reading = Reading(voice, device)
+    optimizer = torch.optim.AdamW(live.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lambda step: min(1.0, (step + 1) / args.warmup)
+                                                  * 0.5 * (1 + math.cos(math.pi * min(1.0, step / args.steps))))
+    scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
+    sampler = BucketSampler([len(item["curves"]) for item in items], args.batch_frames, args.batch_clips, args.seed)
+    generator = torch.Generator(device).manual_seed(args.seed)
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "batch_clips", "samples", "limit", "seed")}
+    step, latest = 0, args.out / "latest.pt"
+    if latest.is_file():
+        saved = torch.load(latest, map_location="cpu", weights_only=True)
+        if saved[SYSTEM] != recipe:
+            raise SystemExit(f"{latest} has other settings: {saved[SYSTEM]}")
+        voice.load_state_dict(saved["model"])
+        for part, name in ((live, "live"), (optimizer, "optimizer"), (scheduler, "scheduler"), (scaler, "scaler")):
+            part.load_state_dict(saved[name])
+        sampler.load_state(saved["sampler"])
+        generator.set_state(saved["noise"])
+        step = saved["step"]
+
+    def write(record):
+        line = json.dumps({"step": step, **record})
+        print(line, flush=True)
+        with (args.out / "metrics.jsonl").open("a") as stream:
+            stream.write(line + "\n")
+
+    if not step:
+        write({"event": "start", "sentences": len(items), "frames": sum(len(item["curves"]) for item in items), **validate(voice, first, held, device)})
+    total, began = 0.0, time.monotonic()
+    while step < args.steps:
+        batch = [items[i] for i in sampler.next()]
+        lengths, curves = targets_of(batch, device)
+        with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
+            hidden, side, mask = reading.tokens(batch)
+            states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
+            assert frame_mask.shape[1] == curves.shape[1]
+            loss = torch.cat((loss_of(live["duration_flow"], None, side, mask, lengths.log1p()[..., None], generator),
+                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator)))
+        optimizer.zero_grad(set_to_none=True)
+        scaler.scale(loss.sum()).backward()
+        scaler.unscale_(optimizer)
+        for flow in live.values():
+            torch.nn.utils.clip_grad_norm_(flow.parameters(), 1.0)
+        scaler.step(optimizer)
+        scaler.update()
+        scheduler.step()
+        step += 1
+        with torch.no_grad():
+            keep = min(EMA, step / (step + 10))
+            for name in names:
+                for mean, value in zip(getattr(voice, name).parameters(), live[name].parameters()):
+                    mean.lerp_(value, 1 - keep)
+        total = total + loss.detach()
+        if step in args.keep:
+            atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step}, args.out / f"step-{step:08d}.pt")
+        if step % args.eval_every == 0 or step == args.steps:
+            count = step % args.eval_every or args.eval_every
+            loss = [round(value / count, 5) for value in total.tolist()]
+            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
+                   **validate(voice, first, held, device)})
+            atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step, SYSTEM: recipe, "live": live.state_dict(),
+                         "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
+                         "sampler": sampler.state(), "noise": generator.get_state()}, latest)
+            total, began = 0.0, time.monotonic()
+
+
+if __name__ == "__main__":
+    main()

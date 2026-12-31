@@ -125,14 +125,17 @@ class Flow(nn.Module):
     def noise(self, places, key):
         return noise(places, key, len(self.mean))
 
-    def walk(self, x, states, mask, steps=STEPS):
-        """`sample` from the noise x. The ONNX graph calls it with no mask.
+    def walk(self, x, states, mask, steps=STEPS, look=None):
+        """`sample` from the noise x. The ONNX graph calls it with no mask. `look(x, the answer)` sees each call of the network and
+        gives the answer to go on with: a training can hold some curves (aula_voice.learn_average).
 
         The solver is DPM-Solver++ (2M): it calls the network once a step, and continues the line through its last two answers.
         With 8 calls the contour has the fast moves of 32 plain (Euler) steps."""
         times, before = grid(steps), None
         for i, (now, then) in enumerate(zip(times[:-1], times[1:])):
             end = self(x, states, x.new_full((1,), now), mask)
+            if look is not None:
+                end = look(x, end)
             goal = end
             if i > 1 and then < 1:   # the first step has no place on the scale log(t / (1 - t)), and the last no length
                 last, here, there = (math.log(t / (1 - t)) for t in (times[i - 1], now, then))
