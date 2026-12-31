@@ -8,7 +8,8 @@ each sentence, and a lesson sounds like many takes. The average of many samples 
 
 1. The texts are cut into the sentences that aula speaks. --samples samples of the voice give the average length of each token,
    and then, on these lengths, the average pitch (over the samples that are voiced there), share of voiced samples and energy of
-   each frame. They are in <out>/targets, in parts, so a stop loses only one part.
+   each frame. The takes are in <out>/takes, in parts, so a stop loses only one part.
+   --choice takes only some of the takes for the pitch, the voicing and the energy: first those with the normal level, then the lively ones (`choose`).
 2. `duration_flow` and `prosody_flow` learn them. All other weights stay, so the sound part hears the states that it knows.
 
 The networks keep their form and their solver, so aula needs no change. From any noise they now go to the one average.
@@ -21,10 +22,12 @@ A checkpoint is the whole voice, with the running mean of the trained weights. -
 """
 
 import argparse
+import bisect
 import copy
 import hashlib
 import json
 import math
+import statistics
 import time
 from pathlib import Path
 
@@ -47,6 +50,9 @@ PART = 1024   # sentences in a file of the targets
 HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
 LONGEST = 400   # tokens
 PICKS = 2   # calls of the solver for each sentence of a step
+WORDS = (1, 2, 3, 4, 6, 8, 12, 16, 22)   # the last number of words of each class of the length
+END = 40   # voiced frames, 0.5 s: the end of a sentence
+FAR = 0.5   # semitones: a sentence whose nearest takes are farther from the normal level is not learned
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
 
 
@@ -111,13 +117,23 @@ class Reading:
         return stack(self.voice.sides(frames)[1], frame_mask), frame_mask
 
 
+def load(path, device):
+    state = torch.load(path, map_location="cpu", weights_only=True)
+    config = Config.from_dict(state["config"])
+    if (config.prosody, config.durations) != (FLOW, FLOW) or config.lively is not None:
+        raise SystemExit(f"{path} is not a voice that samples its pitch and its lengths")
+    voice = Student(config)
+    voice.load_state_dict(state["model"])
+    return voice.to(device).eval().requires_grad_(False)
+
+
 def noises(like, curves, generator):
     return torch.randn(*like.shape[:2], curves, generator=generator, device=like.device)
 
 
 @torch.inference_mode()
-def averages(reading, items, samples, generator):
-    """For each sentence: (the mean frames of its tokens, [frames, 3]: pitch, share of voiced samples, energy)."""
+def sample(reading, items, samples, generator):
+    """For each sentence: (the mean frames of its tokens, its takes [samples, frames, 3]: pitch, voicing, energy). All its takes have the mean lengths."""
     voice, n = reading.voice, len(items)
     hidden, states, mask = reading.tokens(items)
     many = lambda x: x.repeat_interleave(samples, 0)   # noqa: E731
@@ -125,31 +141,38 @@ def averages(reading, items, samples, generator):
     lengths = Flow.walk(voice.duration_flow, wave, many(states), many(mask))[..., 0].float()
     lengths = torch.expm1(lengths.clamp(0, math.log1p(400))).round().clamp_min(1) * many(mask)
     mean = lengths.unflatten(0, (n, samples)).mean(1)
-    durations = whole(mean) * mask
-    states, frame_mask = reading.frames(hidden, mask, durations)
+    states, frame_mask = reading.frames(hidden, mask, whole(mean) * mask)
     noise = noises(many(states), len(voice.prosody_flow.mean), generator) * many(frame_mask)[..., None]
-    curves = voice.prosody_flow.walk(noise, many(states), many(frame_mask))[..., :CURVES].float().unflatten(0, (n, samples))
-    voiced = (curves[..., 1] > 0).float()
-    share = voiced.mean(1)
-    pitch = torch.where(share > 0, (curves[..., 0] * voiced).sum(1) / voiced.sum(1).clamp_min(1), curves[..., 0].mean(1))
-    target = torch.stack((pitch, share, curves[..., 2].mean(1)), dim=-1)
-    sizes = [len(item["tokens"]) for item in items]
-    return [(mean[i, :size].cpu(), target[i, :int(frame_mask[i].sum())].half().cpu()) for i, size in enumerate(sizes)]
+    curves = voice.prosody_flow.walk(noise, many(states), many(frame_mask))[..., :CURVES].half().unflatten(0, (n, samples)).cpu()
+    return [(mean[i, :len(item["tokens"])].cpu(), curves[i, :, :int(frame_mask[i].sum())].clone()) for i, item in enumerate(items)]
 
 
-def make_targets(args, voice, device):
-    """(the sentences, the ones that are not too long with their targets), from the parts in <out>/targets."""
-    folder = args.out / "targets"
+def average(takes):
+    """[frames, 3]: the pitch (over the takes that are voiced there), the share of voiced takes, the energy."""
+    takes = takes.float()
+    voiced = (takes[..., 1] > 0).float()
+    share = voiced.mean(0)
+    pitch = torch.where(share > 0, (takes[..., 0] * voiced).sum(0) / voiced.sum(0).clamp_min(1), takes[..., 0].mean(0))
+    return torch.stack((pitch, share, takes[..., 2].mean(0)), dim=-1).half()
+
+
+def make_takes(args, device):
+    """(the sentences, the ones that are not too long with their takes), from the parts in the folder of the takes."""
+    folder = args.takes or args.out / "takes"
     folder.mkdir(parents=True, exist_ok=True)
+    path = args.takes_of or args.voice
+    with path.open("rb") as stream:
+        name = hashlib.file_digest(stream, "sha256").hexdigest()
     texts = sentences(args.texts, args.language, args.without)[:args.limit]
-    reading, out, began = Reading(voice, device), [], time.monotonic()
-    # The held sentences are the first part, with more samples: their average is what the voice is measured on.
+    reading, out, began = Reading(load(path, device), device), [], time.monotonic()
+    # The held sentences are the first part, with more samples: the voice is measured on them.
     for number, part in enumerate([0, *range(HELD, len(texts), PART)]):
         path, some, samples = folder / f"{number:04d}.pt", texts[part:part + PART if number else HELD], args.samples if number else HELD_SAMPLES
+        made = [name, samples, some]
         if path.is_file():
             items = torch.load(path, weights_only=True)
-            if items["made"] != [samples, some]:
-                raise SystemExit(f"{path} is of other texts or of another number of samples")
+            if items["made"] != made:
+                raise SystemExit(f"{path} is of another voice, of other texts or of another number of samples")
             out += items["items"]
             continue
         items = [item for item in read(some, args.g2p, args.text_model, args.language, device) if len(item["tokens"]) <= LONGEST]
@@ -159,13 +182,52 @@ def make_targets(args, voice, device):
             size = max(1, args.batch_samples // (samples * 6 * len(items[first]["tokens"])))
             batch = items[first:first + size]
             with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
-                for item, (lengths, curves) in zip(batch, averages(reading, batch, samples, generator), strict=True):
-                    item["lengths"], item["curves"] = lengths, curves
+                for item, (lengths, takes) in zip(batch, sample(reading, batch, samples, generator), strict=True):
+                    item["lengths"], item["takes"] = lengths, takes
             first += size
-        atomic_save({"made": [samples, some], "items": items}, path)
+        atomic_save({"made": made, "items": items}, path)
         out += items
-        print(json.dumps({"targets": len(out), "of": len(texts), "seconds": round(time.monotonic() - began)}), flush=True)
+        print(json.dumps({"takes": len(out), "of": len(texts), "seconds": round(time.monotonic() - began)}), flush=True)
     return texts, out
+
+
+def measures(takes, text):
+    """(its kind, the level of each take, the range of each take), semitones. The kind: a statement, an exclamation, or a question that rises or falls at
+    its end, and the class of its number of words. The level and the range are of the pitch before the last END voiced frames: the end is the widest move
+    of a sentence, so it would hide how high the voice speaks, and the choice would take the rise from a question."""
+    takes = takes.float()
+    voiced = takes[..., 1] > 0
+    places = (voiced.float().mean(0) > 0.5).nonzero()[:, 0]
+    body, tail = voiced.clone(), torch.zeros_like(voiced)
+    if len(places) > 1:
+        cut = places[-min(END, len(places) // 2)]
+        body[:, cut:], tail[:, cut:] = False, voiced[:, cut:]
+    pitch = takes[..., 0] * SEMITONES
+    mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
+    level = mean(pitch, body)
+    end = text.rstrip(" \"'”’»)")[-1:]
+    kind = "exclamation" if end == "!" else "statement" if end != "?" else "rising" if mean(pitch, tail).mean() > level.mean() else "falling"
+    return (kind, bisect.bisect_left(WORDS, len(text.split()))), level, mean((pitch - level[:, None]).square(), body).sqrt()
+
+
+def choose(items, choice):
+    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the chosen quarter. `away`: how far the
+    nearest quarter is from the normal level of its kind, semitones. It is the same for each choice, so all the choices learn from the same sentences."""
+    normal = {}
+    for item in items:
+        item["measures"] = measures(item["takes"], item["text"])
+        normal.setdefault(item["measures"][0], []).append(float(item["measures"][1].mean()))
+    normal = {name: statistics.median(levels) for name, levels in normal.items()}
+    for item in items:
+        kind, level, wide = item.pop("measures")
+        away, many = level - normal[kind], len(level)
+        nearest = away.abs().argsort()
+        chosen = nearest[:many if choice == "all" else many // 4]
+        if choice == "lively":
+            chosen = nearest[:many // 2]
+            chosen = chosen[wide[chosen].argsort(descending=True)[:many // 4]]
+        item["curves"], item["away"] = average(item["takes"][chosen]), float(away[nearest[:many // 4]].mean())
+    return normal
 
 
 @torch.no_grad()
@@ -263,6 +325,10 @@ def parser():
     p.add_argument("--language", choices=("en", "pt", "es"), default="en")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
+    p.add_argument("--choice", choices=("all", "steady", "lively"), default="all", help="The takes that make the target. steady: the quarter whose level is nearest to the normal level "
+                   "of such a sentence. lively: of the nearest half, the half with the widest pitch")
+    p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
+    p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--limit", type=int, help="Only so many sentences")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=3e-4)
@@ -281,17 +347,17 @@ def main(argv=None):
     args = parser().parse_args(argv)
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
-    state = torch.load(args.voice, map_location="cpu", weights_only=True)
-    config = Config.from_dict(state["config"])
-    if (config.prosody, config.durations) != (FLOW, FLOW) or config.lively is not None:
-        raise SystemExit(f"{args.voice} is not a voice that samples its pitch and its lengths")
-    voice = Student(config)
-    voice.load_state_dict(state["model"])
-    voice.to(device).eval().requires_grad_(False)
-    texts, items = make_targets(args, voice, device)
+    voice = load(args.voice, device)
+    config = voice.config
+    first = load(args.takes_of or args.voice, device).prosody_flow   # it knows the levels of all the takes, and not of the average only
+    texts, items = make_takes(args, device)
+    choose(items, args.choice)
     own = set(texts[:HELD])
+    for item in items:
+        del item["takes"]
     held, items = [item for item in items if item["text"] in own], [item for item in items if item["text"] not in own]
-    first = copy.deepcopy(voice.prosody_flow)   # `voice` gets the running mean
+    if args.choice != "all":
+        items = [item for item in items if abs(item["away"]) <= FAR]
     names = ("duration_flow", "prosody_flow")
     live = torch.nn.ModuleDict({name: copy.deepcopy(getattr(voice, name)).requires_grad_(True) for name in names}).eval()   # no dropout: the targets have no chance
     reading = Reading(voice, device)
@@ -301,7 +367,7 @@ def main(argv=None):
     scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
     sampler = BucketSampler([len(item["curves"]) for item in items], args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "batch_clips", "samples", "limit", "seed")}
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "batch_clips", "samples", "limit", "seed", "choice")}
     step, latest = 0, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)

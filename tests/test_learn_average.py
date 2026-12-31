@@ -62,3 +62,23 @@ def test_the_first_network_gives_the_levels_for_the_held_curves():
     time = learn_average.grid(learn_average.STEPS)[3]
     assert torch.allclose(x[..., :CURVES], time * target + (1 - time) * noise[..., :CURVES], atol=1e-5)
     assert not torch.allclose(seen[-1][1][..., CURVES:], noise[..., CURVES:])
+
+
+def test_the_choice_takes_the_steady_takes_and_then_the_lively_ones():
+    def sentence(text, level):   # 8 takes: their levels go up by 0.5 semitones, and the odd ones have wide moves
+        time = torch.arange(400)
+        pitch = torch.stack([level + 0.5 * (k - 4) + (3 if k % 2 else 1) * (1 - 2 * (time % 2)) for k in range(8)]) / learn_average.SEMITONES
+        return {"text": text, "takes": torch.stack((pitch, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
+
+    def made(choice):
+        rows = [sentence("The one is here.", 0), sentence("The two is here.", 0), sentence("The low is here.", -1), sentence("Is it a question?", 4)]
+        learn_average.choose(rows, choice)
+        return rows
+
+    level = lambda row: float(row["curves"][:, 0].float().mean() * learn_average.SEMITONES)   # noqa: E731
+    plain, steady, lively = map(made, ("all", "steady", "lively"))
+    assert level(plain[0]) - level(plain[2]) == pytest.approx(1, abs=0.05)
+    assert abs(level(steady[0]) - level(steady[2])) < 0.3
+    assert level(steady[3]) - level(steady[0]) > 3.5   # each kind has its own level
+    wide = lambda row: float(row["curves"][:300, 0].float().std() * learn_average.SEMITONES)   # noqa: E731
+    assert wide(lively[0]) == pytest.approx(3, abs=0.05) and wide(steady[0]) < 2.5

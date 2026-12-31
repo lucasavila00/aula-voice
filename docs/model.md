@@ -403,6 +403,20 @@ The teacher was recorded with a new start for each text, so his pitch, range, sp
 | Points of the training | The 8 times of the solver |
 | What trains | `duration_flow` and `prosody_flow`. They keep their form, so aula's engine needs no change |
 
+The average of the takes of one text has no chance, but the averages of two texts can still have different levels. `--choice` makes the target from a quarter of the takes:
+
+| Choice | The takes of the target |
+| --- | --- |
+| `all` | All of them |
+| `steady` | The quarter with the level nearest to the normal level |
+| `lively` | First the nearest half, then the half of these with the widest pitch |
+
+- **The level** of a take is its mean pitch before the last 0.5 s of voice. The end is the widest move of a sentence, and a question must keep its rise.
+- **The normal level** is the median of the sentences of the same kind and length. The kinds are the statement, the exclamation, the question that rises and the question that falls. The length is the class of the number of words.
+- **A sentence is left out** when its nearest takes are more than 0.5 semitones from the normal level.
+
+`--takes-of` is the voice that gives the takes, when the training starts from a voice that already says each text in one way. `--takes` is their folder, so more runs can use the same takes.
+
 v0.0.22-george is this voice, after 100,000 steps from v0.0.21-george. The numbers are from aula's engine, with the quantized voice file:
 
 | | v0.0.21-george | v0.0.22-george |
