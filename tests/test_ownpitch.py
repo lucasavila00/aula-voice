@@ -11,7 +11,7 @@ from aula_voice.data.ownpitch import F0_INPUT, own_prosody, relabel, with_f0_inp
 from aula_voice.dataset import Clips
 from aula_voice.model import Student
 
-from test_train import fake_data
+from test_pretrain import fake_data
 
 
 def toy_kokoro():

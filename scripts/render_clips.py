@@ -24,7 +24,7 @@ from aula_voice.g2p.evaluate import read_texts
 from aula_voice.listen import LISTEN, load_probe_tokens, load_probes
 from aula_voice.model import Student
 from aula_voice.text import tokenize
-from aula_voice.train import write_wav
+from aula_voice.pretrain import write_wav
 
 IDS = ("aula-style-00036", "common-voice-00003", "common-voice-00013", "libritts-r-00020",
        "aula-style-03046", "aula-style-04687", "libritts-r-01197", "template-00140")
@@ -37,7 +37,7 @@ def main():
     p.add_argument("out", type=Path)
     p.add_argument("--name", help="The name of the variant (default: the file name of the checkpoint)")
     p.add_argument("--ids", nargs="+", default=IDS)
-    p.add_argument("--pitch-labels", default="exact", help="The kind of labels of the set, as in aula_voice.train")
+    p.add_argument("--pitch-labels", default="exact", help="The kind of labels of the set, as in aula_voice.pretrain")
     p.add_argument("--g2p", type=Path, help="The model file of the G2P that the checkpoint reads")
     p.add_argument("--probes", action="store_true", help="Also the probe texts of the listening page")
     args = p.parse_args()

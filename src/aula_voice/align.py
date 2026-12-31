@@ -1,6 +1,6 @@
-"""Teach a voice that samples (aula_voice.flow) to say each text in one way: the average of its own ways.
+"""Align a voice that samples (aula_voice.flow): it learns which of its own ways to say a text to prefer. It comes after the pretraining.
 
-    python -m aula_voice.learn_average --voice <joined checkpoint> --g2p <g2p.safetensors> --text-model <folder> <scale.pt> \\
+    python -m aula_voice.align --voice <joined checkpoint> --g2p <g2p.safetensors> --text-model <folder> <scale.pt> \\
         --texts <texts.jsonl>... [--language en] --out <run folder>
 
 The teacher was recorded with a new start for each text, so a voice that samples draws a new pitch, range, speed and loudness for
@@ -42,9 +42,9 @@ from .g2p.front import inputs
 from .g2p.model import load_model
 from .model import Student
 from .text import tokenize
-from .train import atomic_save
+from .pretrain import atomic_save
 
-SYSTEM = "learn_average"
+SYSTEM = "align"
 EMA = 0.999
 PART = 1024   # sentences in a file of the targets
 HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads

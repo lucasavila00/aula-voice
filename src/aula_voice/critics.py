@@ -1,4 +1,4 @@
-"""The critics and the losses that Vocos trains with (`aula_voice.train --sound-part`). Training only.
+"""The critics and the losses that Vocos trains with (`aula_voice.pretrain --sound-part`). A part of the pretraining.
 
 They are those of https://github.com/gemelo-ai/vocos (MIT, Copyright (c) 2023 Charactr Inc.), with the names of its weights: the
 period critics of HiFi-GAN (weight 1), the critics of the complex STFT in 5 bands of the Descript Audio Codec (weight SPECTRUM),

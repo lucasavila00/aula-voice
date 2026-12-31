@@ -16,7 +16,7 @@ the files of the old set, and each clip stays in its split. For each kept clip:
    example on the place of the stress. Output that is not the sounds of a word (`well_formed`) never stays.
 3. **A word that the audio does not have.** When the better sound is still `WORST` or more below the sounds that
    the aligner hears there, both are wrong, and the clip is left out (reason `word`).
-4. The aligner gives the durations (align.py), with its own limits (reasons `align` and `phonemes`).
+4. The forced aligner gives the durations (sound_times.py), with its own limits (reasons `align` and `phonemes`).
 
 Each row keeps misaki's phonemes (`misaki`) and each word with two sounds (`sounds`). A set is made shard by
 shard; run the same command again after a stop. A shard made by another G2P file is made again.
@@ -36,7 +36,7 @@ from ..g2p.sentences import TOKEN, WORDS, readings
 from ..g2p.symbols import PUNCTUATION, STRESS, VOWELS, normalize_ipa, well_formed
 from ..g2p.words import alike
 from ..text import tokenize
-from . import align
+from . import sound_times
 from .build import SAMPLE_RATE, atomic_write, from_pcm, labels_sha256, npy_bytes, read_rows, sha256
 from .phonevoice import _link
 
@@ -97,8 +97,8 @@ def fit(log_probs: np.ndarray, vocab: dict, text: str, places: list[tuple[int, i
     aligner, in log probability (0 is the sound that the aligner hears). They are scored on the same frames: those
     of the word and of the sounds beside it, with the one sound or with the other. So a sound that a word lost
     counts against it. None when `text` does not fit in the frames."""
-    positions, labels = align.sounds([0, *tokenize(text), 0], vocab)
-    spans = align.viterbi(log_probs, labels, blank)
+    positions, labels = sound_times.sounds([0, *tokenize(text), 0], vocab)
+    spans = sound_times.viterbi(log_probs, labels, blank)
     if spans is None:
         return None
     words = [m.span() for m in _WORD.finditer(text)]
@@ -108,15 +108,15 @@ def fit(log_probs: np.ndarray, vocab: dict, text: str, places: list[tuple[int, i
         inside = [n for n, k in enumerate(positions) if words[first][0] < k <= words[end - 1][1]]
         a, b = (inside[0], inside[-1] + 1) if inside else (0, 0)
         left, right = max(a - 1, 0), min(b + 1, len(labels))
-        theirs = align.sounds([0, *tokenize(other), 0], vocab)[1]
+        theirs = sound_times.sounds([0, *tokenize(other), 0], vocab)[1]
         ends = [(spans[left][0], spans[right - 1][1])]
-        moved = align.viterbi(log_probs, [*labels[:a], *theirs, *labels[b:]], blank) if theirs else None
+        moved = sound_times.viterbi(log_probs, [*labels[:a], *theirs, *labels[b:]], blank) if theirs else None
         if moved:
             ends.append((moved[left][0], moved[right - 1 + len(theirs) - (b - a)][1]))
         frames = slice(min(e[0] for e in ends), max(e[1] for e in ends) + 1)
         pair = []
         for sound in (labels[a:b], theirs):
-            found = align.best_path(log_probs[frames], [*labels[left:a], *sound, *labels[b:right]], blank)
+            found = sound_times.best_path(log_probs[frames], [*labels[left:a], *sound, *labels[b:right]], blank)
             pair.append(float(best[frames].sum() - found[0]) if sound and found else float("inf"))
         out.append(tuple(pair))
     return out
@@ -159,9 +159,9 @@ def relabel_clip(row: dict, said: str, new: str, audio: np.ndarray, log_rms: np.
         row["reason"] = "word: " + ", ".join(note["g2p"] for note in notes if note["use"] == "left out")
         return None
     ids = [0, *tokenize(row["phonemes"]), 0]
-    durations, distance = align.place(ids, vocab, log_probs, audio, SAMPLE_RATE, log_rms, blank)
+    durations, distance = sound_times.place(ids, vocab, log_probs, audio, SAMPLE_RATE, log_rms, blank)
     row["phone_distance"] = round(float(distance), 4)
-    if durations is None or distance > align.MAX_DISTANCE:
+    if durations is None or distance > sound_times.MAX_DISTANCE:
         row["reason"] = "align" if durations is None else f"phonemes: {distance:.3f}"
         return None
     row["labels_sha256"] = labels_sha256(ids, durations)
@@ -171,7 +171,7 @@ def relabel_clip(row: dict, said: str, new: str, audio: np.ndarray, log_rms: np.
 def relabel(source: Path, g2p: Path, dictionary: dict, out: Path, device: str = "cuda", aligner=None, shards: int | None = None,
             log=print) -> dict:
     """Write the set `out`: `source` with the phonemes of the G2P file `g2p`. `dictionary`: `g2p.words.load`. `shards`: only the first ones (a test).
-    `aligner`: an `align.Aligner` (a test gives its own)."""
+    `aligner`: a `sound_times.Aligner` (a test gives its own)."""
     from ..g2p.model import load_model
     from ..g2p.evaluate import read_texts
     from ..g2p.front import inputs
@@ -184,7 +184,7 @@ def relabel(source: Path, g2p: Path, dictionary: dict, out: Path, device: str = 
         raise ValueError(f"{source} already has the phonemes of the G2P")
     data = Path(g2p).read_bytes()  # one read: a G2P that still trains writes a new file over this one
     text = {**manifest["settings"]["text"], "g2p": sha256(data), "margin": MARGIN, "worst": WORST}
-    made = {**manifest["settings"], "text": text, "durations": align.settings()}
+    made = {**manifest["settings"], "text": text, "durations": sound_times.settings()}
     names = manifest["shard_dirs"][:shards]
 
     def finished(name):
@@ -206,7 +206,7 @@ def relabel(source: Path, g2p: Path, dictionary: dict, out: Path, device: str = 
         found = zip(inputs(texts, "en"), read_texts(load_model(copy).to(device), texts, "en"), strict=True)
         phonemes = {r["id"]: (" ".join(said), p) for r, (said, p) in zip(rows, found, strict=True)}
         log(json.dumps({"g2p": len(rows), "wall_s": round(time.time() - began, 1)}))
-        aligner = aligner or align.Aligner(device)
+        aligner = aligner or sound_times.Aligner(device)
     excluded = set(manifest["excluded_ids"])
     clips, hours, reasons, shard_sha = Counter(), Counter(), Counter(), {}
     for name in names:

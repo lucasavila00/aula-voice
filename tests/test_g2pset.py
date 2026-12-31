@@ -8,7 +8,7 @@ import torch
 from test_george import FakeMingTools, _render
 
 from aula_voice.config import Config
-from aula_voice.data import align, g2pset
+from aula_voice.data import g2pset, sound_times
 from aula_voice.data.build import ensure
 from aula_voice.data.testset import TestSet
 from aula_voice.dataset import Clips
@@ -23,7 +23,7 @@ LABELS = {"<pad>": 0, **{s: n for n, s in enumerate(["k", "t", "b", "d", "s", "m
 
 def spoken(phonemes, frames):
     """Log probabilities of an aligner that hears `phonemes`."""
-    _, labels = align.sounds([0, *tokenize(phonemes), 0], LABELS)
+    _, labels = sound_times.sounds([0, *tokenize(phonemes), 0], LABELS)
     path = np.zeros(frames, int)
     path[2 : 2 + 2 * len(labels) : 2] = labels
     out = np.full((frames, len(LABELS)), -10.0, np.float32)
@@ -47,14 +47,14 @@ def test_the_texts_keep_their_order_and_join_their_sentences():
 
 def test_a_diphthong_of_two_tokens_has_the_window_of_its_one_letter():
     ours, theirs = ([0, *tokenize(p), 0] for p in ("bˈeɪk mˈaɪt.", "bˈAk mˈIt."))
-    (places, labels), (letters, same) = (align.sounds(ids, LABELS) for ids in (ours, theirs))
+    (places, labels), (letters, same) = (sound_times.sounds(ids, LABELS) for ids in (ours, theirs))
     assert labels == same and len(places) == len(letters)
     log_rms = np.full(100, -2.0)
     spans = [(6 + 8 * n, 9 + 8 * n) for n in range(len(labels))]
-    new, old = align.durations(ours, spans, places, log_rms), align.durations(theirs, spans, letters, log_rms)
+    new, old = sound_times.durations(ours, spans, places, log_rms), sound_times.durations(theirs, spans, letters, log_rms)
     assert new.min() >= 1 and new.sum() == old.sum() == 100
     for k, letter in zip(places, letters, strict=True):
-        pair = "".join(align.SYMBOL[i] for i in ours[k : k + 2]) in align.PAIR
+        pair = "".join(sound_times.SYMBOL[i] for i in ours[k : k + 2]) in sound_times.PAIR
         assert new[k : k + 1 + pair].sum() == old[letter]
 
 

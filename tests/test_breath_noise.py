@@ -8,14 +8,14 @@ import numpy as np
 import pytest
 import torch
 from test_time_noise import FLAGS
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 from test_unvoiced_noise import ABOVE, FRAMES, RULE
 
 from aula_voice.export import export_head
 from aula_voice.losses import NoiseRegion
 from aula_voice.model import Student, noise_limit
 from aula_voice.release import release
-from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 BREATH = replace(RULE, breath_noise=True)
 # The energies of the condition: the loudest frame has 1.

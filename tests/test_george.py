@@ -1,4 +1,4 @@
-"""The Ming-3.0-tts data job (issue #143): the render, the forced alignment and the labels."""
+"""The Ming-3.0-tts data job (issue #143): the render, the forced aligner and the labels."""
 
 import json
 from pathlib import Path
@@ -7,7 +7,7 @@ import numpy as np
 
 from aula_voice.config import Config
 from aula_voice.dataset import Clips
-from aula_voice.data import align, ming
+from aula_voice.data import ming, sound_times
 from aula_voice.data.build import ensure
 from aula_voice.data.teacher import MingTools
 from aula_voice.data.testset import TestSet
@@ -19,17 +19,17 @@ def test_viterbi_finds_each_label_in_order():
     path = [0, 5, 5, 0, 6, 6, 6, 0, 5, 0]
     log_probs = np.full((10, 8), -10.0)
     log_probs[np.arange(10), path] = 0.0
-    assert align.viterbi(log_probs, [5, 6, 5]) == [(1, 2), (4, 6), (8, 8)]
+    assert sound_times.viterbi(log_probs, [5, 6, 5]) == [(1, 2), (4, 6), (8, 8)]
     # A repeated label needs a blank between: 2 frames are too few for (5, 5).
-    assert align.viterbi(log_probs[:2], [5, 5]) is None
-    assert align.greedy_distance(log_probs, [5, 6, 5]) == 0.0
-    assert align.greedy_distance(log_probs, [5, 6]) == 0.5
+    assert sound_times.viterbi(log_probs[:2], [5, 5]) is None
+    assert sound_times.greedy_distance(log_probs, [5, 6, 5]) == 0.0
+    assert sound_times.greedy_distance(log_probs, [5, 6]) == 0.5
 
 
 def test_sounds_merge_long_vowels_and_skip_marks():
     vocab = {"<pad>": 0, "ð": 1, "iː": 2, "i": 3, "eɪ": 4, "ə": 5, "k": 6}
     ids = [0, *tokenize("ðˈiː kA."), 0]
-    positions, labels = align.sounds(ids, vocab)
+    positions, labels = sound_times.sounds(ids, vocab)
     symbols = [s for s in "ðˈiː kA."]
     assert [symbols[p - 1] for p in positions] == ["ð", "i", "k", "A"]
     assert labels == [1, 2, 6, 4]
@@ -44,13 +44,13 @@ def _clip():
     log_rms[55:90] = -2.0  # the last word
     # CTC frames (20 ms = 1.6 student frames): ð ə k a t | s a t
     spans = [(7, 8), (10, 11), (13, 14), (16, 18), (24, 26), (35, 36), (40, 42), (48, 50)]
-    positions, _ = align.sounds(ids, {"<pad>": 0, **{k: i + 1 for i, k in enumerate("ðəkatsɪ")}})
+    positions, _ = sound_times.sounds(ids, {"<pad>": 0, **{k: i + 1 for i, k in enumerate("ðəkatsɪ")}})
     return ids, frames, log_rms, spans, positions
 
 
 def test_durations_cover_the_clip_with_its_pause():
     ids, frames, log_rms, spans, positions = _clip()
-    d = align.durations(ids, spans, positions, log_rms)
+    d = sound_times.durations(ids, spans, positions, log_rms)
     assert d.sum() == frames and d.min() >= 1 and len(d) == len(ids)
     start = np.concatenate([[0], np.cumsum(d)])
     token = {k: s for k, s in enumerate("$ðə kˈat, sˈat.$")}
@@ -60,7 +60,7 @@ def test_durations_cover_the_clip_with_its_pause():
     # The first sound starts where the sound is loud, not later.
     assert start[1] == 10
     # The final mark holds DECAY frames before the end of the sound; the end pad the silence after it.
-    assert start[len(ids) - 1] == 90 and d[-2] == align.DECAY
+    assert start[len(ids) - 1] == 90 and d[-2] == sound_times.DECAY
     # A stress mark starts its word's vowel window: "k" then "ˈ" then "a".
     k = [i for i, s in token.items() if s == "k"][0]
     assert start[k] < start[k + 1] < start[k + 2]
@@ -206,11 +206,11 @@ def test_a_hiss_starts_where_it_is_heard():
     hiss[33:46] = 30.0, -1.0  # the hiss of the s
     # CTC frames: k a t | s a t
     spans = [(7, 8), (10, 13), (16, 17), (25, 27), (30, 33), (38, 39)]
-    positions, _ = align.sounds(ids, {"<pad>": 0, **{k: i + 1 for i, k in enumerate("katsə")}})
+    positions, _ = sound_times.sounds(ids, {"<pad>": 0, **{k: i + 1 for i, k in enumerate("katsə")}})
     token = list("$kˈat sˈat.$")
     s = token.index("s")
-    late = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms))])
-    fixed = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])
+    late = np.concatenate([[0], np.cumsum(sound_times.durations(ids, spans, positions, log_rms))])
+    fixed = np.concatenate([[0], np.cumsum(sound_times.durations(ids, spans, positions, log_rms, hiss))])
     assert late[s] == 40 and fixed[s] == 33
     # The space before the s ends where the hiss starts: the hiss is the second word's, not the first's.
     assert fixed[s - 1] == 32
@@ -218,23 +218,23 @@ def test_a_hiss_starts_where_it_is_heard():
     assert all(fixed[k] == late[k] for k in range(1, s - 1))
     # A vowel before it, as loud above 3 kHz but with most of its energy below, is not a hiss.
     hiss[28:33] = 30.0, -15.0
-    assert np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])[s] == 33
+    assert np.concatenate([[0], np.cumsum(sound_times.durations(ids, spans, positions, log_rms, hiss))])[s] == 33
     # A hiss that starts before the sound before it is cut at that sound's start + 1 frame.
     hiss[:] = 30.0, -1.0
-    early = np.concatenate([[0], np.cumsum(align.durations(ids, spans, positions, log_rms, hiss))])
+    early = np.concatenate([[0], np.cumsum(sound_times.durations(ids, spans, positions, log_rms, hiss))])
     assert early[s] > early[token.index("t")]
 
 
 def test_a_ming_set_names_its_voice_and_a_renamed_voice_is_the_same_model():
     from dataclasses import asdict, replace
 
-    from aula_voice import train
+    from aula_voice import pretrain
 
-    assert train.set_voice({"teacher": {"teacher": "ming", "voice": "UK_George"}}) == "UK_George"
-    assert train.set_voice({"voice": "pf_dora"}) == "pf_dora"
-    assert train.set_voice({}) == "bf_emma"
+    assert pretrain.set_voice({"teacher": {"teacher": "ming", "voice": "UK_George"}}) == "UK_George"
+    assert pretrain.set_voice({"voice": "pf_dora"}) == "pf_dora"
+    assert pretrain.set_voice({}) == "bf_emma"
     emma = asdict(Config())
     george = replace(Config(), speakers=("UK_George",))
-    assert train.same_config(emma, george)
-    assert not train.same_config(emma, replace(george, harmonic_limit=0.2))
-    assert not train.same_config(emma, replace(george, speakers=("UK_George", "bf_emma")))
+    assert pretrain.same_config(emma, george)
+    assert not pretrain.same_config(emma, replace(george, harmonic_limit=0.2))
+    assert not pretrain.same_config(emma, replace(george, speakers=("UK_George", "bf_emma")))

@@ -1,4 +1,4 @@
-"""Teach the head what the rule of aula_voice.movement does, so that the voice needs no rule after it.
+"""Teach the head what the rule of aula_voice.movement does, so that the voice needs no rule after it. A step of the pretraining.
 
     python -m aula_voice.learn_rule --data <set folder> --init-from <checkpoint> --rule 3.5 --out <run folder>
 
@@ -13,7 +13,7 @@ Only the head trains. The text encoder, the durations, the pitch, the voicing an
 of the clips have the recorded prosody, and half have the prosody that the voice gives itself.
 
 A run resumes from latest.pt in its folder. The checkpoints keep the critics and the mel head of the start, so
-`aula_voice.train --init-from ... --init-critics` can go on from them, with no rule.
+`aula_voice.pretrain --init-from ... --init-critics` can go on from them, with no rule.
 """
 
 import argparse
@@ -30,12 +30,12 @@ from .config import Config
 from .dataset import BucketSampler, Clips, collate
 from .model import Student
 from .movement import movement_change
-from .train import atomic_save
+from .pretrain import atomic_save
 
 DB = 20 / math.log(10)   # dB of a magnitude for each unit of its logarithm
 SHARE = 0.1   # what a part counts at least
 PHASE = 10.0   # the weight of 1 - cos(phase error) beside 1 dB
-KEPT = ("format", "critics", "prosody_critic", "recipe", "datasets")   # of the start, for a later run of aula_voice.train
+KEPT = ("format", "critics", "prosody_critic", "recipe", "datasets")   # of the start, for a later run of aula_voice.pretrain
 
 
 class RuleTeacher:

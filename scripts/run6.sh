@@ -17,10 +17,10 @@
 # with the same labels (issue #111: full-013, full-012 and short clips), give the new tar and SWITCH_DATA=1:
 #     SWITCH_DATA=1 bash run6.sh /workspace/full-013-kokoro-f0-phonevoice-durfix-short.tar
 # The step, the optimizers, the schedules and the critics go on; only the sampler starts again on the new
-# data (train.py --switch-data). Keep SWITCH_DATA=1 on later restarts of that run: it changes nothing then.
+# data (pretrain.py --switch-data). Keep SWITCH_DATA=1 on later restarts of that run: it changes nothing then.
 #
 # Settings (environment): B the work folder (/workspace/run6), REF the aula-voice branch or commit (main),
-# STEPS (100000), EXTRA more arguments for aula_voice.train (none), SWITCH_DATA (0; 1: --switch-data).
+# STEPS (100000), EXTRA more arguments for aula_voice.pretrain (none), SWITCH_DATA (0; 1: --switch-data).
 set -euo pipefail
 TAR=${1:?usage: bash run6.sh <path of the set tar, for example full-012-kokoro-f0-phonevoice-durfix.tar>}
 B=${B:-/workspace/run6}
@@ -57,7 +57,7 @@ GROUP=gpu; [ "$DRIVER" -ge 580 ] || GROUP=gpu-cu12
 cd "$B/code"
 set +e
 # shellcheck disable=SC2086  # APPROVED, EXTRA and SWITCH are lists of arguments
-PYTHONUNBUFFERED=1 .venv/bin/python -m aula_voice.train --data "$SET" --out "$B/out" --pitch-labels kokoro \
+PYTHONUNBUFFERED=1 .venv/bin/python -m aula_voice.pretrain --data "$SET" --out "$B/out" --pitch-labels kokoro \
   --steps "$STEPS" --precision bf16 --latest-every 1000 --save-minutes 60 $APPROVED $EXTRA $SWITCH >> "$B/train.log" 2>&1
 CODE=$?
 echo "RUN6_EXIT=$CODE $(date -u +%T)"

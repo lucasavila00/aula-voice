@@ -17,7 +17,7 @@ The student keeps tiny-voca's acoustic model and replaces its sound head. The re
 
 ## The heads
 
-`aula_voice.train --head` picks the head. All else stays the same.
+`aula_voice.pretrain --head` picks the head. All else stays the same.
 
 - **convnext** (the default; runs 1 to 5): the ConvNeXt head of the table above. It must make the phase of each bin in each frame, and above about 4 kHz its harmonics are not coherent. The releases v0.1.x have it.
 - **convnext-src** (run 6 and later, every release from v0.2.0; `ConvNeXtSourceHead` in `src/aula_voice/model.py`; issues [#78](https://github.com/lucasavila00/aula-voice/issues/78) and [#90](https://github.com/lucasavila00/aula-voice/issues/90)). The ConvNeXt head gets a harmonic source as input, and the phase of the source is the base of its output phase.
@@ -95,7 +95,7 @@ This head is much more sensitive to rounding than the ConvNeXt head. Its input f
 
 Runs 0 to 3 learn pitch and voicing from a pitch tracker (pYIN or RMVPE) on Kokoro's audio. Training corrects the tracker's errors in three ways: an outlier test with interpolation (`continuous_pitch`), a weight of 0.1 on the voiced frames that fail the test, and the rule "a vowel is voiced".
 
-Run 4 ([issue #63](https://github.com/lucasavila00/aula-voice/issues/63)) learns them from Kokoro's own F0 curve. This curve is an extra output of the pinned Kokoro graph (`src/aula_voice/data/kokoro.py`). The weights do not change, and the audio stays the same bytes. The curve has one value for each 300 samples, so it is on the student's frames. A frame is voiced when its F0 is above 10 Hz, the threshold of Kokoro's sine source. With this threshold, only pauses are unvoiced: Kokoro keeps its sine source on in unvoiced consonants, and its decoder makes them noisy. Such a set has `pitch_tracker` `kokoro` in its manifest. Train on it with `aula_voice.train --pitch-labels kokoro`. That option has none of the three corrections. Every voiced frame counts fully, at its own value. The unvoiced frames (the pauses) keep the interpolated fill at a weight of 0.1, as in all runs. The model has no vowel rule (`Config.voiced_vowels` is off), so its release `config.json` has an empty `vowel_ids`.
+Run 4 ([issue #63](https://github.com/lucasavila00/aula-voice/issues/63)) learns them from Kokoro's own F0 curve. This curve is an extra output of the pinned Kokoro graph (`src/aula_voice/data/kokoro.py`). The weights do not change, and the audio stays the same bytes. The curve has one value for each 300 samples, so it is on the student's frames. A frame is voiced when its F0 is above 10 Hz, the threshold of Kokoro's sine source. With this threshold, only pauses are unvoiced: Kokoro keeps its sine source on in unvoiced consonants, and its decoder makes them noisy. Such a set has `pitch_tracker` `kokoro` in its manifest. Train on it with `aula_voice.pretrain --pitch-labels kokoro`. That option has none of the three corrections. Every voiced frame counts fully, at its own value. The unvoiced frames (the pauses) keep the interpolated fill at a weight of 0.1, as in all runs. The model has no vowel rule (`Config.voiced_vowels` is off), so its release `config.json` has an empty `vowel_ids`.
 
 Run 5 ([issue #69](https://github.com/lucasavila00/aula-voice/issues/69)) keeps Kokoro's pitch, but its voicing comes from the phonemes (`src/aula_voice/data/phonevoice.py`). Kokoro's duration windows are one token late: the window of token i holds the sound of token i + 1 ([issue #70](https://github.com/lucasavila00/aula-voice/issues/70)). A frame is voiced when the sound in its window is a voiced phoneme (a pause takes the nearest sound, a stress mark the next one, a length mark the one before), its log RMS energy is at least -5.5, and Kokoro's F0 is above 10 Hz. Unvoiced consonants are then unvoiced, and vowels stay voiced. Make the set from a Kokoro-F0 set with `python -m aula_voice.data phonevoice`, and train on it with `--pitch-labels kokoro`, as run 4.
 
@@ -113,7 +113,7 @@ The two constants come from the MMS_FA forced aligner and the sound edges on the
 
 The voicing of run 5 (`phonevoice.py`) reads Kokoro's windows one token late (offset 1). On the corrected windows, offset 0 gives the same labels on all 7,239,816 frames of the set. So the new set keeps the voicing bytes, and its manifest says offset 0.
 
-`Config.duration_labels` is "own-sound" for a model trained on such a set (`train.py` reads it from the set, and `Clips` refuses a set of the other kind). It is in the model's `config.json`. A tool that gives the student Kokoro's durations (the pitch stress test, `scripts/listen_step.py`) corrects them first. Make the set with `python -m aula_voice.data durfix`.
+`Config.duration_labels` is "own-sound" for a model trained on such a set (`pretrain.py` reads it from the set, and `Clips` refuses a set of the other kind). It is in the model's `config.json`. A tool that gives the student Kokoro's durations (the pitch stress test, `scripts/listen_step.py`) corrects them first. Make the set with `python -m aula_voice.data durfix`.
 
 The smoke run (run 5's recipe on the new set, 10,000 steps on the RTX 2070, issue #81) learned these durations. With its own durations, its own audio and no shift, the word errors have medians of -2 ms (start) and +5 ms (end), the first word -8 ms and the last word +2 ms, and its last real token ends a median of 15 ms before the end of its sound. A control run on the old set (the same seed and settings) has the same mel and STFT within 2.2% from 2k to 8k steps.
 
@@ -247,7 +247,7 @@ Between the bright spots of the teacher's vowels there are dark ones, the holes.
 
 **The network of the pitch** (`python -m aula_voice.learn_curves`). The loss of the flow sees one call of the network at a time. Here the solver runs as in speech, with all its calls, and the losses compare the curves that come out. The movement of the levels goes to that of the teacher. The pitch, the voicing, the energy and the level of each sentence stay.
 
-**The sound part** (`python -m aula_voice.train --sound-part --own-curves <file>`). In speech, the sound part gets the curves of George and not those of a recording. So each step has a second pass on his own curves, which `python -m aula_voice.own_curves` makes for 2,400 clips. `src/aula_voice/holes.py` has the losses. They are the same in both passes, and none of them says where a hole is:
+**The sound part** (`python -m aula_voice.pretrain --sound-part --own-curves <file>`). In speech, the sound part gets the curves of George and not those of a recording. So each step has a second pass on his own curves, which `python -m aula_voice.own_curves` makes for 2,400 clips. `src/aula_voice/holes.py` has the losses. They are the same in both passes, and none of them says where a hole is:
 
 | Loss | What it does | Weight |
 | --- | --- | --- |
@@ -391,9 +391,11 @@ bash scripts/george_patterns.sh runs/148-patterns data/ming <aula clone> data/ge
 - **The sound of a tag.** A tag must be low and not slow against the rest of its sentence. A recording whose tag is more than 1 semitone over the sentence, or more than 2 times as slow, is left out. The limits are the same for all tags (`TAG` in `scripts/patterns_set.py`).
 - **A second validation split.** The split `patterns` has new recordings that no training reads. The split `validation` does not change. `Clips(<set>, "patterns", ...)` reads it.
 
-### One way to say a sentence
+### Alignment
 
-The teacher was recorded with a new start for each text, so his pitch, range, speed and loudness change from text to text by chance. A voice that samples learns this chance too, and draws it again for each sentence. A lesson then sounds like many takes. `python -m aula_voice.learn_average` teaches the two networks that sample the average of the voice's own ways. It needs no recording.
+After the pretraining, a voice can say a sentence in many ways. The alignment teaches it which of its own ways to prefer. This is what language models call alignment: from what the model can do to what we prefer. There is no reward model: the target is the average of chosen takes.
+
+The teacher was recorded with a new start for each text, so his pitch, range, speed and loudness change from text to text by chance. The pretraining teaches this chance too, and the voice draws it again for each sentence. A lesson then sounds like many takes. `python -m aula_voice.align` makes takes of each sentence, chooses some, and teaches their average to the two networks that sample. It needs no recording.
 
 | Part | Choice |
 | --- | --- |
@@ -417,16 +419,15 @@ The average of the takes of one text has no chance, but the averages of two text
 
 `--takes-of` is the voice that gives the takes, when the training starts from a voice that already says each text in one way. `--takes` is their folder, so more runs can use the same takes.
 
-v0.0.22-george is this voice, after 100,000 steps from v0.0.21-george. The numbers are from aula's engine, with the quantized voice file:
+George (v0.0.23-george) learned from `lively` takes. His training starts from v0.0.22-george, which learned from `all`. The numbers are from aula's engine, with the quantized voice file. No training read these sentences:
 
-| | v0.0.21-george | v0.0.22-george |
+| | v0.0.22-george | v0.0.23-george |
 | --- | ---: | ---: |
-| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.61 | 0.15 |
-| The same, spread of the range of the pitch, semitones | 0.34 | 0.10 |
-| The same, spread of the length | 2.9% | 0.5% |
-| The same, spread of the loudness, dB | 0.46 | 0.09 |
-| The 500 held sentences against the average of 64 samples: mean pitch, semitones | 0.78 | 0.26 |
-| The same, length | 3.4% | 1.1% |
+| Spread of the pitch level between 60 test statements, semitones | 0.85 | 0.45 |
+| Range of the pitch in a sentence, before its last 0.5 s, semitones | 3.88 | 4.13 |
+| Step of the level to the next sentence, in a passage of a lesson, semitones | 0.85 | 0.39 |
+| The same, in a second passage | 0.79 | 0.52 |
+| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.15 | 0.24 |
 
 ### The recordings at 48 kHz
 
@@ -456,13 +457,13 @@ bash scripts/ming_48k.sh set    es runs/171-jorge/main data/ming <the set of Dor
 - **The texts.** Those of the Spanish set of Dora, 23,175, with the same validation clips. The recordings, the phonemes and all the labels are new.
 - **New texts.** 5,488 with the sentence patterns ([texts/es-419/patterns.jsonl](../texts/es-419/patterns.jsonl)): 4,551 from 160 books of Project Gutenberg (412 of them with a tag that we put at their end), 272 of our own, and 665 with a letter that is a name ("el plan A no funcionó"). `scripts/pattern_texts.py --language es` chooses them.
 - **What the teacher reads** (`aula_voice.data.said`). The text after the text step of aula, with "z", "ce" and "ci" written with "s": "la servesa". The teacher otherwise says some of them as in Spain. The hiss of "z", "ce" and "ci" was weak in 25% of the places as written, in 8% with "s", and in 6% of the real "s".
-- **The aligner.** It has the labels of eSpeak NG for Spain. Those of one sound of our G2P count as one (`ONE_SOUND` in `aula_voice.data.align`).
+- **The forced aligner.** It has the labels of eSpeak NG for Spain. Those of one sound of our G2P count as one (`ONE_SOUND` in `aula_voice.data.sound_times`).
 
 ### The lengths against the recording
 
 `python -m aula_voice.data.borders <set>` finds the start and the end of each hiss, and each burst, in the recording and compares them with the labels. 249 clips of Jorge, median of the recording less the label, and the part within 33 ms:
 
-| Sound | Before rule 7 of `align.py` | With it |
+| Sound | Before rule 7 of `sound_times.py` | With it |
 | --- | --- | --- |
 | Burst, in a word | +10 ms, 96% | +10 ms, 96% |
 | Start of a hiss, in a word | +3 ms, 99% | +3 ms, 99% |
@@ -510,14 +511,14 @@ python -m aula_voice.join --sound runs/157-48khz/sound/train/milestone-00004000.
 
 A new language starts from George, who has the sound of the teacher. `aula_voice.g2p.start --language es-419` makes the start: all the weights of George, new rows in both token tables for the sounds that English does not have (`NEW`), and 0 for the layer of the language model. Then the two trainings run as for George, with two differences:
 
-- **The sound part** also trains what it reads of the text: the tokens, the encoder and the first stack (`aula_voice.train --sound-part --text-part`). For George these stay as they are. `aula_voice.join --text-part` then takes them from the sound part.
+- **The sound part** also trains what it reads of the text: the tokens, the encoder and the first stack (`aula_voice.pretrain --sound-part --text-part`). For George these stay as they are. `aula_voice.join --text-part` then takes them from the sound part.
 - **The networks of the pitch and of the lengths** train with their text part (`aula_voice.learn_reading`, with no `--only-pitch`).
 
 The words get their states from a text model of the language (`aula_voice.meaning`). For Spanish this is SELECTRA small (`Recognai/selectra_small`, Apache-2.0 on its model card).
 
 ### The Jorge recipe
 
-These steps make the voice v0.0.1-jorge from v0.0.21-george and the set of "The recordings of Jorge". `JORGE` is `data/jorge/full-171-jorge-48khz`: 26,920 training clips, and 38.8 hours with the validation clips.
+These steps are the pretraining of the voice v0.0.1-jorge, which has no alignment. They start from v0.0.21-george and the set of "The recordings of Jorge". `JORGE` is `data/jorge/full-171-jorge-48khz`: 26,920 training clips, and 38.8 hours with the validation clips.
 
 ```bash
 # 1. The start: George with the sounds of Spanish. train-last-600.pt is v0.0.21-george on R2.
@@ -549,7 +550,9 @@ python -m aula_voice.release jorge-0.0.1.pt out/ --text-model selectra-small run
 
 ## The George recipe
 
-These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
+These steps make the voice v0.0.23-george: the pretraining (steps 1 to 32), then the alignment (steps 33 and 34). The runs resume from their own checkpoints: run the same command again after a stop.
+
+The voice reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
 ### The sets
 
@@ -564,7 +567,7 @@ These steps make the voice v0.0.13-george. It reads the phonemes of our G2P ([do
 
 The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
 
-### The training
+### Pretraining
 
 1. Get arm 37 at step 70,000: `r2:aula-voice/runs/37-george-main/milestone-00070000.pt`. To make it again, make full-014-george with `scripts/george_data.sh`, then train arm 37 from step 0 on it, to step 70,000. It uses the recipe of [issue #167](https://github.com/lucasavila00/aula-voice/issues/167) with `--pitch-labels exact`:
 
@@ -749,7 +752,7 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 31. Train the sound part on them. `start.pt` is the checkpoint of the sound part with its critics:
 
     ```bash
-    python -m aula_voice.train --data data/george/full-157-48khz --sound-part --high-levels --pops --switch-data --no-preload \
+    python -m aula_voice.pretrain --data data/george/full-157-48khz --sound-part --high-levels --pops --switch-data --no-preload \
       --head convnext-src --pitch-labels exact --source-phase seeded --source-aperiodic --harmonic-limit 0.0521 --source-fade 1 --head-fft 1200 \
       --unvoiced-noise 4000 --breath-noise --learning-rate 1e-4 --warmup 50 --lr-half-life 400 --batch-frames 12800 --max-batch 6 \
       --crop-samples 32768 --crops 1 --sample-every 0 --no-export-check --save-minutes 600 --keep 1 \
@@ -759,17 +762,6 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 
 32. Join and release as in step 27, with `runs/166-sound/train-last/milestone-00000600.pt` and `runs/164-loudness/curves/peaks/latest.pt`. This is v0.0.21-george.
 
-33. Teach the networks of the pitch and of the lengths the average of 16 samples ("One way to say a sentence" above). The start is v0.0.21-george. `train.jsonl` and `short.jsonl` are the texts of its set, and `intonation.jsonl` has those that `scripts/intonation_texts.py` makes. `without.jsonl` has the sentences of a listening page, which no training reads.
-
-    ```bash
-    python -m aula_voice.learn_average --voice train-last-600.pt --g2p g2p.safetensors --text-model electra-small-discriminator scale.pt \
-      --texts data/texts/train.jsonl data/texts/short.jsonl intonation.jsonl texts/patterns.jsonl --without without.jsonl \
-      --out runs/173-average/full --steps 100000 --eval-every 500 --keep 100000
-    python -m aula_voice.release runs/173-average/full/step-00100000.pt out/ --text-model electra-small-discriminator scale.pt
-    ```
-
-    The checkpoint is the whole voice, so there is nothing to join. This is v0.0.22-george.
-
 **What these steps give again.** The sound part of v0.0.21-george went through four trainings. They started from the run of step 28 at its step 26,500, and had 2,000, 500, 750 and 600 steps. The first three had earlier versions of the losses in `holes.py`, which are not in the code. Step 31 is the last one, and its `start.pt` is the result of the first three. That file is not public. The steps from 26,500 with the code of today alone were not tried, so they can need another number of steps and give another voice.
 
 | | On an RTX 2070 |
@@ -777,14 +769,11 @@ The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has
 | Step 29 | 2,000 steps, about 15 minutes |
 | Step 30 | On the CPU, about 10 minutes |
 | Step 31 | 600 steps, about 30 minutes, and 4.4 GB at most |
-| Step 33 | 100,000 steps, about 5.5 hours, after about 1 hour for the targets |
 
 | Validation of step 22 | v0.0.17-george | The same training with no language model | v0.0.18-george | The teacher against itself |
 | --- | ---: | ---: | ---: | ---: |
 | The pitch of the words: correlation with the teacher | 0.774 | 0.780 | 0.807 | 0.847 |
 | The lengths of the words: correlation with the teacher | 0.950 | 0.955 | 0.963 | 0.978 |
-
-The runs resume from their own checkpoints: run the same command again after a stop.
 
 ### The sound part
 
@@ -808,6 +797,36 @@ With these weights, both sets together push the voice as strongly as Vocos's cri
 
 The critics start from public weights, which the code downloads from Hugging Face. For the first 500 steps, only the critics train: they learn this voice first. The optimizer is AdamW with a constant rate of 2e-4, and no gradient is clipped. The critics run one at a time, so the training fits on an 8 GB card.
 
+### Alignment
+
+33. Teach the networks of the pitch and of the lengths the average of 16 samples ([how it works](#alignment)). The start is v0.0.21-george. `train.jsonl` and `short.jsonl` are the texts of its set, and `intonation.jsonl` has those that `scripts/intonation_texts.py` makes. `without.jsonl` has the sentences of a listening page, which no training reads.
+
+    ```bash
+    python -m aula_voice.align --voice train-last-600.pt --g2p g2p.safetensors --text-model electra-small-discriminator scale.pt \
+      --texts data/texts/train.jsonl data/texts/short.jsonl intonation.jsonl texts/patterns.jsonl --without without.jsonl \
+      --out runs/173-average/full --steps 100000 --eval-every 500 --keep 100000
+    python -m aula_voice.release runs/173-average/full/step-00100000.pt out/ --text-model electra-small-discriminator scale.pt
+    ```
+
+    The checkpoint is the whole voice, so there is nothing to join. This is v0.0.22-george.
+
+34. Teach the same two networks from chosen takes of v0.0.21-george. The texts are those of step 33:
+
+    ```bash
+    python -m aula_voice.align --choice lively --voice runs/173-average/full/step-00100000.pt --takes-of train-last-600.pt \
+      --g2p g2p.safetensors --text-model electra-small-discriminator scale.pt \
+      --texts data/texts/train.jsonl data/texts/short.jsonl intonation.jsonl texts/patterns.jsonl --without without.jsonl \
+      --out runs/177-steady-takes/lively --steps 10000 --eval-every 500 --keep 10000
+    python -m aula_voice.release runs/177-steady-takes/lively/step-00010000.pt out/ --text-model electra-small-discriminator scale.pt
+    ```
+
+    31,975 of the 38,334 sentences stay: the others have no takes near the normal level. This is v0.0.23-george.
+
+| | On an RTX 2070 |
+| --- | --- |
+| Step 33 | 100,000 steps, about 5.5 hours, after about 1 hour for the takes |
+| Step 34 | 10,000 steps, about 40 minutes, after about 30 minutes for the takes |
+
 ### The checkpoints on R2
 
 The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
@@ -830,11 +849,12 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george and v0.0.22-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george, v0.0.22-george and v0.0.23-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 | v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
 | v0.0.21-george (step 32 of the recipe) | `r2:aula-voice/runs/168-release-0.0.21/train-last-600.pt` | `e80ee1908c82a71ab56dc760a993b9318a27c0204e0b95c27e923e475765cf8d` |
 | v0.0.22-george (step 33 of the recipe) | `r2:aula-voice/runs/173-release-george-0.0.22/step-00100000.pt` | `8ba59311b9260580e833f9608a5f80491c702a496b2955dc8c9937514441e950` |
+| v0.0.23-george (step 34 of the recipe) | `r2:aula-voice/runs/177-release-george-0.0.23/step-00010000.pt` | `a30f97b09a1e36d02447a4cca70076a87bbfcbcec7f0d945dfc24dc2d2e223ea` |
 | v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
 | Its sound part at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
 

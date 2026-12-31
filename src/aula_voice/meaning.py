@@ -1,4 +1,4 @@
-"""What a text model of its language knows of each word of the clips of a voice: an input for the text part of the reading (Config.text_states).
+"""What a text model of its language knows of each word of the clips of a voice: an input for the text part of the reading (Config.text_states). A step of the pretraining.
 
     python -m aula_voice.meaning <model folder> <out folder> <g2p.safetensors> <set folder:split>... [--layers 6,12]
 
@@ -32,7 +32,7 @@ from .g2p.front import MARKS, inputs
 from .g2p.model import load_model
 from .g2p.states import carry, outputs
 from .text import VOCAB
-from .train import atomic_save
+from .pretrain import atomic_save
 
 BREAKS = MARKS + HYPHEN + " "
 BATCH = 32

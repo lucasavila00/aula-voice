@@ -24,7 +24,7 @@ from aula_voice.config import Config
 from aula_voice.dataset import Clips, collate
 from aula_voice.model import Student
 from aula_voice.text import PAD, VOCAB
-from aula_voice.train import duration_loss
+from aula_voice.pretrain import duration_loss
 
 SPACE = VOCAB[" "]
 

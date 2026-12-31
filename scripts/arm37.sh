@@ -13,7 +13,7 @@ OUT=$(realpath -m "${2:?}")
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 cd "$HERE"
-PYTHONUNBUFFERED=1 ${PY:-.venv/bin/python} -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-300000}" \
+PYTHONUNBUFFERED=1 ${PY:-.venv/bin/python} -m aula_voice.pretrain --data "$SET" --out "$OUT" --steps "${STEPS:-300000}" \
   --precision "${PRECISION:-fp16}" --device cuda --latest-every 1000 --milestone-every 5000 --save-minutes 10 \
   --pitch-labels exact --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \
   --harmonic-limit 0.1042 --head-fft 600 --pitch-edge-frames 2 >> "$OUT/train.log" 2>&1

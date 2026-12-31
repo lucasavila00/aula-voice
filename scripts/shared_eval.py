@@ -16,19 +16,19 @@ ids, durations and byte-equal audio, also equal in `full-rmvpe` and `full-011-ko
 `full-011-kokoro-f0-phonevoice` (issue #69).
 
 The numbers of a row, for one checkpoint, in float32 and eval mode:
-- mel and stft, as train.py's validation, on Kokoro's durations, with the labels of the run's own set
+- mel and stft, as pretrain.py's validation, on Kokoro's durations, with the labels of the run's own set
   (runs 1 and 3: full; run 2: full-rmvpe; run 4: full-011-kokoro-f0; run 5: the phonevoice set;
   dur-smoke: full-012-kokoro-f0-phonevoice-durfix, the phonevoice set with corrected durations, issue
   #81: the same frames, so the same audio frames are compared).
   teacher_*: the acoustic stack gets the labels; predicted_*: it gets the model's own prosody, but the
-  head still gets the labels (as in train.py); free_*: the stack and the head both get the model's own
+  head still gets the labels (as in pretrain.py); free_*: the stack and the head both get the model's own
   prosody, as Student.synthesize (no labels at all).
 - length_ratio: the predicted frames (Student.predict_durations) over Kokoro's frames, over all clips.
 - pitch_error_cents: the mean |predicted pitch - Kokoro's F0| on the frames that the phoneme voicing
   calls voiced (the predicted pitch clamped as hard_prosody).
 - voicing_accuracy: the share of frames where the voicing that the head gets (prediction > 0, or a vowel
   when the configuration has voiced_vowels) is the phoneme voicing. voicing_accuracy_raw: without the
-  vowel rule (train.py's voicing_accuracy).
+  vowel rule (pretrain.py's voicing_accuracy).
 - glide, smooth_glide, jitter, glide_median and jitter_median (docs/model.md, "The pitch stress test";
   listen_step.movement), over all clips: in each token window, on the frames that both curves call voiced
   (the student: its voicing and 50 to 600 Hz; Kokoro: the phoneme voicing and 50 to 600 Hz; 3 frames or
@@ -134,7 +134,7 @@ def score(path, run, opened, index, shared, device, batch_size=8):
 
     from aula_voice.config import Config
     from aula_voice.dataset import collate
-    from aula_voice.train import TrainingSystem
+    from aula_voice.pretrain import TrainingSystem
 
     state = torch.load(path, map_location="cpu", weights_only=True)
     config = Config.from_dict(state["config"])

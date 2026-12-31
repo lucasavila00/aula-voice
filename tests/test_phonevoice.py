@@ -12,11 +12,11 @@ from aula_voice.data.phonevoice import PAUSED, UNV, VOICED, frame_classes, relab
 from aula_voice.data.testset import TestSet, chapter_cues
 from aula_voice.dataset import Clips
 from aula_voice.text import tokenize
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 from test_data import CHAPTER, FakeTools, write_texts
 from test_kokoro_f0 import FakeKokoroTools
-from test_train import arguments
+from test_pretrain import arguments
 
 
 def ids_of(phonemes):

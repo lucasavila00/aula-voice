@@ -1,4 +1,4 @@
-"""aula_voice.train --sound-part"""
+"""aula_voice.pretrain --sound-part"""
 
 import dataclasses
 
@@ -6,12 +6,12 @@ import pytest
 import torch
 from test_breath_noise import BREATH
 from test_flow import exact_data
-from test_train import arguments
+from test_pretrain import arguments
 
 from aula_voice import bigvgan_critics, critics
 from aula_voice.config import FLOW
 from aula_voice.model import Student
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 HEAD = ("--head", "convnext-src", "--pitch-labels", "exact", "--source-phase", "seeded", "--source-aperiodic",
         "--harmonic-limit", "0.1042", "--source-fade", "1", "--head-fft", "600", "--unvoiced-noise", "4000", "--breath-noise")

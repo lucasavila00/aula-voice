@@ -1,10 +1,10 @@
 """The start of a voice that reads the phonemes of this G2P, from a voice that reads those of misaki or eSpeak NG
-(issues #189 and #199), or from a voice of another language (issue #192).
+(issues #189 and #199), or from a voice of another language (issue #192). A step of the pretraining.
 
     .venv/bin/python -m aula_voice.g2p.start <checkpoint> <new checkpoint> [--short-critic <checkpoint>] [--language es-419]
 
 The token table stays Kokoro's: it has each symbol of the G2P. A row that both G2Ps use for the same sound stays.
-`START` gives the other rows, for the language of the checkpoint. The new checkpoint is for `aula_voice.train
+`START` gives the other rows, for the language of the checkpoint. The new checkpoint is for `aula_voice.pretrain
 --init-from`: it has no optimizer. Only the token table changes.
 
 --language: the new voice speaks this language, and the checkpoint is George, who reads this G2P already. `NEW` gives the rows of the sounds that

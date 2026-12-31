@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from aula_voice.data import align, g2pset
+from aula_voice.data import g2pset, sound_times
 from aula_voice.data.build import SAMPLE_RATE, atomic_write, from_pcm, labels_sha256, npy_bytes, read_rows, seeded_fraction, sha256
 from aula_voice.data.merge import ALLOWED, merge
 from aula_voice.data.phonevoice import _link
@@ -153,9 +153,9 @@ def check(part: Path, dictionary: dict, aligner, out: Path, number: int, name: s
             elif text != row["phonemes"]:
                 row["phonemes"] = text
                 mine = np.array([0, *tokenize(text), 0], np.int16)
-                times, distance = align.place(mine, aligner.vocab, probabilities, wave, SAMPLE_RATE, curves[:, 2], aligner.blank)
+                times, distance = sound_times.place(mine, aligner.vocab, probabilities, wave, SAMPLE_RATE, curves[:, 2], aligner.blank)
                 row["phone_distance"] = round(float(distance), 4)
-                if times is None or distance > align.MAX_DISTANCE:
+                if times is None or distance > sound_times.MAX_DISTANCE:
                     row["reason"] = f"phonemes: {distance:.3f}"
         if "reason" not in row:
             row["tags"] = tag_sounds(row["text"], mine, times, curves)
@@ -196,7 +196,7 @@ def main() -> None:
     parser.add_argument("--part", type=Path, action="append", required=True)
     parser.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
     args = parser.parse_args()
-    dictionary, aligner = load(args.dictionary), align.Aligner(args.device)
+    dictionary, aligner = load(args.dictionary), sound_times.Aligner(args.device)
     manifests = [json.loads((p / "manifest.json").read_text()) for p in args.part]
     settings = {**manifests[0]["settings"], "text": {**manifests[0]["settings"]["text"], "margin": g2pset.MARGIN, "worst": g2pset.WORST},
                 "pitch": same_pitch(json.loads((args.base / "manifest.json").read_text())["settings"]["pitch"], manifests[0]["settings"]["pitch"])}

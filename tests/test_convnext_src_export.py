@@ -8,13 +8,13 @@ import numpy as np
 import onnxruntime as ort
 import pytest
 import torch
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 from torch import nn
 
 from aula_voice.config import Config
 from aula_voice.export import SourceGraph, export, export_head
 from aula_voice.model import SEEDED_PHASES, Student, harmonic_train
-from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB_SOURCE, Trainer, snr_db
 
 SRC = Config(head="convnext-src", source_phase="seeded")
 

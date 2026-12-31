@@ -9,7 +9,7 @@ import torch
 
 from aula_voice.data.build import AUDIO, to_pcm
 from aula_voice.dataset import Clips, collate
-from aula_voice.train import EXPORT_MIN_SNR_DB, Trainer, parser, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB, Trainer, parser, snr_db
 
 HOP = AUDIO["hop"]
 
@@ -172,7 +172,7 @@ def test_run_stops_at_the_steps_and_checks_the_export(data, tmp_path):
     assert Trainer(args, log=lambda _: None).run() == 0
     records = [json.loads(line) for line in (out / "metrics.jsonl").read_text().splitlines()]
     check = next(r for r in records if "export_max_abs_diff" in r)
-    # A relative rule (train.EXPORT_MIN_SNR_DB): an absolute 1e-4 held only on random weights.
+    # A relative rule (pretrain.EXPORT_MIN_SNR_DB): an absolute 1e-4 held only on random weights.
     assert check["export_durations_equal"] and check["export_snr_db"] >= EXPORT_MIN_SNR_DB and check["export_pass"]
     assert (out / "checkpoint-00000002.pt").exists() and list((out / "samples" / "step-00000002").glob("*.wav"))
 
@@ -235,7 +235,7 @@ def test_milestones_are_kept(data, tmp_path):
 
 
 def test_duration_loss_targets_speed_one(data, tmp_path):
-    from aula_voice.train import masked_mean
+    from aula_voice.pretrain import masked_mean
 
     trainer = Trainer(arguments(data, tmp_path / "run"), log=lambda _: None)
     clips = trainer.train_set

@@ -1,6 +1,6 @@
-"""Train the student (run 1, step 4 of the plan).
+"""Pretrain a voice: it learns to speak from the recordings of its teacher. This is the main training of the pretraining.
 
-    uv run --frozen python -m aula_voice.train --data <data folder> --out <run folder> --steps 250000
+    uv run --frozen python -m aula_voice.pretrain --data <data folder> --out <run folder> --steps 250000
 
 Changed from tiny-voca's src/tiny_voca/train.py (https://github.com/n4ze3m/tiny-voca, Apache-2.0,
 see NOTICE). The recipe is tiny-voca's:

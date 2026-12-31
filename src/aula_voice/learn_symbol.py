@@ -1,4 +1,4 @@
-"""Teach a voice that samples its pitch and its lengths (aula_voice.flow) the hyphen between two words (issue #239).
+"""Teach a voice that samples its pitch and its lengths (aula_voice.flow) the hyphen between two words (issue #239). A step of the pretraining.
 
     python -m aula_voice.learn_symbol --data <set folder> --init-from <checkpoint> --out <run folder>
 
@@ -26,7 +26,7 @@ from .flow import shift
 from .learn_flow import EMA, Lengths, States, flow_loss, validate
 from .model import Student
 from .text import VOCAB
-from .train import atomic_save
+from .pretrain import atomic_save
 
 HYPHEN, SPACE = VOCAB["-"], VOCAB[" "]
 SYSTEM = "learn_symbol"

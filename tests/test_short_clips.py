@@ -19,11 +19,11 @@ from aula_voice.data.phonevoice import relabel_clip
 from aula_voice.data.screen import refused
 from aula_voice.data.testset import TestSet, chapter_cues, normalize
 from aula_voice.dataset import Clips
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 from test_data import CHAPTER, TEXTS
 from test_kokoro_f0 import FakeKokoroTools
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import short_texts  # noqa: E402

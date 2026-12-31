@@ -1,4 +1,4 @@
-"""What the G2P knows of each token of the clips of a voice: an input for the text part of the reading (Config.text_states).
+"""What the G2P knows of each token of the clips of a voice: an input for the text part of the reading (Config.text_states). A step of the pretraining.
 
     python -m aula_voice.g2p.states <set folder> <g2p.safetensors> <out folder>
 
@@ -29,7 +29,7 @@ import torch
 from ..data.build import read_rows
 from ..data.g2pset import _WORD
 from ..text import VOCAB, tokenize
-from ..train import atomic_save
+from ..pretrain import atomic_save
 from .choice import HYPHEN
 from .front import inputs
 from .model import BLANK, Codec, load_model

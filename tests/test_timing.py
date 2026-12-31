@@ -13,13 +13,13 @@ from aula_voice.data.pins import VOICE_PT
 from aula_voice.dataset import collate
 from aula_voice.model import TIMING_MODULES, Student
 from aula_voice.release import release, release_config
-from aula_voice.train import duration_loss, masked_mean, parser
+from aula_voice.pretrain import duration_loss, masked_mean, parser
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import timing_eval  # noqa: E402
 
-from test_train import arguments, fake_data  # noqa: E402
+from test_pretrain import arguments, fake_data  # noqa: E402
 
 
 def duration_arguments(data, out, *extra):
@@ -96,7 +96,7 @@ def test_a_timing_state_dict_loads_into_the_full_student():
 
 
 def test_head_flags_are_an_error(tmp_path):
-    from aula_voice.train import Trainer
+    from aula_voice.pretrain import Trainer
 
     data = fake_data(tmp_path / "data")
     with pytest.raises(ValueError, match="gan-start"):
@@ -114,7 +114,7 @@ def test_head_flags_are_an_error(tmp_path):
 
 
 def test_a_durations_run_learns_only_the_duration_loss(tmp_path):
-    from aula_voice.train import Trainer
+    from aula_voice.pretrain import Trainer
 
     data = portuguese_timing_set(tmp_path)
     out = tmp_path / "run"
@@ -177,7 +177,7 @@ def test_a_durations_run_learns_only_the_duration_loss(tmp_path):
 
 
 def test_a_full_student_recipe_omits_parts(tmp_path):
-    from aula_voice.train import Trainer
+    from aula_voice.pretrain import Trainer
 
     data = fake_data(tmp_path / "data")
     trainer = Trainer(arguments(data, tmp_path / "run"), log=lambda _: None)

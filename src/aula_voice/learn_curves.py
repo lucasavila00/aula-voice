@@ -1,4 +1,4 @@
-"""Teach the network of the pitch and of the levels of the highs (flow.ProsodyFlow) with the curves that it gives in speech.
+"""Teach the network of the pitch and of the levels of the highs (flow.ProsodyFlow) with the curves that it gives in speech. A step of the pretraining.
 
     python -m aula_voice.learn_curves --data <set folder> --init-from <checkpoint of learn_reading> --text-states <folder> --out <run folder>
 
@@ -34,7 +34,7 @@ from .learn_flow import CURVE_NAMES, flow_loss
 from .learn_reading import Split, join, start
 from .levels import LOW as NARROW
 from .levels import SCALE
-from .train import atomic_save
+from .pretrain import atomic_save
 
 SYSTEM = "learn_curves"
 WIDE, LOW = NARROW[2], 20   # the levels of 200 Hz, and those of them from 5 to 9 kHz

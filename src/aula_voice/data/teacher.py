@@ -10,14 +10,14 @@ usual shards (build.py), with these changes for each clip:
 - the audio is the stored render (48 kHz) cut to 24 kHz, padded with silence to a whole frame of 300 samples;
 - the speed is 1 for every clip: Ming has no speed control for its built-in voice;
 - the pitch is RMVPE's (rmvpe.py) and the energy the RMS of prosody.py;
-- the durations come from forced alignment (align.py); a clip that does not align, or whose aligned
-  labels are far from its tokens (`align.MAX_DISTANCE`), is refused (reason `align` or `phonemes`);
+- the durations come from the forced aligner (sound_times.py); a clip that it cannot read, or whose
+  labels are far from its tokens (`sound_times.MAX_DISTANCE`), is refused (reason `align` or `phonemes`);
 - the voicing comes from the phonemes on these durations (phonevoice.py, rule 1 with no offset: the
   windows hold their own sound), and a frame is voiced only where RMVPE also hears a pitch;
 - a clip with a NaN sample is refused (reason `nan`).
 
 The Whisper screen, the length limits, the test set and the splits are those of build.py. The
-labels are "exact" (train.py `--pitch-labels exact`): the pitch and voicing are used as they are.
+labels are "exact" (pretrain.py `--pitch-labels exact`): the pitch and voicing are used as they are.
 """
 
 import concurrent.futures
@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from . import align, ming, phonevoice
+from . import ming, phonevoice, sound_times
 from .build import SAMPLE_RATE, Tools, from_pcm, pitch_settings, sha256, to_pcm
 from ..config import Config
 from ..g2p import front
@@ -38,7 +38,7 @@ from ..text import tokenize
 
 
 class MingTools(Tools):
-    """Tools that read the Ming render, align it and label it with RMVPE."""
+    """Tools that read the Ming render, find the time of each sound and label it with RMVPE."""
 
     def __init__(self, render: Path, g2p: Path, device: str = "cuda", batch: int = 32, rmvpe_dir: Path = Path("data/rmvpe"),
                  dtype: str | None = None, language: str = "en-GB"):
@@ -60,7 +60,7 @@ class MingTools(Tools):
         voicing = {**phonevoice.settings(offset=0), "and_tracker_voiced": True}
         del voicing["and_kokoro_f0_hz_above"]
         return {"teacher": render, "pitch": {**pitch, "voicing": voicing, "labels": "exact"},
-                "durations": align.settings(self.short)}
+                "durations": sound_times.settings(self.short)}
 
     def render_settings(self) -> dict:
         for done in sorted(self.render.glob("*/done.json")):
@@ -105,13 +105,13 @@ class MingTools(Tools):
         audio = from_pcm(to_pcm(np.pad(audio, (0, frames * self.config.hop - len(audio)))))
         labels = self._prosody_now(audio, frames)
         if self._aligner is None:
-            self._aligner = align.Aligner(self.device, self.short)
+            self._aligner = sound_times.Aligner(self.device, self.short)
         padded = [0, *ids, 0]
         durations, distance = self._aligner(padded, audio, SAMPLE_RATE, labels[:, 2])
         extra["phone_distance"] = round(float(distance), 4)
         if durations is None:
             return audio, None, {**extra, "reason": "align"}
-        if distance > align.MAX_DISTANCE:
+        if distance > sound_times.MAX_DISTANCE:
             return audio, None, {**extra, "reason": f"phonemes: {distance:.3f}"}
         self._labels = phonevoice.relabel_clip(padded, durations, labels, offset=0)
         return audio, durations, extra
