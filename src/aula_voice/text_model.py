@@ -11,7 +11,7 @@ from pathlib import Path
 import torch
 from torch import nn
 
-TABLE, CHANNELS, HEADS, INNER, LAYERS, PLACES = 128, 256, 4, 1024, 12, 512
+CHANNELS, HEADS, INNER, LAYERS, PLACES = 256, 4, 1024, 12, 512
 TAKEN = [6, 12]   # the blocks whose outputs, side by side, are the states of a piece
 STATES = CHANNELS * len(TAKEN)
 EPS = 1e-12
@@ -48,13 +48,14 @@ class Block(nn.Module):
 class TextModel(nn.Module):
     """`vocabulary`: its pieces of words, a line for each."""
 
-    def __init__(self, vocabulary):
+    def __init__(self, vocabulary, table=128):
+        """`table`: the numbers of a piece in the table. ELECTRA-small has 128. SELECTRA small has CHANNELS, and so no layer `up`."""
         super().__init__()
         self.vocabulary = vocabulary
-        self.tokens = nn.Embedding(len(vocabulary.splitlines()), TABLE)
-        self.places = nn.Embedding(PLACES, TABLE)
-        self.norm = nn.LayerNorm(TABLE, eps=EPS)
-        self.up = nn.Linear(TABLE, CHANNELS)
+        self.tokens = nn.Embedding(len(vocabulary.splitlines()), table)
+        self.places = nn.Embedding(PLACES, table)
+        self.norm = nn.LayerNorm(table, eps=EPS)
+        self.up = nn.Identity() if table == CHANNELS else nn.Linear(table, CHANNELS)
         self.blocks = nn.ModuleList(Block() for _ in range(LAYERS))
         self.register_buffer("mean", torch.zeros(STATES))
         self.register_buffer("scale", torch.ones(STATES))
@@ -80,9 +81,9 @@ class TextModel(nn.Module):
         from transformers import AutoConfig, AutoModel
         folder, scale = Path(folder), torch.load(scale, map_location="cpu", weights_only=True)
         config = AutoConfig.from_pretrained(folder, local_files_only=True)
-        sizes = (config.embedding_size, config.hidden_size, config.num_attention_heads, config.intermediate_size, config.num_hidden_layers,
+        sizes = (config.hidden_size, config.num_attention_heads, config.intermediate_size, config.num_hidden_layers,
                  config.max_position_embeddings, config.layer_norm_eps, config.hidden_act, scale["layers"])
-        if config.model_type != "electra" or sizes != (TABLE, CHANNELS, HEADS, INNER, LAYERS, PLACES, EPS, "gelu", TAKEN):
+        if config.model_type != "electra" or sizes != (CHANNELS, HEADS, INNER, LAYERS, PLACES, EPS, "gelu", TAKEN):
             raise ValueError(f"{folder} has other sizes than ELECTRA-small: {json.dumps(sizes)}")
         theirs = AutoModel.from_pretrained(folder, local_files_only=True, dtype=torch.float32).state_dict()
         ours = {"tokens.weight": theirs["embeddings.word_embeddings.weight"], "mean": scale["mean"], "scale": scale["scale"],
@@ -90,13 +91,14 @@ class TextModel(nn.Module):
                 "places.weight": theirs["embeddings.position_embeddings.weight"] + theirs["embeddings.token_type_embeddings.weight"][0]}
         for part in ("weight", "bias"):
             ours[f"norm.{part}"] = theirs[f"embeddings.LayerNorm.{part}"]
-            ours[f"up.{part}"] = theirs[f"embeddings_project.{part}"]
+            if config.embedding_size != CHANNELS:
+                ours[f"up.{part}"] = theirs[f"embeddings_project.{part}"]
             for n in range(LAYERS):
                 old, new = f"encoder.layer.{n}", f"blocks.{n}"
                 ours[f"{new}.attention.qkv.{part}"] = torch.cat([theirs[f"{old}.attention.self.{name}.{part}"] for name in ("query", "key", "value")])
                 for name, other in (("attention.out", "attention.output.dense"), ("norm1", "attention.output.LayerNorm"),
                                     ("expand", "intermediate.dense"), ("project", "output.dense"), ("norm2", "output.LayerNorm")):
                     ours[f"{new}.{name}.{part}"] = theirs[f"{old}.{other}.{part}"]
-        model = cls((folder / "vocab.txt").read_text(encoding="utf-8").rstrip("\n"))
+        model = cls((folder / "vocab.txt").read_text(encoding="utf-8").rstrip("\n"), config.embedding_size)
         model.load_state_dict(ours)
         return model.eval()

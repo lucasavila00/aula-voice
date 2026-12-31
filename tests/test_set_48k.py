@@ -1,4 +1,4 @@
-"""George's set at 48 kHz from the takes of the teacher (scripts/set_48k.py) and the cut to 24 kHz (aula_voice.rate)."""
+"""The sets at 48 kHz of George and Jorge from the takes of the teacher (scripts/set_48k.py), and the cut to 24 kHz (aula_voice.rate)."""
 
 import json
 import sys
@@ -27,7 +27,7 @@ def _wave(seed: int, seconds: float) -> np.ndarray:
     return (0.1 * np.random.default_rng(seed).standard_normal(int(48000 * seconds))).astype(np.float32)
 
 
-def _base(root: Path) -> set_48k.Base:
+def _base(root: Path, **more) -> set_48k.Base:
     """A 24 kHz set of four clips of 1.5 s, cut from the takes 0 to 3."""
     shard = root / "shards" / "00000"
     shard.mkdir(parents=True)
@@ -46,7 +46,8 @@ def _base(root: Path) -> set_48k.Base:
     (shard / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     (shard / "done.json").write_text('{"settings": {}}')
     c = Config()
-    settings = {"audio": {k: getattr(c, k) for k in ("sample_rate", "hop", "n_fft")}, "pitch": {"labels": "exact"}, "durations": {}}
+    settings = {"audio": {k: getattr(c, k) for k in ("sample_rate", "hop", "n_fft")}, "pitch": {"labels": "exact"}, "durations": {},
+                "teacher": {"voice": "UK_George"}, **more}
     (root / "manifest.json").write_text(json.dumps({"settings": settings, "testset": {}, "excluded_ids": [], "shard_dirs": ["shards/00000"]}))
     (root / "g2p.safetensors").write_bytes(b"g2p")
     return set_48k.Base(root)
@@ -81,13 +82,12 @@ def test_the_same_take_keeps_its_labels_and_a_new_one_gets_its_own(tmp_path, mon
 
     tools = FakeMingTools(work / "render")
     speak(0)
-    set_48k.make(base, work, out, tools)
+    set_48k.make(base, [work], out, tools, tmp_path / "base" / "g2p.safetensors")
     assert not json.loads((out / "manifest.json").read_text())["complete"]
     speak(1)
-    set_48k.make(base, work, out, tools)
+    set_48k.make(base, [work], out, tools, tmp_path / "base" / "g2p.safetensors")
     manifest = json.loads((out / "manifest.json").read_text())
     assert manifest["complete"] and manifest["takes"] == {"same": 2, "new": 2} and manifest["refused"] == {"readings": 1}
-    assert not list((work / "render").glob("*/*.npy"))
 
     config = Config(voiced_vowels=False, duration_labels="own-sound", sample_rate=48000, hop=600, n_fft=2400)
     clips = {row["id"]: c[n] for c in (Clips(out, s, config, pitch_labels="exact") for s in ("train", "validation")) for n, row in enumerate(c.rows)}
@@ -97,3 +97,29 @@ def test_the_same_take_keeps_its_labels_and_a_new_one_gets_its_own(tmp_path, mon
             assert np.array_equal(clips[name]["wave"].numpy(), from_pcm(to_pcm(take)))
     assert float(clips["a"]["prosody"][0, 0]) == 0.5 and abs(float(clips["c"]["prosody"][0, 0]) - 0.1) < 1e-6
     assert len(clips["c"]["prosody"]) == 136 == int(clips["c"]["durations"].sum())
+
+
+def test_the_texts_of_another_teacher_get_new_takes_and_new_phonemes(tmp_path, monkeypatch):
+    base, work, out = _base(tmp_path / "base", language="es-419", teacher={}), tmp_path / "work", tmp_path / "set"
+    monkeypatch.setattr(set_48k, "words", lambda texts, _: texts)
+    monkeypatch.setattr(set_48k, "said", lambda texts, _: [f"{t} (said)" for t in texts])
+    for _, row in base.rows.values():
+        row["text"] = "Un gato."
+    work.mkdir()
+    set_48k.write_texts(base, work)
+    texts = ming.read_rows(work / "texts.jsonl")
+    assert not (work / "check.jsonl").exists() and texts[0]["split"] == "validation" and {t["said"] for t in texts} == {"Un gato. (said)"}
+
+    directory = ming.shard_dir(work / "render", 0)
+    directory.mkdir(parents=True)
+    for index, text in enumerate(texts):
+        ming.write_clip(directory, index, _wave(index, 1.2), {"id": text["id"], "seed": 1, "seconds": 1.2, "nan": 0})
+    (directory / "done.json").write_text(json.dumps({"texts": 4, "settings": {"teacher": "ming", "language": "es", "sample_rate": 48000}}))
+    tools = FakeMingTools(work / "render", language="es-419")
+    set_48k.make(base, [work], out, tools, tmp_path / "base" / "g2p.safetensors")
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["takes"] == {"new": 4} and manifest["clips"] == {"validation": 1, "train": 3}
+    assert manifest["settings"]["language"] == "es-419" and manifest["settings"]["teacher"]["language"] == "es"
+    config = Config(voiced_vowels=False, duration_labels="own-sound", sample_rate=48000, hop=600, n_fft=2400)
+    clip = Clips(out, "validation", config, pitch_labels="exact")[0]
+    assert clip["tokens"].tolist() == [0, *tokenize("un gato."), 0]

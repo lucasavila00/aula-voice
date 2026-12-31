@@ -1,4 +1,5 @@
-"""The Ming-3.0-tts teacher (issue #143): render each text of a text list with the built-in voice `UK_George`.
+"""The Ming-3.0-tts teacher (issue #143): render each text of a text list with the built-in voice `UK_George`. It speaks
+English for George, and Spanish for Jorge (`--language es`, issue #192).
 
     MING_DTYPE=bf16 python src/aula_voice/data/ming.py --texts data/texts/train.jsonl --out <render folder> \\
         --ming-code <Ming-3.0-tts clone> --ming-weights <Ming-3.0-tts-0.5b weights> [--worker 0 --workers 2]
@@ -18,7 +19,8 @@ For each text, in the shards of `build` (shard k: texts [k * shard_size, (k + 1)
 - no control tags: the task `IP` with `{"ip": "UK_George"}`, a zero speaker embedding, no prompt
   audio, prompt caching off, Ming's text normalization off (it needs pynini; aula's texts give no
   digits to Ming's model that it does not read), Ming's own split of long texts at clauses and its
-  trim of the trailing silence;
+  trim of the trailing silence. A row with `said` has the text in words ("84" as "ochenta y cuatro"), and
+  the teacher reads that;
 - the audio (44.1 kHz) is resampled to 48 kHz on the CPU and stored as int16 `<index>.npy` (the full scale is 32,767),
   with `<index>.json` (the id, the seed, the time). Both are written to a temporary name first, the
   `.json` last, so a clip counts only when its `.json` is there;
@@ -51,7 +53,7 @@ SEED = 20261207
 SHARD_SIZE = 256
 
 
-def settings(dtype: str) -> dict:
+def settings(dtype: str, language: str = "en") -> dict:
     """What makes a render: a render made with other settings is made again."""
     return {
         "teacher": "ming",
@@ -59,6 +61,7 @@ def settings(dtype: str) -> dict:
         "weights": {"repo": MING_REPO, "revision": MING_REVISION, "model.safetensors": MING_WEIGHTS_SHA256},
         "voice": VOICE,
         "task": "IP",
+        "language": language,
         "seed": SEED,
         "dtype": dtype,
         "text_normalization": False,
@@ -76,8 +79,13 @@ def read_rows(path: Path) -> list[dict]:
     return [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def said(row: dict) -> str:
+    """What the teacher reads for a text."""
+    return row.get("said") or row["text"]
+
+
 def texts_sha(rows: list[dict]) -> str:
-    return hashlib.sha256(json.dumps([[r["id"], r["text"]] for r in rows], ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([[r["id"], said(r)] for r in rows], ensure_ascii=False).encode()).hexdigest()
 
 
 def shard_dir(out: Path, number: int) -> Path:
@@ -145,7 +153,8 @@ def stored(wave, rate: int) -> np.ndarray:
 class Ming:
     """Ming-3.0-tts-0.5B with the voice UK_George, one clip at a time."""
 
-    def __init__(self, code: Path, weights: Path, device: str = "cuda"):
+    def __init__(self, code: Path, weights: Path, device: str = "cuda", language: str = "en"):
+        self.language = language
         sys.path.insert(0, str(code))
         os.chdir(code)  # Ming reads some files by relative path
         from ming_tts import MingTTS  # noqa: E402
@@ -173,7 +182,7 @@ class Ming:
         torch.cuda.manual_seed_all(seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-        wave = self.tts.synthesize(task="IP", text=text, language_id="en", controls={"ip": VOICE},
+        wave = self.tts.synthesize(task="IP", text=text, language_id=self.language, controls={"ip": VOICE},
                                    use_zero_spk_emb=True)
         wave = wave.detach().float().cpu().reshape(-1)
         return stored(wave, self.rate)
@@ -187,7 +196,7 @@ class Ming:
 
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-        made = [tts_tasks.build_task_generation_kwargs("IP", text=text, language_id="en", controls={"ip": VOICE}, instruction=None,
+        made = [tts_tasks.build_task_generation_kwargs("IP", text=text, language_id=self.language, controls={"ip": VOICE}, instruction=None,
                                                        instruction_schema=None, prompt_wav_path=None, prompt_text=None, spk_emb_path=None,
                                                        use_spk_emb=False, use_zero_spk_emb=True, cfg=2.0, sigma=0.25, temperature=0.0)
                 for text in texts]
@@ -249,11 +258,11 @@ class Ming:
 
 def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_size: int = SHARD_SIZE,
            worker: int = 0, workers: int = 1, limit: int | None = None, log=print, blocks: set[int] | None = None,
-           batch: int = 1):
+           batch: int = 1, language: str = "en"):
     rows = read_rows(texts)
     if limit:
         rows = rows[:limit]
-    made = settings(dtype)
+    made = settings(dtype, language)
     out = Path(out).resolve()
     ming = None
     def is_mine(n: int) -> bool:
@@ -276,14 +285,14 @@ def render(texts: Path, out: Path, code: Path, weights: Path, dtype: str, shard_
         began, audio_s, work_s = time.time(), 0.0, 0.0
         left = [index for index in range(len(part)) if not clip_done(directory, index)]
         if batch > 1:  # texts of about the same length together
-            left.sort(key=lambda index: len(part[index]["text"]))
+            left.sort(key=lambda index: len(said(part[index])))
         for first in range(0, len(left), batch):
             group = left[first:first + batch]
             if ming is None:
-                ming = Ming(code, weights)
+                ming = Ming(code, weights, language=language)
                 log(json.dumps({"loaded": dtype, "gpu": getattr(ming, "gpu", None)}))
             seeds = [seed_of(part[index]["id"]) for index in group]
-            texts_now = [part[index]["text"] for index in group]
+            texts_now = [said(part[index]) for index in group]
             t = time.time()
             waves = ming.together(texts_now, seeds) if batch > 1 else [ming(texts_now[0], seeds[0])]
             spent = time.time() - t
@@ -318,13 +327,14 @@ def main():
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--limit", type=int, help="only the first N texts (a smoke test)")
     p.add_argument("--batch", type=int, default=1, help="texts at one time (`Ming.together`)")
+    p.add_argument("--language", choices=("en", "es"), default="en", help="the language that the voice speaks")
     p.add_argument("--blocks", help="only these shards, comma-separated (e.g. 0,1,2)")
     a = p.parse_args()
     dtype = os.environ.get("MING_DTYPE", "bf16")
     a.out.mkdir(parents=True, exist_ok=True)
     render(a.texts.resolve(), a.out, a.ming_code.resolve(), a.ming_weights.resolve(), dtype, a.shard_size,
            a.worker, a.workers, a.limit, log=lambda s: print(s, flush=True),
-           blocks={int(b) for b in a.blocks.split(",")} if a.blocks else None, batch=a.batch)
+           blocks={int(b) for b in a.blocks.split(",")} if a.blocks else None, batch=a.batch, language=a.language)
 
 
 if __name__ == "__main__":

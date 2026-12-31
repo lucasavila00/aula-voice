@@ -68,7 +68,7 @@ KINDS = ("tag at the end", "name, title or please at the end", "aside", "quote, 
 
 def sentences(text: str) -> list[str]:
     """The sentences of `text`, with no quotation marks at their ends."""
-    return [s.strip("\"'“”‘’() ") for s in END.split(text.strip()) if WORD.search(s)]
+    return [s.strip("\"'“”‘’«»() ") for s in END.split(text.strip()) if WORD.search(s)]
 
 
 def tag(text: str) -> str | None:
@@ -130,7 +130,7 @@ def read(path: Path) -> dict[str, list[str]]:
     return out
 
 
-def main() -> None:
+def main(patterns=patterns, tag=tag) -> None:
     columns = {f"{Path(p).name} {split}": texts for p in sys.argv[1:] for split, texts in read(Path(p)).items()}
     counts = [Counter(k for t in texts for k in patterns(t)) for texts in columns.values()]
     print("| Pattern | " + " | ".join(columns) + " |\n| --- |" + " ---: |" * len(columns))

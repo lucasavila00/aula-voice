@@ -33,6 +33,7 @@ from aula_voice.g2p.sentences import TOKEN, WORDS, readings
 from aula_voice.g2p.symbols import well_formed
 from aula_voice.g2p.words import alike, load
 from aula_voice.text import VOCAB, tokenize
+import text_patterns_es
 from text_patterns import KINDS, patterns, sentences, tag
 
 # The limits of a tag against the rest of its sentence: its median pitch in semitones, and the length of its sounds. The last vowel of a
@@ -44,7 +45,7 @@ STOP, PAUSE = set(".!?…"), set(".!?…,;:—() \"“”-")
 OCTAVE = 12 / math.log(2)
 
 
-def tag_sounds(text: str, ids: np.ndarray, durations: np.ndarray, prosody: np.ndarray) -> list[dict]:
+def tag_sounds(text: str, ids: np.ndarray, durations: np.ndarray, prosody: np.ndarray, language: str = "en") -> list[dict]:
     """For each sentence of `text` that ends with a tag: the tag, its time (ms), its pitch and its last pitch against the median of the rest of
     the sentence (semitones), and the length of its sounds against that of the rest."""
     symbols = [SYMBOL.get(int(i), "") for i in ids]
@@ -61,7 +62,7 @@ def tag_sounds(text: str, ids: np.ndarray, durations: np.ndarray, prosody: np.nd
         return []
     out = []
     for sentence, (a, b) in zip(said, spans):
-        name = tag(sentence)
+        name = (text_patterns_es.tag if language == "es" else tag)(sentence)
         commas = [k for k in range(a, b) if symbols[k] == ","]
         if not name or not commas:
             continue

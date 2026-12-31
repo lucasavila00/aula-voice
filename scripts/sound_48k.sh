@@ -1,10 +1,11 @@
 #!/bin/bash
 # George's sound part at 48 kHz: a voice at 24 kHz goes on at 48 kHz (aula_voice.to_48k; docs/model.md, "The training at 48 kHz").
 #   bash scripts/sound_48k.sh <run folder> <24 kHz checkpoint with critics> <48 kHz set> <mel steps> <steps>
-# 1. `start.pt`: the voice at 48 kHz.
+# 1. `start.pt`: the voice at 48 kHz. A file that is there already stays: the start of another language (aula_voice.g2p.start --language).
 # 2. `mel`: <mel steps> with the mel loss alone, so the sound above 12 kHz has its level before a critic hears it.
 # 3. `train`: with the critics up to step <steps>. For the first CRITICS_FIRST steps only the critics train: those of BigVGAN do not know George.
 # `train/milestone-<step>.pt` is the voice at each 1,000 steps, to listen to. MAX_BATCH is the clips of a step.
+# MORE has more arguments of aula_voice.train, for example --text-part.
 # Each step resumes after a stop: run the same command again. The set may have more shards then, and a larger <steps> goes on.
 set -euo pipefail
 OUT=$(realpath -m "${1:?usage: bash scripts/sound_48k.sh <run folder> <24 kHz checkpoint> <48 kHz set> <mel steps> <steps>}")

@@ -203,7 +203,7 @@ def load(directory):
     model = Student(Config.from_dict(value["student_config"]))
     if model.config.text_states:
         with safe_open(str(directory / WEIGHTS), "pt") as file:
-            model.text_model = TextModel(file.metadata()[VOCABULARY])
+            model.text_model = TextModel(file.metadata()[VOCABULARY], file.get_slice("text_model.tokens.weight").get_shape()[1])
     model.load_state_dict(load_file(str(directory / WEIGHTS)))
     return model.eval()
 

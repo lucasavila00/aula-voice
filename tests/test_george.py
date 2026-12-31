@@ -77,8 +77,8 @@ class FakeAligner:
 
 
 class FakeMingTools(MingTools):
-    def __init__(self, render):
-        super().__init__(render, __file__, "cpu", batch=2)  # any file is the G2P: `tokens` is a fake
+    def __init__(self, render, language="en-GB"):
+        super().__init__(render, __file__, "cpu", batch=2, language=language)  # any file is the G2P: `tokens` is a fake
         self.text = {}
         self._aligner = FakeAligner()
 
@@ -89,6 +89,9 @@ class FakeMingTools(MingTools):
 
     def screen(self, waves, texts):
         return [(t, {"words": 8, "errors": 0, "raw_words": 8, "raw_errors": 0}) for t in texts]
+
+    def compare(self, text, heard):
+        return {"words": 8, "errors": 0}
 
     def tokens(self, texts):
         out = []
@@ -105,7 +108,7 @@ TEXTS = ["The river runs past the mill.", "A small boat waits at the pier.",
 class FakeMing:
     calls = []
 
-    def __init__(self, code, weights):
+    def __init__(self, code, weights, language="en"):
         pass
 
     def __call__(self, text, seed):
