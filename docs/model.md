@@ -415,9 +415,12 @@ The average of the takes of one text has no chance, but the averages of two text
 
 - **The level** of a take is its mean pitch before the last 0.5 s of voice. The end is the widest move of a sentence, and a question must keep its rise.
 - **The normal level** is the median of the sentences of the same kind and length. The kinds are the statement, the exclamation, the question that rises and the question that falls. The length is the class of the number of words.
-- **A sentence is left out** when its nearest takes are more than 0.5 semitones from the normal level.
+- **The level of the target.** Each chosen take moves up or down as a whole, so the level is exact and the melody stays. A short sentence is higher than a long one. The target keeps half of this difference (`LENGTH_PART`): it is halfway between the normal level and the centre of the kind, which is the level of its sentences of 8 to 22 words. The difference between the kinds stays.
+- **The lowest pitch.** The end of a sentence is near the lowest pitch of the voice, and a take that moves down stops there.
 
 `--takes-of` is the voice that gives the takes, when the training starts from a voice that already says each text in one way. `--takes` is their folder, so more runs can use the same takes.
+
+The takes of v0.0.23-george and v0.0.2-jorge did not move: each sentence has the level of its nearest takes, and a sentence was left out when this was more than 0.5 semitones from the normal level.
 
 George (v0.0.23-george) learned from `lively` takes. His training starts from v0.0.22-george, which learned from `all`. The numbers are from aula's engine, with the quantized voice file. No training read these sentences:
 
@@ -565,7 +568,7 @@ python -m aula_voice.release runs/178-steady-jorge/lively/step-00015000.pt out/ 
 ```
 
 - **The step.** The plan has 20,000 steps, and v0.0.2-jorge is step 15,000. It is the first kept step that is within 3% of the best kept one on the 500 held sentences, in the pitch, the spread of the pitch of one text, the energy and the speed.
-- **The sentences.** 33,728 of 38,799 stay: the others have no takes near the normal level.
+- **The sentences.** 33,728 of 38,799: the others had no takes near the normal level.
 - **The time** on an RTX 2070: about 1 hour 20 minutes, after about 40 minutes for the takes.
 
 The numbers are from aula's engine, with the quantized voice file. The alignment read none of these sentences:
@@ -849,7 +852,7 @@ The critics start from public weights, which the code downloads from Hugging Fac
     python -m aula_voice.release runs/177-steady-takes/lively/step-00010000.pt out/ --text-model electra-small-discriminator scale.pt
     ```
 
-    31,975 of the 38,334 sentences stay: the others have no takes near the normal level. This is v0.0.23-george.
+    It learned from 31,975 of the 38,334 sentences: the others had no takes near the normal level. This is v0.0.23-george.
 
 | | On an RTX 2070 |
 | --- | --- |

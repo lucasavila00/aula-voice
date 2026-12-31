@@ -10,6 +10,7 @@ each sentence, and a lesson sounds like many takes. The average of many samples 
    and then, on these lengths, the average pitch (over the samples that are voiced there), share of voiced samples and energy of
    each frame. The takes are in <out>/takes, in parts, so a stop loses only one part.
    --choice takes only some of the takes for the pitch, the voicing and the energy: first those with the normal level, then the lively ones (`choose`).
+   The pitch of each chosen take then moves up or down as a whole, to the level that such a sentence must have (`levels`).
 2. `duration_flow` and `prosody_flow` learn them. All other weights stay, so the sound part hears the states that it knows.
 
 The networks keep their form and their solver, so aula needs no change. From any noise they now go to the one average.
@@ -52,7 +53,8 @@ LONGEST = 400   # tokens
 PICKS = 2   # calls of the solver for each sentence of a step
 WORDS = (1, 2, 3, 4, 6, 8, 12, 16, 22)   # the last number of words of each class of the length
 END = 40   # voiced frames, 0.5 s: the end of a sentence
-FAR = 0.5   # semitones: a sentence whose nearest takes are farther from the normal level is not learned
+MIDDLE = range(8, 23)   # words: the sentences of a kind that give its centre
+LENGTH_PART = 0.5   # how much of the difference of level between short and long sentences of a kind stays
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
 
 
@@ -210,24 +212,49 @@ def measures(takes, text):
     return (kind, bisect.bisect_left(WORDS, len(text.split()))), level, mean((pitch - level[:, None]).square(), body).sqrt()
 
 
+def levels(rows):
+    """({class: its normal level}, {class: the level of its targets}), semitones, from (class, number of words, level) of each sentence. The normal level
+    is the median. The targets keep the centre of each kind, and only LENGTH_PART of what the length of the sentence adds to it."""
+    classes, kinds = {}, {}
+    for (kind, size), words, level in rows:
+        classes.setdefault((kind, size), []).append(level)
+        kinds.setdefault(kind, ([], []))[words not in MIDDLE].append(level)
+    normal = {name: statistics.median(some) for name, some in classes.items()}
+    centre = {kind: statistics.median(middle or others) for kind, (middle, others) in kinds.items()}
+    return normal, {name: centre[name[0]] + LENGTH_PART * (level - centre[name[0]]) for name, level in normal.items()}
+
+
+def lowest(items):
+    """The lowest pitch of the voice, in the units of the takes: 0.1% of its voiced frames are lower. From the first take of each sentence."""
+    pitch = torch.cat([take[take[:, 1] > 0, 0] for take in (item["takes"][0] for item in items)]).float()
+    return pitch.kthvalue(1 + len(pitch) // 1000).values
+
+
 def choose(items, choice):
-    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the chosen quarter. `away`: how far the
-    nearest quarter is from the normal level of its kind, semitones. It is the same for each choice, so all the choices learn from the same sentences."""
-    normal = {}
-    for item in items:
-        item["measures"] = measures(item["takes"], item["text"])
-        normal.setdefault(item["measures"][0], []).append(float(item["measures"][1].mean()))
-    normal = {name: statistics.median(levels) for name, levels in normal.items()}
-    for item in items:
-        kind, level, wide = item.pop("measures")
-        away, many = level - normal[kind], len(level)
-        nearest = away.abs().argsort()
-        chosen = nearest[:many if choice == "all" else many // 4]
-        if choice == "lively":
-            chosen = nearest[:many * 3 // 8]
-            chosen = chosen[wide[chosen].argsort(descending=True)[:many // 4]]
-        item["curves"], item["away"] = average(item["takes"][chosen]), float(away[nearest[:many // 4]].mean())
-    return normal
+    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the chosen quarter. Each chosen take moves by one number of
+    semitones (`moves`), so it has the level of its class and its melody stays. The end of a sentence is near the lowest pitch of the voice (`lowest`), and
+    it stops there: the voice has no sound for a lower one. The average can have a level a little apart from that of its takes, because not all are voiced
+    in each frame. So it moves too, and its level is exact. Gives the levels of the classes (`levels`)."""
+    found = [measures(item["takes"], item["text"]) for item in items]
+    normal, goal = levels([(kind, len(item["text"].split()), float(level.mean())) for item, (kind, level, _) in zip(items, found, strict=True)])
+    floor = lowest(items)
+    for item, (kind, level, wide) in zip(items, found, strict=True):
+        many, takes = len(level), item["takes"].float()
+        item["moves"] = torch.zeros(many)
+        if choice != "all":
+            nearest = (level - normal[kind]).abs().argsort()
+            chosen = nearest[:many // 4]
+            if choice == "lively":
+                chosen = nearest[:many * 3 // 8]
+                chosen = chosen[wide[chosen].argsort(descending=True)[:many // 4]]
+            item["moves"], takes = goal[kind] - level[chosen], takes[chosen]
+            takes[..., 0] = torch.maximum(takes[..., 0] + item["moves"][:, None] / SEMITONES, takes[..., 0].clamp_max(floor))
+        curves = average(takes).float()
+        if choice != "all":
+            spoken = torch.stack((curves[:, 0], curves[:, 1] - 0.5, curves[:, 2]), dim=-1)[None]
+            curves[:, 0] += (goal[kind] - measures(spoken, item["text"])[1][0]) / SEMITONES
+        item["curves"] = curves.half()
+    return normal, goal
 
 
 @torch.no_grad()
@@ -326,7 +353,7 @@ def parser():
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
     p.add_argument("--choice", choices=("all", "steady", "lively"), default="all", help="The takes that make the target. steady: the quarter whose level is nearest to the normal level "
-                   "of such a sentence. lively: of the nearest 6 of 16, the 4 with the widest pitch")
+                   "of such a sentence. lively: of the nearest 6 of 16, the 4 with the widest pitch. Each one then moves to the exact level")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--limit", type=int, help="Only so many sentences")
@@ -356,8 +383,6 @@ def main(argv=None):
     for item in items:
         del item["takes"]
     held, items = [item for item in items if item["text"] in own], [item for item in items if item["text"] not in own]
-    if args.choice != "all":
-        items = [item for item in items if abs(item["away"]) <= FAR]
     names = ("duration_flow", "prosody_flow")
     live = torch.nn.ModuleDict({name: copy.deepcopy(getattr(voice, name)).requires_grad_(True) for name in names}).eval()   # no dropout: the targets have no chance
     reading = Reading(voice, device)
