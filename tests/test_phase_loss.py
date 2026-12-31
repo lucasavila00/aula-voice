@@ -4,10 +4,10 @@ import math
 
 import numpy as np
 import torch
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 
 from aula_voice.losses import PhaseLoss
-from aula_voice.train import Trainer
+from aula_voice.pretrain import Trainer
 
 RATE = 24000
 

@@ -16,7 +16,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 cd "$HERE"
 # expandable_segments: less memory lost to fragments (8 GB card, shared with the desktop).
-PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec ${PY:-.venv/bin/python} -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-50000}" \
+PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec ${PY:-.venv/bin/python} -m aula_voice.pretrain --data "$SET" --out "$OUT" --steps "${STEPS:-50000}" \
   --precision "${PRECISION:-fp16}" --device cuda --latest-every 1000 --milestone-every 5000 --sample-every 5000 \
   --save-minutes 10 --init-from "$INIT" --init-critics --no-export-check \
   --pitch-labels exact --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \

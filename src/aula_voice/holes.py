@@ -1,4 +1,4 @@
-"""The holes of the highs: how deep they are, and what makes the sound part give them (`aula_voice.train --own-curves`). Training only.
+"""The holes of the highs: how deep they are, and what makes the sound part give them (`aula_voice.pretrain --own-curves`). A part of the pretraining.
 
 The spectrogram of the teacher's vowels has small dark spots, "holes", above 4 kHz. Nothing tells the voice where a hole is, so a loss that compares
 point by point has a safe answer: the average, an even haze. The losses here compare how deep the holes are, not where they are.

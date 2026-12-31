@@ -24,7 +24,7 @@ from aula_voice.data.pins import (
     kokoro_file_table,
 )
 from aula_voice.data.screen import NORMALIZATION, NORMALIZATION_ES, NORMALIZATION_PT
-from aula_voice.train import refuse_other_language
+from aula_voice.pretrain import refuse_other_language
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -128,9 +128,9 @@ def test_init_from_refuses_another_language(tmp_path):
 
 
 def test_train_refuses_init_from_across_languages(tmp_path):
-    from test_train import arguments, fake_data
+    from test_pretrain import arguments, fake_data
 
-    from aula_voice.train import Trainer
+    from aula_voice.pretrain import Trainer
 
     data = fake_data(tmp_path / "data")
     manifest = json.loads((data / "manifest.json").read_text())

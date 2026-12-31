@@ -1,6 +1,6 @@
-"""Durations for each Kokoro token by forced alignment (issue #143: the teacher Ming gives no durations).
+"""The time of each sound in a recording: the durations of the tokens, for a teacher that gives none (issue #143).
 
-The aligner is `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (Apache-2.0): a CTC model with eSpeak IPA
+The forced aligner is `facebook/wav2vec2-xlsr-53-espeak-cv-ft` (Apache-2.0): a CTC model with eSpeak IPA
 labels, 50 frames a second. Each Kokoro token with a sound of its own gets one label (`LABEL`: the
 misaki letters of the diphthongs become their IPA pair, a vowel and its length mark ː become the long
 label). The G2P of aula_voice.g2p writes a diphthong as two tokens (`PAIR`): the two get the one label of the
@@ -9,7 +9,7 @@ start. Then `durations` turns the starts into windows of student frames (300 sam
 the rules of durfix.py for the edges and the marks:
 
 1. **A sound** gets the frames from its start to the start of the next sound.
-2. **The start.** The first sound starts at its aligned start, or up to 8 frames earlier where the
+2. **The start.** The first sound starts where the forced aligner puts it, or up to 8 frames earlier where the
    sound is already loud (the first frame no more than 40 dB under the loudest frame), because CTC
    starts are late on onsets. Tokens before it with no sound (an open quote) get 1 frame each before
    it, and the start pad the silence before them.
@@ -30,7 +30,7 @@ the rules of durfix.py for the edges and the marks:
 6. **A hiss starts where it is heard** (issue #143: the CTC start of a fricative is near the peak of
    its hiss, late by up to 80 ms, and the hiss went to the word or pause before it). A fricative with
    a hiss (`HISS`: s z ʃ ʒ f θ ʧ ʤ) starts at the first frame of the run of hiss frames before its
-   aligned start, back by `HISS_MAX` frames at most, and not before the start of the sound before it.
+   start of the forced aligner, back by `HISS_MAX` frames at most, and not before the start of the sound before it.
    A hiss frame (`hiss_db`) has its energy above 3 kHz no more than `HISS_DB` under the peak of the
    fricative's own hiss, at least `HISS_SHARE_DB` of its energy above 3 kHz (a vowel has most of
    its energy below), and is not quiet (rule 3's threshold, so silence is never a hiss). This is

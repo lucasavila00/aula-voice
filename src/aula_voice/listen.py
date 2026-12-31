@@ -749,7 +749,7 @@ def join_batches(batches, speak):
 
 
 def student_from_checkpoint(state):
-    """The Student of a checkpoint of aula_voice.train, in eval mode. It is made from the checkpoint's own
+    """The Student of a checkpoint of aula_voice.pretrain, in eval mode. It is made from the checkpoint's own
     configuration, which says which head the run has."""
     from .config import Config
     from .model import Student

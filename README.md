@@ -74,6 +74,17 @@ The source and the inverse STFT run in float32 (the running phase of F0 in float
 
 ## Training
 
+A voice trains in two phases:
+
+| | Pretraining | Alignment |
+| --- | --- | --- |
+| What the voice learns | To speak: the sound, the pronunciation, the rhythm and the melody. It can then say a sentence in many ways, as the teacher does | Which of its own ways to prefer |
+| From what | The recordings of the teacher | Its own takes of each sentence. It needs no recording |
+| What trains | All the networks | The networks of the pitch and of the lengths. The sound part stays as it is |
+| Command | `python -m aula_voice.pretrain`, then the steps of the [recipe](./docs/model.md#pretraining) | `python -m aula_voice.align` ([docs](./docs/model.md#alignment)) |
+
+George has both phases. The Spanish and the Portuguese voices have only the pretraining.
+
 Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints are on Cloudflare R2. A run resumes from its last checkpoint after a stop.
 
 ## More

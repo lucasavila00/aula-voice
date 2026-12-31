@@ -42,7 +42,7 @@ mkdir -p "$OUT"
 [ -f "$OUT/start.pt" ] || "$PY" -m aula_voice.g2p.start "$INIT" "$OUT/start.pt" --short-critic "$SHORT_CRITIC"
 echo "arm48: the log is $LOG"
 # expandable_segments: less memory lost to fragments (8 GB card, shared with the desktop).
-PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aula_voice.train --data "$SET" --out "$OUT" --steps "${STEPS:-20000}" \
+PYTORCH_ALLOC_CONF=expandable_segments:True PYTHONUNBUFFERED=1 exec "$PY" -m aula_voice.pretrain --data "$SET" --out "$OUT" --steps "${STEPS:-20000}" \
   --precision "${PRECISION:-fp16}" --device "$DEVICE" --latest-every 1000 --milestone-every 5000 --sample-every 5000 \
   --save-minutes 10 --init-from "$OUT/start.pt" --init-critics --no-export-check \
   --pitch-labels kokoro --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic \

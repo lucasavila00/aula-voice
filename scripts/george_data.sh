@@ -1,5 +1,5 @@
 #!/bin/bash
-# The data job of issue #143: the texts of full-013 spoken by Ming-3.0-tts UK_George, aligned and labelled.
+# The data job of issue #143: the texts of full-013 spoken by Ming-3.0-tts UK_George, with the time of each sound and the labels.
 #   bash scripts/george_data.sh <work folder> <Ming folder of setup_ming.sh> <aula clone at the test-set commit> <g2p.safetensors>
 # The work folder must hold train.jsonl (the texts of full-012: the first 55 shards, 14,080 texts, of
 # data/texts/train.jsonl) and short.jsonl (data/texts/short.jsonl). Every step resumes after a stop:

@@ -83,7 +83,7 @@ class Clips:
         # A timing model reads tokens and durations only, so the pitch labels are not checked.
         if config.parts != "durations":
             if pitch_labels != wanted:
-                raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels={wanted} (train.py --pitch-labels)")
+                raise ValueError(f"the data has {tracker} pitch labels: use pitch_labels={wanted} (pretrain.py --pitch-labels)")
             if pitch_labels != "tracker" and config.voiced_vowels:
                 raise ValueError("Kokoro's voicing needs no vowel rule: use a Config with voiced_vowels=False")
         labels = "own-sound" if "durations" in manifest["settings"] else "kokoro"

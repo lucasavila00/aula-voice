@@ -29,7 +29,7 @@ import numpy as np
 import torch
 from torch.nn import functional as F
 
-from ..train import atomic_save, checkpoints, learning_rate, pick_precision
+from ..pretrain import atomic_save, checkpoints, learning_rate, pick_precision
 from .choice import HYPHEN, Shape
 from .evaluate import errors, heteronyms, mixes, outputs, read
 from .model import BLANK, G2P, Codec, Config, save_model, slots

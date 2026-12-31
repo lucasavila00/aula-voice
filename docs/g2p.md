@@ -372,7 +372,7 @@ CUDA_VISIBLE_DEVICES= .venv/bin/python scripts/render_clips.py $R/runs/44-george
 ```
 
 - **The set** (`src/aula_voice/data/g2pset.py`). The audio, the pitch labels and the split stay. A diphthong of two symbols shares the time that its one letter had.
-- **The audio decides between two sounds.** The G2P and misaki do not always give a word the same sound. The aligner scores the two on the audio. misaki's sound takes the place of the G2P's when it fits clearly better. When no dictionary entry has the G2P's sound, misaki's also wins a tie. When no sound fits, the clip is left out. So a wrong word of the G2P does not teach the voice a wrong sound.
+- **The audio decides between two sounds.** The G2P and misaki do not always give a word the same sound. The forced aligner scores the two on the audio. misaki's sound takes the place of the G2P's when it fits clearly better. When no dictionary entry has the G2P's sound, misaki's also wins a tie. When no sound fits, the clip is left out. So a wrong word of the G2P does not teach the voice a wrong sound.
 - **Weak forms are not compared.** "and" is always `ənd`, also where the voice says it strong.
 - **The start** (`src/aula_voice/g2p/start.py`). Each symbol starts from the learned row of the same sound. The symbol can be another one: misaki writes the vowel of "cat" as `a`, and here it is `æ`.
 - **The G2P reads each sentence alone**, as aula gives it (`read_texts` of `evaluate.py`).

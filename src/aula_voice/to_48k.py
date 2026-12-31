@@ -1,4 +1,4 @@
-"""Make a voice at 24 kHz into a voice at 48 kHz, as the start of its training (docs/model.md, "The training at 48 kHz").
+"""Make a voice at 24 kHz into a voice at 48 kHz, as the start of its training (docs/model.md, "The training at 48 kHz"). A step of the pretraining.
 
     python -m aula_voice.to_48k voice   --init-from <24 kHz checkpoint> --out <start checkpoint>
     python -m aula_voice.to_48k critics --voice <48 kHz checkpoint> --init-from <24 kHz checkpoint with critics> --out <start checkpoint>
@@ -13,7 +13,7 @@ above 12 kHz are new:
 - the network of the pitch, if it has the levels of the highs, also gives those of the new bands. They start as the band at 9.6 kHz, lower
   by the same slope, and the network does not hear them yet.
 
-`critics`: the voice, with the critics that its next training loads (train.py --init-critics). Those of Vocos hear the sound cut to
+`critics`: the voice, with the critics that its next training loads (pretrain.py --init-critics). Those of Vocos hear the sound cut to
 24 kHz, so they are those of the 24 kHz checkpoint, which know this voice, or the public ones if it has none. Those of BigVGAN are the public ones for 44.1 kHz.
 """
 
@@ -30,7 +30,7 @@ from .config import FLOW, Config
 from .flow import CURVES
 from .levels import BIN_HZ, HIGH, LOW, SCALE
 from .model import Student, source_band
-from .train import atomic_save
+from .pretrain import atomic_save
 
 TWICE = math.log(2)
 LIKE = 240   # the bin at 9.6 kHz: the filter of the 24 kHz clips takes sound away above it

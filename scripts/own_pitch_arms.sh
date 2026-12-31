@@ -21,7 +21,7 @@ INIT29=${INIT29:-$RUNS/pods/29-pitch-edge/milestone-00040000.pt}
 SET=$SETS/full-013-kokoro-f0-phonevoice-durfix-short
 ARM23="--pitch-labels kokoro --head convnext-src --source-phase seeded --gan-ratio 0.7 --phase-loss 2.0 --source-aperiodic --harmonic-limit 0.2083"
 COMMON="--precision $PRECISION --latest-every 1000 --milestone-every 5000 --save-minutes 60"
-train() { PYTHONUNBUFFERED=1 $UV python -m aula_voice.train "$@" >> "${OUT}/train.log" 2>&1; }
+train() { PYTHONUNBUFFERED=1 $UV python -m aula_voice.pretrain "$@" >> "${OUT}/train.log" 2>&1; }
 case "${1:?usage: bash scripts/own_pitch_arms.sh {29|data23|30|data29|31}}" in
   29) OUT=$RUNS/29-pitch-edge; mkdir -p $OUT
       train --data $SET --out $OUT --init-from $INIT23 --steps 50000 $COMMON $ARM23 \

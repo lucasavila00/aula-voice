@@ -6,7 +6,7 @@ import json
 import pytest
 import torch
 from test_breath_noise import BREATH
-from test_train import fake_data
+from test_pretrain import fake_data
 
 from aula_voice.learn_rule import main
 from aula_voice.model import Student

@@ -5,13 +5,13 @@ import math
 import numpy as np
 import pytest
 import torch
-from test_train import arguments, fake_data
+from test_pretrain import arguments, fake_data
 from test_twang_fixes import aperiodic_level, gliding_condition
 
 from aula_voice.config import Config
 from aula_voice.export import TimeNoiseGraph, export, time_noise_graph
 from aula_voice.model import NOISE_SEED, Student, hann, hash32, istft_crop, time_noise, time_noise_spectrum
-from aula_voice.train import EXPORT_MIN_SNR_DB_SOURCE, snr_db
+from aula_voice.pretrain import EXPORT_MIN_SNR_DB_SOURCE, snr_db
 
 LIMIT = 0.1042   # 2.5 kHz, arm 35
 TIME = Config(head="convnext-src", source_phase="seeded", source_aperiodic=True, harmonic_limit=LIMIT, head_fft=600,
@@ -98,7 +98,7 @@ def test_a_row_in_a_batch_gives_the_same_audio_as_alone():
 
 def test_a_checkpoint_of_arm_38_resumes(tmp_path):
     """The checkpoints of arms 37 and 38 have "aperiodic_noise": "time" in their configuration: they resume."""
-    from aula_voice.train import Trainer
+    from aula_voice.pretrain import Trainer
 
     data = fake_data(tmp_path / "data")
     out = tmp_path / "38"
@@ -125,7 +125,7 @@ def test_a_checkpoint_of_arm_38_resumes(tmp_path):
 def test_a_run_starts_from_the_weights_of_a_checkpoint_of_arm_36(tmp_path):
     """--init-from takes the weights only. The noise was never a weight (with the table of arm 36 too), so a
     checkpoint of v0.2.11 and earlier gives every weight to a new run."""
-    from aula_voice.train import Trainer
+    from aula_voice.pretrain import Trainer
 
     data = fake_data(tmp_path / "data")
     first = Trainer(arguments(data, tmp_path / "36", *FLAGS), log=lambda _: None)

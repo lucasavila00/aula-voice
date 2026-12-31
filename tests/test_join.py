@@ -14,7 +14,7 @@ from aula_voice.config import FLOW, Config
 from aula_voice.join import main
 from aula_voice.learn_reading import COPIES
 from aula_voice.learn_symbol import HYPHEN
-from aula_voice.train import TEXT_PART
+from aula_voice.pretrain import TEXT_PART
 from aula_voice.release import CONFIG, load, release
 
 

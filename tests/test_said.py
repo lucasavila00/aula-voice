@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from aula_voice.data import align
+from aula_voice.data import sound_times
 from aula_voice.data.said import clean, with_s
 from aula_voice.text import tokenize
 
@@ -30,14 +30,14 @@ def test_an_opening_mark_has_no_space():
 
 
 def test_the_labels_of_one_spanish_sound_are_one_label():
-    vocab = {s: n for n, s in enumerate(["<pad>", *{x for a, b in align.ONE_SOUND["es"].items() for x in (a, *b)}])}
+    vocab = {s: n for n, s in enumerate(["<pad>", *{x for a, b in sound_times.ONE_SOUND["es"].items() for x in (a, *b)}])}
     log_probs = np.full((8, len(vocab)), -9.0)
     for frame, label in enumerate(["ð", "<pad>", "æ", "<pad>", "θ", "<pad>", "ɔ", "<pad>"]):
         log_probs[frame, vocab[label]] = -0.1
     ids = [0, *tokenize("daso"), 0]
-    _, labels = align.sounds(ids, vocab, "es")
-    assert align.greedy_distance(align.one_sound(log_probs, vocab, "es"), labels) == 0
-    assert align.greedy_distance(log_probs, labels) == 1
+    _, labels = sound_times.sounds(ids, vocab, "es")
+    assert sound_times.greedy_distance(sound_times.one_sound(log_probs, vocab, "es"), labels) == 0
+    assert sound_times.greedy_distance(log_probs, labels) == 1
 
 
 @pytest.mark.parametrize("text, pattern", [
@@ -61,7 +61,7 @@ def test_a_plain_sentence_has_no_pattern():
 
 
 def test_a_sound_starts_where_the_hiss_before_it_ends():
-    """The aligner puts the vowel 60 ms late (rule 7 of align.py)."""
+    """The aligner puts the vowel 60 ms late (rule 7 of sound_times.py)."""
     rate, rng = 24000, np.random.default_rng(1)
     at = np.arange(rate) / rate
     wave = np.where((at > 0.2) & (at < 0.8), 0.3 * np.sin(2 * np.pi * 200 * at), 0)
@@ -71,6 +71,6 @@ def test_a_sound_starts_where_the_hiss_before_it_ends():
     ids = [0, *tokenize("asa"), 0]
     log_rms = np.log(np.sqrt(np.square(wave.reshape(80, 300)).mean(1)) + 1e-5)
     spans = [(10, 19), (20, 24), (28, 39)]   # of 20 ms: "a" from 0.56 s
-    late = align.durations(ids, spans, [1, 2, 3], log_rms, align.hiss_db(wave, 80))
-    right = align.durations(ids, spans, [1, 2, 3], log_rms, align.hiss_db(wave, 80), align.envelopes(wave, rate, align.HISS_MS, align.HISS_HZ))
+    late = sound_times.durations(ids, spans, [1, 2, 3], log_rms, sound_times.hiss_db(wave, 80))
+    right = sound_times.durations(ids, spans, [1, 2, 3], log_rms, sound_times.hiss_db(wave, 80), sound_times.envelopes(wave, rate, sound_times.HISS_MS, sound_times.HISS_HZ))
     assert late[:3].sum() == 45 and right[:3].sum() == 40 and right[:2].sum() == 32

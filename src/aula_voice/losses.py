@@ -85,7 +85,7 @@ class SpectralLoss(nn.Module):
 
     def __init__(self, sample_rate, resolutions=((512, 128), (1024, 256), (2048, 512)), mel=(1024, 256, 80)):
         super().__init__()
-        # mel None: the STFT terms only (the short windows of train.py --short-windows); the mel distance is None.
+        # mel None: the STFT terms only (the short windows of pretrain.py --short-windows); the mel distance is None.
         times = sample_rate // 24000
         self.resolutions = tuple((fft * times, hop * times) for fft, hop in resolutions)
         self.mel = None if mel is None else (mel[0] * times, mel[1] * times, mel[2])
