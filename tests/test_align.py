@@ -64,6 +64,24 @@ def test_the_first_network_gives_the_levels_for_the_held_curves():
     assert not torch.allclose(seen[-1][1][..., CURVES:], noise[..., CURVES:])
 
 
+def test_the_highs_keep_their_movement_and_get_the_level_of_their_text():
+    torch.manual_seed(2)
+    flow = Student(VOICE).prosody_flow
+    torch.nn.init.normal_(flow.out.weight, std=0.1)
+    voiced, states, mask = torch.ones(2, 200, dtype=torch.bool), torch.randn(2, 200, VOICE.channels), torch.ones(2, 200, dtype=torch.bool)
+    target, noise = torch.randn(2, 200, CURVES), torch.randn(2, 200, len(flow.mean))
+    wanted, rows = torch.randn(2, 2, len(flow.mean) - CURVES), []
+    for on, goal in zip(voiced, wanted):
+        mean, move = align.evener(on, [("a", 0, 200, 200)])
+        rows.append({"bright": (goal, mean.T, move)})
+    plain = align.held_walk(flow, noise, states, mask, target)
+    seen = align.even_levels(flow, plain, rows)
+    found, before = seen[-1][1][..., CURVES:], plain[-1][1][..., CURVES:]
+    assert torch.allclose(torch.stack([row["bright"][1].T @ x for row, x in zip(rows, found)]), wanted, atol=1e-4)
+    assert torch.equal(seen[-1][1][..., :CURVES], target) and torch.equal(seen[0][0], noise)
+    assert torch.allclose((found - before).diff(dim=1)[:, :100], torch.zeros(1), atol=1e-4)   # one number for all the frames of the start
+
+
 def test_short_and_long_sentences_of_a_kind_have_one_level():
     rows = [("statement", 4, -7.0), ("statement", 10, -11.0), ("statement", 11, -11.0), ("statement", 30, -12.0), ("rising", 4, -9.0)]
     goal = align.levels([(kind, words, torch.tensor([[level], [level - 4]])) for kind, words, level in rows])

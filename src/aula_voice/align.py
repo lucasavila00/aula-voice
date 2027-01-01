@@ -360,8 +360,8 @@ def choose(items, choice):
 
 @torch.no_grad()
 def brighten(reading, first, items, device, some=2000):
-    """Puts in each text its `bright` [2 x sentences, levels]: what the levels of the highs must be at the start and at the end of each sentence, as their
-    means. The brightness is the highs over the loudness, without what the sounds of the text give. Its normal comes from `some` sentences, with the
+    """Puts in each text its `bright`: what the levels of the highs must be at the start and at the end of each sentence, as their means
+    [2 x sentences, levels], and its `evener`, which the training then does not make again for each step. The brightness is the highs over the loudness, without what the sounds of the text give. Its normal comes from `some` sentences, with the
     levels that the first network gives to their target."""
     loudness = DECIBELS * reading.voice.config.energy_scale / LEVEL_DECIBELS   # the energy in the units of the levels
     alone = sorted([item for item in items if len(item["kinds"]) == 1][:some], key=lambda item: len(item["curves"]))
@@ -381,9 +381,10 @@ def brighten(reading, first, items, device, some=2000):
     goal = levels([(item["kinds"][0], len(item["text"].split()), evener(on, pieces(item))[0] @ (row - normal[said]))
                    for item, on, row, said in zip(alone, voiced, rows, tokens)])
     for item in items:
-        mean, _ = evener(item["curves"][:, 1] > 0.5, pieces(item))
+        mean, move = evener(item["curves"][:, 1] > 0.5, pieces(item))
         own = normal[token_of_frame(item)] + item["curves"][:, 2:3].float() * loudness
-        item["bright"] = goals_of({**{kind: goal["statement"] for kind in item["kinds"]}, **goal}, item["kinds"]) + mean @ own
+        wanted = goals_of({**{kind: goal["statement"] for kind in item["kinds"]}, **goal}, item["kinds"]) + mean @ own
+        item["bright"] = wanted.half(), mean.T.half(), move.half()
 
 
 def even_levels(flow, seen, items):
@@ -391,11 +392,11 @@ def even_levels(flow, seen, items):
     the point of a call at the time t moves by t of it: the solver is linear."""
     if "bright" not in items[0]:
         return seen
-    last, moves = seen[-1][1][..., CURVES:], []
-    for item, row in zip(items, last.float() * flow.scale[CURVES:] + flow.mean[CURVES:]):
-        mean, move = (part.to(row) for part in evener(item["curves"][:, 1] > 0.5, pieces(item)))
-        moves.append(move @ (item["bright"].to(row) - mean @ row[:len(item["curves"])]) / flow.scale[CURVES:])
-    moves = torch.nn.functional.pad(pad(moves), (CURVES, 0))
+    last = seen[-1][1][..., CURVES:].float() * flow.scale[CURVES:] + flow.mean[CURVES:]
+    wanted, mean, move = (pad([item["bright"][i] for item in items]).to(last) for i in range(3))   # the pads are 0
+    with torch.autocast(last.device.type, enabled=False):
+        moves = move @ (wanted - mean.transpose(1, 2) @ last) / flow.scale[CURVES:]
+    moves = torch.nn.functional.pad(moves, (CURVES, 0))
     return [(x + time * moves, end + moves) for time, (x, end) in zip(grid(STEPS), seen)]
 
 
