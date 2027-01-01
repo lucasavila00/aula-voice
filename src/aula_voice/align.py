@@ -97,7 +97,7 @@ def mixed(texts):
 def read(texts, g2p, text_model, language, device):
     """[{text, tokens, known (rows, index), sentences}]: the tokens, what the language model knows of each, and for each sentence its text, its first
     token and the token after its last sound."""
-    reader = load_model(g2p).to(device)
+    reader = load_model(g2p)
     parts = inputs(texts, language)
     different = sorted({part for some in parts for part in some})
     said = dict(zip(different, outputs(reader, different), strict=True))
