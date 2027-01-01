@@ -9,11 +9,14 @@ each sentence, and a lesson sounds like many takes. The average of many samples 
 1. The texts are cut into the sentences that aula speaks. --samples samples of the voice give the average length of each token,
    and then, on these lengths, the average pitch (over the samples that are voiced there), share of voiced samples and energy of
    each frame. The takes are in <out>/takes, in parts, so a stop loses only one part.
-   --choice takes only some of the takes for the pitch, the voicing and the energy: first those with the normal level, then the lively ones (`choose`).
-   The pitch of each chosen take then moves up or down as a whole, to the level that such a sentence must have (`levels`).
+   The pitch, the voicing and the energy are of all the takes, or of some of them (`choose`).
 2. `duration_flow` and `prosody_flow` learn them. All other weights stay, so the sound part hears the states that it knows.
 
 The networks keep their form and their solver, so aula needs no change. From any noise they now go to the one average.
+
+The alignment is two runs. The first one learns the average of all the takes (--choice all). The second one starts from the voice of the first and
+learns from the takes of the pretrained voice (--takes-of) with the normal level, and of these the lively ones (--choice lively). The pitch of each
+chosen take moves up or down as a whole, so each sentence of a kind has the same level (`levels`).
 
 The levels of the highs stay sampled, because their average is a buzz. They must fit the average pitch. So the first network walks
 with the average pitch, voicing and energy in place of its own (`held_walk`), and gives the levels that belong to them. The new network
@@ -54,7 +57,6 @@ PICKS = 2   # calls of the solver for each sentence of a step
 WORDS = (1, 2, 3, 4, 6, 8, 12, 16, 22)   # the last number of words of each class of the length
 END = 40   # voiced frames, 0.5 s: the end of a sentence
 MIDDLE = range(8, 23)   # words: the sentences of a kind that give its centre
-LENGTH_PART = 0.5   # how much of the difference of level between short and long sentences of a kind stays
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
 
 
@@ -193,10 +195,11 @@ def make_takes(args, device):
     return texts, out
 
 
-def measures(takes, text):
-    """(its kind, the level of each take, the range of each take), semitones. The kind: a statement, an exclamation, or a question that rises or falls at
-    its end, and the class of its number of words. The level and the range are of the pitch before the last END voiced frames: the end is the widest move
-    of a sentence, so it would hide how high the voice speaks, and the choice would take the rise from a question."""
+def measures(takes, text, kind=None):
+    """(its class, the level of each take, the range of each take), semitones. The class: the kind and the class of the number of words. The kind, if it is not
+    given: a statement, an exclamation, or a question that rises or falls at its end. The level is the mean pitch of the sentence. A question that rises
+    has the level of the pitch before its last END voiced frames: half of a short one is the rise, so with it the start would be far too low. The range is
+    always of the pitch before the end, which is the widest move of a sentence: the choice would take the rise from a question."""
     takes = takes.float()
     voiced = takes[..., 1] > 0
     places = (voiced.float().mean(0) > 0.5).nonzero()[:, 0]
@@ -206,22 +209,21 @@ def measures(takes, text):
         body[:, cut:], tail[:, cut:] = False, voiced[:, cut:]
     pitch = takes[..., 0] * SEMITONES
     mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
-    level = mean(pitch, body)
+    start = mean(pitch, body)
     end = text.rstrip(" \"'”’»)")[-1:]
-    kind = "exclamation" if end == "!" else "statement" if end != "?" else "rising" if mean(pitch, tail).mean() > level.mean() else "falling"
-    return (kind, bisect.bisect_left(WORDS, len(text.split()))), level, mean((pitch - level[:, None]).square(), body).sqrt()
+    kind = kind or ("exclamation" if end == "!" else "statement" if end != "?" else "rising" if mean(pitch, tail).mean() > start.mean() else "falling")
+    return (kind, bisect.bisect_left(WORDS, len(text.split()))), start if kind == "rising" else mean(pitch, voiced), mean((pitch - start[:, None]).square(), body).sqrt()
 
 
 def levels(rows):
-    """({class: its normal level}, {class: the level of its targets}), semitones, from (class, number of words, level) of each sentence. The normal level
-    is the median. The targets keep the centre of each kind, and only LENGTH_PART of what the length of the sentence adds to it."""
+    """({class: its normal level}, {kind: the level of its targets}), semitones, from (class, number of words, level) of each sentence. The normal level is
+    the median, and it only chooses the takes. The targets of a kind have one level, for short and long sentences: the median of those of MIDDLE."""
     classes, kinds = {}, {}
     for (kind, size), words, level in rows:
         classes.setdefault((kind, size), []).append(level)
         kinds.setdefault(kind, ([], []))[words not in MIDDLE].append(level)
-    normal = {name: statistics.median(some) for name, some in classes.items()}
-    centre = {kind: statistics.median(middle or others) for kind, (middle, others) in kinds.items()}
-    return normal, {name: centre[name[0]] + LENGTH_PART * (level - centre[name[0]]) for name, level in normal.items()}
+    return ({name: statistics.median(some) for name, some in classes.items()},
+            {kind: statistics.median(middle or others) for kind, (middle, others) in kinds.items()})
 
 
 def lowest(items):
@@ -231,28 +233,25 @@ def lowest(items):
 
 
 def choose(items, choice):
-    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the chosen quarter. Each chosen take moves by one number of
-    semitones (`moves`), so it has the level of its class and its melody stays. The end of a sentence is near the lowest pitch of the voice (`lowest`), and
+    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the lively quarter. Each chosen take moves by one number of
+    semitones (`moves`), so it has the level of its kind and its melody stays. The end of a sentence is near the lowest pitch of the voice (`lowest`), and
     it stops there: the voice has no sound for a lower one. The average can have a level a little apart from that of its takes, because not all are voiced
-    in each frame. So it moves too, and its level is exact. Gives the levels of the classes (`levels`)."""
+    in each frame. So it moves too, and its level is exact. Gives the levels (`levels`)."""
     found = [measures(item["takes"], item["text"]) for item in items]
     normal, goal = levels([(kind, len(item["text"].split()), float(level.mean())) for item, (kind, level, _) in zip(items, found, strict=True)])
     floor = lowest(items)
-    for item, (kind, level, wide) in zip(items, found, strict=True):
+    for item, (name, level, wide) in zip(items, found, strict=True):
         many, takes = len(level), item["takes"].float()
         item["moves"] = torch.zeros(many)
-        if choice != "all":
-            nearest = (level - normal[kind]).abs().argsort()
-            chosen = nearest[:many // 4]
-            if choice == "lively":
-                chosen = nearest[:many * 3 // 8]
-                chosen = chosen[wide[chosen].argsort(descending=True)[:many // 4]]
-            item["moves"], takes = goal[kind] - level[chosen], takes[chosen]
+        if choice == "lively":
+            nearest = (level - normal[name]).abs().argsort()[:many * 3 // 8]
+            chosen = nearest[wide[nearest].argsort(descending=True)[:many // 4]]
+            item["moves"], takes = goal[name[0]] - level[chosen], takes[chosen]
             takes[..., 0] = torch.maximum(takes[..., 0] + item["moves"][:, None] / SEMITONES, takes[..., 0].clamp_max(floor))
         curves = average(takes).float()
-        if choice != "all":
+        if choice == "lively":
             spoken = torch.stack((curves[:, 0], curves[:, 1] - 0.5, curves[:, 2]), dim=-1)[None]
-            curves[:, 0] += (goal[kind] - measures(spoken, item["text"])[1][0]) / SEMITONES
+            curves[:, 0] += (goal[name[0]] - measures(spoken, item["text"], name[0])[1][0]) / SEMITONES
         item["curves"] = curves.half()
     return normal, goal
 
@@ -352,8 +351,8 @@ def parser():
     p.add_argument("--language", choices=("en", "pt", "es"), default="en")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
-    p.add_argument("--choice", choices=("all", "steady", "lively"), default="all", help="The takes that make the target. steady: the quarter whose level is nearest to the normal level "
-                   "of such a sentence. lively: of the nearest 6 of 16, the 4 with the widest pitch. Each one then moves to the exact level")
+    p.add_argument("--choice", choices=("all", "lively"), default="all", help="The takes that make the target. all: the first run. lively: the second run. Of the 6 of 16 "
+                   "whose level is nearest to the normal one, the 4 with the widest pitch. Each one then moves to the exact level")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--limit", type=int, help="Only so many sentences")

@@ -336,8 +336,8 @@ def harmonic_train(f0, sample_rate, hop, limit, phases, fade=0.0):
     return harmonic_sum(theta, harmonics, present, top, phases, fade) * torch.sqrt(2.0 / harmonics)
 
 
-# The harmonics that harmonic_sum computes at once: a few kernels for each block, not for each harmonic.
-HARMONIC_BLOCK = 32
+# The harmonics that harmonic_sum computes at once. 8 are as fast as 32, and a batch of the training at 48 kHz needs 2.7 GB less.
+HARMONIC_BLOCK = 8
 
 
 def harmonic_sum(theta, harmonics, present, top, phases, fade):

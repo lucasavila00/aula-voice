@@ -405,24 +405,26 @@ The teacher was recorded with a new start for each text, so his pitch, range, sp
 | Points of the training | The 8 times of the solver |
 | What trains | `duration_flow` and `prosody_flow`. They keep their form, so aula's engine needs no change |
 
-The average of the takes of one text has no chance, but the averages of two texts can still have different levels. `--choice` makes the target from a quarter of the takes:
+The alignment of a voice is two runs, the same for each language. `--choice` says which takes make the target:
 
-| Choice | The takes of the target |
-| --- | --- |
-| `all` | All of them |
-| `steady` | The quarter with the level nearest to the normal level |
-| `lively` | First the nearest 6 of 16, then the 4 of these with the widest pitch |
+| Run | `--choice` | It starts from | The takes of the target |
+| --- | --- | --- | --- |
+| 1 | `all` | The pretrained voice | All of them |
+| 2 | `lively` | The voice of run 1 | First the 6 of 16 nearest to the normal level, then the 4 of these with the widest pitch. Each one moves to an exact level |
 
-- **The level** of a take is its mean pitch before the last 0.5 s of voice. The end is the widest move of a sentence, and a question must keep its rise.
-- **The normal level** is the median of the sentences of the same kind and length. The kinds are the statement, the exclamation, the question that rises and the question that falls. The length is the class of the number of words.
-- **The level of the target.** Each chosen take moves up or down as a whole, so the level is exact and the melody stays. A short sentence is higher than a long one. The target keeps half of this difference (`LENGTH_PART`): it is halfway between the normal level and the centre of the kind, which is the level of its sentences of 8 to 22 words. The difference between the kinds stays.
+After run 1, a text has no chance, but the averages of two texts can still have different levels. Run 2 gives the sentences one level:
+
+- **The level** of a take is its mean pitch over the whole sentence. A question that rises is the one exception: its level is the mean before the last 0.5 s of voice. Half of a short question is its rise, so with the rise its start would be far too low.
+- **The normal level** is the median of the sentences of the same kind and length. It only chooses the takes. The kinds are the statement, the exclamation, the question that rises and the question that falls. The length is the class of the number of words.
+- **The level of the target** is one number for each kind: the median of its sentences of 8 to 22 words. Each chosen take moves to it as a whole, so the melody stays. The difference between the kinds stays too.
+- **A short sentence starts higher than a long one.** The fall at its end is a large part of it, and the two have the same mean.
 - **The lowest pitch.** The end of a sentence is near the lowest pitch of the voice, and a take that moves down stops there.
 
-`--takes-of` is the voice that gives the takes, when the training starts from a voice that already says each text in one way. `--takes` is their folder, so more runs can use the same takes.
+`--takes-of` is the pretrained voice in run 2, because the voice of run 1 already says each text in one way. `--takes` is the folder of the takes, so both runs can use the same takes.
 
-The takes of v0.0.23-george and v0.0.2-jorge did not move: each sentence has the level of its nearest takes, and a sentence was left out when this was more than 0.5 semitones from the normal level.
+Jorge (v0.0.3-jorge) has this alignment: [his numbers](#the-alignment-of-jorge). George (v0.0.24-george) was aligned with the level before the last 0.5 s, and a short sentence kept half of its difference from the long ones.
 
-George (v0.0.24-george) learned from `lively` takes. His training starts from v0.0.22-george, which learned from `all`. The numbers are from aula's engine, with the quantized voice file. No training read the test statements:
+The numbers of George are from aula's engine, with the quantized voice file. No training read the test statements:
 
 | | v0.0.23-george | v0.0.24-george |
 | --- | ---: | ---: |
@@ -433,10 +435,10 @@ George (v0.0.24-george) learned from `lively` takes. His training starts from v0
 | Range of the pitch in a sentence, before its last 0.5 s, semitones | 4.12 | 4.11 |
 | 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.24 | 0.26 |
 
-A sentence jumps when its level is more than 1.5 semitones from the mean of the two sentences before it and the two after it.
+A sentence jumps when its level, here that before the last 0.5 s, is more than 1.5 semitones from the mean of the two sentences before it and the two after it.
 
 - **Why the sentences jumped.** In v0.0.23-george the noise did little: with the mean of 16 noises, as many sentences jumped. The short ones that jumped were 2.0 semitones from their neighbours on average: 1.2 because a short sentence is higher as a rule, 0.5 because of its own words, and 0.3 because of the noise.
-- **The end of a sentence is free.** Only the part before the last 0.5 s has an exact level. With the end, the mean step to the next sentence is larger than in v0.0.23-george in two of three test passages (0.39 to 0.90 and 0.75 to 1.36 semitones).
+- **The end of a sentence is free in v0.0.24-george.** Only the part before the last 0.5 s has an exact level. With the end, the mean step to the next sentence is larger than in v0.0.23-george in two of three test passages (0.39 to 0.90 and 0.75 to 1.36 semitones).
 
 ### The recordings at 48 kHz
 
@@ -534,7 +536,7 @@ The words get their states from a text model of the language (`aula_voice.meanin
 
 ### The Jorge recipe
 
-These steps make the voice v0.0.2-jorge: the pretraining (steps 1 to 5), then the alignment (step 6). They start from v0.0.21-george and the set of "The recordings of Jorge".
+These steps make the voice v0.0.3-jorge: the pretraining (steps 1 to 5), then the alignment (steps 6 and 7). They start from v0.0.21-george and the set of "The recordings of Jorge".
 
 #### The pretraining of Jorge
 
@@ -572,26 +574,33 @@ python -m aula_voice.join --text-part --sound runs/171-jorge/sound/train/checkpo
 [How it works](#alignment). `main/texts.jsonl` and `more/texts.jsonl` have the texts of the set. `without.jsonl` has the sentences of a listening page, which no training reads.
 
 ```bash
-# 6. The takes are of v0.0.1-jorge, and the training starts from it too.
-python -m aula_voice.align --choice lively --language es --voice jorge-0.0.1.pt \
-  --g2p g2p.safetensors --text-model selectra-small runs/171-jorge/states/scale.pt \
-  --texts runs/171-jorge/main/texts.jsonl runs/171-jorge/more/texts.jsonl --without without.jsonl \
-  --out runs/178-steady-jorge/lively --steps 20000 --eval-every 500 --keep 2500 5000 10000 15000 20000
-python -m aula_voice.release runs/178-steady-jorge/lively/step-00015000.pt out/ --text-model selectra-small runs/171-jorge/states/scale.pt
+TEXTS="--language es --g2p g2p.safetensors --text-model selectra-small runs/171-jorge/states/scale.pt --takes runs/181-middle-jorge/takes
+  --texts runs/171-jorge/main/texts.jsonl runs/171-jorge/more/texts.jsonl --without without.jsonl --eval-every 500"
+# 6. The average of all the takes of v0.0.1-jorge.
+python -m aula_voice.align --choice all $TEXTS --voice jorge-0.0.1.pt --out runs/181-middle-jorge/middle --steps 20000 --keep 5000 10000 15000 20000
+# 7. The lively takes of v0.0.1-jorge, each at its exact level.
+python -m aula_voice.align --choice lively $TEXTS --voice runs/181-middle-jorge/middle/step-00020000.pt --takes-of jorge-0.0.1.pt \
+  --out runs/181-middle-jorge/b --steps 15000 --keep 2500 5000 10000 15000
+python -m aula_voice.release runs/181-middle-jorge/b/step-00015000.pt out/ --text-model selectra-small runs/171-jorge/states/scale.pt
 ```
 
-- **The step.** The plan has 20,000 steps, and v0.0.2-jorge is step 15,000. It is the first kept step that is within 3% of the best kept one on the 500 held sentences, in the pitch, the spread of the pitch of one text, the energy and the speed.
-- **The sentences.** 33,728 of 38,799: the others had no takes near the normal level.
-- **The time** on an RTX 2070: about 1 hour 20 minutes, after about 40 minutes for the takes.
+- **The steps.** In step 6 the error of the pitch on the 500 held sentences is almost flat at the end: 0.565 semitones at 10,000 steps, and 0.555 at 20,000. In step 7 the voice is the first kept step that is within 3% of the best kept one on these sentences, in the pitch, the spread of the pitch of one text, the energy and the speed: step 15,000.
+- **The time** on an RTX 2070: about 1 hour 20 minutes for step 6, after about 40 minutes for the takes, and about 50 minutes for step 7.
 
-The numbers are from aula's engine, with the quantized voice file. The alignment read none of these sentences:
+The numbers are from aula's engine, with the quantized voice file. The alignment read none of the test sentences:
 
-| | v0.0.1-jorge | v0.0.2-jorge |
+| | v0.0.2-jorge | v0.0.3-jorge |
 | --- | ---: | ---: |
-| Spread of the pitch level between 60 test statements, semitones | 1.08 | 0.56 |
-| Range of the pitch in a sentence, before its last 0.5 s, semitones | 4.14 | 4.19 |
-| Step of the level to the next sentence, in a passage of a lesson, semitones | 1.58 | 0.68 |
-| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.83 | 0.33 |
+| The level of the whole sentence: spread between 60 test statements, semitones | 0.40 | 0.24 |
+| The same level: step to the next sentence, in a passage of a lesson, semitones | 0.52 | 0.25 |
+| The largest step in that passage, semitones | 1.52 | 0.52 |
+| Sentences of two lessons that jump, with the level of the whole sentence | 0 of 127 | 0 of 127 |
+| The same, with the level before the last 0.5 s | 17 of 127 | 13 of 127 |
+| Range of the pitch in a sentence, before its last 0.5 s, semitones | 4.07 | 4.09 |
+| The end of 14 questions that rise, against the rest of the question, semitones | 3.34 | 3.13 |
+| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.33 | 0.22 |
+
+v0.0.2-jorge learned in one run from the lively takes of v0.0.1-jorge, and the takes did not move. A very short question between two statements can still jump: "¿Por qué tres veces?" is a question that rises.
 
 ## The George recipe
 
@@ -855,7 +864,7 @@ The critics start from public weights, which the code downloads from Hugging Fac
 
     The checkpoint is the whole voice, so there is nothing to join. This is v0.0.22-george.
 
-34. Teach the same two networks from chosen takes of v0.0.21-george, each at its exact level. The texts are those of step 33:
+34. Teach the same two networks from chosen takes of v0.0.21-george. The texts are those of step 33:
 
     ```bash
     python -m aula_voice.align --choice lively --voice runs/173-average/full/step-00100000.pt --takes-of train-last-600.pt \
@@ -865,7 +874,7 @@ The critics start from public weights, which the code downloads from Hugging Fac
     python -m aula_voice.release runs/180-level-george/level/step-00010000.pt out/ --text-model electra-small-discriminator scale.pt
     ```
 
-    It learns from 38,334 sentences. This is v0.0.24-george. v0.0.23-george is the same step with takes that did not move, from 31,975 of these sentences.
+    It learns from 38,334 sentences. This is v0.0.24-george, whose takes moved to the level before the last 0.5 s. The command now moves them to the level of the whole sentence. v0.0.23-george is the same step with takes that did not move, from 31,975 of these sentences.
 
 | | On an RTX 2070 |
 | --- | --- |
@@ -902,7 +911,9 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | v0.0.23-george | `r2:aula-voice/runs/177-release-george-0.0.23/step-00010000.pt` | `a30f97b09a1e36d02447a4cca70076a87bbfcbcec7f0d945dfc24dc2d2e223ea` |
 | v0.0.24-george (step 34 of the recipe) | `r2:aula-voice/runs/180-release-george-0.0.24/step-00010000.pt` | `35c56f7cb3030c8a722e594da6ad39f439d73a3e0fc25efb977966fcda0808bf` |
 | v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
-| v0.0.2-jorge (step 6 of the Jorge recipe) | `r2:aula-voice/runs/178-release-jorge-0.0.2/step-00015000.pt` | `011f49b52cc83b91e3b88ea3e78aef4187ea1f2629e19aba3551278d130fff42` |
+| v0.0.2-jorge | `r2:aula-voice/runs/178-release-jorge-0.0.2/step-00015000.pt` | `011f49b52cc83b91e3b88ea3e78aef4187ea1f2629e19aba3551278d130fff42` |
+| Jorge after step 6 of his recipe: the average of all the takes | `r2:aula-voice/runs/181-release-jorge-0.0.3/middle-step-00020000.pt` | `2a40a6fd9fb36e22587d1efee82a183a742b4cc20c0f02320b6f14f3540c98a3` |
+| v0.0.3-jorge (step 7 of the Jorge recipe) | `r2:aula-voice/runs/181-release-jorge-0.0.3/step-00015000.pt` | `a8b1ec235fed3ffe5ab08d5b3b040e6255ed3cdee1fad2105d74853069951b2e` |
 | The sound part of v0.0.1-jorge at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
 
 ## The pitch stress test
