@@ -510,9 +510,9 @@ def level_error(error, items):
     return (mean.repeat(PICKS, 1, 1).transpose(1, 2) @ error)[there].square().mean(0)
 
 
-def loss_of(flow, first, states, mask, target, generator, items=None):
+def loss_of(flow, first, states, mask, target, generator, items=None, level=LEVEL):
     """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels of the highs
-    count as one curve. `first`: the network that gives them for the texts `items`, if there are any. Then the last number is LEVEL times `level_error`."""
+    count as one curve. `first`: the network that gives them for the texts `items`, if there are any. Then the last number is `level` times `level_error`."""
     curves, noise = target.shape[-1], noises(states, len(flow.mean), generator)
     target = (target - flow.mean[:curves]) / flow.scale[:curves] * mask[..., None]
     pick = torch.randint(STEPS + 1, (PICKS, len(states)), generator=generator, device=states.device).clamp_max(STEPS - 1)
@@ -533,7 +533,7 @@ def loss_of(flow, first, states, mask, target, generator, items=None):
     if "bright" in items[0]:
         with torch.autocast(away.device.type, enabled=False):
             levels_ = level_error(away * double(mask)[..., None], items)
-        parts.append(LEVEL * (levels_[0] + levels_[2] + levels_[CURVES:].mean())[None])   # the voicing has no level
+        parts.append(level * (levels_[0] + levels_[2] + levels_[CURVES:].mean())[None])   # the voicing has no level
     return torch.cat(parts)
 
 
@@ -608,6 +608,8 @@ def parser():
                    "energetic: the liveliest take alone, at the exact levels of an energetic take")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
+    p.add_argument("--level", type=float, default=LEVEL, help="The weight of the error of the levels. A run from the pretrained voice first learns the takes with 0: "
+                   "a voice that is not near to the levels loses its movement with it")
     p.add_argument("--targets", type=Path, help="The file of the targets. The first run makes it, and the others with the same texts and choice read it")
     p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
@@ -703,7 +705,7 @@ def main(argv=None):
             states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
             assert frame_mask.shape[1] == curves.shape[1]
             loss = torch.cat((loss_of(live["duration_flow"], None, side, mask, lengths.log1p()[..., None], generator),
-                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator, batch)))
+                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator, batch, args.level)))
         optimizer.zero_grad(set_to_none=True)
         scaler.scale(loss.sum()).backward()
         scaler.unscale_(optimizer)
