@@ -399,7 +399,7 @@ The teacher was recorded with a new start for each text, so his pitch, range, sp
 
 | Part | Choice |
 | --- | --- |
-| Texts | The sentences of the text lists, as aula speaks them. 500 are held out |
+| Texts | The sentences of the text lists, as aula speaks them. With `--paragraphs`, also texts of more than one sentence, whole. 500 of each are held out |
 | Target | The average of 16 samples of the voice (64 for the held sentences): first the lengths, then on these lengths the pitch, the voicing and the energy |
 | Levels of the highs | They stay sampled, because their average is a buzz. The new network gives the levels that the old one gives from the same noise, when its pitch is held at the average |
 | Points of the training | The 8 times of the solver |
@@ -410,21 +410,47 @@ The alignment of a voice is two runs, the same for each language. `--choice` say
 | Run | `--choice` | It starts from | The takes of the target |
 | --- | --- | --- | --- |
 | 1 | `all` | The pretrained voice | All of them |
-| 2 | `lively` | The voice of run 1 | First the 6 of 16 nearest to the normal level, then the 4 of these with the widest pitch. Each one moves to an exact level |
+| 2 | `lively` | The voice of run 1 | First the 6 of 16 whose start and end are nearest to the normal pitch, then the 4 of these with the widest pitch. Each one moves to the exact levels |
 
-After run 1, a text has no chance, but the averages of two texts can still have different levels. Run 2 gives the sentences one level:
+After run 1, a text has no chance, but two texts can still have different levels. Then a paragraph sounds like takes of different days. Run 2 gives each sentence of a kind one level at its start and one at its end, for three things:
 
-- **The level** of a take is its mean pitch over the whole sentence. A question that rises is the one exception: its level is the mean before the last 0.5 s of voice. Half of a short question is its rise, so with the rise its start would be far too low.
-- **The normal level** is the median of the sentences of the same kind and length. It only chooses the takes. The kinds are the statement, the exclamation, the question that rises and the question that falls. The length is the class of the number of words.
-- **The level of the target** is one number for each kind: the median of its sentences of 8 to 22 words. Each chosen take moves to it as a whole, so the melody stays. The difference between the kinds stays too.
-- **A short sentence starts higher than a long one.** The fall at its end is a large part of it, and the two have the same mean.
-- **The lowest pitch.** The end of a sentence is near the lowest pitch of the voice, and a take that moves down stops there.
+| | What moves | The same in each sentence of a kind |
+| --- | --- | --- |
+| Pitch | Each chosen take, and then their average | The mean before the last 0.5 s of voice, and the mean of the last 0.5 s |
+| Loudness | The average | The same two means, without what the sounds of the text give |
+| Brightness | The 43 levels of the highs, over the loudness | The same two means for each level, without what the sounds of the text give |
+
+- **One function** (`even`) makes all three moves. The move is one number for the start and another for the end. Between them it is a smooth curve over the 0.5 s of voice before the end, so the melody stays.
+- **The kinds** are the statement, the exclamation, the question that rises and the question that falls. The end of a question that rises is its rise, so its pitch moves with the start.
+- **The level of a kind** is the median of its sentences of 8 to 22 words. So a short sentence and a long one have the same level.
+- **The sounds of the text** (`normal_of_tokens`). An "s" is brighter than an "m", and that is no fault of a take. The mean of each token over many sentences is taken out before the measure.
+- **The movement of the highs stays.** They are still samples. Only the two means of a sentence move (`even_levels`), so no haze comes. The levels of a text can move only after the last call of the solver. The solver is linear, so a call at the time t moves by t of it.
+- **The lowest pitch.** The end of a sentence is near the lowest pitch of the voice. A take that moves down comes near to it with no corner.
+- **A paragraph.** Each sentence gets the levels that it has alone. The move goes from one sentence to the next one in the pause between them (`evener`).
 
 `--takes-of` is the pretrained voice in run 2, because the voice of run 1 already says each text in one way. `--takes` is the folder of the takes, so both runs can use the same takes.
 
-Jorge (v0.0.3-jorge and v0.0.4-jorge) has this alignment: [his numbers](#the-alignment-of-jorge). George (v0.0.24-george) was aligned with the level before the last 0.5 s, and a short sentence kept half of its difference from the long ones.
+George (v0.0.25-george) has this alignment. The mean step from a sentence to the next one, over the 185 steps of 123 paragraphs that no training read. Each sentence is spoken alone, with 2 noises:
 
-The numbers of George are from aula's engine, with the quantized voice file. No training read the test statements:
+| | v0.0.24-george | v0.0.25-george |
+| --- | ---: | ---: |
+| Pitch before the last 0.5 s, semitones | 0.55 | 0.39 |
+| Pitch of the last 0.5 s, semitones | 1.46 | 0.69 |
+| Loudness, dB | 0.94 | 0.59 |
+| Brightness, 5 to 8 kHz, dB | 2.17 | 0.95 |
+| Brightness, 8 to 12 kHz, dB | 1.82 | 0.87 |
+| Brightness, 12 to 18 kHz, dB | 1.99 | 0.93 |
+| Pitch of the first 0.5 s, semitones: worse | 1.62 | 1.83 |
+| Movement of the highs in time, dB | 6.20 | 6.15 |
+| Range of the pitch before the last 0.5 s, semitones | 4.09 | 4.12 |
+
+- **Not exact in the voice.** The levels of the targets are exact, and the voice comes near to them.
+- **Calmer.** The owner hears less energy in v0.0.25-george than in v0.0.24-george.
+- **The levels below 5 kHz** come from the sound part and not from a curve, so the alignment does not set them.
+
+Jorge (v0.0.3-jorge and v0.0.4-jorge) was aligned with the mean pitch of the whole sentence at one level, and with no rule for the loudness and the brightness: [his numbers](#the-alignment-of-jorge). George (v0.0.24-george) was aligned with the level before the last 0.5 s, and a short sentence kept half of its difference from the long ones.
+
+The numbers of v0.0.24-george are from aula's engine, with the quantized voice file. No training read the test statements:
 
 | | v0.0.23-george | v0.0.24-george |
 | --- | ---: | ---: |
@@ -604,7 +630,7 @@ v0.0.2-jorge learned in one run from the lively takes of v0.0.1-jorge, and the t
 
 ## The George recipe
 
-These steps make the voice v0.0.24-george: the pretraining (steps 1 to 32), then the alignment (steps 33 and 34). The runs resume from their own checkpoints: run the same command again after a stop.
+These steps make the voice v0.0.25-george: the pretraining (steps 1 to 32), then the alignment (steps 33 to 35). The runs resume from their own checkpoints: run the same command again after a stop.
 
 The voice reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
@@ -874,12 +900,33 @@ The critics start from public weights, which the code downloads from Hugging Fac
     python -m aula_voice.release runs/180-level-george/level/step-00010000.pt out/ --text-model electra-small-discriminator scale.pt
     ```
 
-    It learns from 38,334 sentences. This is v0.0.24-george, whose takes moved to the level before the last 0.5 s. The command now moves them to the level of the whole sentence. v0.0.23-george is the same step with takes that did not move, from 31,975 of these sentences.
+    It learns from 38,334 sentences. This is v0.0.24-george, whose takes moved to the level before the last 0.5 s. The command now moves them to one level at the start and one at the end. v0.0.23-george is the same step with takes that did not move, from 31,975 of these sentences.
+
+35. Teach the same two networks one level at the start and one at the end of each sentence, also in paragraphs. The texts are those of step 33 through the text step of aula at the commit `883d7ebc`. They are on R2 (the table below), with the paragraphs:
+
+    ```bash
+    python -m aula_voice.align --choice lively --voice runs/267-george-steps/a/step-00015000.pt --takes-of train-last-600.pt \
+      --g2p g2p.safetensors --text-model electra-small-discriminator scale.pt \
+      --texts train.jsonl short.jsonl intonation.jsonl patterns.jsonl --paragraphs paragraphs-made.jsonl --without without.jsonl \
+      --out runs/267-george-steps/b --steps 12000 --eval-every 500 --keep 2000 4000 6000 8000 10000 12000
+    python -m aula_voice.release runs/267-george-steps/b/step-00012000.pt out/ --text-model electra-small-discriminator scale.pt
+    ```
+
+    It learns from 38,244 sentences and 10,240 paragraphs. This is v0.0.25-george. Its start, `a/step-00015000.pt`, is 15,000 steps of the same kind from step 33, with the pitch of the whole sentence at one level. This code does not make it again: it is on R2. The first run of the alignment (step 33) can take its place, but that was not tried.
+
+    The paragraphs only gave texts to speak. 4,500 are texts of the lists. The others come from `scripts/paragraph_texts.py`:
+
+    | Source | Paragraphs | License |
+    | --- | ---: | --- |
+    | Stack Exchange | 2,959 | CC BY-SA 3.0 and 4.0 |
+    | Wikipedia | 2,131 | CC BY-SA 3.0 and GFDL |
+    | Project Gutenberg books | 1,150 | Public domain |
 
 | | On an RTX 2070 |
 | --- | --- |
 | Step 33 | 100,000 steps, about 5.5 hours, after about 1 hour for the takes |
 | Step 34 | 10,000 steps, about 40 minutes, after about 30 minutes for the takes |
+| Step 35 | 12,000 steps, about 90 minutes with the checks, after about 50 minutes for the takes of the paragraphs |
 
 ### The checkpoints on R2
 
@@ -903,18 +950,33 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george, v0.0.22-george, v0.0.23-george and v0.0.24-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george, v0.0.22-george, v0.0.23-george, v0.0.24-george and v0.0.25-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 | v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
 | v0.0.21-george (step 32 of the recipe) | `r2:aula-voice/runs/168-release-0.0.21/train-last-600.pt` | `e80ee1908c82a71ab56dc760a993b9318a27c0204e0b95c27e923e475765cf8d` |
 | v0.0.22-george (step 33 of the recipe) | `r2:aula-voice/runs/173-release-george-0.0.22/step-00100000.pt` | `8ba59311b9260580e833f9608a5f80491c702a496b2955dc8c9937514441e950` |
 | v0.0.23-george | `r2:aula-voice/runs/177-release-george-0.0.23/step-00010000.pt` | `a30f97b09a1e36d02447a4cca70076a87bbfcbcec7f0d945dfc24dc2d2e223ea` |
 | v0.0.24-george (step 34 of the recipe) | `r2:aula-voice/runs/180-release-george-0.0.24/step-00010000.pt` | `35c56f7cb3030c8a722e594da6ad39f439d73a3e0fc25efb977966fcda0808bf` |
+| v0.0.25-george (step 35 of the recipe) | `r2:aula-voice/runs/267-release-george-0.0.25/step-00012000.pt` | `3aafc2419945e245ed85fe234cdf7dccab8ab6a311d52b320482a98605b51e49` |
+| The start of step 35 | `r2:aula-voice/runs/267-release-george-0.0.25/start-step-00015000.pt` | `8dbee2d17a128ac6abb183c226007ffbe2e7cca558a158b33cc6e8a3d528ed3a` |
+| Step 35 at 12,000, with the optimizer: the training can go on from it | `r2:aula-voice/runs/267-release-george-0.0.25/latest-00012000.pt` | `ea705d599689cb5c4e4f2fcde562f039c831dd4dbe9c55a0850094c16f7d5c57` |
 | v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
 | v0.0.2-jorge | `r2:aula-voice/runs/178-release-jorge-0.0.2/step-00015000.pt` | `011f49b52cc83b91e3b88ea3e78aef4187ea1f2629e19aba3551278d130fff42` |
 | Jorge after step 6 of his recipe: the average of all the takes | `r2:aula-voice/runs/181-release-jorge-0.0.3/middle-step-00020000.pt` | `2a40a6fd9fb36e22587d1efee82a183a742b4cc20c0f02320b6f14f3540c98a3` |
 | v0.0.3-jorge and v0.0.4-jorge (step 7 of the Jorge recipe) | `r2:aula-voice/runs/181-release-jorge-0.0.3/step-00015000.pt` | `a8b1ec235fed3ffe5ab08d5b3b040e6255ed3cdee1fad2105d74853069951b2e` |
 | The sound part of v0.0.1-jorge at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
+
+The texts of step 35, each with a `.sha256` file beside it:
+
+| File in `r2:aula-voice/runs/267-release-george-0.0.25/` | What it has | SHA-256 |
+| --- | --- | --- |
+| `train.jsonl` | The train list | `0f1b6bc8be07e228bbc6106a07e3652b84c6edf004eb542e4604c7a9f242e5fd` |
+| `short.jsonl` | The short texts | `4bd8e54f8f07243ef06b4de53847dbcb60d0912b3c33d9a6e68335995a328633` |
+| `intonation.jsonl` | The texts of `scripts/intonation_texts.py` | `fb5bed7677541a5f30db6fe7aa2cce4fecc3df610e567c25ed4b6c64c057276c` |
+| `patterns.jsonl` | The patterns | `60ff22e222f4083c5726cae83815cada715bd2b8012244fabb749abd674bf434` |
+| `without.jsonl` | The texts that no training reads | `c2a134dd1333dcd9855e1b98aca4442f1a68c86614302c40c19934af2567c0f8` |
+| `paragraphs-made.jsonl` | The 10,740 paragraphs, 500 of them held out | `a3cd6cc41b459a81feee5af4fa9d24264db441c7adc1a1d0ba5c93aa3246c556` |
+| `paragraph-texts.jsonl` | The 10,992 texts that `scripts/paragraph_texts.py` gives, each with its source and its license | `74fe60b8f2852e2634a5fa59b3bc1dfc923d993395a23f4c870e7b5f702986d9` |
 
 ## The pitch stress test
 
