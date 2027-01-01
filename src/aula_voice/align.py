@@ -54,6 +54,7 @@ EMA = 0.999
 PART = 1024   # sentences in a file of the targets
 HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
 LONGEST = 512   # tokens: `max_tokens` of the voice
+LEVEL = 4   # the weight of the error of the levels (`level_error`). With 20 the stress and the movement inside the words get weaker
 PICKS = 2   # calls of the solver for each sentence of a step
 END = 40   # voiced frames, 0.5 s: the end of a sentence
 BEND = 3   # semitones: the end of a take can move so much against its start, and it still sounds like one take
@@ -335,6 +336,8 @@ def liveliest(takes, found, some, wanted):
     sentence is the mean of its sentences."""
     scores = []
     for (_, _, wide), (_, first, end, _) in zip(found, some, strict=True):
+        if end == first:   # a sentence of a paragraph that has no sound
+            continue
         each = torch.cat((life(takes[:, first:end]), wide[:, None]), dim=-1)
         scores.append(((each - each.mean(0)) / each.std(0).clamp_min(1e-6)).mean(-1))
     moves = (wanted - torch.cat([level for _, level, _ in found])).nan_to_num()   # an end that moves with its start has no bend
@@ -496,9 +499,20 @@ def held_walk(flow, noise, states, mask, target):
     return seen
 
 
+def level_error(error, items):
+    """[curves]: the squared error of the level of each curve at the start and at the end of each sentence, from that of the frames `error` [rows, frames, curves].
+    All the targets have the exact levels, so each answer of the network must have them, whatever the noise is. In the error of the frames a level is a very
+    small part, and the chance of the takes then goes into the level too."""
+    means = [item["bright"][1] for item in items]
+    most = max(row.shape[1] for row in means)
+    mean = pad([torch.nn.functional.pad(row, (0, most - row.shape[1])) for row in means]).to(error)   # [texts, frames, 2 x sentences]
+    there = (mean != 0).any(1).repeat(PICKS, 1)
+    return (mean.repeat(PICKS, 1, 1).transpose(1, 2) @ error)[there].square().mean(0)
+
+
 def loss_of(flow, first, states, mask, target, generator, items=None):
-    """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels
-    count as one curve. `first`: the network that gives the levels of the texts `items`, if there are any."""
+    """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels of the highs
+    count as one curve. `first`: the network that gives them for the texts `items`, if there are any. Then the last number is LEVEL times `level_error`."""
     curves, noise = target.shape[-1], noises(states, len(flow.mean), generator)
     target = (target - flow.mean[:curves]) / flow.scale[:curves] * mask[..., None]
     pick = torch.randint(STEPS + 1, (PICKS, len(states)), generator=generator, device=states.device).clamp_max(STEPS - 1)
@@ -511,8 +525,16 @@ def loss_of(flow, first, states, mask, target, generator, items=None):
         row = torch.arange(len(states), device=states.device).expand(PICKS, -1)
         x, end = (torch.stack([call[i] for call in seen])[pick, row].flatten(0, 1) for i in (0, 1))
     double = lambda x: x.repeat(PICKS, *[1] * (x.dim() - 1))   # noqa: E731
-    error = (flow(x, double(states), times, double(mask)).float() - end)[double(mask)].square().mean(0)
-    return torch.cat((error[:CURVES], error[CURVES:].mean(0, keepdim=True))) if len(error) > CURVES else error
+    away = flow(x, double(states), times, double(mask)).float() - end
+    error = away[double(mask)].square().mean(0)
+    if len(error) <= CURVES:
+        return error
+    parts = [error[:CURVES], error[CURVES:].mean(0, keepdim=True)]
+    if "bright" in items[0]:
+        with torch.autocast(away.device.type, enabled=False):
+            levels_ = level_error(away * double(mask)[..., None], items)
+        parts.append(LEVEL * (levels_[0] + levels_[2] + levels_[CURVES:].mean())[None])   # the voicing has no level
+    return torch.cat(parts)
 
 
 def targets_of(items, device):
@@ -586,6 +608,7 @@ def parser():
                    "energetic: the liveliest take alone, at the exact levels of an energetic take")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
+    p.add_argument("--targets", type=Path, help="The file of the targets. The first run makes it, and the others with the same texts and choice read it")
     p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=3e-4)
@@ -600,14 +623,8 @@ def parser():
     return p
 
 
-def main(argv=None):
-    args = parser().parse_args(argv)
-    device = torch.device(args.device)
-    args.out.mkdir(parents=True, exist_ok=True)
-    voice = load(args.voice, device)
-    config = voice.config
-    taken = load(args.takes_of or args.voice, device)
-    first = taken.prosody_flow   # it knows the levels of all the takes, and not of the average only
+def targets(args, voice, taken, device):
+    """(the texts with their targets, {name: the texts that no training reads}) from the takes of the voice `taken`. They do not need the networks of `voice`."""
     takes, items, own = args.takes or args.out / "takes", [], {}
     for name, find, paths in (("", sentences, args.texts), ("paragraphs", paragraphs, args.paragraphs)):
         if paths:
@@ -617,10 +634,28 @@ def main(argv=None):
     pace, more = energy_of(taken, items, device) if args.choice == "energetic" else (1.0, 0.0)
     goal = choose(items, args.choice, pace)
     print(json.dumps({"pace": round(pace, 4), "brighter_db": round(more * LEVEL_DECIBELS, 2), "pitch": {kind: [round(x, 2) for x in level.flatten().tolist()] for kind, level in goal.items()}}), flush=True)
-    if args.choice != "all" and config.high_levels:
-        brighten(Reading(voice, device), first, items, device, more)
+    if args.choice != "all" and voice.config.high_levels:
+        brighten(Reading(voice, device), taken.prosody_flow, items, device, more)
     for item in items:
         del item["takes"]
+    return items, own
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    device = torch.device(args.device)
+    args.out.mkdir(parents=True, exist_ok=True)
+    voice = load(args.voice, device)
+    config = voice.config
+    taken = load(args.takes_of or args.voice, device)
+    first = taken.prosody_flow   # it knows the levels of all the takes, and not of the average only
+    if args.targets and args.targets.is_file():
+        saved = torch.load(args.targets, weights_only=True)
+        items, own = saved["items"], {name: set(some) for name, some in saved["own"].items()}
+    else:
+        items, own = targets(args, voice, taken, device)
+        if args.targets:
+            atomic_save({"items": items, "own": {name: sorted(some) for name, some in own.items()}}, args.targets)
     held = {name: [item for item in items if item["text"] in some] for name, some in own.items()}
     items = [item for item in items if not any(item["text"] in some for some in own.values())]
 
@@ -689,7 +724,7 @@ def main(argv=None):
         if step % args.eval_every == 0 or step == args.steps:
             count = step % args.eval_every or args.eval_every
             loss = [round(value / count, 5) for value in total.tolist()]
-            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
+            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "highs", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
                    **check()})
             atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step, SYSTEM: recipe, "live": live.state_dict(),
                          "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),

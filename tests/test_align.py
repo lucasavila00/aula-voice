@@ -167,3 +167,11 @@ def test_the_energetic_choice_is_the_liveliest_take_at_one_higher_level_and_fast
     assert level == pytest.approx([float(goal["statement"][0])] * 3, abs=0.03) and level[0] > 1
     assert all(len(row["curves"]) == 320 == int(align.whole(row["lengths"]).sum()) for row in rows)
     assert all(row["curves"][:-40, 0].float().std() * align.SEMITONES > 2.5 for row in rows)   # take 5, and no average
+
+
+def test_the_error_of_the_level_sees_a_level_and_no_movement():
+    way = align.evener(torch.ones(200, dtype=torch.bool), [("a", 0, 200, 200)])
+    items = [{"bright": (None, way[0].T, way[1])}]
+    move = (torch.arange(200) % 2 * 2.0 - 1)[None, :, None].repeat(align.PICKS, 1, 2)
+    assert torch.allclose(align.level_error(move, items), torch.zeros(2), atol=1e-6)
+    assert torch.allclose(align.level_error(move + 0.5, items), torch.full((2,), 0.25), atol=1e-4)
