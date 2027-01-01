@@ -151,3 +151,19 @@ def test_each_sentence_of_a_paragraph_gets_its_own_level_and_the_move_changes_in
     moved = (both["curves"][:, 0].float() - both["takes"][0, :, 0].float()) * align.SEMITONES
     assert moved[:100].tolist() == pytest.approx([3] * 100, abs=0.06) and moved[120:].tolist() == pytest.approx([-2] * 121, abs=0.06)
     assert (moved[100:121].diff() < 0).all()
+
+
+def test_the_energetic_choice_is_the_liveliest_take_at_one_higher_level_and_faster():
+    def sentence(text, level):   # 8 takes: take 5 has the fastest moves, and take 6 faster ones with an extreme end
+        time = torch.arange(400)
+        size = torch.tensor([1, 1.2, 0.8, 1, 1.1, 3, 4, 0.9])
+        pitch = level + 0.5 * (torch.arange(8) - 3.5)[:, None] + size[:, None] * (1 - 2 * (time % 2))
+        pitch[6, 360:] += 12
+        return {"text": text, "tokens": torch.zeros(4, dtype=torch.long), "lengths": torch.full((4,), 100.0), "takes": torch.stack((pitch / align.SEMITONES, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
+
+    rows = [sentence("The one is here.", 0), sentence("The two is here.", 0.4), sentence("The low is here.", -1)]
+    goal = align.choose(rows, "energetic", pace=1.25)
+    level = [float(row["curves"][:-40, 0].float().mean() * align.SEMITONES) for row in rows]
+    assert level == pytest.approx([float(goal["statement"][0])] * 3, abs=0.03) and level[0] > 1
+    assert all(len(row["curves"]) == 320 == int(align.whole(row["lengths"]).sum()) for row in rows)
+    assert all(row["curves"][:-40, 0].float().std() * align.SEMITONES > 2.5 for row in rows)   # take 5, and no average

@@ -56,6 +56,8 @@ HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
 LONGEST = 512   # tokens: `max_tokens` of the voice
 PICKS = 2   # calls of the solver for each sentence of a step
 END = 40   # voiced frames, 0.5 s: the end of a sentence
+BEND = 3   # semitones: the end of a take can move so much against its start, and it still sounds like one take
+REACH = 0.9   # an energetic level is one that 1 of 10 takes reaches
 MIDDLE = range(8, 23)   # words: the sentences of a kind that give its level
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
 LEVEL_DECIBELS = SCALE * 10 / math.log(10)   # the levels of the highs are log powers
@@ -316,11 +318,75 @@ def goals_of(level, kinds):
     return torch.cat([level[kind] for kind in kinds])
 
 
-def choose(items, choice):
+def life(takes):
+    """[takes, 3]: how lively each take is, where the range does not show it: the movement of the pitch inside the words and its speed, and the strength of
+    the stress. The movement is that around the mean of the voiced frames in 0.5 s."""
+    takes = takes.float()
+    on = (takes[..., 1] > 0).float()
+    near = lambda x: torch.nn.functional.avg_pool1d((x * on)[:, None], END + 1, 1, END // 2)[:, 0]   # noqa: E731
+    mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
+    fast = [x - near(x) / near(torch.ones_like(x)).clamp_min(1e-6) for x in (takes[..., 0], takes[..., 2])]
+    inside, stress = (mean((x - mean(x, on)[:, None]).square(), on).sqrt() for x in fast)
+    return torch.stack((inside, mean(takes[..., 0].diff(dim=-1).abs(), on[:, 1:] * on[:, :-1]), stress), dim=-1)
+
+
+def liveliest(takes, found, some, wanted):
+    """The number of the take with the most life and range, of those whose end needs no extreme move against its start. That of a text with more than one
+    sentence is the mean of its sentences."""
+    scores = []
+    for (_, _, wide), (_, first, end, _) in zip(found, some, strict=True):
+        each = torch.cat((life(takes[:, first:end]), wide[:, None]), dim=-1)
+        scores.append(((each - each.mean(0)) / each.std(0).clamp_min(1e-6)).mean(-1))
+    moves = (wanted - torch.cat([level for _, level, _ in found])).nan_to_num()   # an end that moves with its start has no bend
+    bend = torch.stack([(end - start if goal.isfinite() else 0 * start).abs() for start, end, goal in zip(moves[::2], moves[1::2], wanted[1::2, 0])]).amax(0)
+    limit = max(BEND, bend.sort().values[(len(bend) - 1) // 2])
+    return int(torch.stack(scores).mean(0).masked_fill(bend > limit, -torch.inf).argmax())
+
+
+def faster(item, curves, pace):
+    """Each token of the text is `pace` times as fast, and the curves [frames, curves] with it."""
+    before = whole(item["lengths"])
+    item["lengths"] = (item["lengths"] / pace * 64).round() / 64   # sums of these are exact, so `whole` gives the same frames on each device
+    after = whole(item["lengths"])
+    first = before.cumsum(0) - before
+    at = torch.cat([start + ((torch.arange(n) + 0.5) * m / n).long() for start, n, m in zip(first.tolist(), after.tolist(), before.tolist())])
+    return curves[at]
+
+
+@torch.inference_mode()
+def energy_of(voice, items, device, some=512, ways=16):
+    """(pace, brightness) of an energetic take of the pretrained voice against its mean take of the same text: REACH of its takes are slower, and REACH are less bright.
+    The brightness is the highs over the loudness, in their units."""
+    reading, flow = Reading(voice, device), voice.prosody_flow
+    loudness, generator = DECIBELS * voice.config.energy_scale / LEVEL_DECIBELS, torch.Generator(device).manual_seed(0)
+    alone = sorted([item for item in items if len(pieces(item)) == 1][:some], key=lambda item: len(item["tokens"]))
+    paces, lights = [], []
+    for at in range(0, len(alone), 8):
+        batch = alone[at:at + 8]
+        with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
+            hidden, side, mask = reading.tokens(batch)
+            states, frame_mask = reading.frames(hidden, mask, whole(pad([item["lengths"] for item in batch]).to(device)) * mask)
+            side, many, states, frames = (x.repeat_interleave(ways, 0) for x in (side, mask, states, frame_mask))
+            times = Flow.walk(voice.duration_flow, noises(side, 1, generator) * many[..., None], side, many)[..., 0].float()
+            curves = flow.walk(noises(states, len(flow.mean), generator) * frames[..., None], states, frames).float()
+        length = (torch.expm1(times.clamp(0, math.log1p(400))).round().clamp_min(1) * many)[:, 1:].sum(-1).log()
+        paces.append(length.unflatten(0, (-1, ways)))
+        if voice.config.high_levels:
+            on = (curves[..., 1] > 0) & frames
+            light = curves[..., CURVES:].mean(-1) - curves[..., 2] * loudness
+            lights.append(((light * on).sum(-1) / on.sum(-1).clamp_min(1)).unflatten(0, (-1, ways)))
+    reach = lambda rows: float((torch.cat(rows) - torch.cat(rows).mean(1, keepdim=True)).flatten().quantile(REACH))   # noqa: E731
+    return math.exp(reach([-row for row in paces])), reach(lights) if lights else 0.0
+
+
+def choose(items, choice, pace=1.0):
     """Puts the target of each text in its `curves`: the average of all its takes, or of the lively quarter. The lively takes are, of the takes whose pitch is
     nearest to the level of their kind at the start and at the end, those with the widest pitch. Each one then moves to these levels (`even`), and so does
     the loudness of their average, without what the sounds of the text give (`normal_of_tokens`). The levels are those of the sentences that are a text
-    alone. Gives the levels of the pitch, semitones."""
+    alone. Gives the levels of the pitch, semitones.
+
+    The energetic choice is one take and no average, because an average moves less than each of its takes. It is the liveliest take (`liveliest`). Its text is
+    `pace` times as fast, and the level of the pitch is higher, by what 1 of 10 takes reaches."""
     for item in items:
         item["curves"] = average(item["takes"])
     places = [pieces(item) for item in items]
@@ -332,6 +398,11 @@ def choose(items, choice):
     for kind, level in goal.items():
         if kind == "rising":   # its end is its rise, which stays as the voice says it
             level[1] = torch.nan
+    if choice == "energetic":
+        away = torch.cat([level[0] - level[0].mean() for i in alone for _, level, _ in found[i]])
+        lift = away.quantile(REACH) if len(away) < 1 << 24 else away[:1 << 24].quantile(REACH)
+        plain = {kind: level.clone() for kind, level in goal.items()}
+        goal = {kind: level + lift for kind, level in goal.items()}
     some = [(items[i]["curves"].float(), token_of_frame(items[i])) for i in alone]
     voiced = [curves[:, 1] > 0.5 for curves, _ in some]
     normal = normal_of_tokens(torch.cat([curves[on, 2:3] for (curves, _), on in zip(some, voiced)]), torch.cat([tokens[on] for (_, tokens), on in zip(some, voiced)]))
@@ -342,6 +413,14 @@ def choose(items, choice):
         kinds, many = [kind for kind, _, _ in sentences_], len(item["takes"])
         item["kinds"] = kinds
         wanted = goals_of(goal, kinds)
+        if choice == "energetic":
+            take = item["takes"][liveliest(item["takes"][:16], [(kind, level[:, :16], wide[:16]) for kind, level, wide in sentences_], some, goals_of(plain, kinds))]
+            curves = faster(item, average(take[None]).float(), pace)
+            way, own = evener(curves[:, 1] > 0.5, pieces(item)), normal[token_of_frame(item)]
+            curves[:, :1] = even(curves[:, :1], way, wanted / SEMITONES, floor)
+            curves[:, 2:3] = even(curves[:, 2:3] - own, way, goals_of(loud, kinds)) + own
+            item["curves"] = curves.half()
+            continue
         away = (torch.cat([level for _, level, _ in sentences_]) - wanted).abs().nanmean(0)   # [takes]
         wide = torch.stack([wide for _, _, wide in sentences_]).mean(0)
         nearest = away.argsort()[:many * 3 // 8]
@@ -359,10 +438,10 @@ def choose(items, choice):
 
 
 @torch.no_grad()
-def brighten(reading, first, items, device, some=2000):
+def brighten(reading, first, items, device, more=0.0, some=2000):
     """Puts in each text its `bright`: what the levels of the highs must be at the start and at the end of each sentence, as their means
     [2 x sentences, levels], and its `evener`, which the training then does not make again for each step. The brightness is the highs over the loudness, without what the sounds of the text give. Its normal comes from `some` sentences, with the
-    levels that the first network gives to their target."""
+    levels that the first network gives to their target. `more`: so much brighter than the normal of the kind."""
     loudness = DECIBELS * reading.voice.config.energy_scale / LEVEL_DECIBELS   # the energy in the units of the levels
     alone = sorted([item for item in items if len(item["kinds"]) == 1][:some], key=lambda item: len(item["curves"]))
     generator, rows = torch.Generator(device).manual_seed(0), []
@@ -383,7 +462,7 @@ def brighten(reading, first, items, device, some=2000):
     for item in items:
         mean, move = evener(item["curves"][:, 1] > 0.5, pieces(item))
         own = normal[token_of_frame(item)] + item["curves"][:, 2:3].float() * loudness
-        wanted = goals_of({**{kind: goal["statement"] for kind in item["kinds"]}, **goal}, item["kinds"]) + mean @ own
+        wanted = goals_of({**{kind: goal["statement"] for kind in item["kinds"]}, **goal}, item["kinds"]) + more + mean @ own
         item["bright"] = wanted.half(), mean.T.half(), move.half()
 
 
@@ -468,12 +547,15 @@ def validate(voice, first, items, device, seeds=4):
         level = mean(found[..., 0], both)
         wide = (mean((found[..., 0] - level[..., None]).square(), both)).sqrt()
         middle = mean(target[..., 0], voiced)
+        speed = lambda x, m: mean(x.diff(dim=-1).abs(), m[..., 1:] & m[..., :-1]) * SEMITONES * 2 * END   # noqa: E731
         each = {
             "pitch_error_semitones": mean((found[..., 0] - target[..., 0]).square(), both).sqrt().mean(0) * SEMITONES,
             "pitch_spread_semitones": level.std(0) * SEMITONES,
             "range_spread_semitones": wide.std(0) * SEMITONES,
             "range_semitones": wide.mean(0) * SEMITONES,
             "range_of_target": mean((target[..., 0] - middle[:, None]).square(), voiced).sqrt() * SEMITONES,
+            "pitch_speed": speed(found[..., 0], both).mean(0),   # semitones a second
+            "pitch_speed_of_target": speed(target[..., 0], voiced),
             "voicing_wrong_percent": 100 * mean(((found[..., 1] > 0) != (target[..., 1] > 0.5)).float(), frame_mask).mean(0),
             "energy_error_db": mean((found[..., 2] - target[..., 2]).square(), frame_mask).sqrt().mean(0) * DECIBELS * voice.config.energy_scale,
             "energy_spread_db": mean(found[..., 2], voiced).std(0) * DECIBELS * voice.config.energy_scale,
@@ -499,8 +581,9 @@ def parser():
     p.add_argument("--language", choices=("en", "pt", "es"), default="en")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
-    p.add_argument("--choice", choices=("all", "lively"), default="all", help="The takes that make the target. all: the first run. lively: the second run. Of the 6 of 16 "
-                   "whose start and end are nearest to the normal pitch, the 4 with the widest pitch. Each one then moves to the exact levels")
+    p.add_argument("--choice", choices=("all", "lively", "energetic"), default="all", help="The takes that make the target. all: the first run. lively: the second run. Of the 6 of 16 "
+                   "whose start and end are nearest to the normal pitch, the 4 with the widest pitch. Each one then moves to the exact levels. "
+                   "energetic: the liveliest take alone, at the exact levels of an energetic take")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
@@ -523,16 +606,19 @@ def main(argv=None):
     args.out.mkdir(parents=True, exist_ok=True)
     voice = load(args.voice, device)
     config = voice.config
-    first = load(args.takes_of or args.voice, device).prosody_flow   # it knows the levels of all the takes, and not of the average only
+    taken = load(args.takes_of or args.voice, device)
+    first = taken.prosody_flow   # it knows the levels of all the takes, and not of the average only
     takes, items, own = args.takes or args.out / "takes", [], {}
     for name, find, paths in (("", sentences, args.texts), ("paragraphs", paragraphs, args.paragraphs)):
         if paths:
             texts = find(paths, args.language, args.without)[:args.limit]
             items += make_takes(args, texts, takes / name, device)
             own[name] = set(texts[:HELD])
-    choose(items, args.choice)
-    if args.choice == "lively" and config.high_levels:
-        brighten(Reading(voice, device), first, items, device)
+    pace, more = energy_of(taken, items, device) if args.choice == "energetic" else (1.0, 0.0)
+    goal = choose(items, args.choice, pace)
+    print(json.dumps({"pace": round(pace, 4), "brighter_db": round(more * LEVEL_DECIBELS, 2), "pitch": {kind: [round(x, 2) for x in level.flatten().tolist()] for kind, level in goal.items()}}), flush=True)
+    if args.choice != "all" and config.high_levels:
+        brighten(Reading(voice, device), first, items, device, more)
     for item in items:
         del item["takes"]
     held = {name: [item for item in items if item["text"] in some] for name, some in own.items()}
