@@ -1,9 +1,9 @@
-"""The rules of Latin American Spanish (es-419): its symbols, and the sounds of a word from its spelling.
+"""The rules of Latin American Spanish (es-419), with the "sh" of Buenos Aires: its symbols, and the sounds of a word from its spelling.
 
 The spelling gives all sounds of a Spanish word. Only an x has more than one sound ("examen", "México"). dictionary.py
 takes the one that Wiktionary has.
 
-c before e and i, and z, are /s/. ll and y are /ʝ/. b and v, d and g have one symbol each: that they are soft between
+c before e and i, and z, are /s/. ll and y are /ʝ/ in the word list, and `local` makes them /ʃ/. b and v, d and g have one symbol each: that they are soft between
 vowels follows from the sounds next to them, so the voice does it. The same is true for the n of "tengo".
 """
 
@@ -163,6 +163,28 @@ IMPERATIVES = frozenset({"Lee"})
 def join(sounds: str, following: str) -> str:
     """The sounds of a word before the next one: they do not change."""
     return sounds
+
+
+_YE = re.compile(r"(?P<sh>ll(?=[aeiouáéíóú])|y(?=[aeiouáéíóú]))|(?:\b|(?<=[aeiouáéíóú]))hi(?=[eé])")
+
+
+def local(word: str, sounds: str) -> str:
+    """The sounds of `word` in Buenos Aires: the /ʝ/ that the letters ll or y give is /ʃ/ ("calle", "yo"). That of "hie" stays ("hielo"), and
+    that of a foreign j or g ("Java"). The word list has /ʝ/ for all of them."""
+    small = unicodedata.normalize("NFC", word.lower())
+    if "ʝ" not in sounds or "y" not in small and "ll" not in small:
+        return sounds
+    kinds = [match["sh"] is not None for match in _YE.finditer(small)]
+    if len(kinds) != sounds.count("ʝ"):  # the rules of Spanish do not read the word so: "yml" and "J Y" letter by letter, "Jenny"
+        letters = word.isupper() and small.count("y") == sounds.count("ʝ") and "x" in sounds  # the "j" and "g" of letters are /x/
+        kinds = [letters or not re.search("[gj]|hi[eé]", small)] * sounds.count("ʝ")
+    kind = iter(kinds)
+    return re.sub("ʝ", lambda _: "ʃ" if next(kind) else "ʝ", sounds)
+
+
+def listed(sounds: str) -> str:
+    """One form for the two sounds of ll and y, to compare an old label with a new one."""
+    return sounds.replace("ʝ", "ʃ")
 
 
 # --- what aula leaves for the G2P ----------------------------------------------------------------------------

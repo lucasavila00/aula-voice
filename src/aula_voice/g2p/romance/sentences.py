@@ -81,12 +81,39 @@ def load(data: Path, code: str) -> Language:
 def rows(language: Language) -> Rows:
     module = language.module
 
-    def base(sound: str) -> str:
-        """A final s before `join`."""
-        return sound[:-1] + "s" if module.join("s", "a") == "z" and sound.endswith("z") else sound
-
     never = re.compile(rf"\b{module.DOT} [b-df-hj-np-tv-xz]{{1,5}}\b|\bwww\b")  # aula writes "ponto T S", and leaves "www" out
-    return Rows(module.CODE, functools.partial(label, language=language), functools.partial(settle, module=module), language.readings, never, base)
+    return Rows(module.CODE, functools.partial(label, language=language), functools.partial(settle, module=module), language.readings, never, module.listed)
+
+
+def accented(row: dict, language: Language) -> dict:
+    """A labelled row in the accent of the voice (`local`). The answers of Claude and the held-out sentences have the sounds of the word list.
+    The words of `ipa` are in the order of the text. So each of its words belongs to the next word of the text that can sound so."""
+    module, parts = language.module, re.split("([ -])", row["ipa"])
+    if module.listed("ʝ") == "ʝ":  # an accent with no change of a word
+        return row
+
+    def plain(sounds: str) -> str:
+        return re.sub(r"[^\w\u0303]|[ˈˌ]", "", module.listed(sounds))
+
+    tokens = [module.SHORT.get(m.group(0), m.group(0)) for m in language.pattern.finditer(row["text"]) if m.lastgroup in WORDS]
+    able = []
+    for t in tokens:
+        sounds = [s for form in dict.fromkeys((t, t.capitalize() if t.isupper() else t)) for s in language.readings(form) + module.read(form)]
+        spelled = [lists.spell(t.replace(" ", ""), module)] if t.isupper() and set(t) <= {*module.LETTERS, " "} else []
+        able += [(t, {plain(s) for s in sounds + spelled})] if t != "y" else []
+    able = [(t, sounds) for t, sounds in able if module.local(t, "ʝ") != "ʝ" or any("ʃ" in s for s in sounds)]
+    at = 0
+    for n, part in enumerate(parts):
+        if "ʃ" not in module.listed(part):
+            continue
+        place = next((k for k in range(at, len(able)) if plain(part) in able[k][1]), at)
+        if place == len(able):
+            if "ʝ" in part:
+                raise ValueError(f"no word for {part!r}: {row['text']!r}")
+            continue
+        parts[n] = module.local(able[place][0], part)
+        at = place + 1
+    return {**row, "ipa": "".join(parts)}
 
 
 def _by_context(readings: list[dict], words: list[str], module) -> list[dict]:
@@ -193,7 +220,7 @@ def settle(found: Label, answers: dict[int, str], module) -> Label:
 
 
 def _finish(tokens: list[Token], module) -> None:
-    """The marks and spaces, and the sounds that change before the next word."""
+    """The marks and spaces, the accent of each word, and the sounds that change before the next word."""
     before = None
     for token in tokens:
         if token.kind in ("space", "hyphen"):
@@ -202,6 +229,8 @@ def _finish(tokens: list[Token], module) -> None:
             token.ipa = token.text
             before = None
         else:
+            if token.ipa:
+                token.ipa = module.local(token.text, token.ipa)
             if before is not None and before.ipa and token.ipa:
                 before.ipa = module.join(before.ipa, token.ipa)
             before = token

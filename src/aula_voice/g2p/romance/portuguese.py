@@ -414,6 +414,16 @@ def join(sounds: str, following: str) -> str:
     return sounds[:-1] + "z" if sounds.endswith("s") and first and first not in "pbtkfsʃʧ" or sounds.endswith("s") and first == "b" else sounds
 
 
+def local(word: str, sounds: str) -> str:
+    """The sounds of `word` in the accent of the voice: those of the word list."""
+    return sounds
+
+
+def listed(sounds: str) -> str:
+    """The sounds of one word with no effect of the next word."""
+    return sounds[:-1] + "s" if sounds.endswith("z") else sounds
+
+
 # --- what aula leaves for the G2P ----------------------------------------------------------------------------
 
 # The step of aula (front.py) says the numbers, the units and the money. These words stay as they are written.
