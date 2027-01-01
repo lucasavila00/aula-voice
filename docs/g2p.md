@@ -240,6 +240,8 @@ R2 keeps only what belongs to something that we released or published: its weigh
 | Portuguese run 54 at 10,000, the release v0.0.2-aula-nn-g2p-pt-br. The folder also has the released model file | `r2:aula-voice/runs/54-g2p-pt/milestone-00010000.pt` | `b4f7270eadd1c96f93cc823c61da1ae268078414b3ed2a1543741a261a1668b5` |
 | The Spanish data of run 55, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-55.tar.zst` | `5315c3961888ee6310ee5e4cb1cb23c8a704dd864f8ace0c0f57cb63378cf171` |
 | Spanish run 55 at 10,000, the release v0.0.2-aula-nn-g2p-es-419. The folder also has the released model file | `r2:aula-voice/runs/55-g2p-es/milestone-00010000.pt` | `67b99e312e946c069bcf73fb1f4f19d358bcb577335c089a88fb29f5330ace5f` |
+| The Spanish data of run 186, with the same parts (`es-419/`) | `r2:aula-voice/sets/g2p-es-186.tar.zst` | `99b971312ab153e8851a471cd1a31ba891f53d9e4d4fc91fd8a647ace70a2078` |
+| Spanish run 186 at 10,000, the G2P of v0.0.4-jorge. The folder also has the released model file | `r2:aula-voice/runs/186-g2p-es-sh/milestone-00010000.pt` | `7f91dded19e707fb72b473758f2896ea444d7a14315a2f29717208ae55a4186a` |
 
 Unpack the sets of run 43 and the source files into `$D/g2p/`. The sets of runs 44 and 45 have their own folder: `$D/g2p-fixes/` and `$D/g2p-45/`. The second needs links to `dictionary.jsonl`, `names.jsonl`, `tests/`, `sources/` and `en-GB/label/` of the first. `aula.jsonl` comes from aula at commit `c42a8fdf6`: another commit gives another file.
 
@@ -398,25 +400,27 @@ DATA=$D/$C OUT=<run> bash scripts/g2p_train.sh
 
 [v0.0.3-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.3-aula-nn-g2p-es-419) is Spanish run 55 at step 10,000, in int8 (3.73 MB). [v0.0.2-aula-nn-g2p-es-419](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.2-aula-nn-g2p-es-419) is the same model in fp16 (6.38 MB). It starts from run 51 at step 10,000 (v0.0.1). The voice v0.0.3-es-419 reads its phonemes.
 
-Both add the [letters](#letters) and the corrected words. The symbols are the same. The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the texts and words that are all right, with the corrected labels of the tests.
+[v0.0.4-jorge](https://github.com/lucasavila00/aula-voice/releases/tag/v0.0.4-jorge) has the Spanish G2P with the "sh" of Buenos Aires: run 186 at step 10,000, in int8. It starts from run 55 at step 10,000 and reads the same texts, with the new sound in their labels (`accented` of `sentences.py`). No other release of a voice has it.
 
-| Test | pt, run 52 | pt, run 54 | es, run 51 | es, run 55 |
-| --- | ---: | ---: | ---: | ---: |
-| Letters | 47 of 228 | 227 | 42 of 229 | 229 |
-| Corrected words and rules | 4 of 31 | 30 | 2 of 19 | 17 |
-| Sentences | 2,992 of 3,000 | 2,995 | 2,992 of 3,000 | 2,995 |
-| Technical sentences | 99 of 101 | 101 | 94 of 98 | 95 |
-| Rare numbers | 36 of 36 | 36 | 32 of 36 | 34 |
-| Hard sentences | 59 of 60 | 59 | 48 of 50 | 49 |
-| Cues of aula's narration | 24 of 24 | 24 | 17 of 24 | 24 |
-| Words that it never saw | 646 of 654 | 648 | 874 of 875 | 874 |
-| Names that it never saw | 194 of 212 | 194 | 152 of 166 | 151 |
-| Sentences with a word of two pronunciations | 4,801 of 4,957 | 4,829 | | |
+Runs 54 and 55 add the [letters](#letters) and the corrected words. The symbols are the same. The model cards have the known faults. The model files have the license CC BY-SA 4.0. The table has the texts and words that are all right, with the corrected labels of the tests. Run 186 is measured in int8, against labels with the "sh".
+
+| Test | pt, run 52 | pt, run 54 | es, run 51 | es, run 55 | es, run 186 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Letters | 47 of 228 | 227 | 42 of 229 | 229 | 229 |
+| Corrected words and rules | 4 of 31 | 30 | 2 of 19 | 17 | 17 |
+| Sentences | 2,992 of 3,000 | 2,995 | 2,992 of 3,000 | 2,995 | 2,994 |
+| Technical sentences | 99 of 101 | 101 | 94 of 98 | 95 | 97 |
+| Rare numbers | 36 of 36 | 36 | 32 of 36 | 34 | 35 |
+| Hard sentences | 59 of 60 | 59 | 48 of 50 | 49 | 49 |
+| Cues of aula's narration | 24 of 24 | 24 | 17 of 24 | 24 | 24 |
+| Words that it never saw | 646 of 654 | 648 | 874 of 875 | 874 | 874 |
+| Names that it never saw | 194 of 212 | 194 | 152 of 166 | 151 | 151 |
+| Sentences with a word of two pronunciations | 4,801 of 4,957 | 4,829 | | | |
 
 Known faults:
 
 - **Portuguese:** the letter "O" between a noun and a verb ("O vagão O chegou"), "que" before a colon, and some words with two pronunciations ("forma", "formas").
-- **Spanish:** "laser" with no accent, the name "Sean", and an amount with a comma and "kg".
+- **Spanish:** the name "Sean", and an amount with a comma and "kg". Run 55 reads "laser" with no stress. Run 186 reads it right, but "el código 201" is "doscientas uno", "Vladímirovna" and "LiveJournal" get one stress too many, and "Playfair" has a wrong vowel. Both drop the "y" of "yml". aula has its own reading for that word.
 
 ### The word list
 
