@@ -464,7 +464,7 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 | `ɛ`, `ɔ` | `e`, `o` | perro `pˈero` |
 | `ŋ` | `n` | banco `bˈanko` |
 | `tʃ` | `ʧ` | leche `lˈeʧe` |
-| `jj`, `ʎ`, `dʒ` | `ʝ` | calle `kˈaʝe` |
+| `jj`, `ʎ`, `dʒ` | `ʃ` for ll and y; else `ʝ` | calle `kˈaʃe`, hielo `ʝˈelo` |
 | `eɪ`, `aɪ`, `oɪ`, `aʊ`, `eʊ` | `ej`, `aj`, `oj`, `aw`, `ew` | rey `rˈej` |
 | `i`, `u` before a vowel, with no accent | `j`, `w` | barrio `bˈarjo` |
 | `pː` | `p` | |
@@ -480,9 +480,10 @@ The voices of today read the phonemes of eSpeak NG. These tables give our symbol
 - A stressed a before m, n or nh is `ɐ̃`: cama `kˈɐ̃mɐ`.
 - A final s is `z` before a vowel or a voiced consonant, when there is no pause: as amigas `az ɐmˈiɡɐs`.
 
-**Spanish** has the accent of Latin America.
+**Spanish** has the accent of Latin America, with the "sh" of Buenos Aires for ll and y.
 
-- c, z and s are `s`. ll and y are `ʝ`. b and v are `b`. An r at the end of a syllable is `ɾ`.
+- ll and y are `ʃ`: calle `kˈaʃe`, yo `ʃˈo`. The word list has `ʝ` there, and `local` of `spanish.py` makes the change. Only "hie-" (hielo `ʝˈelo`) and a foreign j (Java `ʝˈaba`) keep `ʝ`. The recordings of Jorge have `ʝ`, so their labels keep it (the G2P of run 55): the G2P gives `ʃ` to him only when he speaks.
+- c, z and s are `s`. b and v are `b`. An r at the end of a syllable is `ɾ`.
 - `b`, `d` and `ɡ` have no soft variants: the voice makes them from the place in the word.
 - "hie-" is `ʝe`, and "hue-" is `we`. x is `ks`, but `x` in "México" and "Texas".
 

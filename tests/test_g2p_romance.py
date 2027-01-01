@@ -12,7 +12,7 @@ from aula_voice.g2p.front import inputs
 from aula_voice.g2p.romance import lists, portuguese, spanish
 from aula_voice.g2p.romance.data import symbols
 from aula_voice.g2p.romance.frames import SLOTS, Values, fill
-from aula_voice.g2p.romance.sentences import Language, label, rows
+from aula_voice.g2p.romance.sentences import Language, accented, label, rows
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = (portuguese, spanish)
@@ -162,3 +162,24 @@ def test_a_wrong_answer_gives_no_label_and_our_texts_are_never_asked():
     request = tool.reading_requests("reading", asked, known, random.Random(0))[0]
     assert {tool.chosen(request, asked[0], letter) for letter in "AB"} == {"ʒˈoɡʊ", "ʒˈɔɡʊ"}
     assert tool.chosen(request, asked[0], "X") is None and tool.chosen(request, asked[0], "C") is None
+
+
+@pytest.mark.parametrize(("word", "wanted"), [
+    ("calle", "kˈaʃe"), ("yo", "ʃˈo"), ("proyecto", "pɾoʃˈekto"), ("lluvia", "ʃˈubja"), ("inyectar", "inʃektˈaɾ"), ("hielo", "ʝˈelo"), ("hierba", "ʝˈeɾba"), ("rehierve", "reʝˈeɾbe"),
+    ("hierbabuenilla", "ʝeɾbabwenˈiʃa"), ("rey", "rˈej"), ("ley", "lˈej")])
+def test_the_letters_ll_and_y_are_the_sh_of_buenos_aires(word, wanted):
+    known = language(spanish)
+    known.words[word] = {"word": word, "readings": [{"ipa": spanish.read(word)[0], "pos": ["noun"], "gloss": ""}], "sure": True}
+    assert label(f"La {word}.", known).ipa == f"la {wanted}."
+
+
+def test_a_foreign_j_is_no_sh():
+    known = language(spanish)
+    assert [label(text, known).ipa for text in ("Java.", "YouTube.", "El JSON.", "J Y G")] == ["ʝˈaba.", "ʃutˈub.", "el ʝˈejson.", "xˌotaʃˌexˈe"]
+
+
+def test_an_answer_with_the_sounds_of_the_word_list_gets_the_sh():
+    known = language(spanish, "calle hielo yerba hierba")
+    row = {"text": "Yerba, hierba y hielo: la calle Java-calle.", "ipa": "ʝˈeɾba, ʝˈeɾba i ʝˈelo: la kˈaʝe ʝˈaba kˈaʝe."}
+    new = accented(row, known)
+    assert new["ipa"] == "ʃˈeɾba, ʝˈeɾba i ʝˈelo: la kˈaʃe ʝˈaba kˈaʃe." and accented(new, known) == new
