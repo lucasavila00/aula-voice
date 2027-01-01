@@ -550,6 +550,7 @@ SHORT_CRITIC=$R/runs/41-george-unvoiced-noise/milestone-00050000.pt bash scripts
   $R/runs/pt-br-smoke/milestone-00070000.pt $R/runs/48-dora-pt $R/runs/48-dora-pt.log
 ```
 
+- **The old recordings** (`pt-br-001-kokoro-f0-phonevoice-durfix`, and `es-419-001-kokoro-f0-phonevoice-durfix` for Spanish) are not on R2. The sets that came from them are: `pt-br-002-kokoro-g2p` and `es-419-002-kokoro-g2p`.
 - **The label is the sound that the teacher said.** The teacher (Kokoro) read the phonemes of eSpeak NG. A table (`espeak.py`) changes these letters to our symbols. No G2P runs, so where eSpeak NG was wrong, the label has the wrong sound too. The voice learns the true sound of each symbol.
 - **Sounds with no symbol.** A clip with such a sound is left out (`θ` in "Python", `h` in "hardware").
 - **The new texts.** The old recordings have few questions, short replies and exclamations. They also never have the marks `— … ( )`, or the Portuguese "muito" as the G2P writes it (`mˈũj̃tʊ`). For the new texts, the rules and the dictionary of the G2P give the phonemes of the text that aula gives to it, and `espeak.teacher` writes them for Kokoro.

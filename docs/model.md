@@ -422,15 +422,21 @@ The average of the takes of one text has no chance, but the averages of two text
 
 The takes of v0.0.23-george and v0.0.2-jorge did not move: each sentence has the level of its nearest takes, and a sentence was left out when this was more than 0.5 semitones from the normal level.
 
-George (v0.0.23-george) learned from `lively` takes. His training starts from v0.0.22-george, which learned from `all`. The numbers are from aula's engine, with the quantized voice file. No training read these sentences:
+George (v0.0.24-george) learned from `lively` takes. His training starts from v0.0.22-george, which learned from `all`. The numbers are from aula's engine, with the quantized voice file. No training read the test statements:
 
-| | v0.0.22-george | v0.0.23-george |
+| | v0.0.23-george | v0.0.24-george |
 | --- | ---: | ---: |
-| Spread of the pitch level between 60 test statements, semitones | 0.85 | 0.45 |
-| Range of the pitch in a sentence, before its last 0.5 s, semitones | 3.88 | 4.13 |
-| Step of the level to the next sentence, in a passage of a lesson, semitones | 0.85 | 0.39 |
-| The same, in a second passage | 0.79 | 0.52 |
-| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.15 | 0.24 |
+| Sentences of four lessons that jump | 28 of 286 (9.8%) | 4 of 286 (1.4%) |
+| The same, sentences of up to 7 words | 19 of 64 (29.7%) | 3 of 64 (4.7%) |
+| The same, longer sentences | 9 of 222 (4.1%) | 1 of 222 (0.5%) |
+| Spread of the pitch level between 60 test statements, before their last 0.5 s, semitones | 0.65 | 0.38 |
+| Range of the pitch in a sentence, before its last 0.5 s, semitones | 4.12 | 4.11 |
+| 28 sentences, each from 16 noises. Spread of the mean pitch, semitones | 0.24 | 0.26 |
+
+A sentence jumps when its level is more than 1.5 semitones from the mean of the two sentences before it and the two after it.
+
+- **Why the sentences jumped.** In v0.0.23-george the noise did little: with the mean of 16 noises, as many sentences jumped. The short ones that jumped were 2.0 semitones from their neighbours on average: 1.2 because a short sentence is higher as a rule, 0.5 because of its own words, and 0.3 because of the noise.
+- **The end of a sentence is free.** Only the part before the last 0.5 s has an exact level. With the end, the mean step to the next sentence is larger than in v0.0.23-george in two of three test passages (0.39 to 0.90 and 0.75 to 1.36 semitones).
 
 ### The recordings at 48 kHz
 
@@ -445,6 +451,13 @@ bash scripts/ming_48k.sh set    en runs/157-48khz data/ming data/george/full-148
 - **The labels.** The seed of a text is its id, so most of the takes are the stored ones, and they keep their labels. The rounding of a batch can move a take to another one: `set` finds it (`difference` in `scripts/set_48k.py`) and makes new labels, with the same checks.
 - **A part of the set.** The validation clips come first, then the training clips in a mixed order. `set` can run at any time, and the set then has the shards that are finished.
 - **The disk.** 38 hours are 13 GB for the render, and as much for the set. Delete the render when the set is good.
+
+The finished sets on R2. Each tar has a `.sha256` file beside it:
+
+| Voice | Path | SHA-256 |
+| --- | --- | --- |
+| Jorge, Spanish | `r2:aula-voice/sets/full-171-jorge-48khz.tar` | `f2971c4a41f447a2e63d491f24b9f1639eff2fb64bd6d8916510adc205672bd2` |
+| Cadu, Brazilian Portuguese | `r2:aula-voice/sets/full-176-cadu-48khz.tar` | `dfe899de1fa821867cb3844c3fe59e9aec96fc2a368e39f3e5b13444cc51d2a3` |
 
 ### The recordings of Jorge
 
@@ -582,7 +595,7 @@ The numbers are from aula's engine, with the quantized voice file. The alignment
 
 ## The George recipe
 
-These steps make the voice v0.0.23-george: the pretraining (steps 1 to 32), then the alignment (steps 33 and 34). The runs resume from their own checkpoints: run the same command again after a stop.
+These steps make the voice v0.0.24-george: the pretraining (steps 1 to 32), then the alignment (steps 33 and 34). The runs resume from their own checkpoints: run the same command again after a stop.
 
 The voice reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is Ming-3.0-tts-0.5B with its voice `UK_George`.
 
@@ -590,14 +603,14 @@ The voice reads the phonemes of our G2P ([docs/g2p.md](g2p.md)). The teacher is 
 
 | Set | What it holds | Script | On R2 |
 | --- | --- | --- | --- |
-| full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | No. All its clips are in full-015-george. |
-| full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | `r2:aula-voice/sets/full-015-george.tar` |
+| full-014-george | The texts of full-013 and the short texts, spoken by George | `scripts/george_data.sh` (the render: `scripts/george_shard.sh`) | No |
+| full-015-george | full-014-george and the intonation texts of [issue #183](https://github.com/lucasavila00/aula-voice/issues/183) | `scripts/george_intonation.sh` | No |
 | full-016-george-g2p | full-015-george with the phonemes of our G2P and new durations. The audio is the same. | `python -m aula_voice.data g2p` ([docs/g2p.md](g2p.md#a-voice-that-reads-it)) | `r2:aula-voice/sets/full-016-george-g2p-labels.tar.zst` has the labels, not the audio |
 | full-140-george-hyphen | full-016-george-g2p with the hyphen in its phonemes ("The hyphen" above) | `scripts/george_hyphen.py` | No |
 | full-148-patterns-all | full-140-george-hyphen and the recordings of "The sentence patterns" above | `scripts/george_patterns.sh` | No |
 | full-157-48khz | The texts of full-148-patterns-all, recorded again at 48 kHz ("The recordings at 48 kHz" above) | `scripts/ming_48k.sh` | No |
 
-The audio of the teacher is in `r2:aula-voice/sets/george-render/`. Each tar has a `.sha256` file beside it. Unpack full-015-george into `data/sets/` before the training.
+The recordings at 24 kHz are not on R2. To make them again, record the texts with the scripts of the table: the teacher is public, and the seed of a text is its id. `r2:aula-voice/sets/george-render/texts/` has the texts of full-014-george (`train.jsonl` and `short.jsonl`). Put full-015-george into `data/sets/` before the training.
 
 ### Pretraining
 
@@ -842,17 +855,17 @@ The critics start from public weights, which the code downloads from Hugging Fac
 
     The checkpoint is the whole voice, so there is nothing to join. This is v0.0.22-george.
 
-34. Teach the same two networks from chosen takes of v0.0.21-george. The texts are those of step 33:
+34. Teach the same two networks from chosen takes of v0.0.21-george, each at its exact level. The texts are those of step 33:
 
     ```bash
     python -m aula_voice.align --choice lively --voice runs/173-average/full/step-00100000.pt --takes-of train-last-600.pt \
       --g2p g2p.safetensors --text-model electra-small-discriminator scale.pt \
       --texts data/texts/train.jsonl data/texts/short.jsonl intonation.jsonl texts/patterns.jsonl --without without.jsonl \
-      --out runs/177-steady-takes/lively --steps 10000 --eval-every 500 --keep 10000
-    python -m aula_voice.release runs/177-steady-takes/lively/step-00010000.pt out/ --text-model electra-small-discriminator scale.pt
+      --out runs/180-level-george/level --steps 10000 --eval-every 500 --keep 2500 5000 10000
+    python -m aula_voice.release runs/180-level-george/level/step-00010000.pt out/ --text-model electra-small-discriminator scale.pt
     ```
 
-    It learned from 31,975 of the 38,334 sentences: the others had no takes near the normal level. This is v0.0.23-george.
+    It learns from 38,334 sentences. This is v0.0.24-george. v0.0.23-george is the same step with takes that did not move, from 31,975 of these sentences.
 
 | | On an RTX 2070 |
 | --- | --- |
@@ -881,12 +894,13 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | Arm 142 at 5,000: the row of the hyphen and the two networks of v0.0.15-george (step 19 of the recipe) | `r2:aula-voice/runs/142-hyphen-page/voice/milestone-00005000.pt` | `615864d9e464c27dd37dfc66e36c44357a784ad1c0a6512023198cd9b19ca62f` |
 | v0.0.16-george, the voice only: the sound part of arm 137 at 20,000 in v0.0.15-george (step 20 of the recipe) | `r2:aula-voice/runs/144-release-0.0.16/milestone-00020000.pt` | `a6f88b499b2edbbab4479767628add923561dec6682dc637c350424850ce5435` |
 | v0.0.18-george (step 22 of the recipe) | `r2:aula-voice/runs/154-release-0.0.18/milestone-00007000.pt` | `1ec7529594a8e090fe4ee2e9a7b0fb3975048c38ccf72ceffd6c16a58d7bc036` |
-| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george, v0.0.22-george and v0.0.23-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
+| The scale of the states of v0.0.18-george, v0.0.19-george, v0.0.20-george, v0.0.21-george, v0.0.22-george, v0.0.23-george and v0.0.24-george | `r2:aula-voice/runs/154-release-0.0.18/scale.pt` | `7ac0292edda9920290ca1702f2dd634c9c832924f5ae46f5d44c0fb940f866f1` |
 | v0.0.19-george (step 27 of the recipe) | `r2:aula-voice/runs/160-release-0.0.19/joined-4000.pt` | `f5f285e00bf23da5258ee09e67793f7396762d692cb835d34beadb6b56e21af2` |
 | v0.0.20-george (step 28 of the recipe) | `r2:aula-voice/runs/162-release-0.0.20/joined-24000.pt` | `145be490caa3a68bbe8d0f457e2937690b058fabae82839d8af4dc3bc2317557` |
 | v0.0.21-george (step 32 of the recipe) | `r2:aula-voice/runs/168-release-0.0.21/train-last-600.pt` | `e80ee1908c82a71ab56dc760a993b9318a27c0204e0b95c27e923e475765cf8d` |
 | v0.0.22-george (step 33 of the recipe) | `r2:aula-voice/runs/173-release-george-0.0.22/step-00100000.pt` | `8ba59311b9260580e833f9608a5f80491c702a496b2955dc8c9937514441e950` |
-| v0.0.23-george (step 34 of the recipe) | `r2:aula-voice/runs/177-release-george-0.0.23/step-00010000.pt` | `a30f97b09a1e36d02447a4cca70076a87bbfcbcec7f0d945dfc24dc2d2e223ea` |
+| v0.0.23-george | `r2:aula-voice/runs/177-release-george-0.0.23/step-00010000.pt` | `a30f97b09a1e36d02447a4cca70076a87bbfcbcec7f0d945dfc24dc2d2e223ea` |
+| v0.0.24-george (step 34 of the recipe) | `r2:aula-voice/runs/180-release-george-0.0.24/step-00010000.pt` | `35c56f7cb3030c8a722e594da6ad39f439d73a3e0fc25efb977966fcda0808bf` |
 | v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
 | v0.0.2-jorge (step 6 of the Jorge recipe) | `r2:aula-voice/runs/178-release-jorge-0.0.2/step-00015000.pt` | `011f49b52cc83b91e3b88ea3e78aef4187ea1f2629e19aba3551278d130fff42` |
 | The sound part of v0.0.1-jorge at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
