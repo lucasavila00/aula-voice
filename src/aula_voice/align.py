@@ -393,7 +393,9 @@ def even_levels(flow, seen, items):
     if "bright" not in items[0]:
         return seen
     last = seen[-1][1][..., CURVES:].float() * flow.scale[CURVES:] + flow.mean[CURVES:]
-    wanted, mean, move = (pad([item["bright"][i] for item in items]).to(last) for i in range(3))   # the pads are 0
+    wanted, mean, move = zip(*(item["bright"] for item in items))
+    wanted = pad(wanted).to(last)
+    mean, move = (pad([torch.nn.functional.pad(row, (0, wanted.shape[1] - row.shape[1])) for row in rows]).to(last) for rows in (mean, move))   # the pads are 0
     with torch.autocast(last.device.type, enabled=False):
         moves = move @ (wanted - mean.transpose(1, 2) @ last) / flow.scale[CURVES:]
     moves = torch.nn.functional.pad(moves, (CURVES, 0))
