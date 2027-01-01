@@ -1,12 +1,12 @@
 """Align a voice that samples (aula_voice.flow): it learns which of its own ways to say a text to prefer. It comes after the pretraining.
 
     python -m aula_voice.align --voice <joined checkpoint> --g2p <g2p.safetensors> --text-model <folder> <scale.pt> \\
-        --texts <texts.jsonl>... [--language en] --out <run folder>
+        --texts <texts.jsonl>... [--paragraphs <texts.jsonl>...] [--language en] --out <run folder>
 
 The teacher was recorded with a new start for each text, so a voice that samples draws a new pitch, range, speed and loudness for
 each sentence, and a lesson sounds like many takes. The average of many samples has none of that chance. No recording is needed:
 
-1. The texts are cut into the sentences that aula speaks. --samples samples of the voice give the average length of each token,
+1. The texts are cut into the sentences that aula speaks, and the texts of --paragraphs with more than one sentence stay whole. --samples samples of the voice give the average length of each token,
    and then, on these lengths, the average pitch (over the samples that are voiced there), share of voiced samples and energy of
    each frame. The takes are in <out>/takes, in parts, so a stop loses only one part.
    The pitch, the voicing and the energy are of all the takes, or of some of them (`choose`).
@@ -16,7 +16,8 @@ The networks keep their form and their solver, so aula needs no change. From any
 
 The alignment is two runs. The first one learns the average of all the takes (--choice all). The second one starts from the voice of the first and
 learns from the takes of the pretrained voice (--takes-of) with the normal level, and of these the lively ones (--choice lively). The pitch of each
-chosen take moves up or down as a whole, so each sentence of a kind has the same level (`levels`).
+chosen take moves up or down as a whole, so each sentence of a kind has the same level (`levels`). In a paragraph each sentence moves by itself, to the
+level that it has alone, and the move changes in the pause between two sentences only (`glide`).
 
 The levels of the highs stay sampled, because their average is a buzz. They must fit the average pitch. So the first network walks
 with the average pitch, voicing and energy in place of its own (`held_walk`), and gives the levels that belong to them. The new network
@@ -41,8 +42,8 @@ from . import meaning
 from .config import FLOW, Config
 from .dataset import BucketSampler
 from .flow import CURVES, DURATION_SEED, STEPS, Flow, grid, text_key
-from .g2p.evaluate import read_texts
-from .g2p.front import inputs
+from .g2p.evaluate import outputs
+from .g2p.front import MARKS, inputs
 from .g2p.model import load_model
 from .model import Student
 from .text import tokenize
@@ -52,7 +53,7 @@ SYSTEM = "align"
 EMA = 0.999
 PART = 1024   # sentences in a file of the targets
 HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
-LONGEST = 400   # tokens
+LONGEST = 512   # tokens: `max_tokens` of the voice
 PICKS = 2   # calls of the solver for each sentence of a step
 WORDS = (1, 2, 3, 4, 6, 8, 12, 16, 22)   # the last number of words of each class of the length
 END = 40   # voiced frames, 0.5 s: the end of a sentence
@@ -74,16 +75,36 @@ def sentences(paths, language, without=()):
     """Each different sentence that aula speaks for the texts, in a fixed mixed order."""
     texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
     cut = [part for text in inputs(texts, language) for part in text if any(c.isalnum() for c in part)]   # "..." has nothing to say
-    out = [json.loads(line)["text"] for path in without for line in path.read_text(encoding="utf-8").splitlines()]
-    skip = {part for text in inputs(out, language) for part in text} if out else set()
-    return sorted(set(cut) - skip, key=lambda text: hashlib.sha256(text.encode()).digest())
+    return mixed(set(cut) - parts_of(without, language))
+
+
+def paragraphs(paths, language, without=()):
+    """Each different text of more than one sentence, whole, in a fixed mixed order. None has a sentence of `without`."""
+    texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    skip = parts_of(without, language)
+    return mixed({" ".join(text) for text in inputs(texts, language) if len(text) > 1 and not skip.intersection(text)})
+
+
+def parts_of(paths, language):
+    texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    return {part for text in inputs(texts, language) for part in text} if texts else set()
+
+
+def mixed(texts):
+    return sorted(texts, key=lambda text: hashlib.sha256(text.encode()).digest())
 
 
 def read(texts, g2p, text_model, language, device):
-    """[{text, tokens, known (rows, index)}] of sentences: the tokens and what the language model knows of each."""
-    reader = load_model(g2p)
-    rows = [{"id": str(i), "text": text, "phonemes": said, "tokens": [0, len(tokenize(said)) + 2]}
-            for i, (text, said) in enumerate(zip(texts, read_texts(reader, texts, language), strict=True))]
+    """[{text, tokens, known (rows, index), sentences}]: the tokens, what the language model knows of each, and for each sentence its text, its first
+    token and the token after its last sound."""
+    reader = load_model(g2p).to(device)
+    parts = inputs(texts, language)
+    different = sorted({part for some in parts for part in some})
+    said = dict(zip(different, outputs(reader, different), strict=True))
+    rows = []
+    for i, text in enumerate(texts):
+        phonemes = " ".join(said[part] for part in parts[i])
+        rows.append({"id": str(i), "text": text, "phonemes": phonemes, "tokens": [0, len(tokenize(phonemes)) + 2]})
     folder, scale = text_model
     scale = torch.load(scale, map_location="cpu", weights_only=True)
     known = meaning.of_clips(*meaning.load(folder, device), reader, rows, scale["layers"], device, language)[0]
@@ -91,7 +112,13 @@ def read(texts, g2p, text_model, language, device):
     for row in rows:
         few, index = known[row["id"]]
         few = torch.where(few.any(-1, keepdim=True), (few - scale["mean"]) / scale["scale"], 0.0).half()
-        out.append({"text": row["text"], "tokens": torch.tensor([0, *tokenize(row["phonemes"]), 0]), "known": (few, index)})
+        item, at, places = {"text": row["text"], "tokens": torch.tensor([0, *tokenize(row["phonemes"]), 0]), "known": (few, index)}, 1, []
+        for part in parts[int(row["id"])]:
+            ipa = said[part]
+            places.append((part, at, at + len(tokenize(ipa.rstrip(MARKS + " ")))))
+            at += len(tokenize(ipa)) + 1   # the space
+        assert at == len(item["tokens"]), row["text"]
+        out.append({**item, "sentences": places})
     return out
 
 
@@ -160,14 +187,12 @@ def average(takes):
     return torch.stack((pitch, share, takes[..., 2].mean(0)), dim=-1).half()
 
 
-def make_takes(args, device):
-    """(the sentences, the ones that are not too long with their takes), from the parts in the folder of the takes."""
-    folder = args.takes or args.out / "takes"
+def make_takes(args, texts, folder, device):
+    """The texts that are not too long, with their takes, from the parts in `folder`."""
     folder.mkdir(parents=True, exist_ok=True)
     path = args.takes_of or args.voice
     with path.open("rb") as stream:
         name = hashlib.file_digest(stream, "sha256").hexdigest()
-    texts = sentences(args.texts, args.language, args.without)[:args.limit]
     reading, out, began = Reading(load(path, device), device), [], time.monotonic()
     # The held sentences are the first part, with more samples: the voice is measured on them.
     for number, part in enumerate([0, *range(HELD, len(texts), PART)]):
@@ -192,7 +217,7 @@ def make_takes(args, device):
         atomic_save({"made": made, "items": items}, path)
         out += items
         print(json.dumps({"takes": len(out), "of": len(texts), "seconds": round(time.monotonic() - began)}), flush=True)
-    return texts, out
+    return out
 
 
 def measures(takes, text, kind=None):
@@ -232,26 +257,49 @@ def lowest(items):
     return pitch.kthvalue(1 + len(pitch) // 1000).values
 
 
+def pieces(item):
+    """For each sentence of a text: (its text, its first frame, the frame after its last sound, the frame after its pause). The first one starts with the
+    text, and the last one ends with it."""
+    ends = [0, *whole(item["lengths"]).cumsum(0).tolist()]
+    parts = item.get("sentences") or [(item["text"], 1, len(item["tokens"]) - 1)]
+    firsts = [0, *(ends[first] for _, first, _ in parts[1:]), ends[-1]]
+    return [(text, firsts[i], ends[last] if i + 1 < len(parts) else ends[-1], firsts[i + 1]) for i, (text, _, last) in enumerate(parts)]
+
+
+def glide(moves, places):
+    """[..., frames] from the move of each sentence [..., sentences]: it stays in a sentence, and it goes to the next one in the pause between them."""
+    times = torch.arange(places[-1][3], dtype=torch.float32) + 0.5
+    out = moves[..., :1].expand(*moves.shape[:-1], len(times)).clone()
+    for i, (_, _, end, next_) in enumerate(places[:-1]):
+        out += (moves[..., i + 1] - moves[..., i])[..., None] * ((times - end) / max(1, next_ - end)).clamp(0, 1)
+    return out
+
+
 def choose(items, choice):
-    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the lively quarter. Each chosen take moves by one number of
-    semitones (`moves`), so it has the level of its kind and its melody stays. The end of a sentence is near the lowest pitch of the voice (`lowest`), and
-    it stops there: the voice has no sound for a lower one. The average can have a level a little apart from that of its takes, because not all are voiced
-    in each frame. So it moves too, and its level is exact. Gives the levels (`levels`)."""
-    found = [measures(item["takes"], item["text"]) for item in items]
-    normal, goal = levels([(kind, len(item["text"].split()), float(level.mean())) for item, (kind, level, _) in zip(items, found, strict=True)])
+    """Puts the target of each text in its `curves`: the average of all its takes, or of the lively quarter. Each sentence of a chosen take moves by one
+    number of semitones (`moves`), so it has the level of its kind and its melody stays. The levels are those of the sentences that are a text alone.
+    The end of a sentence is near the lowest pitch of the voice (`lowest`), and it stops there: the voice has no sound for a lower one. The average can have
+    a level a little apart from that of its takes, because not all are voiced in each frame. So it moves too, and its level is exact. Gives the levels
+    (`levels`)."""
+    places = [pieces(item) for item in items]
+    found = [[measures(item["takes"][:, first:end], text) for text, first, _, end in some] for item, some in zip(items, places, strict=True)]
+    normal, goal = levels([(some[0][0], len(item["text"].split()), float(some[0][1].mean())) for item, some in zip(items, found, strict=True) if len(some) == 1])
     floor = lowest(items)
-    for item, (name, level, wide) in zip(items, found, strict=True):
-        many, takes = len(level), item["takes"].float()
-        item["moves"] = torch.zeros(many)
+    for item, some, sentences_ in zip(items, places, found, strict=True):
+        takes, many = item["takes"].float(), len(item["takes"])
+        names, level, wide = [name for name, _, _ in sentences_], *(torch.stack([row[i] for row in sentences_], -1) for i in (1, 2))   # [takes, sentences]
+        item["moves"] = torch.zeros(many, len(some))
         if choice == "lively":
-            nearest = (level - normal[name]).abs().argsort()[:many * 3 // 8]
-            chosen = nearest[wide[nearest].argsort(descending=True)[:many // 4]]
-            item["moves"], takes = goal[name[0]] - level[chosen], takes[chosen]
-            takes[..., 0] = torch.maximum(takes[..., 0] + item["moves"][:, None] / SEMITONES, takes[..., 0].clamp_max(floor))
+            wanted = torch.tensor([goal[kind] for kind, _ in names])
+            nearest = (level - torch.tensor([normal.get(name, goal[name[0]]) for name in names])).abs().mean(-1).argsort()[:many * 3 // 8]
+            chosen = nearest[wide.mean(-1)[nearest].argsort(descending=True)[:many // 4]]
+            item["moves"], takes = wanted - level[chosen], takes[chosen]
+            takes[..., 0] = torch.maximum(takes[..., 0] + glide(item["moves"], some) / SEMITONES, takes[..., 0].clamp_max(floor))
         curves = average(takes).float()
         if choice == "lively":
             spoken = torch.stack((curves[:, 0], curves[:, 1] - 0.5, curves[:, 2]), dim=-1)[None]
-            curves[:, 0] += (goal[name[0]] - measures(spoken, item["text"], name[0])[1][0]) / SEMITONES
+            left = [measures(spoken[:, first:end], text, name[0])[1][0] for (text, first, _, end), name in zip(some, names, strict=True)]
+            curves[:, 0] += glide(wanted - torch.stack(left), some) / SEMITONES
         item["curves"] = curves.half()
     return normal, goal
 
@@ -347,6 +395,7 @@ def parser():
     p.add_argument("--g2p", type=Path, required=True)
     p.add_argument("--text-model", type=Path, nargs=2, metavar=("FOLDER", "SCALE"), required=True, help="As in aula_voice.release")
     p.add_argument("--texts", type=Path, nargs="+", required=True, help="JSON lines with a `text`")
+    p.add_argument("--paragraphs", type=Path, nargs="*", default=[], help="JSON lines with a `text`: each one with more than one sentence is also a text, whole")
     p.add_argument("--without", type=Path, nargs="*", default=[], help="JSON lines with a `text`: these sentences are for a test, and no training reads them")
     p.add_argument("--language", choices=("en", "pt", "es"), default="en")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
@@ -355,7 +404,7 @@ def parser():
                    "whose level is nearest to the normal one, the 4 with the widest pitch. Each one then moves to the exact level")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
-    p.add_argument("--limit", type=int, help="Only so many sentences")
+    p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=3e-4)
     p.add_argument("--warmup", type=int, default=200)
@@ -376,12 +425,23 @@ def main(argv=None):
     voice = load(args.voice, device)
     config = voice.config
     first = load(args.takes_of or args.voice, device).prosody_flow   # it knows the levels of all the takes, and not of the average only
-    texts, items = make_takes(args, device)
+    takes, items, own = args.takes or args.out / "takes", [], {}
+    for name, find, paths in (("", sentences, args.texts), ("paragraphs", paragraphs, args.paragraphs)):
+        if paths:
+            texts = find(paths, args.language, args.without)[:args.limit]
+            items += make_takes(args, texts, takes / name, device)
+            own[name] = set(texts[:HELD])
     choose(items, args.choice)
-    own = set(texts[:HELD])
     for item in items:
         del item["takes"]
-    held, items = [item for item in items if item["text"] in own], [item for item in items if item["text"] not in own]
+    held = {name: [item for item in items if item["text"] in some] for name, some in own.items()}
+    items = [item for item in items if not any(item["text"] in some for some in own.values())]
+
+    def check():
+        """What the voice says of the held sentences, and of the held paragraphs by their name."""
+        found = {name: validate(voice, first, some, device) for name, some in held.items()}
+        return {**found.pop(""), **found}
+
     names = ("duration_flow", "prosody_flow")
     live = torch.nn.ModuleDict({name: copy.deepcopy(getattr(voice, name)).requires_grad_(True) for name in names}).eval()   # no dropout: the targets have no chance
     reading = Reading(voice, device)
@@ -411,7 +471,7 @@ def main(argv=None):
             stream.write(line + "\n")
 
     if not step:
-        write({"event": "start", "sentences": len(items), "frames": sum(len(item["curves"]) for item in items), **validate(voice, first, held, device)})
+        write({"event": "start", "sentences": len(items), "frames": sum(len(item["curves"]) for item in items), **check()})
     total, began = 0.0, time.monotonic()
     while step < args.steps:
         batch = [items[i] for i in sampler.next()]
@@ -443,7 +503,7 @@ def main(argv=None):
             count = step % args.eval_every or args.eval_every
             loss = [round(value / count, 5) for value in total.tolist()]
             write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
-                   **validate(voice, first, held, device)})
+                   **check()})
             atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step, SYSTEM: recipe, "live": live.state_dict(),
                          "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
                          "sampler": sampler.state(), "noise": generator.get_state()}, latest)

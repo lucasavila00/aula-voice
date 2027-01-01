@@ -85,7 +85,7 @@ def test_the_choice_takes_the_lively_ones_of_the_steady_takes():
     def sentence(text, level):   # 8 takes: their levels go up by 0.5 semitones, and the odd ones have wide moves
         time = torch.arange(400)
         pitch = torch.stack([level + 0.5 * (k - 4) + (3 if k % 2 else 1) * (1 - 2 * (time % 2)) for k in range(8)]) / align.SEMITONES
-        return {"text": text, "takes": torch.stack((pitch, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
+        return {"text": text, "tokens": [0] * 4, "lengths": torch.full((4,), 100.0), "takes": torch.stack((pitch, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
 
     def made(choice):
         rows = [sentence("The one is here.", 0), sentence("The two is here.", 0), sentence("The low is here.", -1), sentence("Is it a question?", 4)]
@@ -100,3 +100,20 @@ def test_the_choice_takes_the_lively_ones_of_the_steady_takes():
     assert level(lively[3]) - level(lively[0]) > 3.5   # each kind has its own level
     wide = lambda row: float(row["curves"][:300, 0].float().std() * align.SEMITONES)   # noqa: E731
     assert wide(lively[0]) == pytest.approx(3, abs=0.05) and wide(plain[0]) < 2.5
+
+
+def test_each_sentence_of_a_paragraph_gets_its_own_level_and_the_move_changes_in_the_pause():
+    def take(*levels):   # each sentence has 100 frames, and then a pause of 20
+        pitch = torch.cat([torch.cat((level + (torch.arange(100) % 2 * 2.0 - 1), torch.zeros(20))) for level in levels]) / align.SEMITONES
+        voiced = torch.cat([torch.cat((torch.ones(100), -torch.ones(20))) for _ in levels])
+        return torch.stack((pitch, voiced, torch.zeros(len(pitch))), dim=-1)[None].expand(8, -1, -1).half()
+
+    alone = {"text": "The one is here.", "tokens": [0] * 4, "lengths": torch.full((4,), 30.0), "takes": take(-10)}
+    lengths = torch.tensor([10.0, 90.0, 20.0, 100.0, 20.0, 0.0 + 1])
+    both = {"text": "It is low. It is high.", "tokens": [0] * 6, "lengths": lengths, "takes": torch.cat((take(-13, -8), take(-13, -8)[:, -1:]), dim=1),
+            "sentences": [("It is low.", 1, 2), ("It is high.", 3, 4)]}
+    assert align.pieces(both) == [("It is low.", 0, 100, 120), ("It is high.", 120, 241, 241)]
+    align.choose([alone, both], "lively")
+    moved = (both["curves"][:, 0].float() - both["takes"][0, :, 0].float()) * align.SEMITONES
+    assert moved[:100].tolist() == pytest.approx([3] * 100, abs=0.03) and moved[120:].tolist() == pytest.approx([-2] * 121, abs=0.03)
+    assert (moved[100:121].diff() < 0).all()
