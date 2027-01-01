@@ -422,7 +422,7 @@ After run 1, a text has no chance, but the averages of two texts can still have 
 
 `--takes-of` is the pretrained voice in run 2, because the voice of run 1 already says each text in one way. `--takes` is the folder of the takes, so both runs can use the same takes.
 
-Jorge (v0.0.3-jorge) has this alignment: [his numbers](#the-alignment-of-jorge). George (v0.0.24-george) was aligned with the level before the last 0.5 s, and a short sentence kept half of its difference from the long ones.
+Jorge (v0.0.3-jorge and v0.0.4-jorge) has this alignment: [his numbers](#the-alignment-of-jorge). George (v0.0.24-george) was aligned with the level before the last 0.5 s, and a short sentence kept half of its difference from the long ones.
 
 The numbers of George are from aula's engine, with the quantized voice file. No training read the test statements:
 
@@ -536,7 +536,7 @@ The words get their states from a text model of the language (`aula_voice.meanin
 
 ### The Jorge recipe
 
-These steps make the voice v0.0.3-jorge: the pretraining (steps 1 to 5), then the alignment (steps 6 and 7). They start from v0.0.21-george and the set of "The recordings of Jorge".
+These steps make the voice v0.0.3-jorge: the pretraining (steps 1 to 5), then the alignment (steps 6 and 7). v0.0.4-jorge has the same weights, and a G2P with the "sh" of Buenos Aires for ll and y ([docs/g2p.md](g2p.md#the-releases)). The recordings of Jorge have `ʝ` there, so the trainings keep the G2P of run 55. Steps 1 to 7 start from v0.0.21-george and the set of "The recordings of Jorge".
 
 #### The pretraining of Jorge
 
@@ -913,7 +913,7 @@ The checkpoints up to v0.0.18-george have a `.sha256` file beside them.
 | v0.0.1-jorge, joined | `r2:aula-voice/runs/171-release-jorge-0.0.1/jorge-0.0.1.pt` | `396511269a872e97a1db923b9a14e9e8bd2bc9a75afe289f8008066f4212a26a` |
 | v0.0.2-jorge | `r2:aula-voice/runs/178-release-jorge-0.0.2/step-00015000.pt` | `011f49b52cc83b91e3b88ea3e78aef4187ea1f2629e19aba3551278d130fff42` |
 | Jorge after step 6 of his recipe: the average of all the takes | `r2:aula-voice/runs/181-release-jorge-0.0.3/middle-step-00020000.pt` | `2a40a6fd9fb36e22587d1efee82a183a742b4cc20c0f02320b6f14f3540c98a3` |
-| v0.0.3-jorge (step 7 of the Jorge recipe) | `r2:aula-voice/runs/181-release-jorge-0.0.3/step-00015000.pt` | `a8b1ec235fed3ffe5ab08d5b3b040e6255ed3cdee1fad2105d74853069951b2e` |
+| v0.0.3-jorge and v0.0.4-jorge (step 7 of the Jorge recipe) | `r2:aula-voice/runs/181-release-jorge-0.0.3/step-00015000.pt` | `a8b1ec235fed3ffe5ab08d5b3b040e6255ed3cdee1fad2105d74853069951b2e` |
 | The sound part of v0.0.1-jorge at step 6,353, with the critics and the optimizers: the training can go on from it | `r2:aula-voice/runs/171-release-jorge-0.0.1/checkpoint-00006353.pt` | `9ef341037d789381b5507c4a35673cafd04670813c31af249f1c146d7dfde6ef` |
 
 ## The pitch stress test

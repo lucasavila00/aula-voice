@@ -25,7 +25,7 @@ from ..model import fits
 from ..front import inputs, whole
 from . import corpora, dictionary, lists
 from .frames import SLOT, SLOTS, Values, fill
-from .sentences import Language, label, letter_words, load, settle
+from .sentences import Language, accented, label, letter_words, load, settle
 from .sentences import rows as relabelled
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -127,7 +127,7 @@ def pronunciations(data: Path, code: str) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for word, entry in lists.words(module).items():
         if len(entry["readings"]) > 1:
-            sounds = [r["ipa"] for r in entry["readings"]]
+            sounds = [module.local(word, r["ipa"]) for r in entry["readings"]]
             out[word] = list(dict.fromkeys(form for ipa in sounds for form in (ipa, module.join(ipa, "a"))))
     return out
 
@@ -165,7 +165,7 @@ def build(data: Path, code: str, aula: Path, before: Path | None = None, process
     out = data / code
     out.mkdir(exist_ok=True)
     labelled = read_rows(out / "label" / "labelled.jsonl")
-    tests = {name: [again(row, language) if name == "sentences" else row for row in step.test(rows)]
+    tests = {name: [again(row, language) if name == "sentences" else row for row in (accented(row, language) for row in step.test(rows))]
              for name, rows in held_out(data, certain, labelled, random.Random(SEED)).items()}
     never = {normalize(row["text"]) for rows in (*tests.values(), *sets.values()) for row in rows}
 
@@ -207,7 +207,7 @@ def build(data: Path, code: str, aula: Path, before: Path | None = None, process
         else:
             rows.append({"text": text, "ipa": ipa, "source": source})
     counts["sentences: train"] = len(rows)
-    told, _ = step.through(labelled)
+    told = [accented(row, language) for row in step.through(labelled)[0]]
     more = [{"text": row["text"], "ipa": row["ipa"], "source": row["source"]} for row in told if usable(row["text"])]
     counts["labelled: train"], counts["labelled: not used"] = len(more), len(told) - len(more)
     rows += more

@@ -5,7 +5,7 @@ The text-to-speech model of [aula](https://github.com/lucasavila00/aula)'s narra
 ## Inputs and outputs
 
 - **In:** token ids (Kokoro's phonemes and token table), a voice id and a speed.
-- **Out:** the audio, and the number of frames for each token. One frame is 12.5 ms. The English voice, George, and the Spanish voice, Jorge, have 48 kHz (600 samples a frame). The Portuguese voice has 24 kHz (300 samples).
+- **Out:** the audio, and the number of frames for each token. One frame is 12.5 ms. The English voice, George, and the Spanish voice, Jorge (with the "sh" of Buenos Aires), have 48 kHz (600 samples a frame). The Portuguese voice has 24 kHz (300 samples).
 - The same input gives the same audio. A voice may sample, but its noise is a function of the text.
 
 ## The model
