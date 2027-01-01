@@ -15,24 +15,23 @@ each sentence, and a lesson sounds like many takes. The average of many samples 
 The networks keep their form and their solver, so aula needs no change. From any noise they now go to the one average.
 
 The alignment is two runs. The first one learns the average of all the takes (--choice all). The second one starts from the voice of the first and
-learns from the takes of the pretrained voice (--takes-of) with the normal level, and of these the lively ones (--choice lively). The pitch of each
-chosen take moves up or down as a whole, so each sentence of a kind has the same level (`levels`). In a paragraph each sentence moves by itself, to the
-level that it has alone, and the move changes in the pause between two sentences only (`glide`).
+learns from the takes of the pretrained voice (--takes-of) that start and end near the normal pitch, and of these the lively ones (--choice lively).
+Each sentence of a kind then starts at one level and ends at one level (`even`): its pitch, its loudness and its brightness. Without this rule the sentences
+sound like takes of different days. In a paragraph each sentence has the levels that it has alone.
 
 The levels of the highs stay sampled, because their average is a buzz. They must fit the average pitch. So the first network walks
 with the average pitch, voicing and energy in place of its own (`held_walk`), and gives the levels that belong to them. The new network
-learns to give the same levels from the same noise. It learns at the times of the solver only, on the points where the solver comes.
+learns to give the same levels from the same noise. In the second run their movement stays, and only their level at the start and at the end changes (`even_levels`).
+It learns at the times of the solver only, on the points where the solver comes.
 
 A checkpoint is the whole voice, with the running mean of the trained weights. --keep keeps those of some steps. A run resumes from latest.pt in its folder.
 """
 
 import argparse
-import bisect
 import copy
 import hashlib
 import json
 import math
-import statistics
 import time
 from pathlib import Path
 
@@ -46,7 +45,8 @@ from .g2p.evaluate import outputs
 from .g2p.front import MARKS, inputs
 from .g2p.model import load_model
 from .model import Student
-from .text import tokenize
+from .levels import SCALE
+from .text import VOCAB_SIZE, tokenize
 from .pretrain import atomic_save
 
 SYSTEM = "align"
@@ -55,10 +55,10 @@ PART = 1024   # sentences in a file of the targets
 HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
 LONGEST = 512   # tokens: `max_tokens` of the voice
 PICKS = 2   # calls of the solver for each sentence of a step
-WORDS = (1, 2, 3, 4, 6, 8, 12, 16, 22)   # the last number of words of each class of the length
 END = 40   # voiced frames, 0.5 s: the end of a sentence
-MIDDLE = range(8, 23)   # words: the sentences of a kind that give its centre
+MIDDLE = range(8, 23)   # words: the sentences of a kind that give its level
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
+LEVEL_DECIBELS = SCALE * 10 / math.log(10)   # the levels of the highs are log powers
 
 
 def pad(items):
@@ -220,35 +220,38 @@ def make_takes(args, texts, folder, device):
     return out
 
 
-def measures(takes, text, kind=None):
-    """(its class, the level of each take, the range of each take), semitones. The class: the kind and the class of the number of words. The kind, if it is not
-    given: a statement, an exclamation, or a question that rises or falls at its end. The level is the mean pitch of the sentence. A question that rises
-    has the level of the pitch before its last END voiced frames: half of a short one is the rise, so with it the start would be far too low. The range is
-    always of the pitch before the end, which is the widest move of a sentence: the choice would take the rise from a question."""
+def ends(voiced):
+    """(the voiced frames before the end of a sentence, those of its end, the way from the start to the end [frames]). The end is the last END voiced frames,
+    or half of a short sentence. The way is 0, then it goes to 1 as a smooth curve in the END voiced frames before the end, and then it is 1."""
+    places = voiced.nonzero()[:, 0]
+    cut = len(places) - min(END, len(places) // 2)
+    body, tail = places[:cut], places[cut:]
+    if not len(tail):
+        return body, tail, torch.zeros(len(voiced))
+    first = int(body[max(0, cut - END)])
+    way = ((torch.arange(len(voiced)) - first) / (int(tail[0]) - first)).clamp(0, 1)
+    return body, tail, way * way * (3 - 2 * way)
+
+
+def measures(takes, text):
+    """(the kind of the sentence, its level at the start and at the end [2, takes], its range [takes]), semitones. The kind: a statement, an exclamation, or a
+    question that rises or falls at its end. The range is of the pitch before the end: the choice would take the rise from a question."""
     takes = takes.float()
-    voiced = takes[..., 1] > 0
-    places = (voiced.float().mean(0) > 0.5).nonzero()[:, 0]
-    body, tail = voiced.clone(), torch.zeros_like(voiced)
-    if len(places) > 1:
-        cut = places[-min(END, len(places) // 2)]
-        body[:, cut:], tail[:, cut:] = False, voiced[:, cut:]
-    pitch = takes[..., 0] * SEMITONES
-    mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
-    start = mean(pitch, body)
+    pitch = (takes[..., 0] * SEMITONES).T   # [frames, takes]
+    body, tail, _ = ends((takes[..., 1] > 0).float().mean(0) > 0.5)
+    level = torch.stack([pitch[part].mean(0) if len(part) else pitch.mean(0) for part in (body, tail if len(tail) else body)])
     end = text.rstrip(" \"'”’»)")[-1:]
-    kind = kind or ("exclamation" if end == "!" else "statement" if end != "?" else "rising" if mean(pitch, tail).mean() > start.mean() else "falling")
-    return (kind, bisect.bisect_left(WORDS, len(text.split()))), start if kind == "rising" else mean(pitch, voiced), mean((pitch - start[:, None]).square(), body).sqrt()
+    kind = "exclamation" if end == "!" else "statement" if end != "?" else "rising" if level[1].mean() > level[0].mean() else "falling"
+    return kind, level, (pitch[body] - level[0]).square().mean(0).sqrt() if len(body) else torch.zeros(len(takes))
 
 
 def levels(rows):
-    """({class: its normal level}, {kind: the level of its targets}), semitones, from (class, number of words, level) of each sentence. The normal level is
-    the median, and it only chooses the takes. The targets of a kind have one level, for short and long sentences: the median of those of MIDDLE."""
-    classes, kinds = {}, {}
-    for (kind, size), words, level in rows:
-        classes.setdefault((kind, size), []).append(level)
+    """{kind: its level at the start and at the end [2, curves]} from (kind, number of words, level [2, curves]) of each sentence: the median of the sentences of
+    MIDDLE, so a short and a long sentence have one level."""
+    kinds = {}
+    for kind, words, level in rows:
         kinds.setdefault(kind, ([], []))[words not in MIDDLE].append(level)
-    return ({name: statistics.median(some) for name, some in classes.items()},
-            {kind: statistics.median(middle or others) for kind, (middle, others) in kinds.items()})
+    return {kind: torch.stack(middle or others).median(0).values for kind, (middle, others) in kinds.items()}
 
 
 def lowest(items):
@@ -266,42 +269,134 @@ def pieces(item):
     return [(text, firsts[i], ends[last] if i + 1 < len(parts) else ends[-1], firsts[i + 1]) for i, (text, _, last) in enumerate(parts)]
 
 
-def glide(moves, places):
-    """[..., frames] from the move of each sentence [..., sentences]: it stays in a sentence, and it goes to the next one in the pause between them."""
-    times = torch.arange(places[-1][3], dtype=torch.float32) + 0.5
-    out = moves[..., :1].expand(*moves.shape[:-1], len(times)).clone()
-    for i, (_, _, end, next_) in enumerate(places[:-1]):
-        out += (moves[..., i + 1] - moves[..., i])[..., None] * ((times - end) / max(1, next_ - end)).clamp(0, 1)
-    return out
+def evener(voiced, places):
+    """(mean [2 x sentences, frames], move [frames, 2 x sentences]) of a text, for `even`. `mean @ x` is the level of the start and of the end of each
+    sentence. `move @ error` is a smooth curve that changes these levels by exactly `error`. It goes from one sentence to the next one in the pause."""
+    mean, shape = torch.zeros(2 * len(places), len(voiced)), torch.zeros(len(voiced), 2 * len(places))
+    for i, (_, first, end, after) in enumerate(places):
+        *parts, way = ends(voiced[first:end])
+        for row, part in zip((2 * i, 2 * i + 1), parts):
+            mean[row, first + part] = 1 / max(1, len(part))
+        shape[first:end, 2 * i], shape[first:end, 2 * i + 1] = 1 - way, way
+        if after > end:
+            way = (torch.arange(after - end) + 0.5) / (after - end) if i + 1 < len(places) else torch.zeros(after - end)
+            shape[end:after, 2 * i + 1] = 1 - way
+            if i + 1 < len(places):
+                shape[end:after, 2 * i + 2] = way
+    return mean, shape @ torch.linalg.pinv(mean @ shape)
+
+
+def even(x, evener_, goal, floor=None):
+    """x [frames, curves] with the level `goal` [2 x sentences, curves] at the start and at the end of each sentence: the one rule for the pitch, the loudness
+    and the brightness. Where the goal of an end is not a number, the end moves with its start. `floor`: x comes near to it and does not go below it,
+    with no corner, so the move makes no step there."""
+    mean, move = evener_
+    total, y, one = 0, x, goal.isnan()
+    for _ in range(1 if floor is None else 8):   # again, because the floor holds a part back
+        error = goal - mean @ y
+        total = total + torch.where(one, error.roll(1, 0), error)
+        y = x + move @ total
+        if floor is not None:
+            y = floor + torch.nn.functional.softplus((y - floor) * SEMITONES) / SEMITONES
+    return y
+
+
+def token_of_frame(item):
+    return item["tokens"].repeat_interleave(whole(item["lengths"]))
+
+
+def normal_of_tokens(values, tokens):
+    """[tokens of the voice, curves]: the mean of the frames [frames, curves] of each token. An "s" is brighter than an "m", and that is no fault of a take."""
+    size, centre = VOCAB_SIZE, values.mean(0)
+    total = torch.zeros(size, values.shape[1]).index_add(0, tokens, values) + 20 * centre
+    return total / (torch.bincount(tokens, minlength=size)[:, None] + 20)
+
+
+def goals_of(level, kinds):
+    return torch.cat([level[kind] for kind in kinds])
 
 
 def choose(items, choice):
-    """Puts the target of each text in its `curves`: the average of all its takes, or of the lively quarter. Each sentence of a chosen take moves by one
-    number of semitones (`moves`), so it has the level of its kind and its melody stays. The levels are those of the sentences that are a text alone.
-    The end of a sentence is near the lowest pitch of the voice (`lowest`), and it stops there: the voice has no sound for a lower one. The average can have
-    a level a little apart from that of its takes, because not all are voiced in each frame. So it moves too, and its level is exact. Gives the levels
-    (`levels`)."""
+    """Puts the target of each text in its `curves`: the average of all its takes, or of the lively quarter. The lively takes are, of the takes whose pitch is
+    nearest to the level of their kind at the start and at the end, those with the widest pitch. Each one then moves to these levels (`even`), and so does
+    the loudness of their average, without what the sounds of the text give (`normal_of_tokens`). The levels are those of the sentences that are a text
+    alone. Gives the levels of the pitch, semitones."""
+    for item in items:
+        item["curves"] = average(item["takes"])
     places = [pieces(item) for item in items]
-    found = [[measures(item["takes"][:, first:end], text) for text, first, _, end in some] for item, some in zip(items, places, strict=True)]
-    normal, goal = levels([(some[0][0], len(item["text"].split()), float(some[0][1].mean())) for item, some in zip(items, found, strict=True) if len(some) == 1])
+    found = [[measures(item["takes"][:, first:end], text) for text, first, end, _ in some] for item, some in zip(items, places, strict=True)]
+    alone = [i for i, some in enumerate(found) if len(some) == 1]
+    goal = levels([(found[i][0][0], len(items[i]["text"].split()), found[i][0][1].mean(-1, keepdim=True)) for i in alone])
+    if choice == "all":
+        return goal
+    for kind, level in goal.items():
+        if kind == "rising":   # its end is its rise, which stays as the voice says it
+            level[1] = torch.nan
+    some = [(items[i]["curves"].float(), token_of_frame(items[i])) for i in alone]
+    voiced = [curves[:, 1] > 0.5 for curves, _ in some]
+    normal = normal_of_tokens(torch.cat([curves[on, 2:3] for (curves, _), on in zip(some, voiced)]), torch.cat([tokens[on] for (_, tokens), on in zip(some, voiced)]))
+    loud = levels([(found[i][0][0], len(items[i]["text"].split()), evener(on, places[i])[0] @ (curves[:, 2:3] - normal[tokens]))
+                   for i, (curves, tokens), on in zip(alone, some, voiced)])
     floor = lowest(items)
     for item, some, sentences_ in zip(items, places, found, strict=True):
-        takes, many = item["takes"].float(), len(item["takes"])
-        names, level, wide = [name for name, _, _ in sentences_], *(torch.stack([row[i] for row in sentences_], -1) for i in (1, 2))   # [takes, sentences]
-        item["moves"] = torch.zeros(many, len(some))
-        if choice == "lively":
-            wanted = torch.tensor([goal[kind] for kind, _ in names])
-            nearest = (level - torch.tensor([normal.get(name, goal[name[0]]) for name in names])).abs().mean(-1).argsort()[:many * 3 // 8]
-            chosen = nearest[wide.mean(-1)[nearest].argsort(descending=True)[:many // 4]]
-            item["moves"], takes = wanted - level[chosen], takes[chosen]
-            takes[..., 0] = torch.maximum(takes[..., 0] + glide(item["moves"], some) / SEMITONES, takes[..., 0].clamp_max(floor))
+        kinds, many = [kind for kind, _, _ in sentences_], len(item["takes"])
+        item["kinds"] = kinds
+        wanted = goals_of(goal, kinds)
+        away = (torch.cat([level for _, level, _ in sentences_]) - wanted).abs().nanmean(0)   # [takes]
+        wide = torch.stack([wide for _, _, wide in sentences_]).mean(0)
+        nearest = away.argsort()[:many * 3 // 8]
+        takes = item["takes"][nearest[wide[nearest].argsort(descending=True)[:many // 4]]].float()
+        way = evener(item["curves"][:, 1] > 0.5, some)
+        takes[..., 0] = even(takes[..., 0].T, way, wanted / SEMITONES, floor).T
         curves = average(takes).float()
-        if choice == "lively":
-            spoken = torch.stack((curves[:, 0], curves[:, 1] - 0.5, curves[:, 2]), dim=-1)[None]
-            left = [measures(spoken[:, first:end], text, name[0])[1][0] for (text, first, _, end), name in zip(some, names, strict=True)]
-            curves[:, 0] += glide(wanted - torch.stack(left), some) / SEMITONES
+        # The average can have a level a little apart from that of its takes, because not all are voiced in each frame.
+        way = evener(curves[:, 1] > 0.5, some)
+        curves[:, :1] = even(curves[:, :1], way, wanted / SEMITONES, floor)
+        own = normal[token_of_frame(item)]
+        curves[:, 2:3] = even(curves[:, 2:3] - own, way, goals_of(loud, kinds)) + own
         item["curves"] = curves.half()
-    return normal, goal
+    return goal
+
+
+@torch.no_grad()
+def brighten(reading, first, items, device, some=2000):
+    """Puts in each text its `bright` [2 x sentences, levels]: what the levels of the highs must be at the start and at the end of each sentence, as their
+    means. The brightness is the highs over the loudness, without what the sounds of the text give. Its normal comes from `some` sentences, with the
+    levels that the first network gives to their target."""
+    loudness = DECIBELS * reading.voice.config.energy_scale / LEVEL_DECIBELS   # the energy in the units of the levels
+    alone = sorted([item for item in items if len(item["kinds"]) == 1][:some], key=lambda item: len(item["curves"]))
+    generator, rows = torch.Generator(device).manual_seed(0), []
+    for at in range(0, len(alone), 16):
+        batch = alone[at:at + 16]
+        lengths, target = targets_of(batch, device)
+        with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
+            hidden, _, mask = reading.tokens(batch)
+            states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
+            units = (target - first.mean[:CURVES]) / first.scale[:CURVES] * frame_mask[..., None]
+            found = held_walk(first, noises(states, len(first.mean), generator), states, frame_mask, units)[-1][1][..., CURVES:].float()
+        found = (found * first.scale[CURVES:] + first.mean[CURVES:]).cpu()
+        rows += [row[:len(item["curves"])] - item["curves"][:, 2:3].float() * loudness for item, row in zip(batch, found)]
+    voiced, tokens = [item["curves"][:, 1] > 0.5 for item in alone], [token_of_frame(item) for item in alone]
+    normal = normal_of_tokens(torch.cat([row[on] for row, on in zip(rows, voiced)]), torch.cat([row[on] for row, on in zip(tokens, voiced)]))
+    goal = levels([(item["kinds"][0], len(item["text"].split()), evener(on, pieces(item))[0] @ (row - normal[said]))
+                   for item, on, row, said in zip(alone, voiced, rows, tokens)])
+    for item in items:
+        mean, _ = evener(item["curves"][:, 1] > 0.5, pieces(item))
+        own = normal[token_of_frame(item)] + item["curves"][:, 2:3].float() * loudness
+        item["bright"] = goals_of({**{kind: goal["statement"] for kind in item["kinds"]}, **goal}, item["kinds"]) + mean @ own
+
+
+def even_levels(flow, seen, items):
+    """The calls of `held_walk` when the levels of the highs have the means `bright` of their texts. The answers of all the calls move by the same curve, so
+    the point of a call at the time t moves by t of it: the solver is linear."""
+    if "bright" not in items[0]:
+        return seen
+    last, moves = seen[-1][1][..., CURVES:], []
+    for item, row in zip(items, last.float() * flow.scale[CURVES:] + flow.mean[CURVES:]):
+        mean, move = (part.to(row) for part in evener(item["curves"][:, 1] > 0.5, pieces(item)))
+        moves.append(move @ (item["bright"].to(row) - mean @ row[:len(item["curves"])]) / flow.scale[CURVES:])
+    moves = torch.nn.functional.pad(pad(moves), (CURVES, 0))
+    return [(x + time * moves, end + moves) for time, (x, end) in zip(grid(STEPS), seen)]
 
 
 @torch.no_grad()
@@ -319,9 +414,9 @@ def held_walk(flow, noise, states, mask, target):
     return seen
 
 
-def loss_of(flow, first, states, mask, target, generator):
+def loss_of(flow, first, states, mask, target, generator, items=None):
     """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels
-    count as one curve. `first`: the network that gives the levels, if there are any."""
+    count as one curve. `first`: the network that gives the levels of the texts `items`, if there are any."""
     curves, noise = target.shape[-1], noises(states, len(flow.mean), generator)
     target = (target - flow.mean[:curves]) / flow.scale[:curves] * mask[..., None]
     pick = torch.randint(STEPS + 1, (PICKS, len(states)), generator=generator, device=states.device).clamp_max(STEPS - 1)
@@ -330,7 +425,8 @@ def loss_of(flow, first, states, mask, target, generator):
         end, at = target.repeat(PICKS, 1, 1), times[:, None, None]
         x = (at * end + (1 - at) * noise.repeat(PICKS, 1, 1)) * mask.repeat(PICKS, 1)[..., None]
     else:
-        seen, row = held_walk(first, noise, states, mask, target), torch.arange(len(states), device=states.device).expand(PICKS, -1)
+        seen = even_levels(first, held_walk(first, noise, states, mask, target), items)
+        row = torch.arange(len(states), device=states.device).expand(PICKS, -1)
         x, end = (torch.stack([call[i] for call in seen])[pick, row].flatten(0, 1) for i in (0, 1))
     double = lambda x: x.repeat(PICKS, *[1] * (x.dim() - 1))   # noqa: E731
     error = (flow(x, double(states), times, double(mask)).float() - end)[double(mask)].square().mean(0)
@@ -359,7 +455,7 @@ def validate(voice, first, items, device, seeds=4):
             found.append(voice.prosody_flow.walk(noise * frame_mask[..., None], states, frame_mask))
             if voice.config.high_levels:
                 units = (target - first.mean[:CURVES]) / first.scale[:CURVES]
-                theirs = held_walk(first, noise, states, frame_mask, units)[-1][1][..., CURVES:]
+                theirs = even_levels(first, held_walk(first, noise, states, frame_mask, units), batch)[-1][1][..., CURVES:]
                 away.append((((found[-1][..., CURVES:] - first.mean[CURVES:]) / first.scale[CURVES:] - theirs).square().mean(-1), theirs.square().mean(-1)))
         times, found = torch.stack(times), torch.stack(found)   # [seeds, B, places(, curves)]
         times = torch.expm1(times).round().clamp_min(1) * mask
@@ -401,7 +497,7 @@ def parser():
     p.add_argument("--out", type=Path, required=True, help="The run folder")
     p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
     p.add_argument("--choice", choices=("all", "lively"), default="all", help="The takes that make the target. all: the first run. lively: the second run. Of the 6 of 16 "
-                   "whose level is nearest to the normal one, the 4 with the widest pitch. Each one then moves to the exact level")
+                   "whose start and end are nearest to the normal pitch, the 4 with the widest pitch. Each one then moves to the exact levels")
     p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
@@ -432,6 +528,8 @@ def main(argv=None):
             items += make_takes(args, texts, takes / name, device)
             own[name] = set(texts[:HELD])
     choose(items, args.choice)
+    if args.choice == "lively" and config.high_levels:
+        brighten(Reading(voice, device), first, items, device)
     for item in items:
         del item["takes"]
     held = {name: [item for item in items if item["text"] in some] for name, some in own.items()}
@@ -481,7 +579,7 @@ def main(argv=None):
             states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
             assert frame_mask.shape[1] == curves.shape[1]
             loss = torch.cat((loss_of(live["duration_flow"], None, side, mask, lengths.log1p()[..., None], generator),
-                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator)))
+                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator, batch)))
         optimizer.zero_grad(set_to_none=True)
         scaler.scale(loss.sum()).backward()
         scaler.unscale_(optimizer)
