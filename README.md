@@ -83,7 +83,7 @@ A voice trains in two phases:
 | What trains | All the networks | The networks of the pitch and of the lengths. The sound part stays as it is |
 | Command | `python -m aula_voice.pretrain`, then the steps of the [recipe](./docs/model.md#pretraining) | `python -m aula_voice.align` ([docs](./docs/model.md#alignment)) |
 
-George has both phases. The Spanish and the Portuguese voices have only the pretraining.
+George and Jorge, the Spanish voice, have both phases. The Portuguese voice has only the pretraining.
 
 Training runs on a rented RTX 4090 (RunPod). The data sets and the checkpoints are on Cloudflare R2. A run resumes from its last checkpoint after a stop.
 

@@ -64,6 +64,13 @@ def test_the_first_network_gives_the_levels_for_the_held_curves():
     assert not torch.allclose(seen[-1][1][..., CURVES:], noise[..., CURVES:])
 
 
+def test_the_level_keeps_half_of_the_difference_between_short_and_long_sentences():
+    rows = [(("statement", 3), 4, -7.0), (("statement", 6), 10, -11.0), (("statement", 6), 11, -11.0), (("statement", 9), 30, -12.0), (("rising", 3), 4, -9.0)]
+    normal, goal = align.levels(rows)
+    assert normal["statement", 3] == -7
+    assert goal == {("statement", 3): -9, ("statement", 6): -11, ("statement", 9): -11.5, ("rising", 3): -9}   # no question of 8 to 22 words: its own centre
+
+
 def test_the_choice_takes_the_steady_takes_and_then_the_lively_ones():
     def sentence(text, level):   # 8 takes: their levels go up by 0.5 semitones, and the odd ones have wide moves
         time = torch.arange(400)
@@ -78,7 +85,9 @@ def test_the_choice_takes_the_steady_takes_and_then_the_lively_ones():
     level = lambda row: float(row["curves"][:, 0].float().mean() * align.SEMITONES)   # noqa: E731
     plain, steady, lively = map(made, ("all", "steady", "lively"))
     assert level(plain[0]) - level(plain[2]) == pytest.approx(1, abs=0.05)
-    assert abs(level(steady[0]) - level(steady[2])) < 0.3
+    for rows in (steady, lively):   # the levels are exact, also for the sentence whose takes are all low
+        assert [level(row) for row in rows[:3]] == pytest.approx([level(plain[0])] * 3, abs=0.3)
+        assert align.measures(rows[2]["curves"][None], "The low is here.")[1].item() == pytest.approx(align.measures(rows[0]["curves"][None], "The one is here.")[1].item(), abs=0.02)
     assert level(steady[3]) - level(steady[0]) > 3.5   # each kind has its own level
     wide = lambda row: float(row["curves"][:300, 0].float().std() * align.SEMITONES)   # noqa: E731
     assert wide(lively[0]) == pytest.approx(3, abs=0.05) and wide(steady[0]) < 2.5

@@ -28,7 +28,7 @@ import torch
 
 from ..data.build import read_rows
 from ..data.g2pset import _WORD
-from ..text import tokenize
+from ..text import VOCAB, tokenize
 from ..pretrain import atomic_save
 from .choice import HYPHEN
 from .front import inputs
@@ -77,6 +77,9 @@ def key(word):
 
 def carry(old, states, new, count):
     """The states [characters of `new`, C] of the phonemes `new` of a clip, from those of the G2P's phonemes `old`."""
+    # The voice has no token for "¿" and "¡", so they are not in `new`. With them, "¿la" and "la" are two different words.
+    heard = [at for at, symbol in enumerate(old) if symbol in VOCAB]
+    old, states = "".join(old[at] for at in heard), states[heard]
     ours, theirs = [m.span() for m in _WORD.finditer(new)], [m.span() for m in _WORD.finditer(old)]
     out = torch.zeros(len(new), states.shape[1])
     pairs = [((0, 0), (0, 0))]   # (words of the clip, words of the G2P) that stand for each other; the start and the end too
