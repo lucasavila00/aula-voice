@@ -1,4 +1,4 @@
-"""The alignment: a voice that samples learns the average of its own takes (aula_voice.align)."""
+"""The alignment: a voice that samples learns its own lively takes, at one level (aula_voice.align)."""
 
 import dataclasses
 import json
@@ -38,7 +38,7 @@ def test_a_voice_learns_to_say_a_text_in_one_way(tmp_path, monkeypatch):
     monkeypatch.setattr(align, "read", lambda texts, *_: [item for item in items() if item["text"] in texts])
     monkeypatch.setattr(align, "HELD", 1)
     line = ["--voice", str(tmp_path / "voice.pt"), "--g2p", "-", "--text-model", "-", "-", "--texts", "-", "--out", str(tmp_path / "run"), "--device", "cpu",
-            "--steps", "60", "--warmup", "5", "--eval-every", "30", "--learning-rate", "2e-3", "--samples", "8"]
+            "--steps", "60", "--warmup", "5", "--eval-every", "30", "--learning-rate", "2e-3", "--samples", "8", "--level", "0"]
     align.main(line)
     start, *_, end = map(json.loads, (tmp_path / "run/metrics.jsonl").read_text().splitlines())
     assert end["pitch_spread_semitones"] < start["pitch_spread_semitones"] / 2 and end["step"] == 60
@@ -47,7 +47,7 @@ def test_a_voice_learns_to_say_a_text_in_one_way(tmp_path, monkeypatch):
     assert changed == {"duration_flow", "prosody_flow"}
     align.main(line)   # a finished run stays as it is
     with pytest.raises(SystemExit, match="other settings"):
-        align.main([*line, "--seed", "2"])
+        align.main([*line, "--level", "4"])
 
 
 def test_the_first_network_gives_the_levels_for_the_held_curves():
@@ -64,39 +64,93 @@ def test_the_first_network_gives_the_levels_for_the_held_curves():
     assert not torch.allclose(seen[-1][1][..., CURVES:], noise[..., CURVES:])
 
 
+def test_the_highs_keep_their_movement_and_get_the_level_of_their_text():
+    torch.manual_seed(2)
+    flow = Student(VOICE).prosody_flow
+    torch.nn.init.normal_(flow.out.weight, std=0.1)
+    voiced, states, mask = torch.ones(2, 200, dtype=torch.bool), torch.randn(2, 200, VOICE.channels), torch.ones(2, 200, dtype=torch.bool)
+    target, noise = torch.randn(2, 200, CURVES), torch.randn(2, 200, len(flow.mean))
+    wanted, rows = torch.randn(2, 2, len(flow.mean) - CURVES), []
+    wanted = [wanted[0], torch.cat((wanted[1], wanted[0]))]   # the second text has two sentences
+    for on, goal, places in zip(voiced, wanted, ([("a", 0, 200, 200)], [("a", 0, 90, 110), ("b", 110, 200, 200)])):
+        mean, move = align.evener(on, places)
+        rows.append({"bright": (goal, mean.T, move)})
+    plain = align.held_walk(flow, noise, states, mask, target)
+    seen = align.even_levels(flow, plain, rows)
+    found, before = seen[-1][1][..., CURVES:], plain[-1][1][..., CURVES:]
+    assert all(torch.allclose(row["bright"][1].T @ x, row["bright"][0], atol=1e-4) for row, x in zip(rows, found))
+    assert torch.equal(seen[-1][1][..., :CURVES], target) and torch.equal(seen[0][0], noise)
+    assert torch.allclose((found - before).diff(dim=1)[0, :100], torch.zeros(1), atol=1e-4)   # one number for all the frames of the start
+
+
 def test_short_and_long_sentences_of_a_kind_have_one_level():
-    rows = [(("statement", 3), 4, -7.0), (("statement", 6), 10, -11.0), (("statement", 6), 11, -11.0), (("statement", 9), 30, -12.0), (("rising", 3), 4, -9.0)]
-    normal, goal = align.levels(rows)
-    assert normal["statement", 3] == -7
-    assert goal == {"statement": -11, "rising": -9}   # no question of 8 to 22 words: its own centre
+    rows = [("statement", 4, -7.0), ("statement", 10, -11.0), ("statement", 11, -11.0), ("statement", 30, -12.0), ("rising", 4, -9.0)]
+    goal = align.levels([(kind, words, torch.tensor([[level], [level - 4]])) for kind, words, level in rows])
+    assert {kind: level.flatten().tolist() for kind, level in goal.items()} == {"statement": [-11, -15], "rising": [-9, -13]}
 
 
-def test_the_level_is_that_of_the_whole_sentence_but_a_rise_does_not_count():
+def test_the_level_is_that_of_the_start_and_of_the_end():
     def take(end):   # 80 frames, and the last 40 are `end` semitones higher
         pitch = torch.cat((torch.zeros(40), torch.full((40,), float(end)))) / align.SEMITONES
         return torch.stack((pitch, torch.ones(80), torch.zeros(80)), dim=-1)[None]
 
-    for text, end, kind, level in (("It falls.", -6, "statement", -3), ("Does it fall?", -6, "falling", -3), ("Does it rise?", 6, "rising", 0)):
-        (name, _), found, wide = align.measures(take(end), text)
-        assert name == kind and found.item() == pytest.approx(level, abs=0.01) and wide.item() == pytest.approx(0, abs=0.01)
+    for text, end, kind in (("It falls.", -6, "statement"), ("Does it fall?", -6, "falling"), ("Does it rise?", 6, "rising")):
+        name, level, wide = align.measures(take(end), text)
+        assert name == kind and level.flatten().tolist() == pytest.approx([0, end], abs=0.01) and wide.item() == pytest.approx(0, abs=0.01)
 
 
-def test_the_choice_takes_the_lively_ones_of_the_steady_takes():
-    def sentence(text, level):   # 8 takes: their levels go up by 0.5 semitones, and the odd ones have wide moves
+def test_even_gives_the_exact_levels_with_a_smooth_move():
+    torch.manual_seed(5)
+    voiced = torch.rand(300) > 0.2
+    voiced[140:160] = False
+    places, x = [("a", 0, 140, 160), ("b", 160, 300, 300)], torch.randn(300, 2)
+    way, goal = align.evener(voiced, places), torch.tensor([[1.0, 2], [-3, 0], [1, 2], [-3, 0]])
+    y = align.even(x, way, goal)
+    assert torch.allclose(way[0] @ y, goal, atol=1e-4)
+    assert (y - x).diff(dim=0).abs().max() < 0.4   # the largest move from one frame to the next, of a move of about 5
+    goal[1] = torch.nan
+    end = align.even(x, way, goal) - x
+    assert torch.allclose(end[:140], end[:1].expand(140, 2), atol=1e-4)   # this end moves with its start
+    held = align.even(x, way, torch.tensor([[1.0], [-3]]).repeat(2, 1), floor=torch.tensor(-3.5))
+    assert held.min() >= -3.5
+
+
+def test_each_sentence_of_a_paragraph_gets_its_own_level_and_the_move_changes_in_the_pause():
+    def take(*levels):   # each sentence has 100 frames, and then a pause of 20
+        pitch = torch.cat([torch.cat((level + (torch.arange(100) % 2 * 2.0 - 1), torch.zeros(20))) for level in levels]) / align.SEMITONES
+        voiced = torch.cat([torch.cat((torch.ones(100), -torch.ones(20))) for _ in levels])
+        return torch.stack((pitch, voiced, torch.zeros(len(pitch))), dim=-1)[None].expand(8, -1, -1).half()
+
+    alone = {"text": "The one is here.", "tokens": torch.zeros(4, dtype=torch.long), "lengths": torch.full((4,), 30.0), "takes": take(-10)}
+    lengths = torch.tensor([10.0, 90.0, 20.0, 100.0, 20.0, 0.0 + 1])
+    both = {"text": "It is low. It is high.", "tokens": torch.zeros(6, dtype=torch.long), "lengths": lengths, "takes": torch.cat((take(-13, -8), take(-13, -8)[:, -1:]), dim=1),
+            "sentences": [("It is low.", 1, 2), ("It is high.", 3, 4)]}
+    assert align.pieces(both) == [("It is low.", 0, 100, 120), ("It is high.", 120, 241, 241)]
+    align.choose([alone, both])
+    moved = (both["curves"][:, 0].float() - both["takes"][0, :, 0].float()) * align.SEMITONES
+    assert moved[:100].tolist() == pytest.approx([3] * 100, abs=0.06) and moved[120:].tolist() == pytest.approx([-2] * 121, abs=0.06)
+    assert (moved[100:121].diff() < 0).all()
+
+
+def test_the_target_is_the_liveliest_take_at_one_higher_level_and_faster():
+    def sentence(text, level):   # 8 takes: take 5 has the fastest moves, and take 6 faster ones with an extreme end
         time = torch.arange(400)
-        pitch = torch.stack([level + 0.5 * (k - 4) + (3 if k % 2 else 1) * (1 - 2 * (time % 2)) for k in range(8)]) / align.SEMITONES
-        return {"text": text, "takes": torch.stack((pitch, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
+        size = torch.tensor([1, 1.2, 0.8, 1, 1.1, 3, 4, 0.9])
+        pitch = level + 0.5 * (torch.arange(8) - 3.5)[:, None] + size[:, None] * (1 - 2 * (time % 2))
+        pitch[6, 360:] += 12
+        return {"text": text, "tokens": torch.zeros(4, dtype=torch.long), "lengths": torch.full((4,), 100.0), "takes": torch.stack((pitch / align.SEMITONES, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
 
-    def made(choice):
-        rows = [sentence("The one is here.", 0), sentence("The two is here.", 0), sentence("The low is here.", -1), sentence("Is it a question?", 4)]
-        align.choose(rows, choice)
-        return rows
+    rows = [sentence("The one is here.", 0), sentence("The two is here.", 0.4), sentence("The low is here.", -1)]
+    goal = align.choose(rows, pace=1.25)
+    level = [float(row["curves"][:-40, 0].float().mean() * align.SEMITONES) for row in rows]
+    assert level == pytest.approx([float(goal["statement"][0])] * 3, abs=0.03) and level[0] > 1
+    assert all(len(row["curves"]) == 320 == int(align.whole(row["lengths"]).sum()) for row in rows)
+    assert all(row["curves"][:-40, 0].float().std() * align.SEMITONES > 2.5 for row in rows)   # take 5, and no average
 
-    level = lambda row: float(row["curves"][:, 0].float().mean() * align.SEMITONES)   # noqa: E731
-    plain, lively = map(made, ("all", "lively"))
-    assert level(plain[0]) - level(plain[2]) == pytest.approx(1, abs=0.05)
-    # The levels are exact, also for the sentence whose takes are all low.
-    assert [level(row) for row in lively[:3]] == pytest.approx([level(plain[0])] * 3, abs=0.02)
-    assert level(lively[3]) - level(lively[0]) > 3.5   # each kind has its own level
-    wide = lambda row: float(row["curves"][:300, 0].float().std() * align.SEMITONES)   # noqa: E731
-    assert wide(lively[0]) == pytest.approx(3, abs=0.05) and wide(plain[0]) < 2.5
+
+def test_the_error_of_the_level_sees_a_level_and_no_movement():
+    way = align.evener(torch.ones(200, dtype=torch.bool), [("a", 0, 200, 200)])
+    items = [{"bright": (None, way[0].T, way[1])}]
+    move = (torch.arange(200) % 2 * 2.0 - 1)[None, :, None].repeat(align.PICKS, 1, 2)
+    assert torch.allclose(align.level_error(move, items), torch.zeros(2), atol=1e-6)
+    assert torch.allclose(align.level_error(move + 0.5, items), torch.full((2,), 0.25), atol=1e-4)

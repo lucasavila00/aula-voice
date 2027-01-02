@@ -1,37 +1,35 @@
 """Align a voice that samples (aula_voice.flow): it learns which of its own ways to say a text to prefer. It comes after the pretraining.
 
     python -m aula_voice.align --voice <joined checkpoint> --g2p <g2p.safetensors> --text-model <folder> <scale.pt> \\
-        --texts <texts.jsonl>... [--language en] --out <run folder>
+        --texts <texts.jsonl>... [--paragraphs <texts.jsonl>...] [--language en] --out <run folder>
 
 The teacher was recorded with a new start for each text, so a voice that samples draws a new pitch, range, speed and loudness for
-each sentence, and a lesson sounds like many takes. The average of many samples has none of that chance. No recording is needed:
+each sentence, and a lesson sounds like many takes. The voice learns one take of each text, which is lively and has the levels of its kind. No recording is needed:
 
-1. The texts are cut into the sentences that aula speaks. --samples samples of the voice give the average length of each token,
-   and then, on these lengths, the average pitch (over the samples that are voiced there), share of voiced samples and energy of
-   each frame. The takes are in <out>/takes, in parts, so a stop loses only one part.
-   The pitch, the voicing and the energy are of all the takes, or of some of them (`choose`).
-2. `duration_flow` and `prosody_flow` learn them. All other weights stay, so the sound part hears the states that it knows.
+1. The texts are cut into the sentences that aula speaks, and the texts of --paragraphs with more than one sentence stay whole. --samples samples of the voice give the average length of each token,
+   and then, on these lengths, the takes: the pitch, the voicing and the energy of each frame. They are in <out>/takes, in parts, so a stop loses only one part.
+2. The target of a text is its liveliest take (`choose`). Each sentence of a kind starts at one level and ends at one level (`even`): its pitch, its loudness and its
+   brightness. Without this rule the sentences sound like takes of different days. In a paragraph each sentence has the levels that it has alone.
+   The levels, and the pace, are those of an energetic take: 1 of 10 takes reaches them.
+3. `duration_flow` and `prosody_flow` learn the targets. All other weights stay, so the sound part hears the states that it knows.
 
-The networks keep their form and their solver, so aula needs no change. From any noise they now go to the one average.
+The networks keep their form and their solver, so aula needs no change.
 
-The alignment is two runs. The first one learns the average of all the takes (--choice all). The second one starts from the voice of the first and
-learns from the takes of the pretrained voice (--takes-of) with the normal level, and of these the lively ones (--choice lively). The pitch of each
-chosen take moves up or down as a whole, so each sentence of a kind has the same level (`levels`).
+The alignment is two runs. The first one starts from the pretrained voice and learns the takes (--level 0). The second one starts from the voice of the first, with the
+takes of the pretrained voice (--takes-of), and also has an error of the levels (`level_error`).
 
-The levels of the highs stay sampled, because their average is a buzz. They must fit the average pitch. So the first network walks
-with the average pitch, voicing and energy in place of its own (`held_walk`), and gives the levels that belong to them. The new network
-learns to give the same levels from the same noise. It learns at the times of the solver only, on the points where the solver comes.
+The levels of the highs stay sampled. They must fit the take. So the pretrained network walks with the pitch, voicing and energy of the take in place of its own
+(`held_walk`), and gives the levels that belong to them. The new network learns to give the same levels from the same noise. Their movement stays, and only their level at
+the start and at the end changes (`even_levels`). It learns at the times of the solver only, on the points where the solver comes.
 
 A checkpoint is the whole voice, with the running mean of the trained weights. --keep keeps those of some steps. A run resumes from latest.pt in its folder.
 """
 
 import argparse
-import bisect
 import copy
 import hashlib
 import json
 import math
-import statistics
 import time
 from pathlib import Path
 
@@ -41,23 +39,27 @@ from . import meaning
 from .config import FLOW, Config
 from .dataset import BucketSampler
 from .flow import CURVES, DURATION_SEED, STEPS, Flow, grid, text_key
-from .g2p.evaluate import read_texts
-from .g2p.front import inputs
+from .g2p.evaluate import outputs
+from .g2p.front import MARKS, inputs
 from .g2p.model import load_model
 from .model import Student
-from .text import tokenize
+from .levels import SCALE
+from .text import VOCAB_SIZE, tokenize
 from .pretrain import atomic_save
 
 SYSTEM = "align"
 EMA = 0.999
 PART = 1024   # sentences in a file of the targets
-HELD, HELD_SAMPLES = 500, 64   # the sentences that no training reads
-LONGEST = 400   # tokens
+HELD = 500   # the sentences that no training reads
+LONGEST = 512   # tokens: `max_tokens` of the voice
+LEVEL = 4   # the weight of the error of the levels (`level_error`). With 20 the stress and the movement inside the words get weaker
 PICKS = 2   # calls of the solver for each sentence of a step
-WORDS = (1, 2, 3, 4, 6, 8, 12, 16, 22)   # the last number of words of each class of the length
 END = 40   # voiced frames, 0.5 s: the end of a sentence
-MIDDLE = range(8, 23)   # words: the sentences of a kind that give its centre
+BEND = 3   # semitones: the end of a take can move so much against its start, and it still sounds like one take
+REACH = 0.9   # an energetic level is one that 1 of 10 takes reaches
+MIDDLE = range(8, 23)   # words: the sentences of a kind that give its level
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
+LEVEL_DECIBELS = SCALE * 10 / math.log(10)   # the levels of the highs are log powers
 
 
 def pad(items):
@@ -74,16 +76,36 @@ def sentences(paths, language, without=()):
     """Each different sentence that aula speaks for the texts, in a fixed mixed order."""
     texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
     cut = [part for text in inputs(texts, language) for part in text if any(c.isalnum() for c in part)]   # "..." has nothing to say
-    out = [json.loads(line)["text"] for path in without for line in path.read_text(encoding="utf-8").splitlines()]
-    skip = {part for text in inputs(out, language) for part in text} if out else set()
-    return sorted(set(cut) - skip, key=lambda text: hashlib.sha256(text.encode()).digest())
+    return mixed(set(cut) - parts_of(without, language))
+
+
+def paragraphs(paths, language, without=()):
+    """Each different text of more than one sentence, whole, in a fixed mixed order. None has a sentence of `without`."""
+    texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    skip = parts_of(without, language)
+    return mixed({" ".join(text) for text in inputs(texts, language) if len(text) > 1 and not skip.intersection(text)})
+
+
+def parts_of(paths, language):
+    texts = [json.loads(line)["text"] for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
+    return {part for text in inputs(texts, language) for part in text} if texts else set()
+
+
+def mixed(texts):
+    return sorted(texts, key=lambda text: hashlib.sha256(text.encode()).digest())
 
 
 def read(texts, g2p, text_model, language, device):
-    """[{text, tokens, known (rows, index)}] of sentences: the tokens and what the language model knows of each."""
+    """[{text, tokens, known (rows, index), sentences}]: the tokens, what the language model knows of each, and for each sentence its text, its first
+    token and the token after its last sound."""
     reader = load_model(g2p)
-    rows = [{"id": str(i), "text": text, "phonemes": said, "tokens": [0, len(tokenize(said)) + 2]}
-            for i, (text, said) in enumerate(zip(texts, read_texts(reader, texts, language), strict=True))]
+    parts = inputs(texts, language)
+    different = sorted({part for some in parts for part in some})
+    said = dict(zip(different, outputs(reader, different), strict=True))
+    rows = []
+    for i, text in enumerate(texts):
+        phonemes = " ".join(said[part] for part in parts[i])
+        rows.append({"id": str(i), "text": text, "phonemes": phonemes, "tokens": [0, len(tokenize(phonemes)) + 2]})
     folder, scale = text_model
     scale = torch.load(scale, map_location="cpu", weights_only=True)
     known = meaning.of_clips(*meaning.load(folder, device), reader, rows, scale["layers"], device, language)[0]
@@ -91,7 +113,13 @@ def read(texts, g2p, text_model, language, device):
     for row in rows:
         few, index = known[row["id"]]
         few = torch.where(few.any(-1, keepdim=True), (few - scale["mean"]) / scale["scale"], 0.0).half()
-        out.append({"text": row["text"], "tokens": torch.tensor([0, *tokenize(row["phonemes"]), 0]), "known": (few, index)})
+        item, at, places = {"text": row["text"], "tokens": torch.tensor([0, *tokenize(row["phonemes"]), 0]), "known": (few, index)}, 1, []
+        for part in parts[int(row["id"])]:
+            ipa = said[part]
+            places.append((part, at, at + len(tokenize(ipa.rstrip(MARKS + " ")))))
+            at += len(tokenize(ipa)) + 1   # the space
+        assert at == len(item["tokens"]), row["text"]
+        out.append({**item, "sentences": places})
     return out
 
 
@@ -160,19 +188,17 @@ def average(takes):
     return torch.stack((pitch, share, takes[..., 2].mean(0)), dim=-1).half()
 
 
-def make_takes(args, device):
-    """(the sentences, the ones that are not too long with their takes), from the parts in the folder of the takes."""
-    folder = args.takes or args.out / "takes"
+def make_takes(args, texts, folder, device):
+    """The texts that are not too long, with their takes, from the parts in `folder`."""
     folder.mkdir(parents=True, exist_ok=True)
     path = args.takes_of or args.voice
     with path.open("rb") as stream:
         name = hashlib.file_digest(stream, "sha256").hexdigest()
-    texts = sentences(args.texts, args.language, args.without)[:args.limit]
     reading, out, began = Reading(load(path, device), device), [], time.monotonic()
-    # The held sentences are the first part, with more samples: the voice is measured on them.
+    # The held sentences are the first part: the voice is measured on them.
     for number, part in enumerate([0, *range(HELD, len(texts), PART)]):
-        path, some, samples = folder / f"{number:04d}.pt", texts[part:part + PART if number else HELD], args.samples if number else HELD_SAMPLES
-        made = [name, samples, some]
+        path, some = folder / f"{number:04d}.pt", texts[part:part + PART if number else HELD]
+        made = [name, args.samples, some]
         if path.is_file():
             items = torch.load(path, weights_only=True)
             if items["made"] != made:
@@ -183,47 +209,50 @@ def make_takes(args, device):
         items.sort(key=lambda item: len(item["tokens"]))
         generator, first = torch.Generator(device).manual_seed(part), 0
         while first < len(items):   # about the same work for each batch: a token has about 6 frames
-            size = max(1, args.batch_samples // (samples * 6 * len(items[first]["tokens"])))
+            size = max(1, args.batch_samples // (args.samples * 6 * len(items[first]["tokens"])))
             batch = items[first:first + size]
             with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
-                for item, (lengths, takes) in zip(batch, sample(reading, batch, samples, generator), strict=True):
+                for item, (lengths, takes) in zip(batch, sample(reading, batch, args.samples, generator), strict=True):
                     item["lengths"], item["takes"] = lengths, takes
             first += size
         atomic_save({"made": made, "items": items}, path)
         out += items
         print(json.dumps({"takes": len(out), "of": len(texts), "seconds": round(time.monotonic() - began)}), flush=True)
-    return texts, out
+    return out
 
 
-def measures(takes, text, kind=None):
-    """(its class, the level of each take, the range of each take), semitones. The class: the kind and the class of the number of words. The kind, if it is not
-    given: a statement, an exclamation, or a question that rises or falls at its end. The level is the mean pitch of the sentence. A question that rises
-    has the level of the pitch before its last END voiced frames: half of a short one is the rise, so with it the start would be far too low. The range is
-    always of the pitch before the end, which is the widest move of a sentence: the choice would take the rise from a question."""
+def ends(voiced):
+    """(the voiced frames before the end of a sentence, those of its end, the way from the start to the end [frames]). The end is the last END voiced frames,
+    or half of a short sentence. The way is 0, then it goes to 1 as a smooth curve in the END voiced frames before the end, and then it is 1."""
+    places = voiced.nonzero()[:, 0]
+    cut = len(places) - min(END, len(places) // 2)
+    body, tail = places[:cut], places[cut:]
+    if not len(tail):
+        return body, tail, torch.zeros(len(voiced))
+    first = int(body[max(0, cut - END)])
+    way = ((torch.arange(len(voiced)) - first) / (int(tail[0]) - first)).clamp(0, 1)
+    return body, tail, way * way * (3 - 2 * way)
+
+
+def measures(takes, text):
+    """(the kind of the sentence, its level at the start and at the end [2, takes], its range [takes]), semitones. The kind: a statement, an exclamation, or a
+    question that rises or falls at its end. The range is of the pitch before the end: the choice would take the rise from a question."""
     takes = takes.float()
-    voiced = takes[..., 1] > 0
-    places = (voiced.float().mean(0) > 0.5).nonzero()[:, 0]
-    body, tail = voiced.clone(), torch.zeros_like(voiced)
-    if len(places) > 1:
-        cut = places[-min(END, len(places) // 2)]
-        body[:, cut:], tail[:, cut:] = False, voiced[:, cut:]
-    pitch = takes[..., 0] * SEMITONES
-    mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
-    start = mean(pitch, body)
+    pitch = (takes[..., 0] * SEMITONES).T   # [frames, takes]
+    body, tail, _ = ends((takes[..., 1] > 0).float().mean(0) > 0.5)
+    level = torch.stack([pitch[part].mean(0) if len(part) else pitch.mean(0) for part in (body, tail if len(tail) else body)])
     end = text.rstrip(" \"'”’»)")[-1:]
-    kind = kind or ("exclamation" if end == "!" else "statement" if end != "?" else "rising" if mean(pitch, tail).mean() > start.mean() else "falling")
-    return (kind, bisect.bisect_left(WORDS, len(text.split()))), start if kind == "rising" else mean(pitch, voiced), mean((pitch - start[:, None]).square(), body).sqrt()
+    kind = "exclamation" if end == "!" else "statement" if end != "?" else "rising" if level[1].mean() > level[0].mean() else "falling"
+    return kind, level, (pitch[body] - level[0]).square().mean(0).sqrt() if len(body) else torch.zeros(len(takes))
 
 
 def levels(rows):
-    """({class: its normal level}, {kind: the level of its targets}), semitones, from (class, number of words, level) of each sentence. The normal level is
-    the median, and it only chooses the takes. The targets of a kind have one level, for short and long sentences: the median of those of MIDDLE."""
-    classes, kinds = {}, {}
-    for (kind, size), words, level in rows:
-        classes.setdefault((kind, size), []).append(level)
+    """{kind: its level at the start and at the end [2, curves]} from (kind, number of words, level [2, curves]) of each sentence: the median of the sentences of
+    MIDDLE, so a short and a long sentence have one level."""
+    kinds = {}
+    for kind, words, level in rows:
         kinds.setdefault(kind, ([], []))[words not in MIDDLE].append(level)
-    return ({name: statistics.median(some) for name, some in classes.items()},
-            {kind: statistics.median(middle or others) for kind, (middle, others) in kinds.items()})
+    return {kind: torch.stack(middle or others).median(0).values for kind, (middle, others) in kinds.items()}
 
 
 def lowest(items):
@@ -232,28 +261,199 @@ def lowest(items):
     return pitch.kthvalue(1 + len(pitch) // 1000).values
 
 
-def choose(items, choice):
-    """Puts the target of each sentence in its `curves`: the average of all its takes, or of the lively quarter. Each chosen take moves by one number of
-    semitones (`moves`), so it has the level of its kind and its melody stays. The end of a sentence is near the lowest pitch of the voice (`lowest`), and
-    it stops there: the voice has no sound for a lower one. The average can have a level a little apart from that of its takes, because not all are voiced
-    in each frame. So it moves too, and its level is exact. Gives the levels (`levels`)."""
-    found = [measures(item["takes"], item["text"]) for item in items]
-    normal, goal = levels([(kind, len(item["text"].split()), float(level.mean())) for item, (kind, level, _) in zip(items, found, strict=True)])
+def pieces(item):
+    """For each sentence of a text: (its text, its first frame, the frame after its last sound, the frame after its pause). The first one starts with the
+    text, and the last one ends with it."""
+    ends = [0, *whole(item["lengths"]).cumsum(0).tolist()]
+    parts = item.get("sentences") or [(item["text"], 1, len(item["tokens"]) - 1)]
+    firsts = [0, *(ends[first] for _, first, _ in parts[1:]), ends[-1]]
+    return [(text, firsts[i], ends[last] if i + 1 < len(parts) else ends[-1], firsts[i + 1]) for i, (text, _, last) in enumerate(parts)]
+
+
+def evener(voiced, places):
+    """(mean [2 x sentences, frames], move [frames, 2 x sentences]) of a text, for `even`. `mean @ x` is the level of the start and of the end of each
+    sentence. `move @ error` is a smooth curve that changes these levels by exactly `error`. It goes from one sentence to the next one in the pause."""
+    mean, shape = torch.zeros(2 * len(places), len(voiced)), torch.zeros(len(voiced), 2 * len(places))
+    for i, (_, first, end, after) in enumerate(places):
+        *parts, way = ends(voiced[first:end])
+        for row, part in zip((2 * i, 2 * i + 1), parts):
+            mean[row, first + part] = 1 / max(1, len(part))
+        shape[first:end, 2 * i], shape[first:end, 2 * i + 1] = 1 - way, way
+        if after > end:
+            way = (torch.arange(after - end) + 0.5) / (after - end) if i + 1 < len(places) else torch.zeros(after - end)
+            shape[end:after, 2 * i + 1] = 1 - way
+            if i + 1 < len(places):
+                shape[end:after, 2 * i + 2] = way
+    return mean, shape @ torch.linalg.pinv(mean @ shape)
+
+
+def even(x, evener_, goal, floor=None):
+    """x [frames, curves] with the level `goal` [2 x sentences, curves] at the start and at the end of each sentence: the one rule for the pitch, the loudness
+    and the brightness. Where the goal of an end is not a number, the end moves with its start. `floor`: x comes near to it and does not go below it,
+    with no corner, so the move makes no step there."""
+    mean, move = evener_
+    total, y, one = 0, x, goal.isnan()
+    for _ in range(1 if floor is None else 8):   # again, because the floor holds a part back
+        error = goal - mean @ y
+        total = total + torch.where(one, error.roll(1, 0), error)
+        y = x + move @ total
+        if floor is not None:
+            y = floor + torch.nn.functional.softplus((y - floor) * SEMITONES) / SEMITONES
+    return y
+
+
+def token_of_frame(item):
+    return item["tokens"].repeat_interleave(whole(item["lengths"]))
+
+
+def normal_of_tokens(values, tokens):
+    """[tokens of the voice, curves]: the mean of the frames [frames, curves] of each token. An "s" is brighter than an "m", and that is no fault of a take."""
+    size, centre = VOCAB_SIZE, values.mean(0)
+    total = torch.zeros(size, values.shape[1]).index_add(0, tokens, values) + 20 * centre
+    return total / (torch.bincount(tokens, minlength=size)[:, None] + 20)
+
+
+def goals_of(level, kinds):
+    return torch.cat([level[kind] for kind in kinds])
+
+
+def life(takes):
+    """[takes, 3]: how lively each take is, where the range does not show it: the movement of the pitch inside the words and its speed, and the strength of
+    the stress. The movement is that around the mean of the voiced frames in 0.5 s."""
+    takes = takes.float()
+    on = (takes[..., 1] > 0).float()
+    near = lambda x: torch.nn.functional.avg_pool1d((x * on)[:, None], END + 1, 1, END // 2)[:, 0]   # noqa: E731
+    mean = lambda x, m: (x * m).sum(-1) / m.sum(-1).clamp_min(1)   # noqa: E731
+    fast = [x - near(x) / near(torch.ones_like(x)).clamp_min(1e-6) for x in (takes[..., 0], takes[..., 2])]
+    inside, stress = (mean((x - mean(x, on)[:, None]).square(), on).sqrt() for x in fast)
+    return torch.stack((inside, mean(takes[..., 0].diff(dim=-1).abs(), on[:, 1:] * on[:, :-1]), stress), dim=-1)
+
+
+def liveliest(takes, found, some, wanted):
+    """The number of the take with the most life and range, of those whose end needs no extreme move against its start. That of a text with more than one
+    sentence is the mean of its sentences."""
+    scores = []
+    for (_, _, wide), (_, first, end, _) in zip(found, some, strict=True):
+        if end == first:   # a sentence of a paragraph that has no sound
+            continue
+        each = torch.cat((life(takes[:, first:end]), wide[:, None]), dim=-1)
+        scores.append(((each - each.mean(0)) / each.std(0).clamp_min(1e-6)).mean(-1))
+    moves = (wanted - torch.cat([level for _, level, _ in found])).nan_to_num()   # an end that moves with its start has no bend
+    bend = torch.stack([(end - start if goal.isfinite() else 0 * start).abs() for start, end, goal in zip(moves[::2], moves[1::2], wanted[1::2, 0])]).amax(0)
+    limit = max(BEND, bend.sort().values[(len(bend) - 1) // 2])
+    return int(torch.stack(scores).mean(0).masked_fill(bend > limit, -torch.inf).argmax())
+
+
+def faster(item, curves, pace):
+    """Each token of the text is `pace` times as fast, and the curves [frames, curves] with it."""
+    before = whole(item["lengths"])
+    item["lengths"] = (item["lengths"] / pace * 64).round() / 64   # sums of these are exact, so `whole` gives the same frames on each device
+    after = whole(item["lengths"])
+    first = before.cumsum(0) - before
+    at = torch.cat([start + ((torch.arange(n) + 0.5) * m / n).long() for start, n, m in zip(first.tolist(), after.tolist(), before.tolist())])
+    return curves[at]
+
+
+@torch.inference_mode()
+def energy_of(voice, items, device, some=512, ways=16):
+    """(pace, brightness) of an energetic take of the pretrained voice against its mean take of the same text: REACH of its takes are slower, and REACH are less bright.
+    The brightness is the highs over the loudness, in their units."""
+    reading, flow = Reading(voice, device), voice.prosody_flow
+    loudness, generator = DECIBELS * voice.config.energy_scale / LEVEL_DECIBELS, torch.Generator(device).manual_seed(0)
+    alone = sorted([item for item in items if len(pieces(item)) == 1][:some], key=lambda item: len(item["tokens"]))
+    paces, lights = [], []
+    for at in range(0, len(alone), 8):
+        batch = alone[at:at + 8]
+        with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
+            hidden, side, mask = reading.tokens(batch)
+            states, frame_mask = reading.frames(hidden, mask, whole(pad([item["lengths"] for item in batch]).to(device)) * mask)
+            side, many, states, frames = (x.repeat_interleave(ways, 0) for x in (side, mask, states, frame_mask))
+            times = Flow.walk(voice.duration_flow, noises(side, 1, generator) * many[..., None], side, many)[..., 0].float()
+            curves = flow.walk(noises(states, len(flow.mean), generator) * frames[..., None], states, frames).float()
+        length = (torch.expm1(times.clamp(0, math.log1p(400))).round().clamp_min(1) * many)[:, 1:].sum(-1).log()
+        paces.append(length.unflatten(0, (-1, ways)))
+        if voice.config.high_levels:
+            on = (curves[..., 1] > 0) & frames
+            light = curves[..., CURVES:].mean(-1) - curves[..., 2] * loudness
+            lights.append(((light * on).sum(-1) / on.sum(-1).clamp_min(1)).unflatten(0, (-1, ways)))
+    reach = lambda rows: float((torch.cat(rows) - torch.cat(rows).mean(1, keepdim=True)).flatten().quantile(REACH))   # noqa: E731
+    return math.exp(reach([-row for row in paces])), reach(lights) if lights else 0.0
+
+
+def choose(items, pace=1.0):
+    """Puts the target of each text in its `curves`: its liveliest take (`liveliest`), `pace` times as fast, moved to the levels of its kind at the start and at the
+    end (`even`): the pitch, and the loudness without what the sounds of the text give (`normal_of_tokens`). The target is one take and no average, because an
+    average moves less than each of its takes. The levels are those of the sentences that are a text alone, and the pitch is higher by what 1 of 10 takes
+    reaches. Gives the levels of the pitch, semitones."""
+    means = [average(item["takes"]) for item in items]
+    places = [pieces(item) for item in items]
+    found = [[measures(item["takes"][:, first:end], text) for text, first, end, _ in some] for item, some in zip(items, places, strict=True)]
+    alone = [i for i, some in enumerate(found) if len(some) == 1]
+    plain = levels([(found[i][0][0], len(items[i]["text"].split()), found[i][0][1].mean(-1, keepdim=True)) for i in alone])
+    for kind, level in plain.items():
+        if kind == "rising":   # its end is its rise, which stays as the voice says it
+            level[1] = torch.nan
+    away = torch.cat([level[0] - level[0].mean() for i in alone for _, level, _ in found[i]])[:1 << 24]   # `quantile` takes no more
+    goal = {kind: level + away.quantile(REACH) for kind, level in plain.items()}
+    some = [(means[i].float(), token_of_frame(items[i])) for i in alone]
+    voiced = [curves[:, 1] > 0.5 for curves, _ in some]
+    normal = normal_of_tokens(torch.cat([curves[on, 2:3] for (curves, _), on in zip(some, voiced)]), torch.cat([tokens[on] for (_, tokens), on in zip(some, voiced)]))
+    loud = levels([(found[i][0][0], len(items[i]["text"].split()), evener(on, places[i])[0] @ (curves[:, 2:3] - normal[tokens]))
+                   for i, (curves, tokens), on in zip(alone, some, voiced)])
     floor = lowest(items)
-    for item, (name, level, wide) in zip(items, found, strict=True):
-        many, takes = len(level), item["takes"].float()
-        item["moves"] = torch.zeros(many)
-        if choice == "lively":
-            nearest = (level - normal[name]).abs().argsort()[:many * 3 // 8]
-            chosen = nearest[wide[nearest].argsort(descending=True)[:many // 4]]
-            item["moves"], takes = goal[name[0]] - level[chosen], takes[chosen]
-            takes[..., 0] = torch.maximum(takes[..., 0] + item["moves"][:, None] / SEMITONES, takes[..., 0].clamp_max(floor))
-        curves = average(takes).float()
-        if choice == "lively":
-            spoken = torch.stack((curves[:, 0], curves[:, 1] - 0.5, curves[:, 2]), dim=-1)[None]
-            curves[:, 0] += (goal[name[0]] - measures(spoken, item["text"], name[0])[1][0]) / SEMITONES
+    for item, some, sentences_ in zip(items, places, found, strict=True):
+        item["kinds"] = kinds = [kind for kind, _, _ in sentences_]
+        take = item["takes"][liveliest(item["takes"], sentences_, some, goals_of(plain, kinds))]
+        curves = faster(item, average(take[None]).float(), pace)
+        way, own = evener(curves[:, 1] > 0.5, pieces(item)), normal[token_of_frame(item)]
+        curves[:, :1] = even(curves[:, :1], way, goals_of(goal, kinds) / SEMITONES, floor)
+        curves[:, 2:3] = even(curves[:, 2:3] - own, way, goals_of(loud, kinds)) + own
         item["curves"] = curves.half()
-    return normal, goal
+    return goal
+
+
+@torch.no_grad()
+def brighten(reading, first, items, device, more, some=2000):
+    """Puts in each text its `bright`: what the levels of the highs must be at the start and at the end of each sentence, as their means
+    [2 x sentences, levels], and its `evener`, which the training then does not make again for each step. The brightness is the highs over the loudness, without what the sounds of the text give. Its normal comes from `some` sentences, with the
+    levels that the first network gives to their target. `more`: so much brighter than the normal of the kind."""
+    loudness = DECIBELS * reading.voice.config.energy_scale / LEVEL_DECIBELS   # the energy in the units of the levels
+    alone = sorted([item for item in items if len(item["kinds"]) == 1][:some], key=lambda item: len(item["curves"]))
+    generator, rows = torch.Generator(device).manual_seed(0), []
+    for at in range(0, len(alone), 16):
+        batch = alone[at:at + 16]
+        lengths, target = targets_of(batch, device)
+        with torch.autocast(device.type, torch.float16, enabled=device.type == "cuda"):
+            hidden, _, mask = reading.tokens(batch)
+            states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
+            units = (target - first.mean[:CURVES]) / first.scale[:CURVES] * frame_mask[..., None]
+            found = held_walk(first, noises(states, len(first.mean), generator), states, frame_mask, units)[-1][1][..., CURVES:].float()
+        found = (found * first.scale[CURVES:] + first.mean[CURVES:]).cpu()
+        rows += [row[:len(item["curves"])] - item["curves"][:, 2:3].float() * loudness for item, row in zip(batch, found)]
+    voiced, tokens = [item["curves"][:, 1] > 0.5 for item in alone], [token_of_frame(item) for item in alone]
+    normal = normal_of_tokens(torch.cat([row[on] for row, on in zip(rows, voiced)]), torch.cat([row[on] for row, on in zip(tokens, voiced)]))
+    goal = levels([(item["kinds"][0], len(item["text"].split()), evener(on, pieces(item))[0] @ (row - normal[said]))
+                   for item, on, row, said in zip(alone, voiced, rows, tokens)])
+    for item in items:
+        mean, move = evener(item["curves"][:, 1] > 0.5, pieces(item))
+        own = normal[token_of_frame(item)] + item["curves"][:, 2:3].float() * loudness
+        wanted = goals_of({**{kind: goal["statement"] for kind in item["kinds"]}, **goal}, item["kinds"]) + more + mean @ own
+        item["bright"] = wanted.half(), mean.T.half(), move.half()
+
+
+def even_levels(flow, seen, items):
+    """The calls of `held_walk` when the levels of the highs have the means `bright` of their texts. The answers of all the calls move by the same curve, so
+    the point of a call at the time t moves by t of it: the solver is linear."""
+    if "bright" not in items[0]:
+        return seen
+    last = seen[-1][1][..., CURVES:].float() * flow.scale[CURVES:] + flow.mean[CURVES:]
+    wanted, mean, move = zip(*(item["bright"] for item in items))
+    wanted = pad(wanted).to(last)
+    mean, move = (pad([torch.nn.functional.pad(row, (0, wanted.shape[1] - row.shape[1])) for row in rows]).to(last) for rows in (mean, move))   # the pads are 0
+    with torch.autocast(last.device.type, enabled=False):
+        moves = move @ (wanted - mean.transpose(1, 2) @ last) / flow.scale[CURVES:]
+    moves = torch.nn.functional.pad(moves, (CURVES, 0))
+    return [(x + time * moves, end + moves) for time, (x, end) in zip(grid(STEPS), seen)]
 
 
 @torch.no_grad()
@@ -271,9 +471,20 @@ def held_walk(flow, noise, states, mask, target):
     return seen
 
 
-def loss_of(flow, first, states, mask, target, generator):
-    """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels
-    count as one curve. `first`: the network that gives the levels, if there are any."""
+def level_error(error, items):
+    """[curves]: the squared error of the level of each curve at the start and at the end of each sentence, from that of the frames `error` [rows, frames, curves].
+    All the targets have the exact levels, so each answer of the network must have them, whatever the noise is. In the error of the frames a level is a very
+    small part, and the chance of the takes then goes into the level too."""
+    means = [item["bright"][1] for item in items]
+    most = max(row.shape[1] for row in means)
+    mean = pad([torch.nn.functional.pad(row, (0, most - row.shape[1])) for row in means]).to(error)   # [texts, frames, 2 x sentences]
+    there = (mean != 0).any(1).repeat(PICKS, 1)
+    return (mean.repeat(PICKS, 1, 1).transpose(1, 2) @ error)[there].square().mean(0)
+
+
+def loss_of(flow, first, states, mask, target, generator, items=None, level=LEVEL):
+    """The squared error of the answers of `flow`, for each curve: PICKS calls of the solver for each row, the last one the most. The levels of the highs
+    count as one curve. `first`: the network that gives them for the texts `items`, if there are any. Then the last number is `level` times `level_error`."""
     curves, noise = target.shape[-1], noises(states, len(flow.mean), generator)
     target = (target - flow.mean[:curves]) / flow.scale[:curves] * mask[..., None]
     pick = torch.randint(STEPS + 1, (PICKS, len(states)), generator=generator, device=states.device).clamp_max(STEPS - 1)
@@ -282,11 +493,20 @@ def loss_of(flow, first, states, mask, target, generator):
         end, at = target.repeat(PICKS, 1, 1), times[:, None, None]
         x = (at * end + (1 - at) * noise.repeat(PICKS, 1, 1)) * mask.repeat(PICKS, 1)[..., None]
     else:
-        seen, row = held_walk(first, noise, states, mask, target), torch.arange(len(states), device=states.device).expand(PICKS, -1)
+        seen = even_levels(first, held_walk(first, noise, states, mask, target), items)
+        row = torch.arange(len(states), device=states.device).expand(PICKS, -1)
         x, end = (torch.stack([call[i] for call in seen])[pick, row].flatten(0, 1) for i in (0, 1))
     double = lambda x: x.repeat(PICKS, *[1] * (x.dim() - 1))   # noqa: E731
-    error = (flow(x, double(states), times, double(mask)).float() - end)[double(mask)].square().mean(0)
-    return torch.cat((error[:CURVES], error[CURVES:].mean(0, keepdim=True))) if len(error) > CURVES else error
+    away = flow(x, double(states), times, double(mask)).float() - end
+    error = away[double(mask)].square().mean(0)
+    if len(error) <= CURVES:
+        return error
+    parts = [error[:CURVES], error[CURVES:].mean(0, keepdim=True)]
+    if "bright" in items[0]:
+        with torch.autocast(away.device.type, enabled=False):
+            levels_ = level_error(away * double(mask)[..., None], items)
+        parts.append(level * (levels_[0] + levels_[2] + levels_[CURVES:].mean())[None])   # the voicing has no level
+    return torch.cat(parts)
 
 
 def targets_of(items, device):
@@ -295,8 +515,8 @@ def targets_of(items, device):
 
 @torch.no_grad()
 def validate(voice, first, items, device, seeds=4):
-    """What the voice says of the held sentences by itself, against the average. The noise is that of speech, with `seeds` seeds. The pitch is on the
-    lengths of the target. `levels`: against those of the first network for the average pitch and the same noise."""
+    """What the voice says of the held sentences by itself, against their targets. The noise is that of speech, with `seeds` seeds. The pitch is on the
+    lengths of the target. `levels`: against those of the pretrained network for the pitch of the target and the same noise."""
     reading, total, count = Reading(voice, device), {}, 0
     order = sorted(items, key=lambda item: len(item["curves"]))
     for at in range(0, len(order), 16):
@@ -311,7 +531,7 @@ def validate(voice, first, items, device, seeds=4):
             found.append(voice.prosody_flow.walk(noise * frame_mask[..., None], states, frame_mask))
             if voice.config.high_levels:
                 units = (target - first.mean[:CURVES]) / first.scale[:CURVES]
-                theirs = held_walk(first, noise, states, frame_mask, units)[-1][1][..., CURVES:]
+                theirs = even_levels(first, held_walk(first, noise, states, frame_mask, units), batch)[-1][1][..., CURVES:]
                 away.append((((found[-1][..., CURVES:] - first.mean[CURVES:]) / first.scale[CURVES:] - theirs).square().mean(-1), theirs.square().mean(-1)))
         times, found = torch.stack(times), torch.stack(found)   # [seeds, B, places(, curves)]
         times = torch.expm1(times).round().clamp_min(1) * mask
@@ -321,12 +541,15 @@ def validate(voice, first, items, device, seeds=4):
         level = mean(found[..., 0], both)
         wide = (mean((found[..., 0] - level[..., None]).square(), both)).sqrt()
         middle = mean(target[..., 0], voiced)
+        speed = lambda x, m: mean(x.diff(dim=-1).abs(), m[..., 1:] & m[..., :-1]) * SEMITONES * 2 * END   # noqa: E731
         each = {
             "pitch_error_semitones": mean((found[..., 0] - target[..., 0]).square(), both).sqrt().mean(0) * SEMITONES,
             "pitch_spread_semitones": level.std(0) * SEMITONES,
             "range_spread_semitones": wide.std(0) * SEMITONES,
             "range_semitones": wide.mean(0) * SEMITONES,
             "range_of_target": mean((target[..., 0] - middle[:, None]).square(), voiced).sqrt() * SEMITONES,
+            "pitch_speed": speed(found[..., 0], both).mean(0),   # semitones a second
+            "pitch_speed_of_target": speed(target[..., 0], voiced),
             "voicing_wrong_percent": 100 * mean(((found[..., 1] > 0) != (target[..., 1] > 0.5)).float(), frame_mask).mean(0),
             "energy_error_db": mean((found[..., 2] - target[..., 2]).square(), frame_mask).sqrt().mean(0) * DECIBELS * voice.config.energy_scale,
             "energy_spread_db": mean(found[..., 2], voiced).std(0) * DECIBELS * voice.config.energy_scale,
@@ -347,15 +570,17 @@ def parser():
     p.add_argument("--g2p", type=Path, required=True)
     p.add_argument("--text-model", type=Path, nargs=2, metavar=("FOLDER", "SCALE"), required=True, help="As in aula_voice.release")
     p.add_argument("--texts", type=Path, nargs="+", required=True, help="JSON lines with a `text`")
+    p.add_argument("--paragraphs", type=Path, nargs="*", default=[], help="JSON lines with a `text`: each one with more than one sentence is also a text, whole")
     p.add_argument("--without", type=Path, nargs="*", default=[], help="JSON lines with a `text`: these sentences are for a test, and no training reads them")
     p.add_argument("--language", choices=("en", "pt", "es"), default="en")
     p.add_argument("--out", type=Path, required=True, help="The run folder")
-    p.add_argument("--samples", type=int, default=16, help="The average of a sentence is of so many. The squared error of many sentences has the same lowest point with few or many")
-    p.add_argument("--choice", choices=("all", "lively"), default="all", help="The takes that make the target. all: the first run. lively: the second run. Of the 6 of 16 "
-                   "whose level is nearest to the normal one, the 4 with the widest pitch. Each one then moves to the exact level")
-    p.add_argument("--takes-of", type=Path, help="The voice that gives the takes, when --voice says each text in one way already")
+    p.add_argument("--samples", type=int, default=16, help="The takes of each text")
+    p.add_argument("--takes-of", type=Path, help="The pretrained voice, when --voice is that of the first run: it gives the takes")
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
-    p.add_argument("--limit", type=int, help="Only so many sentences")
+    p.add_argument("--level", type=float, default=LEVEL, help="The weight of the error of the levels. A run from the pretrained voice first learns the takes with 0: "
+                   "a voice that is not near to the levels loses its movement with it")
+    p.add_argument("--targets", type=Path, help="The file of the targets. The first run makes it, and the others with the same texts read it")
+    p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
     p.add_argument("--learning-rate", type=float, default=3e-4)
     p.add_argument("--warmup", type=int, default=200)
@@ -369,19 +594,47 @@ def parser():
     return p
 
 
+def targets(args, voice, taken, device):
+    """(the texts with their targets, {name: the texts that no training reads}) from the takes of the voice `taken`. They do not need the networks of `voice`."""
+    takes, items, own = args.takes or args.out / "takes", [], {}
+    for name, find, paths in (("", sentences, args.texts), ("paragraphs", paragraphs, args.paragraphs)):
+        if paths:
+            texts = find(paths, args.language, args.without)[:args.limit]
+            items += make_takes(args, texts, takes / name, device)
+            own[name] = set(texts[:HELD])
+    pace, more = energy_of(taken, items, device)
+    goal = choose(items, pace)
+    print(json.dumps({"pace": round(pace, 4), "brighter_db": round(more * LEVEL_DECIBELS, 2), "pitch": {kind: [round(x, 2) for x in level.flatten().tolist()] for kind, level in goal.items()}}), flush=True)
+    if voice.config.high_levels:
+        brighten(Reading(voice, device), taken.prosody_flow, items, device, more)
+    for item in items:
+        del item["takes"]
+    return items, own
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     device = torch.device(args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     voice = load(args.voice, device)
     config = voice.config
-    first = load(args.takes_of or args.voice, device).prosody_flow   # it knows the levels of all the takes, and not of the average only
-    texts, items = make_takes(args, device)
-    choose(items, args.choice)
-    own = set(texts[:HELD])
-    for item in items:
-        del item["takes"]
-    held, items = [item for item in items if item["text"] in own], [item for item in items if item["text"] not in own]
+    taken = load(args.takes_of or args.voice, device)
+    first = taken.prosody_flow   # it knows the levels of all the takes
+    if args.targets and args.targets.is_file():
+        saved = torch.load(args.targets, weights_only=True)
+        items, own = saved["items"], {name: set(some) for name, some in saved["own"].items()}
+    else:
+        items, own = targets(args, voice, taken, device)
+        if args.targets:
+            atomic_save({"items": items, "own": {name: sorted(some) for name, some in own.items()}}, args.targets)
+    held = {name: [item for item in items if item["text"] in some] for name, some in own.items()}
+    items = [item for item in items if not any(item["text"] in some for some in own.values())]
+
+    def check():
+        """What the voice says of the held sentences, and of the held paragraphs by their name."""
+        found = {name: validate(voice, first, some, device) for name, some in held.items()}
+        return {**found.pop(""), **found}
+
     names = ("duration_flow", "prosody_flow")
     live = torch.nn.ModuleDict({name: copy.deepcopy(getattr(voice, name)).requires_grad_(True) for name in names}).eval()   # no dropout: the targets have no chance
     reading = Reading(voice, device)
@@ -391,7 +644,7 @@ def main(argv=None):
     scaler = torch.amp.GradScaler(device.type, enabled=device.type == "cuda")
     sampler = BucketSampler([len(item["curves"]) for item in items], args.batch_frames, args.batch_clips, args.seed)
     generator = torch.Generator(device).manual_seed(args.seed)
-    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "batch_clips", "samples", "limit", "seed", "choice")}
+    recipe = {name: getattr(args, name) for name in ("steps", "learning_rate", "warmup", "batch_frames", "batch_clips", "samples", "limit", "seed", "level")}
     step, latest = 0, args.out / "latest.pt"
     if latest.is_file():
         saved = torch.load(latest, map_location="cpu", weights_only=True)
@@ -411,7 +664,7 @@ def main(argv=None):
             stream.write(line + "\n")
 
     if not step:
-        write({"event": "start", "sentences": len(items), "frames": sum(len(item["curves"]) for item in items), **validate(voice, first, held, device)})
+        write({"event": "start", "sentences": len(items), "frames": sum(len(item["curves"]) for item in items), **check()})
     total, began = 0.0, time.monotonic()
     while step < args.steps:
         batch = [items[i] for i in sampler.next()]
@@ -421,7 +674,7 @@ def main(argv=None):
             states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
             assert frame_mask.shape[1] == curves.shape[1]
             loss = torch.cat((loss_of(live["duration_flow"], None, side, mask, lengths.log1p()[..., None], generator),
-                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator)))
+                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator, batch, args.level)))
         optimizer.zero_grad(set_to_none=True)
         scaler.scale(loss.sum()).backward()
         scaler.unscale_(optimizer)
@@ -442,8 +695,8 @@ def main(argv=None):
         if step % args.eval_every == 0 or step == args.steps:
             count = step % args.eval_every or args.eval_every
             loss = [round(value / count, 5) for value in total.tolist()]
-            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
-                   **validate(voice, first, held, device)})
+            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "highs", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
+                   **check()})
             atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step, SYSTEM: recipe, "live": live.state_dict(),
                          "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
                          "sampler": sampler.state(), "noise": generator.get_state()}, latest)
