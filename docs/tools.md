@@ -30,6 +30,8 @@ aula downloads a quantized weight file, not `model.safetensors`. Put it in the s
 | `aula-voice.avw`, with its `LICENSE` and `NOTICE` | aula's engine `weight-file` (from `model.safetensors` and `config.json`), then `aula_voice.avw2` |
 | `SHA256SUMS` | all the files above |
 
+- `aula_voice.avw2` stores a part in f16 when int8 changes what the voice says: the networks of the pitch and of the lengths, all that reads the text, and the layer of the harmonic source. The other matrices are int8. The file of George has 45.5 MB, and 107.3 MB in float32.
+- Compare the file with the float32 file in aula's engine: the lengths, and the pitch of each frame. A mean of the pitch with its sign does not show another melody.
 - The release is the source of aula's copy. aula's asset host only mirrors it, and aula's drift check compares the two. Without `aula-voice.avw` in the release, aula's copy has no source.
 - The release body gives the SHA-256 and the size of `aula-voice.avw`, and the commands that made it.
 - Upload the quantized file to aula's asset host and pin it in aula only after the release has it.

@@ -28,10 +28,17 @@ import numpy as np
 
 MAGIC = b"AVW2"
 
-# The networks that sample the pitch (and the levels of the highs) and the lengths. In i8 the pitch is 13 cents too low, and a small error can move a
-# length to the next frame. In f16 the error of the pitch is about 2 cents.
-# The layer that takes the harmonic source into the head. In i8 a voice of 48 kHz is up to 0.6 dB too quiet above 1 kHz.
-F16 = re.compile(r"model\.(duration_flow|prosody_flow|head\.source_in)\..*")
+# The parts that store f16. In i8 each of them changes what the voice says or how loud it is:
+# - The networks that sample the pitch (and the levels of the highs) and the lengths. A small error moves a length to the next frame, or makes another
+#   melody.
+# - All that reads the text, because its states feed these networks: the language model, the reading and the embeddings. George in aula's engine, 44
+#   sentences against float32: with these parts in i8, 23 of 2,969 lengths change and the pitch is 0.117 semitones away (mean). In f16, 1 length and 0.005
+#   semitones. The file has 45.5 MB in place of 29.7 MB.
+# - The layer that takes the harmonic source into the head. In i8 a voice of 48 kHz is up to 0.6 dB too quiet above 1 kHz.
+F16 = re.compile(
+    r"model\.(duration_flow|prosody_flow|head\.source_in"
+    r"|text_model|text_states|tokens|voices|reading_tokens|reading_encoder|reading_stack|frame_position|frame_voices)(\..*)?"
+)
 
 
 def dtype_of(name, shape):

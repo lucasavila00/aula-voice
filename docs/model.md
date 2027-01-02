@@ -630,7 +630,7 @@ python -m aula_voice.join --text-part --sound runs/171-jorge/sound/train/checkpo
 
 - **The critics** start from the public weights, because the checkpoint of v0.0.21-george has none.
 - **Step 4 stopped at step 6,353 of 24,000.** The step of George for the holes of the highs (steps 29 to 32 of his recipe) was not done. So his sound is that of an early version.
-- **The language model** is 22.4 of the 35.7 million numbers of the voice, because its table has 50,000 pieces of 256 numbers. The quantized voice has 38.8 MB; George has 29.7 MB.
+- **The language model** is 22.4 of the 35.7 million numbers of the voice, because its table has 50,000 pieces of 256 numbers. So the file for aula is larger than that of George ([its storage](tools.md#a-voice-for-aula-one-release)).
 
 **The word after "¿" or "¡".** The voice has no token for these two marks. The states of the pretraining had an error: "¿la" counted as one word, so each of its tokens had the mean over the mark and the word. Now `carry` (`aula_voice.g2p.states`) gives each token the states of its word alone, and so do the alignment, the release and aula. 180 texts that are not in the training compare the two in the voice of step 5:
 
@@ -962,7 +962,7 @@ The critics start from public weights, which the code downloads from Hugging Fac
     python -m aula_voice.release runs/270-george-object/m-third/best.pt out/ --text-model electra-small-discriminator scale.pt
     ```
 
-    The best step is 1,000. The checkpoint is the whole voice, so there is nothing to join. This is v0.0.27-george.
+    The best step is 1,000. The checkpoint is the whole voice, so there is nothing to join. This is v0.0.27-george. v0.0.28-george has the same weights, and another storage of the file for aula.
 
 v0.0.27-george learned from 3,827 recordings (3.5 hours), 2,784 sentences and 451 paragraphs of its own (3.5 hours). Scripts made its recordings and its targets (`scripts-and-numbers.tar` below). No voice was trained with steps 35 and 36 as they are here. From the same recording they give the same target, but they do not always choose the same one. Of 908 recorded texts, 656 have the same recording as target, 108 are left out and 144 have another one. The reasons:
 

@@ -37,10 +37,16 @@ def weight_file(seed=0):
 
 
 def test_the_scheme_by_name():
-    assert [dtype_of(n, s) for n, s in SHAPES] == ["i8", "i8", "f32", "i8", "i8", "i8", "i8", "f32", "i8", "f16", "f32"]
+    assert [dtype_of(n, s) for n, s in SHAPES] == ["f16", "i8", "f32", "i8", "i8", "i8", "i8", "f32", "i8", "f16", "f32"]
     assert dtype_of("model.prosody_flow.blocks.0.expand.weight", (128, 512)) == "f16"
     assert dtype_of("model.duration_flow.blocks.0.expand.weight", (128, 512)) == "f16"
     assert dtype_of("model.head.source_in.weight", (903, 256)) == "f16"
+    for name in (
+        "text_model.encoder.layers.0.query", "text_states", "reading_tokens", "reading_encoder.blocks.0.expand", "reading_stack.blocks.0.expand",
+        "frame_position", "frame_voices", "voices",
+    ):
+        assert dtype_of(f"model.{name}.weight", (2, 192)) == "f16", name
+    assert dtype_of("model.encoder.blocks.0.expand.weight", (192, 768)) == "i8"   # the encoder of the sound part
     assert dtype_of("model.duration_flow.blocks.0.expand.bias", (512,)) == "f32"
     assert dtype_of("model.voices.weight", (1, 192)) == "f32"
 
