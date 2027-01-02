@@ -13,10 +13,15 @@ each sentence, and a lesson sounds like many takes. The voice learns one take of
    The levels, and the pace, are those of an energetic take: 1 of 10 takes reaches them.
 3. `duration_flow` and `prosody_flow` learn the targets. All other weights stay, so the sound part hears the states that it knows.
 
+With --recordings the teacher gives half of the targets: real melodies, from the same rules (`taught`). The other half are takes of the voice, which are livelier.
+In all of them the voice goes on where a word ends in a vowel and the next one starts with one (`links.smooth`). Only `prosody_flow` learns, so the lengths stay.
+After each check the melody is compared with that of the teacher (`melody.excess`), and <out>/best.pt is the voice of the best step.
+
 The networks keep their form and their solver, so aula needs no change.
 
-The alignment is two runs. The first one starts from the pretrained voice and learns the takes (--level 0). The second one starts from the voice of the first, with the
-takes of the pretrained voice (--takes-of), and also has an error of the levels (`level_error`).
+The alignment is three runs. The first one starts from the pretrained voice and learns the takes (--level 0). The second one starts from the voice of the first, with
+the takes of the pretrained voice (--takes-of), and also has an error of the levels (`level_error`). The last one starts from the voice of the second, in the same
+way, with --recordings.
 
 The levels of the highs stay sampled. They must fit the take. So the pretrained network walks with the pitch, voicing and energy of the take in place of its own
 (`held_walk`), and gives the levels that belong to them. The new network learns to give the same levels from the same noise. Their movement stays, and only their level at
@@ -32,10 +37,11 @@ import json
 import math
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 import torch
 
-from . import meaning
+from . import links, meaning, melody
 from .config import FLOW, Config
 from .dataset import BucketSampler
 from .flow import CURVES, DURATION_SEED, STEPS, Flow, grid, text_key
@@ -53,10 +59,16 @@ PART = 1024   # sentences in a file of the targets
 HELD = 500   # the sentences that no training reads
 LONGEST = 512   # tokens: `max_tokens` of the voice
 LEVEL = 4   # the weight of the error of the levels (`level_error`). With 20 the stress and the movement inside the words get weaker
+PARAGRAPHS = 0.25   # the part of the paragraphs in the takes of the voice beside the recordings
 PICKS = 2   # calls of the solver for each sentence of a step
 END = 40   # voiced frames, 0.5 s: the end of a sentence
 BEND = 3   # semitones: the end of a take can move so much against its start, and it still sounds like one take
 REACH = 0.9   # an energetic level is one that 1 of 10 takes reaches
+WAYS = 8   # the takes of the voice that `melody_error` compares with those of the teacher
+COMPARED = 120   # the recorded texts of `melody_error`, which no training reads, with TAKES recordings or more
+TAKES = 4
+STEADY = 1.25   # the level of a sentence can change so much more from noise to noise than in the voice at the start
+SLOW, QUIET, DULL, UNCLEAR = 0.06, 1.0, 1.5, 0.1   # a share, dB, dB, a share of the sounds: how far a recording can be from the middle one of its text
 MIDDLE = range(8, 23)   # words: the sentences of a kind that give its level
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
 LEVEL_DECIBELS = SCALE * 10 / math.log(10)   # the levels of the highs are log powers
@@ -329,19 +341,25 @@ def life(takes):
     return torch.stack((inside, mean(takes[..., 0].diff(dim=-1).abs(), on[:, 1:] * on[:, :-1]), stress), dim=-1)
 
 
-def liveliest(takes, found, some, wanted):
-    """The number of the take with the most life and range, of those whose end needs no extreme move against its start. That of a text with more than one
-    sentence is the mean of its sentences."""
-    scores = []
-    for (_, _, wide), (_, first, end, _) in zip(found, some, strict=True):
-        if end == first:   # a sentence of a paragraph that has no sound
-            continue
-        each = torch.cat((life(takes[:, first:end]), wide[:, None]), dim=-1)
-        scores.append(((each - each.mean(0)) / each.std(0).clamp_min(1e-6)).mean(-1))
-    moves = (wanted - torch.cat([level for _, level, _ in found])).nan_to_num()   # an end that moves with its start has no bend
-    bend = torch.stack([(end - start if goal.isfinite() else 0 * start).abs() for start, end, goal in zip(moves[::2], moves[1::2], wanted[1::2, 0])]).amax(0)
-    limit = max(BEND, bend.sort().values[(len(bend) - 1) // 2])
-    return int(torch.stack(scores).mean(0).masked_fill(bend > limit, -torch.inf).argmax())
+def lively(takes, found, some):
+    """[takes, sentences, 4]: how lively each sentence of each take is: its `life`, and its range. A sentence with no sound is left out."""
+    return torch.stack([torch.cat((life(takes[:, first:end]), wide[:, None]), dim=-1)
+                        for (_, _, wide), (_, first, end, _) in zip(found, some, strict=True) if end > first], dim=1)
+
+
+def bends(found, wanted):
+    """[takes]: the largest move of an end against its start, to the levels `wanted`. An end that moves with its start has no bend."""
+    moves = (wanted - torch.cat([level for _, level, _ in found])).nan_to_num()
+    return torch.stack([(end - start if goal.isfinite() else 0 * start).abs() for start, end, goal in zip(moves[::2], moves[1::2], wanted[1::2, 0])]).amax(0)
+
+
+def liveliest(each, bend=None):
+    """The number of the take with the most life and range (`lively`), of those whose end needs no extreme move against its start. That of a text with more than
+    one sentence is the mean of its sentences."""
+    scores = ((each - each.mean(0)) / each.std(0, correction=0).clamp_min(1e-6)).mean(dim=(1, 2))
+    if bend is not None:
+        scores = scores.masked_fill(bend > max(BEND, bend.sort().values[(len(bend) - 1) // 2]), -torch.inf)
+    return int(scores.argmax())
 
 
 def faster(item, curves, pace):
@@ -380,36 +398,105 @@ def energy_of(voice, items, device, some=512, ways=16):
     return math.exp(reach([-row for row in paces])), reach(lights) if lights else 0.0
 
 
-def choose(items, pace=1.0):
-    """Puts the target of each text in its `curves`: its liveliest take (`liveliest`), `pace` times as fast, moved to the levels of its kind at the start and at the
-    end (`even`): the pitch, and the loudness without what the sounds of the text give (`normal_of_tokens`). The target is one take and no average, because an
-    average moves less than each of its takes. The levels are those of the sentences that are a text alone, and the pitch is higher by what 1 of 10 takes
-    reaches. Gives the levels of the pitch, semitones."""
-    means = [average(item["takes"]) for item in items]
-    places = [pieces(item) for item in items]
-    found = [[measures(item["takes"][:, first:end], text) for text, first, end, _ in some] for item, some in zip(items, places, strict=True)]
-    alone = [i for i, some in enumerate(found) if len(some) == 1]
-    plain = levels([(found[i][0][0], len(items[i]["text"].split()), found[i][0][1].mean(-1, keepdim=True)) for i in alone])
+class Goals(NamedTuple):
+    """The levels of the targets, from the takes of the voice."""
+
+    plain: dict   # {kind: the normal level of the pitch [2, 1], semitones}
+    pitch: dict   # the same of an energetic take
+    loud: dict   # {kind: the level of the loudness without what the sounds of the text give}
+    normal: torch.Tensor   # the loudness of each token
+    floor: torch.Tensor   # the lowest pitch of the voice
+
+
+def goals_from(items):
+    """The levels are those of the sentences that are a text alone. The pitch is higher than the normal one by what 1 of 10 takes reaches."""
+    alone = [item for item in items if len(pieces(item)) == 1]
+    found = [measures(item["takes"], item["text"]) for item in alone]
+    counts = [len(item["text"].split()) for item in alone]
+    plain = levels([(kind, count, level.mean(-1, keepdim=True)) for (kind, level, _), count in zip(found, counts)])
     for kind, level in plain.items():
         if kind == "rising":   # its end is its rise, which stays as the voice says it
             level[1] = torch.nan
-    away = torch.cat([level[0] - level[0].mean() for i in alone for _, level, _ in found[i]])[:1 << 24]   # `quantile` takes no more
-    goal = {kind: level + away.quantile(REACH) for kind, level in plain.items()}
-    some = [(means[i].float(), token_of_frame(items[i])) for i in alone]
+    away = torch.cat([level[0] - level[0].mean() for _, level, _ in found])[:1 << 24]   # `quantile` takes no more
+    some = [(average(item["takes"]).float(), token_of_frame(item)) for item in alone]
     voiced = [curves[:, 1] > 0.5 for curves, _ in some]
     normal = normal_of_tokens(torch.cat([curves[on, 2:3] for (curves, _), on in zip(some, voiced)]), torch.cat([tokens[on] for (_, tokens), on in zip(some, voiced)]))
-    loud = levels([(found[i][0][0], len(items[i]["text"].split()), evener(on, places[i])[0] @ (curves[:, 2:3] - normal[tokens]))
-                   for i, (curves, tokens), on in zip(alone, some, voiced)])
-    floor = lowest(items)
-    for item, some, sentences_ in zip(items, places, found, strict=True):
-        item["kinds"] = kinds = [kind for kind, _, _ in sentences_]
-        take = item["takes"][liveliest(item["takes"], sentences_, some, goals_of(plain, kinds))]
-        curves = faster(item, average(take[None]).float(), pace)
-        way, own = evener(curves[:, 1] > 0.5, pieces(item)), normal[token_of_frame(item)]
-        curves[:, :1] = even(curves[:, :1], way, goals_of(goal, kinds) / SEMITONES, floor)
-        curves[:, 2:3] = even(curves[:, 2:3] - own, way, goals_of(loud, kinds)) + own
-        item["curves"] = curves.half()
-    return goal
+    loud = levels([(kind, count, evener(on, pieces(item))[0] @ (curves[:, 2:3] - normal[tokens]))
+                   for item, (kind, _, _), count, (curves, tokens), on in zip(alone, found, counts, some, voiced)])
+    return Goals(plain, {kind: level + away.quantile(REACH) for kind, level in plain.items()}, loud, normal, lowest(items))
+
+
+def settle(item, take, kinds, goals, pace):
+    """Puts in the text its target `curves`: the take [frames, 3], `pace` times as fast, moved to the levels of its kinds at the start and at the end (`even`):
+    the pitch, and the loudness without what the sounds of the text give (`normal_of_tokens`)."""
+    item["kinds"] = kinds
+    curves = faster(item, average(take[None]).float(), pace)
+    way, own = evener(curves[:, 1] > 0.5, pieces(item)), goals.normal[token_of_frame(item)]
+    curves[:, :1] = even(curves[:, :1], way, goals_of(goals.pitch, kinds) / SEMITONES, goals.floor)
+    curves[:, 2:3] = even(curves[:, 2:3] - own, way, goals_of(goals.loud, kinds)) + own
+    item["curves"] = curves.half()
+
+
+def choose(item, goals, pace=1.0, linked=False):
+    """Puts in the text its target: its liveliest take (`liveliest`), at its levels (`settle`). It is one take and no average, because an average moves less than
+    each of its takes. `linked`: only a take that is smooth in all its links can be the target. Gives False when there is none."""
+    takes, some = item["takes"], pieces(item)
+    found = [measures(takes[:, first:end], text) for text, first, end, _ in some]
+    kinds = [kind for kind, _, _ in found]
+    if linked:
+        good = links.smooth(takes, item["tokens"].tolist(), whole(item["lengths"]))
+        if not good.any():
+            return False
+        takes, found = takes[good], [(kind, level[:, good], wide[good]) for kind, level, wide in found]
+    settle(item, takes[liveliest(lively(takes, found, some), bends(found, goals_of(goals.plain, kinds)))], kinds, goals, pace)
+    return True
+
+
+def usual(sounds):
+    """[recordings]: is a recording not much slower, quieter, duller or less clear than the middle one of its text? `sounds`: [recordings, 4] of
+    `data.recordings.sound_of`."""
+    middle = sounds.quantile(0.5, dim=0)
+    length, loud, bright, distance = (sounds - middle).unbind(-1)
+    return (length <= SLOW * middle[0]) & (loud >= -QUIET) & (bright >= -DULL) & (distance <= UNCLEAR)
+
+
+def taught(known, recordings, goals, pace):
+    """(the texts with a target from the recordings of the teacher, the goals with their ends). `known`: {text: {text, tokens, known, sentences}}. The target is the
+    liveliest recording that is `usual` and smooth in all its links, with its own lengths. The end of the pitch is as far from the start as the teacher has it, in the
+    median of each kind: with the distance of the voice, the move of the end would bend these melodies."""
+    out, falls = [], {}
+    for text, some in recordings.items():
+        each = []
+        for recording, good in zip(some, usual(torch.stack([recording["sound"] for recording in some])).tolist(), strict=True):
+            item, take = {**known[text], "lengths": recording["lengths"]}, recording["curves"][None]
+            if good and len(item["lengths"]) == len(item["tokens"]) and links.smooth(take, item["tokens"].tolist(), whole(item["lengths"]))[0]:
+                places = pieces(item)
+                found = [measures(take[:, first:end], part) for part, first, end, _ in places]
+                each.append((item, take[0], found, lively(take, found, places)))
+        if each:
+            item, take, found, _ = each[liveliest(torch.cat([numbers for *_, numbers in each]))]
+            if all(kind in goals.pitch for kind, _, _ in found):
+                out.append((item, take, [kind for kind, _, _ in found]))
+                for kind, level, _ in found:
+                    falls.setdefault(kind, []).append(float(level[1, 0] - level[0, 0]))
+    ends = {kind: torch.stack((level[0], level[0] + torch.tensor(falls[kind]).median())) if len(falls.get(kind, ())) >= 50 and level[1].isfinite() else level
+            for kind, level in goals.pitch.items()}
+    goals = goals._replace(pitch=ends)
+    for item, take, kinds in out:
+        settle(item, take, kinds, goals, pace)
+    return [item for item, *_ in out], goals
+
+
+def beside(items, frames, goals, pace):
+    """Takes of the voice, of about `frames` frames, which are the targets beside those of the teacher: the liveliest smooth ones, of texts in a mixed order."""
+    out, order = [], {text: place for place, text in enumerate(mixed([item["text"] for item in items]))}
+    for item in sorted(items, key=lambda item: order[item["text"]]):
+        if frames <= 0:
+            break
+        if choose(item, goals, pace, linked=True):
+            out.append(item)
+            frames -= len(item["curves"])
+    return out
 
 
 @torch.no_grad()
@@ -564,6 +651,26 @@ def validate(voice, first, items, device, seeds=4):
     return {name: round(value / count, 4) for name, value in total.items()}
 
 
+@torch.no_grad()
+def melody_error(voice, items, device):
+    """How far the melodies of the voice are from those of the teacher (`melody.excess`), semitones: the mean of the recorded texts `items`."""
+    reading, said = Reading(voice, device), [[] for _ in items]
+    for at in range(0, len(items), 16):
+        batch = items[at:at + 16]
+        hidden, side, mask = reading.tokens(batch)
+        ids = [item["tokens"].tolist() for item in batch]
+        for seed in range(WAYS):
+            times = voice.duration_flow.sample(side, mask, [text_key(row, seed, DURATION_SEED) for row in ids])[..., 0].float()
+            lengths = torch.expm1(times).round().long().clamp_min(1) * mask
+            states, frame_mask = reading.frames(hidden, mask, lengths)
+            noise = torch.stack([voice.prosody_flow.noise(states.shape[1], text_key(row, seed)) for row in ids]).to(states)
+            curves = voice.prosody_flow.walk(noise * frame_mask[..., None], states, frame_mask).cpu()
+            for mine, row, times, curve in zip(said[at:at + 16], ids, lengths.cpu(), curves):
+                mine.append(melody.words(row, times[:len(row)], curve))
+    away = [melody.excess(mine, item["teacher"]) for mine, item in zip(said, items)]
+    return sum(away) / len(away) * SEMITONES
+
+
 def parser():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--voice", type=Path, required=True, help="The checkpoint of a voice that samples its pitch and its lengths (aula_voice.join)")
@@ -579,6 +686,7 @@ def parser():
     p.add_argument("--takes", type=Path, help="The folder of the takes, so that more runs can use them (default: <out>/takes)")
     p.add_argument("--level", type=float, default=LEVEL, help="The weight of the error of the levels. A run from the pretrained voice first learns the takes with 0: "
                    "a voice that is not near to the levels loses its movement with it")
+    p.add_argument("--recordings", type=Path, help="The labels of the recordings of the teacher (aula_voice.data.recordings): the last run, which learns the melodies of the teacher")
     p.add_argument("--targets", type=Path, help="The file of the targets. The first run makes it, and the others with the same texts read it")
     p.add_argument("--limit", type=int, help="Only so many sentences, and so many paragraphs")
     p.add_argument("--steps", type=int, default=20000, help="The learning rate falls to 0 at the end (a cosine)")
@@ -594,22 +702,60 @@ def parser():
     return p
 
 
+def with_teacher(args, items, goals, pace, held, device):
+    """The targets of the last run from the takes `items` of the voice and the recordings: (the targets that train, the texts of `melody_error`)."""
+    recordings = {}
+    for path in sorted(args.recordings.glob("*.pt")):
+        for recording in torch.load(path, weights_only=True):
+            recordings.setdefault(recording["text"], []).append(recording)
+    for text in parts_of(args.without, args.language) | held:
+        recordings.pop(text, None)
+    known = {item["text"]: {name: item[name] for name in ("text", "tokens", "known", "sentences") if name in item} for item in items}
+    known |= {item["text"]: item for item in read([text for text in recordings if text not in known], args.g2p, args.text_model, args.language, device)}
+    compared = [known[text] for text in mixed([text for text, some in recordings.items() if len(some) >= TAKES])[:COMPARED]]
+    for item in compared:
+        ids = item["tokens"].tolist()
+        item["teacher"] = [melody.words(ids, row["lengths"], row["curves"]) for row in recordings.pop(item["text"]) if len(row["lengths"]) == len(ids)]
+    teacher, goals = taught(known, recordings, goals, pace)
+    frames, taken = sum(len(item["curves"]) for item in teacher), {item["text"] for item in [*teacher, *compared]} | held
+    groups = [[item for item in items if item["text"] not in taken and (len(pieces(item)) > 1) == many] for many in (False, True)]
+    shares = (1 - PARAGRAPHS, PARAGRAPHS) if groups[1] else (1, 0)
+    return teacher + [item for group, share in zip(groups, shares) for item in beside(group, share * frames, goals, pace)], compared, goals
+
+
 def targets(args, voice, taken, device):
-    """(the texts with their targets, {name: the texts that no training reads}) from the takes of the voice `taken`. They do not need the networks of `voice`."""
-    takes, items, own = args.takes or args.out / "takes", [], {}
+    """(the texts with their targets, {name: the texts that no training reads}, those of `melody_error`) from the takes of the voice `taken`. They do not
+    need the networks of `voice`."""
+    takes, items, own, compared = args.takes or args.out / "takes", [], {}, []
     for name, find, paths in (("", sentences, args.texts), ("paragraphs", paragraphs, args.paragraphs)):
         if paths:
             texts = find(paths, args.language, args.without)[:args.limit]
             items += make_takes(args, texts, takes / name, device)
             own[name] = set(texts[:HELD])
     pace, more = energy_of(taken, items, device)
-    goal = choose(items, pace)
-    print(json.dumps({"pace": round(pace, 4), "brighter_db": round(more * LEVEL_DECIBELS, 2), "pitch": {kind: [round(x, 2) for x in level.flatten().tolist()] for kind, level in goal.items()}}), flush=True)
+    goals, chosen = goals_from(items), items
+    if args.recordings:
+        held = set().union(*own.values())
+        chosen, compared, goals = with_teacher(args, items, goals, pace, held, device)
+        chosen = [item for item in items if item["text"] in held] + chosen
+    for item in chosen:
+        if "curves" not in item:
+            choose(item, goals, pace)
+    print(json.dumps({"pace": round(pace, 4), "brighter_db": round(more * LEVEL_DECIBELS, 2), "pitch": {kind: [round(x, 2) for x in level.flatten().tolist()] for kind, level in goals.pitch.items()}}), flush=True)
     if voice.config.high_levels:
-        brighten(Reading(voice, device), taken.prosody_flow, items, device, more)
-    for item in items:
-        del item["takes"]
-    return items, own
+        brighten(Reading(voice, device), taken.prosody_flow, chosen, device, more)
+    for item in chosen:
+        item.pop("takes", None)
+    return chosen, own, compared
+
+
+def best_step(rows):
+    """The step of the nearest melodies to the teacher (`melody_error`), from the records of the checks. More steps can make them
+    worse. A step is good when its levels are as steady as at the start (STEADY), and when none is, the steadiest one is the best."""
+    start, *checks = rows
+    limit = STEADY * start["pitch_spread_semitones"]
+    return min((row["pitch_spread_semitones"] > limit, row["melody_from_teacher" if row["pitch_spread_semitones"] <= limit else "pitch_spread_semitones"], row["step"])
+               for row in checks)[2]
 
 
 def main(argv=None):
@@ -622,20 +768,20 @@ def main(argv=None):
     first = taken.prosody_flow   # it knows the levels of all the takes
     if args.targets and args.targets.is_file():
         saved = torch.load(args.targets, weights_only=True)
-        items, own = saved["items"], {name: set(some) for name, some in saved["own"].items()}
+        items, own, compared = saved["items"], {name: set(some) for name, some in saved["own"].items()}, saved["compared"]
     else:
-        items, own = targets(args, voice, taken, device)
+        items, own, compared = targets(args, voice, taken, device)
         if args.targets:
-            atomic_save({"items": items, "own": {name: sorted(some) for name, some in own.items()}}, args.targets)
+            atomic_save({"items": items, "own": {name: sorted(some) for name, some in own.items()}, "compared": compared}, args.targets)
     held = {name: [item for item in items if item["text"] in some] for name, some in own.items()}
     items = [item for item in items if not any(item["text"] in some for some in own.values())]
 
     def check():
         """What the voice says of the held sentences, and of the held paragraphs by their name."""
         found = {name: validate(voice, first, some, device) for name, some in held.items()}
-        return {**found.pop(""), **found}
+        return {**found.pop(""), **found, **({"melody_from_teacher": round(melody_error(voice, compared, device), 4)} if compared else {})}
 
-    names = ("duration_flow", "prosody_flow")
+    names = ("prosody_flow",) if args.recordings else ("duration_flow", "prosody_flow")
     live = torch.nn.ModuleDict({name: copy.deepcopy(getattr(voice, name)).requires_grad_(True) for name in names}).eval()   # no dropout: the targets have no chance
     reading = Reading(voice, device)
     optimizer = torch.optim.AdamW(live.parameters(), lr=args.learning_rate, betas=(0.9, 0.99), weight_decay=0.01)
@@ -673,8 +819,9 @@ def main(argv=None):
             hidden, side, mask = reading.tokens(batch)
             states, frame_mask = reading.frames(hidden, mask, whole(lengths) * mask)
             assert frame_mask.shape[1] == curves.shape[1]
-            loss = torch.cat((loss_of(live["duration_flow"], None, side, mask, lengths.log1p()[..., None], generator),
-                              loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator, batch, args.level)))
+            loss = loss_of(live["prosody_flow"], first, states, frame_mask, curves, generator, batch, args.level)
+            if "duration_flow" in live:
+                loss = torch.cat((loss_of(live["duration_flow"], None, side, mask, lengths.log1p()[..., None], generator), loss))
         optimizer.zero_grad(set_to_none=True)
         scaler.scale(loss.sum()).backward()
         scaler.unscale_(optimizer)
@@ -695,11 +842,13 @@ def main(argv=None):
         if step % args.eval_every == 0 or step == args.steps:
             count = step % args.eval_every or args.eval_every
             loss = [round(value / count, 5) for value in total.tolist()]
-            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "highs", "levels"), loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
+            write({"loss": dict(zip(("lengths", "pitch", "voicing", "energy", "highs", "levels")[2 - len(names):], loss)), "steps_per_second": round(count / (time.monotonic() - began), 2),
                    **check()})
             atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step, SYSTEM: recipe, "live": live.state_dict(),
                          "optimizer": optimizer.state_dict(), "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
                          "sampler": sampler.state(), "noise": generator.get_state()}, latest)
+            if compared and step == best_step([json.loads(row) for row in (args.out / "metrics.jsonl").read_text().splitlines()]):
+                atomic_save({"format": 1, "config": config.to_dict(), "model": voice.state_dict(), "step": step}, args.out / "best.pt")
             total, began = 0.0, time.monotonic()
 
 

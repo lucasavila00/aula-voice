@@ -11,6 +11,7 @@ from aula_voice import align
 from aula_voice.config import FLOW
 from aula_voice.flow import CURVES
 from aula_voice.model import Student
+from aula_voice.text import tokenize
 
 VOICE = dataclasses.replace(BREATH, voiced_vowels=False, prosody=FLOW, durations=FLOW, reading_encoder=True, high_levels=True)
 TOKENS = ([0, 50, 156, 16, 62, 0], [0, 47, 16, 57, 158, 61, 4, 0], [0, 46, 102, 54, 0])
@@ -20,12 +21,7 @@ def items():
     return [{"text": str(i), "tokens": torch.tensor(row), "known": (torch.zeros(1, 1), torch.zeros(len(row), dtype=torch.long))} for i, row in enumerate(TOKENS)]
 
 
-def test_whole_frames_keep_the_length_of_the_sentence():
-    assert align.whole(torch.tensor([[1.4, 2.4, 3.4, 2.8]])).tolist() == [[1, 3, 3, 3]]
-    assert align.whole(torch.tensor([[0.2, 5.0]])).tolist()[0][0] == 1
-
-
-def test_a_voice_learns_to_say_a_text_in_one_way(tmp_path, monkeypatch):
+def small_voice(tmp_path, monkeypatch):
     torch.manual_seed(3)
     voice = Student(VOICE)
     for flow in (voice.duration_flow, voice.prosody_flow):   # answers that move with the noise
@@ -37,6 +33,16 @@ def test_a_voice_learns_to_say_a_text_in_one_way(tmp_path, monkeypatch):
     monkeypatch.setattr(align, "sentences", lambda *_: [str(i) for i in range(len(TOKENS))])
     monkeypatch.setattr(align, "read", lambda texts, *_: [item for item in items() if item["text"] in texts])
     monkeypatch.setattr(align, "HELD", 1)
+    return voice
+
+
+def test_whole_frames_keep_the_length_of_the_sentence():
+    assert align.whole(torch.tensor([[1.4, 2.4, 3.4, 2.8]])).tolist() == [[1, 3, 3, 3]]
+    assert align.whole(torch.tensor([[0.2, 5.0]])).tolist()[0][0] == 1
+
+
+def test_a_voice_learns_to_say_a_text_in_one_way(tmp_path, monkeypatch):
+    voice = small_voice(tmp_path, monkeypatch)
     line = ["--voice", str(tmp_path / "voice.pt"), "--g2p", "-", "--text-model", "-", "-", "--texts", "-", "--out", str(tmp_path / "run"), "--device", "cpu",
             "--steps", "60", "--warmup", "5", "--eval-every", "30", "--learning-rate", "2e-3", "--samples", "8", "--level", "0"]
     align.main(line)
@@ -126,7 +132,8 @@ def test_each_sentence_of_a_paragraph_gets_its_own_level_and_the_move_changes_in
     both = {"text": "It is low. It is high.", "tokens": torch.zeros(6, dtype=torch.long), "lengths": lengths, "takes": torch.cat((take(-13, -8), take(-13, -8)[:, -1:]), dim=1),
             "sentences": [("It is low.", 1, 2), ("It is high.", 3, 4)]}
     assert align.pieces(both) == [("It is low.", 0, 100, 120), ("It is high.", 120, 241, 241)]
-    align.choose([alone, both])
+    goals = align.goals_from([alone, both])
+    assert all(align.choose(item, goals) for item in (alone, both))
     moved = (both["curves"][:, 0].float() - both["takes"][0, :, 0].float()) * align.SEMITONES
     assert moved[:100].tolist() == pytest.approx([3] * 100, abs=0.06) and moved[120:].tolist() == pytest.approx([-2] * 121, abs=0.06)
     assert (moved[100:121].diff() < 0).all()
@@ -141,9 +148,10 @@ def test_the_target_is_the_liveliest_take_at_one_higher_level_and_faster():
         return {"text": text, "tokens": torch.zeros(4, dtype=torch.long), "lengths": torch.full((4,), 100.0), "takes": torch.stack((pitch / align.SEMITONES, torch.ones(8, 400), torch.zeros(8, 400)), dim=-1).half()}
 
     rows = [sentence("The one is here.", 0), sentence("The two is here.", 0.4), sentence("The low is here.", -1)]
-    goal = align.choose(rows, pace=1.25)
+    goals = align.goals_from(rows)
+    assert all(align.choose(row, goals, pace=1.25) for row in rows)
     level = [float(row["curves"][:-40, 0].float().mean() * align.SEMITONES) for row in rows]
-    assert level == pytest.approx([float(goal["statement"][0])] * 3, abs=0.03) and level[0] > 1
+    assert level == pytest.approx([float(goals.pitch["statement"][0])] * 3, abs=0.03) and level[0] > 1
     assert all(len(row["curves"]) == 320 == int(align.whole(row["lengths"]).sum()) for row in rows)
     assert all(row["curves"][:-40, 0].float().std() * align.SEMITONES > 2.5 for row in rows)   # take 5, and no average
 
@@ -154,3 +162,53 @@ def test_the_error_of_the_level_sees_a_level_and_no_movement():
     move = (torch.arange(200) % 2 * 2.0 - 1)[None, :, None].repeat(align.PICKS, 1, 2)
     assert torch.allclose(align.level_error(move, items), torch.zeros(2), atol=1e-6)
     assert torch.allclose(align.level_error(move + 0.5, items), torch.full((2,), 0.25), atol=1e-4)
+
+
+def test_the_teacher_gives_the_liveliest_recording_that_is_clear_and_has_no_stop_and_the_distance_of_the_end():
+    tokens = torch.tensor([0, *tokenize("ðɪ ˈɒb."), 0])
+    lengths = torch.tensor([10.0, 20, 40, 2, 2, 80, 20, 10, 16])
+
+    def recording(size, stop=False, clear=True):   # the last 40 voiced frames are 8 semitones lower
+        pitch = size * (1 - 2 * (torch.arange(200) % 2)) - 8 * (torch.arange(200) >= 160)
+        curves = torch.stack((pitch / align.SEMITONES, torch.ones(200), torch.zeros(200)), dim=-1)
+        curves[70:73, 1] = -1 if stop else 1
+        return {"lengths": lengths, "curves": curves, "sound": torch.tensor([2.5, -22, -40 if clear else -45, 0.1])}
+
+    own = [{"text": f"The {count} is here.", "tokens": torch.zeros(4, dtype=torch.long), "lengths": torch.full((4,), 100.0),
+            "takes": torch.stack((torch.randn(4, 400) / align.SEMITONES, torch.ones(4, 400), torch.zeros(4, 400)), dim=-1)} for count in "ab"]
+    names = [f"{number} the ob." for number in range(50)]
+    known = {name: {"text": name, "tokens": tokens} for name in names}
+    found, goals = align.taught(known, {name: [recording(1), recording(2), recording(3, stop=True), recording(4, clear=False)] for name in names}, align.goals_from(own), 1.0)
+    start, end = goals.pitch["statement"].flatten().tolist()
+    assert len(found) == 50 and end - start == pytest.approx(-8, abs=0.1)
+    assert found[0]["curves"][40:60, 0].float().diff().abs().mean() * align.SEMITONES == pytest.approx(4, abs=0.1)   # the second one
+
+
+def test_a_recording_that_is_slower_quieter_duller_or_less_clear_than_the_others_is_refused():
+    middle = torch.tensor([2.0, -22, -40, 0.1])
+    away = torch.tensor([[0, 0, 0, 0], [0.1, -0.9, -1.4, 0.09], [-1, 9, 9, -0.1], [0.13, 0, 0, 0], [0, -1.1, 0, 0], [0, 0, -1.6, 0], [0, 0, 0, 0.11]])
+    sounds = middle + torch.cat((away, torch.zeros(8, 4)))
+    assert align.usual(sounds)[:7].tolist() == [True, True, True, False, False, False, False]
+    assert align.usual(sounds[:1]).tolist() == [True]
+
+
+def test_the_best_step_has_the_nearest_melodies_of_the_steady_ones():
+    rows = [{"step": step, "pitch_spread_semitones": spread, "melody_from_teacher": away} for step, spread, away in ((0, 0.2, 0.5), (1, 0.3, 0.1), (2, 0.24, 0.3), (3, 0.2, 0.4))]
+    assert align.best_step(rows) == 2 and align.best_step(rows[:2]) == 1
+
+
+def test_the_last_run_learns_from_the_recordings_and_keeps_the_lengths(tmp_path, monkeypatch):
+    voice = small_voice(tmp_path, monkeypatch)
+    (tmp_path / "labels").mkdir()
+    some = []
+    for name in "11112":   # four recordings for the check, and one to learn
+        frames = 8 * len(TOKENS[int(name)])
+        curves = torch.stack((torch.randn(frames), torch.ones(frames), torch.zeros(frames)), dim=-1)
+        some.append({"text": name, "lengths": torch.full((len(TOKENS[int(name)]),), 8.0), "curves": curves, "sound": torch.zeros(4)})
+    torch.save(some, tmp_path / "labels/00000.pt")
+    align.main(["--voice", str(tmp_path / "voice.pt"), "--g2p", "-", "--text-model", "-", "-", "--texts", "-", "--out", str(tmp_path / "run"), "--device", "cpu",
+                "--steps", "4", "--eval-every", "2", "--samples", "4", "--recordings", str(tmp_path / "labels")])
+    start, *_, end = map(json.loads, (tmp_path / "run/metrics.jsonl").read_text().splitlines())
+    assert start["sentences"] == 1 and "melody_from_teacher" in end and "lengths" not in end["loss"]
+    saved = torch.load(tmp_path / "run/best.pt", weights_only=True)
+    assert {name.partition(".")[0] for name, value in saved["model"].items() if not torch.equal(value, voice.state_dict()[name])} == {"prosody_flow"}

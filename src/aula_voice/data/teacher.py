@@ -41,10 +41,10 @@ class MingTools(Tools):
     """Tools that read the Ming render, find the time of each sound and label it with RMVPE."""
 
     def __init__(self, render: Path, g2p: Path, device: str = "cuda", batch: int = 32, rmvpe_dir: Path = Path("data/rmvpe"),
-                 dtype: str | None = None, language: str = "en-GB"):
-        """`language`: that of the set ("en-GB" or "es-419"). The G2P, the aligner and Whisper use it."""
+                 dtype: str | None = None, language: str = "en-GB", hiss_end: bool = True):
+        """`language`: that of the set ("en-GB" or "es-419"). The G2P, the aligner and Whisper use it. `hiss_end`: rule 7 of sound_times.py."""
         super().__init__(Path("."), device, 1, batch, "rmvpe", rmvpe_dir, language=language)
-        self.short = language[:2]
+        self.short, self.hiss_end = language[:2], hiss_end
         self.render, self.g2p = Path(render), Path(g2p)
         self.text = {"g2p": sha256(self.g2p.read_bytes()), "aula": front.pin()}
         self.dtype = dtype
@@ -60,7 +60,7 @@ class MingTools(Tools):
         voicing = {**phonevoice.settings(offset=0), "and_tracker_voiced": True}
         del voicing["and_kokoro_f0_hz_above"]
         return {"teacher": render, "pitch": {**pitch, "voicing": voicing, "labels": "exact"},
-                "durations": sound_times.settings(self.short)}
+                "durations": sound_times.settings(self.short, self.hiss_end)}
 
     def render_settings(self) -> dict:
         for done in sorted(self.render.glob("*/done.json")):
@@ -105,7 +105,7 @@ class MingTools(Tools):
         audio = from_pcm(to_pcm(np.pad(audio, (0, frames * self.config.hop - len(audio)))))
         labels = self._prosody_now(audio, frames)
         if self._aligner is None:
-            self._aligner = sound_times.Aligner(self.device, self.short)
+            self._aligner = sound_times.Aligner(self.device, self.short, self.hiss_end)
         padded = [0, *ids, 0]
         durations, distance = self._aligner(padded, audio, SAMPLE_RATE, labels[:, 2])
         extra["phone_distance"] = round(float(distance), 4)

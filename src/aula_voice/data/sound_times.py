@@ -44,6 +44,9 @@ the rules of durfix.py for the edges and the marks:
    - "p", "t" and "k": they start at their burst, and the closure before it is part of the sound before, as after a vowel.
    - a hiss with a pause after it: rule 3 has the border.
 
+   The sets that are older than this rule do not have it (`has_hiss_end` reads that from a manifest). New labels for a voice that learned from
+   such a set leave it out too (`hiss_end`): else each hiss gets shorter than the voice knows it.
+
 Every token keeps at least 1 frame, and the windows cover all the frames of the clip.
 
 The phoneme check: `distance` is the edit distance between the aligner's greedy labels and the
@@ -96,13 +99,18 @@ SYMBOL = {number: symbol for symbol, number in VOCAB.items()}
 LENGTH = VOCAB["ː"]
 
 
-def settings(language: str = "en") -> dict:
+def settings(language: str = "en", hiss_end: bool = True) -> dict:
     return {"rule": "forced alignment (issue #143)", **({"one_sound": ONE_SOUND[language]} if language in ONE_SOUND else {}),
             "aligner": {"repo": ALIGNER_REPO, "revision": ALIGNER_REVISION},
             "loud_db": LOUD_DB, "pause_db": PAUSE_DB, "pause_min_frames": PAUSE_MIN, "early_start_frames": EARLY_START,
             "decay_frames": DECAY, "max_distance": MAX_DISTANCE,
             "hiss": {"tokens": HISS, "above_hz": HISS_HZ, "db": HISS_DB, "share_db": HISS_SHARE_DB,
-                     "max_frames": HISS_MAX, "end_window_ms": HISS_MS}}
+                     "max_frames": HISS_MAX, **({"end_window_ms": HISS_MS} if hiss_end else {})}}
+
+
+def has_hiss_end(manifest: dict) -> bool:
+    """Whether the labels of a set have rule 7."""
+    return "end_window_ms" in manifest["settings"]["durations"]["hiss"]
 
 
 def sounds(ids, vocab: dict, language: str = "en") -> tuple[list[int], list[int]]:
@@ -379,11 +387,11 @@ def durations(ids, spans: list[tuple[int, int]], positions: list[int], log_rms: 
 class Aligner:
     """The pinned CTC aligner on `device`, for the phonemes of `language` ("en" or "es")."""
 
-    def __init__(self, device: str = "cuda", language: str = "en"):
+    def __init__(self, device: str = "cuda", language: str = "en", hiss_end: bool = True):
         import torch
         from transformers import Wav2Vec2FeatureExtractor, Wav2Vec2ForCTC
 
-        self.torch, self.device, self.language = torch, device, language
+        self.torch, self.device, self.language, self.hiss_end = torch, device, language, hiss_end
         self.features = Wav2Vec2FeatureExtractor.from_pretrained(ALIGNER_REPO, revision=ALIGNER_REVISION)
         self.model = Wav2Vec2ForCTC.from_pretrained(ALIGNER_REPO, revision=ALIGNER_REVISION).eval().to(device)
         import json
@@ -406,7 +414,8 @@ class Aligner:
         """(durations, distance), or (None, distance) when the tokens do not fit the audio."""
         if not sounds(ids, self.vocab, self.language)[0]:
             return None, 1.0
-        return place(ids, self.vocab, self.log_probs(audio, sample_rate), audio, sample_rate, log_rms, self.blank, self.language)
+        return place(ids, self.vocab, self.log_probs(audio, sample_rate), audio, sample_rate, log_rms, self.blank, self.language,
+                     self.hiss_end)
 
 
 def one_sound(log_probs: np.ndarray, vocab: dict, language: str) -> np.ndarray:
@@ -420,7 +429,7 @@ def one_sound(log_probs: np.ndarray, vocab: dict, language: str) -> np.ndarray:
 
 
 def place(ids, vocab: dict, log_probs: np.ndarray, audio: np.ndarray, sample_rate: int, log_rms: np.ndarray,
-          blank: int = 0, language: str = "en"):
+          blank: int = 0, language: str = "en", hiss_end: bool = True):
     """What `Aligner` gives, from its `log_probs`."""
     positions, labels = sounds(ids, vocab, language)
     log_probs = one_sound(log_probs, vocab, language)
@@ -430,6 +439,6 @@ def place(ids, vocab: dict, log_probs: np.ndarray, audio: np.ndarray, sample_rat
         return None, distance
     try:
         return durations(ids, spans, positions, log_rms, hiss_db(audio, len(log_rms), sample_rate),
-                         envelopes(audio, sample_rate, HISS_MS, HISS_HZ)), distance
+                         envelopes(audio, sample_rate, HISS_MS, HISS_HZ) if hiss_end else None), distance
     except ValueError:
         return None, distance
