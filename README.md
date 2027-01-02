@@ -81,7 +81,7 @@ A voice trains in two phases:
 | What the voice learns | To speak: the sound, the pronunciation, the rhythm and the melody. It can then say a sentence in many ways, as the teacher does | Which of its own ways to prefer |
 | From what | The recordings of the teacher | Its own takes of each sentence. It needs no recording |
 | What trains | All the networks | The networks of the pitch and of the lengths. The sound part stays as it is |
-| Command | `python -m aula_voice.pretrain`, then the steps of the [recipe](./docs/model.md#pretraining) | `python -m aula_voice.align`, in two runs: all the takes, then the chosen ones ([docs](./docs/model.md#alignment)) |
+| Command | `python -m aula_voice.pretrain`, then the steps of the [recipe](./docs/model.md#pretraining) | `python -m aula_voice.align`, in two runs: the liveliest takes, then the same takes with an error of the levels ([docs](./docs/model.md#alignment)) |
 
 George and Jorge, the Spanish voice, have both phases. The Portuguese voice has only the pretraining.
 
