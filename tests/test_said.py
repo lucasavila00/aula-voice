@@ -60,6 +60,10 @@ def test_a_plain_sentence_has_no_pattern():
     assert patterns("El camino sigue el río hasta el molino viejo.") == set() and tag("Creo que sí.") is None
 
 
+def test_the_labels_of_a_set_say_if_they_end_a_hiss_where_it_is_heard():
+    assert [sound_times.has_hiss_end({"settings": {"durations": sound_times.settings("en", hiss_end)}}) for hiss_end in (True, False)] == [True, False]
+
+
 def test_a_sound_starts_where_the_hiss_before_it_ends():
     """The aligner puts the vowel 60 ms late (rule 7 of sound_times.py)."""
     rate, rng = 24000, np.random.default_rng(1)
