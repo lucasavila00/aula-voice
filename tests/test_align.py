@@ -164,24 +164,32 @@ def test_the_error_of_the_level_sees_a_level_and_no_movement():
     assert torch.allclose(align.level_error(move + 0.5, items), torch.full((2,), 0.25), atol=1e-4)
 
 
-def test_the_teacher_gives_the_liveliest_recording_with_no_stop_and_the_distance_of_the_end():
+def test_the_teacher_gives_the_liveliest_recording_that_is_clear_and_has_no_stop_and_the_distance_of_the_end():
     tokens = torch.tensor([0, *tokenize("ðɪ ˈɒb."), 0])
     lengths = torch.tensor([10.0, 20, 40, 2, 2, 80, 20, 10, 16])
 
-    def recording(size, stop=False):   # the last 40 voiced frames are 8 semitones lower
+    def recording(size, stop=False, clear=True):   # the last 40 voiced frames are 8 semitones lower
         pitch = size * (1 - 2 * (torch.arange(200) % 2)) - 8 * (torch.arange(200) >= 160)
         curves = torch.stack((pitch / align.SEMITONES, torch.ones(200), torch.zeros(200)), dim=-1)
         curves[70:73, 1] = -1 if stop else 1
-        return {"lengths": lengths, "curves": curves}
+        return {"lengths": lengths, "curves": curves, "sound": torch.tensor([2.5, -22, -40 if clear else -45, 0.1])}
 
     own = [{"text": f"The {count} is here.", "tokens": torch.zeros(4, dtype=torch.long), "lengths": torch.full((4,), 100.0),
             "takes": torch.stack((torch.randn(4, 400) / align.SEMITONES, torch.ones(4, 400), torch.zeros(4, 400)), dim=-1)} for count in "ab"]
     names = [f"{number} the ob." for number in range(50)]
     known = {name: {"text": name, "tokens": tokens} for name in names}
-    found, goals = align.taught(known, {name: [recording(1), recording(2), recording(3, stop=True)] for name in names}, align.goals_from(own), 1.0)
+    found, goals = align.taught(known, {name: [recording(1), recording(2), recording(3, stop=True), recording(4, clear=False)] for name in names}, align.goals_from(own), 1.0)
     start, end = goals.pitch["statement"].flatten().tolist()
     assert len(found) == 50 and end - start == pytest.approx(-8, abs=0.1)
     assert found[0]["curves"][40:60, 0].float().diff().abs().mean() * align.SEMITONES == pytest.approx(4, abs=0.1)   # the second one
+
+
+def test_a_recording_that_is_slower_quieter_duller_or_less_clear_than_the_others_is_refused():
+    middle = torch.tensor([2.0, -22, -40, 0.1])
+    away = torch.tensor([[0, 0, 0, 0], [0.1, -0.9, -1.4, 0.09], [-1, 9, 9, -0.1], [0.13, 0, 0, 0], [0, -1.1, 0, 0], [0, 0, -1.6, 0], [0, 0, 0, 0.11]])
+    sounds = middle + torch.cat((away, torch.zeros(8, 4)))
+    assert align.usual(sounds)[:7].tolist() == [True, True, True, False, False, False, False]
+    assert align.usual(sounds[:1]).tolist() == [True]
 
 
 def test_the_best_step_has_the_nearest_melodies_of_the_steady_ones():
@@ -196,7 +204,7 @@ def test_the_last_run_learns_from_the_recordings_and_keeps_the_lengths(tmp_path,
     for name in "11112":   # four recordings for the check, and one to learn
         frames = 8 * len(TOKENS[int(name)])
         curves = torch.stack((torch.randn(frames), torch.ones(frames), torch.zeros(frames)), dim=-1)
-        some.append({"text": name, "lengths": torch.full((len(TOKENS[int(name)]),), 8.0), "curves": curves})
+        some.append({"text": name, "lengths": torch.full((len(TOKENS[int(name)]),), 8.0), "curves": curves, "sound": torch.zeros(4)})
     torch.save(some, tmp_path / "labels/00000.pt")
     align.main(["--voice", str(tmp_path / "voice.pt"), "--g2p", "-", "--text-model", "-", "-", "--texts", "-", "--out", str(tmp_path / "run"), "--device", "cpu",
                 "--steps", "4", "--eval-every", "2", "--samples", "4", "--recordings", str(tmp_path / "labels")])

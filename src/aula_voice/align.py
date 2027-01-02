@@ -68,6 +68,7 @@ WAYS = 8   # the takes of the voice that `melody_error` compares with those of t
 COMPARED = 120   # the recorded texts of `melody_error`, which no training reads, with TAKES recordings or more
 TAKES = 4
 STEADY = 1.25   # the level of a sentence can change so much more from noise to noise than in the voice at the start
+SLOW, QUIET, DULL, UNCLEAR = 0.06, 1.0, 1.5, 0.1   # a share, dB, dB, a share of the sounds: how far a recording can be from the middle one of its text
 MIDDLE = range(8, 23)   # words: the sentences of a kind that give its level
 SEMITONES, DECIBELS = 12 / math.log(2), 20 / math.log(10)
 LEVEL_DECIBELS = SCALE * 10 / math.log(10)   # the levels of the highs are log powers
@@ -451,16 +452,24 @@ def choose(item, goals, pace=1.0, linked=False):
     return True
 
 
+def usual(sounds):
+    """[recordings]: is a recording not much slower, quieter, duller or less clear than the middle one of its text? `sounds`: [recordings, 4] of
+    `data.recordings.sound_of`."""
+    middle = sounds.quantile(0.5, dim=0)
+    length, loud, bright, distance = (sounds - middle).unbind(-1)
+    return (length <= SLOW * middle[0]) & (loud >= -QUIET) & (bright >= -DULL) & (distance <= UNCLEAR)
+
+
 def taught(known, recordings, goals, pace):
     """(the texts with a target from the recordings of the teacher, the goals with their ends). `known`: {text: {text, tokens, known, sentences}}. The target is the
-    liveliest recording that is smooth in all its links, with its own lengths. The end of the pitch is as far from the start as the teacher has it, in the
+    liveliest recording that is `usual` and smooth in all its links, with its own lengths. The end of the pitch is as far from the start as the teacher has it, in the
     median of each kind: with the distance of the voice, the move of the end would bend these melodies."""
     out, falls = [], {}
     for text, some in recordings.items():
         each = []
-        for recording in some:
+        for recording, good in zip(some, usual(torch.stack([recording["sound"] for recording in some])).tolist(), strict=True):
             item, take = {**known[text], "lengths": recording["lengths"]}, recording["curves"][None]
-            if len(item["lengths"]) == len(item["tokens"]) and links.smooth(take, item["tokens"].tolist(), whole(item["lengths"]))[0]:
+            if good and len(item["lengths"]) == len(item["tokens"]) and links.smooth(take, item["tokens"].tolist(), whole(item["lengths"]))[0]:
                 places = pieces(item)
                 found = [measures(take[:, first:end], part) for part, first, end, _ in places]
                 each.append((item, take[0], found, lively(take, found, places)))

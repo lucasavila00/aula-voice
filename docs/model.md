@@ -432,9 +432,10 @@ The teacher was recorded with a new start for each text, so his pitch, range, sp
 
 The takes of a voice have a melody from word to word that is not as good as that of its teacher. They also stop where a word ends in a vowel and the next one starts with a vowel ("the object"). So the last run (`--recordings`) has new recordings of the teacher.
 
-- **Half of the time, the teacher** (`taught`). The target is the liveliest recording of the text that is smooth.
+- **Half of the time, the teacher** (`taught`). The target is the liveliest recording of the text that is smooth and is not a bad one.
 - **Half of the time, the voice** (`beside`). The target is the liveliest of its 16 takes that is smooth. A quarter of this half is paragraphs. The recordings alone are slower in their pitch than an energetic take, and a voice that learns only from them gets calmer.
 - **Smooth** (`links.smooth`). Between the two vowels, the voicing does not stop and the loudness has no dip of more than 6 dB. The rule reads the curves, so it is the same for both halves. A text with no smooth take is left out.
+- **A bad recording** (`usual`) is compared with the middle one of its text. It is refused when it is more than 6% longer, 1 dB quieter or 1.5 dB duller (3.8 to 6.5 kHz against the lows), or when 10% more of its sounds are not those of the text.
 - **The end of a sentence** has its exact level, as far from the start as in the recordings (`taught`). With the distance of the voice's own takes, the move to the level bends the melody.
 - **The same labels as the pretraining.** The borders and the voicing of the recordings come from the program that made the set of the pretrained voice, with the rules of that set (`aula_voice.data.recordings`, `--set`). A trial voice also learned the lengths of recordings with a newer rule for the end of a hiss. Its "s" and "f" were 77 ms long and not 106 ms, and Whisper heard 60 wrong words and not 38.
 - **The lengths do not train.** The voice keeps those of run 2.
@@ -963,9 +964,12 @@ The critics start from public weights, which the code downloads from Hugging Fac
 
     The best step is 1,000. The checkpoint is the whole voice, so there is nothing to join. This is v0.0.27-george.
 
-v0.0.27-george learned from 3,827 recordings (3.5 hours), 2,784 sentences and 451 paragraphs of its own (3.5 hours). Scripts made its recordings and its targets (`scripts-and-numbers.tar` below). No voice was trained with steps 35 and 36 as they are here. They give the same targets, with two differences:
+v0.0.27-george learned from 3,827 recordings (3.5 hours), 2,784 sentences and 451 paragraphs of its own (3.5 hours). Scripts made its recordings and its targets (`scripts-and-numbers.tar` below). No voice was trained with steps 35 and 36 as they are here. From the same recording they give the same target, but they do not always choose the same one. Of 908 recorded texts, 656 have the same recording as target, 108 are left out and 144 have another one. The reasons:
 
-- **The links.** The scripts measured the smoothness of the recordings in their sound, and looked only for links after "i" and "u". The program reads the curves, and looks for links after each vowel. Of 921 recorded texts, 600 have the same recording as target, 100 are left out, and most of the others have another recording.
+- **The links.** The scripts looked only for links after "i" and "u". The program looks for links after each vowel.
+- **The smoothness.** The scripts measured it in the sound of the recordings. The program reads the curves, as for the takes of the voice.
+- **The liveliness.** The scripts measured it with the voicing of the pitch tracker. The program uses the voicing that the voice learns. With two recordings that are equally lively, each takes the first one in its list.
+- **The middle recording of a text.** The scripts had all the recordings of a text, and this comparison had only those that they kept.
 - **The voice's own takes.** Of 1,940 sentences, 1,782 have the same take as target, and 116 are left out.
 
 | | On an RTX 2070 |

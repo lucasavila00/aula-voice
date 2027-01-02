@@ -7,7 +7,8 @@
 The teacher says a link of two vowels ("the end", aula_voice.links) in many ways, and stops in some of them. So a text with a link is recorded TAKES times, and the
 alignment chooses. Two of three texts have a link. A text without one is recorded one time.
 
-`labels` gives each recording the lengths, the pitch, the voicing and the energy, in the units of a take of the voice. They must be of the kind that the
+`labels` gives each recording the lengths, the pitch, the voicing and the energy, in the units of a take of the voice, and the numbers that find a bad
+recording (`sound_of`). The labels must be of the kind that the
 pretrained voice learned, or the voice learns a new border between two sounds too: `--set` is the manifest of its set. Each finished shard of the
 render is a file of `--out`, so both steps resume after a stop, and `labels` can run while the teacher speaks. The render can then be deleted.
 """
@@ -33,6 +34,7 @@ from .teacher import MingTools
 
 TAKES = 8
 SHORTEST, LONGEST, LINKS = 12, 95, 2   # letters, and links of a text: of a long text with many links almost no take is smooth in all
+BANDS = (0, 250), (3800, 4400), (4400, 5000), (5000, 6500)   # Hz: the lows, and the highs of `sound_of`
 LANGUAGES = {"en": "en-GB", "es": "es-419"}
 
 
@@ -64,13 +66,28 @@ def curves_of(labels, config=Config()):
     return torch.stack((pitch, labels[:, 1] * 2 - 1, (labels[:, 2] - config.energy_mean) / config.energy_scale), dim=-1)
 
 
+def sound_of(audio, durations, distance, config=Config()):
+    """[4] of a recording: its length in seconds, its loudness in dB, its brightness in dB (3.8 to 6.5 kHz against the lows under 250 Hz), and how far its sounds
+    are from those of its text. `aula_voice.align.usual` compares them in the recordings of one text."""
+    ends = [int(end) * config.hop for end in (durations[0], sum(durations[:-1]))]
+    said = torch.as_tensor(audio)[ends[0]:ends[1]].double()
+    size = config.sample_rate // 40
+    power = torch.stft(said, size, size // 5, window=torch.hann_window(size, dtype=said.dtype), center=False, return_complex=True).abs().square()
+    hertz = torch.arange(len(power)) * 40
+    low, *high = (10 * torch.log10(power[(hertz >= first) & (hertz < last)].mean(0) + 1e-9) for first, last in BANDS)
+    spoken = low > low.max() - 25
+    return torch.stack((torch.tensor(len(said) / config.sample_rate), 10 * torch.log10(said.square().mean() + 1e-9),
+                        (torch.stack(high).mean(0) - low)[spoken].median(), torch.tensor(distance))).float()
+
+
 def label(tools, row, ids):
-    """{text, lengths, curves} of a recording, or None when its sounds are not those of its text."""
-    audio, durations, _ = tools.take(row, ids, 1.0)
+    """{text, lengths, curves, sound} of a recording, or None when its sounds are not those of its text."""
+    audio, durations, found = tools.take(row, ids, 1.0)
     if durations is None:
         return None
     curves = curves_of(tools.prosody(audio, int(sum(durations))).result()[0])
-    return None if curves is None else {"text": row["text"], "lengths": torch.as_tensor(durations).float(), "curves": curves}
+    return None if curves is None else {"text": row["text"], "lengths": torch.as_tensor(durations).float(), "curves": curves,
+                                       "sound": sound_of(audio, durations, found["phone_distance"])}
 
 
 def labels(args):
